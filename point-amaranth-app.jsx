@@ -67,6 +67,7 @@ import {
   comGrausEfetivos, BONUS_GRAU_ESCOLHA_POR_HABILIDADE, DESCRITOR_ESCOLHA_POR_HABILIDADE, disciplinasDoPersonagem,
 } from "./racasCatalogo.js";
 import { TIPO_DISCIPLINA_ARQUETIPO, getVariacaoPorId, habilidadesDeArquetipoDoPersonagem, tagDaHabilidade, custoDaHabilidade, idDaHabilidade, BONUS_GRAU_POR_ARQUETIPO, habilidadesIniciaisDaVariacao } from "./data/arquetipos.js";
+import { CHAVE_EDICOES_HABILIDADES, aplicarEdicoes, normalizarEdicoes, catalogoDeHabilidadesEditaveis, camposDaChave, definicaoDoCampo, valorOriginal, editarCampo, restaurarChave } from "./data/edicoesHabilidades.js";
 import { storage, checkSeedOpportunity, commitSeedFromLocal } from "./storage.js";
 import { supabase } from "./supabaseClient.js";
 import MesaView from "./MesaView.jsx";
@@ -13304,7 +13305,120 @@ function AbilityCatalogCard({ ability }) {
   );
 }
 
-function AbilitiesCatalogView() {
+/* ---------------------------------------------------------------
+   HABILIDADES — editor das disciplinas (02/12, pedido do Pedro): todas as
+   disciplinas (arquétipos e Mago) com as habilidades, e o GM edita nome,
+   custo e efeitos. As edições ficam em point_kv (data/edicoesHabilidades.js)
+   e valem no app inteiro, inclusive na ficha.
+----------------------------------------------------------------*/
+function CampoDeHabilidade({ chave, campo, valor, gm, onSalvar }) {
+  const def = definicaoDoCampo(campo);
+  const [rascunho, setRascunho] = useState(valor ?? "");
+  useEffect(() => { setRascunho(valor ?? ""); }, [valor]);
+  const original = valorOriginal(chave, campo);
+  const editado = (valor ?? "") !== (original ?? "");
+  const salvar = () => {
+    if (String(rascunho) === String(valor ?? "")) return;
+    onSalvar(def.tipo === "numero" ? (rascunho === "" ? original : Number(rascunho)) : rascunho);
+  };
+  const estilo = { ...inputStyle, width: "100%", boxSizing: "border-box", fontSize: 12.5, padding: "5px 8px", borderColor: editado ? BRASS : LINE };
+  return (
+    <label style={{ display: "block", flex: def.tipo === "textoLongo" ? "1 1 100%" : def.tipo === "numero" ? "0 0 110px" : "1 1 160px", minWidth: 0 }}>
+      <span style={{ display: "block", fontSize: 10.5, color: editado ? BRASS_BRIGHT : MUTED, fontFamily: "'IBM Plex Mono', monospace", marginBottom: 2 }}>
+        {def.rotulo}{editado ? " · editado" : ""}
+      </span>
+      {def.tipo === "textoLongo" ? (
+        <textarea aria-label={`${def.rotulo} (${chave})`} disabled={!gm} rows={3} style={{ ...estilo, resize: "vertical", lineHeight: 1.45 }}
+          value={rascunho} onChange={(e) => setRascunho(e.target.value)} onBlur={salvar} />
+      ) : (
+        <input aria-label={`${def.rotulo} (${chave})`} disabled={!gm} type={def.tipo === "numero" ? "number" : "text"} style={estilo}
+          value={rascunho} onChange={(e) => setRascunho(e.target.value)} onBlur={salvar}
+          onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} />
+      )}
+      {editado && <span style={{ display: "block", fontSize: 10.5, color: MUTED, marginTop: 2 }}>Original: {String(original ?? "—")}</span>}
+    </label>
+  );
+}
+
+function CartaoDeHabilidadeEditavel({ chave, alvo, tag, gm, edicoes, onMudar, titulo }) {
+  const campos = camposDaChave(chave);
+  const editado = !!edicoes[chave];
+  return (
+    <div data-habilidade-editavel={chave} style={{ border: `1px solid ${editado ? BRASS : LINE}`, borderRadius: 8, padding: "10px 12px", background: PANEL, marginBottom: 8 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 6, flexWrap: "wrap" }}>
+        <strong style={{ fontSize: 13.5, color: PARCHMENT }}>{titulo || alvo.nome}</strong>
+        {tag && <span style={{ fontSize: 10.5, color: MUTED, border: `1px solid ${LINE}`, borderRadius: 10, padding: "1px 8px" }}>{tag}</span>}
+        {editado && gm && (
+          <button type="button" onClick={() => onMudar(restaurarChave(edicoes, chave))}
+            style={{ marginLeft: "auto", fontSize: 11, padding: "3px 10px", borderRadius: 6, border: `1px solid ${LINE}`, background: "transparent", color: MUTED, cursor: "pointer" }}>
+            Restaurar original
+          </button>
+        )}
+      </div>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+        {campos.map((campo) => (
+          <CampoDeHabilidade key={campo} chave={chave} campo={campo} valor={alvo[campo]} gm={gm}
+            onSalvar={(v) => onMudar(editarCampo(edicoes, chave, campo, v))} />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function EditorDeHabilidades({ gm, edicoes, onMudar }) {
+  const [busca, setBusca] = useState("");
+  const catalogo = catalogoDeHabilidadesEditaveis();
+  const termo = busca.trim().toLowerCase();
+  const casa = (alvo) => !termo || Object.values(alvo).some((v) => typeof v === "string" && v.toLowerCase().includes(termo));
+  const totalEditadas = Object.keys(edicoes).length;
+  return (
+    <div>
+      <h2 style={{ fontFamily: "'Cinzel', serif", fontSize: 18, color: PARCHMENT, margin: "4px 0 6px" }}>Disciplinas e habilidades</h2>
+      <p style={{ fontSize: 12.5, color: MUTED, margin: "0 0 12px", lineHeight: 1.5 }}>
+        {gm
+          ? "Edite nome, custo e efeitos. A mudança vale no app inteiro (fichas, seletor de disciplinas e rolagens) assim que o campo perde o foco. Custos no formato \"2 MP\", \"1 SP\", \"1x por cena\" ou \"1 SP (1x por cena)\" continuam sendo descontados na ficha."
+          : "Todas as disciplinas e as habilidades de cada uma. Só o GM edita."}
+        {totalEditadas > 0 && ` ${totalEditadas} habilidade(s) com edição.`}
+      </p>
+      <input style={{ ...inputStyle, maxWidth: 360, marginBottom: 12 }} placeholder="Buscar habilidade, efeito ou descritor..." value={busca} onChange={(e) => setBusca(e.target.value)} />
+      {catalogo.map((g) => {
+        const gerais = g.gerais.filter((h) => casa(h.alvo));
+        const variacoes = g.variacoes.map((v) => ({ ...v, habilidades: v.habilidades.filter((h) => casa(h.alvo)), mostraPassiva: v.alvoPassiva && casa(v.alvoPassiva) }))
+          .filter((v) => v.habilidades.length || v.mostraPassiva || (!termo && v.alvoPassiva));
+        if (!gerais.length && !variacoes.length) return null;
+        const editadasNoGrupo = Object.keys(edicoes).filter((k) => [...g.gerais, ...g.variacoes.flatMap((v) => v.habilidades)].some((h) => h.chave === k) || g.variacoes.some((v) => v.chavePassiva === k)).length;
+        return (
+          <details key={g.grupo} open={!!termo} style={{ marginBottom: 10, border: `1px solid ${LINE}`, borderRadius: 10, padding: "6px 12px", background: `${PANEL}88` }}>
+            <summary style={{ cursor: "pointer", fontFamily: "'Cinzel', serif", fontSize: 15, color: PARCHMENT, padding: "6px 0" }}>
+              {g.grupo}
+              <span style={{ fontSize: 11, color: MUTED, fontFamily: "'IBM Plex Mono', monospace", marginLeft: 8 }}>
+                {g.variacoes.length} disciplina(s){editadasNoGrupo ? ` · ${editadasNoGrupo} editada(s)` : ""}
+              </span>
+            </summary>
+            {gerais.length > 0 && (
+              <div style={{ marginTop: 8 }}>
+                <div style={{ fontSize: 11.5, color: PURPLE, fontWeight: 600, margin: "4px 0 6px" }}>Gerais do arquétipo (valem em todas as variações)</div>
+                {gerais.map((h) => <CartaoDeHabilidadeEditavel key={h.chave} {...h} gm={gm} edicoes={edicoes} onMudar={onMudar} />)}
+              </div>
+            )}
+            {variacoes.map((v) => (
+              <div key={v.id} style={{ marginTop: 12 }}>
+                <div style={{ fontSize: 13, color: PURPLE, fontWeight: 700, margin: "4px 0 6px" }}>{g.grupo}: {v.nome}</div>
+                {v.alvoPassiva && (v.mostraPassiva || !termo) && (
+                  <CartaoDeHabilidadeEditavel chave={v.chavePassiva} alvo={v.alvoPassiva} titulo="Passiva" gm={gm} edicoes={edicoes} onMudar={onMudar} />
+                )}
+                {v.habilidades.map((h) => <CartaoDeHabilidadeEditavel key={h.chave} {...h} gm={gm} edicoes={edicoes} onMudar={onMudar} />)}
+                {!v.habilidades.length && !termo && <p style={{ fontSize: 12, color: MUTED, margin: "0 0 6px" }}>Sem habilidades próprias.</p>}
+              </div>
+            ))}
+          </details>
+        );
+      })}
+    </div>
+  );
+}
+
+function AbilitiesCatalogView({ gm = false, edicoes = {}, onMudarEdicoes = () => {} }) {
   const [query, setQuery] = useState("");
   const [catFilter, setCatFilter] = useState("Todas");
   const [revFilter, setRevFilter] = useState("Todas");
@@ -13322,6 +13436,7 @@ function AbilitiesCatalogView() {
 
   return (
     <div>
+      <EditorDeHabilidades gm={gm} edicoes={edicoes} onMudar={onMudarEdicoes} />
 
       <details style={{ marginTop: 20 }}>
         <summary style={{ cursor: "pointer", fontFamily: "'Cinzel', serif", fontSize: 12.5, color: MUTED, letterSpacing: 0.5, textTransform: "uppercase", padding: "8px 0" }}>
@@ -13638,6 +13753,10 @@ export default function App() {
   // { [npcId]: { campo: valor } }, mesclado na hora de exibir (ver
   // npcOverrides.js e NpcDetalhe em WorldView).
   const [npcsOverrides, setNpcsOverrides] = useState({});
+  // 02/12: edições das habilidades das disciplinas (aba Habilidades). Aplicadas
+  // nos dados em memória durante o render, antes de qualquer filho usar.
+  const [edicoesHabilidades, setEdicoesHabilidades] = useState({});
+  useMemo(() => aplicarEdicoes(edicoesHabilidades), [edicoesHabilidades]);
   // Rotas do mapa (ver rotasMapa.js) — dado do MUNDO, cruza reinos, por isso
   // é uma lista irmã de `kingdoms`, não um campo dentro de cada reino.
   const [rotas, setRotas] = useState([]);
@@ -13899,6 +14018,10 @@ export default function App() {
         if (nov?.value) setNpcsOverrides(normalizarEstado({ npcsOverrides: JSON.parse(nov.value) }).npcsOverrides);
       } catch (e) {}
       try {
+        const eh = await storage.get(CHAVE_EDICOES_HABILIDADES);
+        if (eh?.value) setEdicoesHabilidades(normalizarEdicoes(JSON.parse(eh.value)));
+      } catch (e) {}
+      try {
         const g = await storage.get("point-gods");
         if (g?.value) setGods(JSON.parse(g.value));
       } catch (e) {}
@@ -13981,6 +14104,7 @@ export default function App() {
   useEffect(() => { if (loaded) salvarChave("point-cidades-overrides", cidadesOverrides); }, [cidadesOverrides, loaded]);
   useEffect(() => { if (loaded) salvarChave("point-pessoas-overrides", pessoasOverrides); }, [pessoasOverrides, loaded]);
   useEffect(() => { if (loaded) salvarChave("point-npcs-overrides", npcsOverrides); }, [npcsOverrides, loaded]);
+  useEffect(() => { if (loaded) salvarChave(CHAVE_EDICOES_HABILIDADES, edicoesHabilidades); }, [edicoesHabilidades, loaded]);
   useEffect(() => { if (loaded) salvarChave("point-gods", gods); }, [gods, loaded]);
   useEffect(() => { if (loaded) salvarChave("point-sagas", sagas); }, [sagas, loaded]);
   useEffect(() => { if (loaded) salvarChave("point-objectives", objectives); }, [objectives, loaded]);
@@ -14002,6 +14126,7 @@ export default function App() {
       "point-cidades-overrides": (v) => setCidadesOverrides(v),
       "point-pessoas-overrides": (v) => setPessoasOverrides(v),
       "point-npcs-overrides": (v) => setNpcsOverrides(v),
+      [CHAVE_EDICOES_HABILIDADES]: (v) => setEdicoesHabilidades(normalizarEdicoes(v)),
       "point-gods": (v) => setGods(v),
       "point-sagas": (v) => setSagas(v),
       "point-objectives": (v) => setObjectives(v),
@@ -14626,7 +14751,7 @@ export default function App() {
           />
         )}
         {tab === "jogadores" && gm && <JogadoresView supabase={supabase} personagens={characters} />}
-        {tab === "abilities" && <AbilitiesCatalogView />}
+        {tab === "abilities" && <AbilitiesCatalogView gm={gm} edicoes={edicoesHabilidades} onMudarEdicoes={setEdicoesHabilidades} />}
         {tab === "rules" && <RulesView />}
         {tab === "descritores" && <DescritoresView focoId={focoDescritorId} />}
         {tab === "world" && (

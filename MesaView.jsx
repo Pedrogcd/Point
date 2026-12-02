@@ -13,13 +13,13 @@ import {
   Trash2, Send, Dices, Plus, Minus, Wifi, WifiOff, Crown,
   CloudFog, Cloud, CloudOff, Eye, Square, Circle, Pentagon, Magnet, Undo2, Check, X as XIcon, Users, Layers,
   UserPlus, UserRound, ExternalLink, Lock, Reply, ScrollText, Flag, PencilLine,
-  Copy, EyeOff, Focus, ChevronLeft, ChevronRight, Ruler, Swords, SkipForward, SkipBack,
+  Copy, EyeOff, Focus, ChevronLeft, ChevronRight, Ruler, Swords, SkipForward, SkipBack, Tag,
 } from "lucide-react";
 import {
-  MESA_LARGURA, MESA_ALTURA, CORES_DESENHO, ALVO_PADRAO, MAX_DADOS, AUTOR_MESTRE, ALVOS_DE_ROLAGEM,
+  tamanhoEmQuadrados, CORES_DESENHO, ALVO_PADRAO, MAX_DADOS, AUTOR_MESTRE, ALVOS_DE_ROLAGEM,
   novoId, parseComandoRolagem, rolarDados, identidadesDaMesa, mensagemDeFala, mensagemDeRolagem,
   juntarMensagem, juntarObjeto, tirarObjeto, configDaMesa, encaixarNaGrade, simplificarPontos,
-  caminhoDoTraco, criarConexaoMesa, gruposDeIdentidades, retanguloDeArraste, camadasDeNevoa,
+  caminhoDoTraco, cortarTracoNoRetangulo, criarConexaoMesa, gruposDeIdentidades, retanguloDeArraste, camadasDeNevoa,
   formaDaNevoa, encaixarPonto, circuloDeArraste, pontosPerto, fecharPoligono,
   CAMADAS_IMAGEM, camadaDaImagem, imagensDaCamada, tracoTocaRetangulo,
   idDoJogador, jogadoresDaMesa, fichasDoJogador, tokenDePersonagem, podeMoverImagem,
@@ -32,7 +32,9 @@ import {
   velozNaIniciativa, rolarIniciativa, textoDaIniciativa, INICIATIVA_PADRAO,
   ferimentoNoHp, textoDoFerimento, CONDICOES, condicoesDoToken, alternarCondicao,
   macrosDaFicha, adicionarMacro, tirarMacro, podeEditarMacros, podeRerrolar, mensagemDeRerrolagem,
+  partesDaMensagem, textoDoDescritorNoChat, marcadorDeDescritor,
 } from "./mesa.js";
+import { DESCRITORES, DESCRITORES_POR_ID, TIPOS_DESCRITOR } from "./data/descritores.js";
 import { ATRIBUTOS_GERAIS_LIST, PROFICIENCIAS_LIST, grauNumero } from "./engine.js";
 import { comGrausEfetivos } from "./racasCatalogo.js";
 
@@ -167,7 +169,67 @@ function CartaoRolagem({ r, animar = false, onRerrolar }) {
 
 // Sussurro (08/11): borda roxa tracejada, cadeado e "de quem pra quem";
 // "responder" já escolhe o destino de volta.
-function Mensagem({ m, rotuloPara, onResponder, animar, onRerrolar }) {
+// 02/12: texto de mensagem com descritores — "[Preciso 2]" vira o selo com
+// a explicação (o componente Descritor vem do app, via `ui`), e os nomes de
+// descritor soltos no texto também viram selo (TextoComDescritores).
+function TextoDaMensagem({ texto, ui }) {
+  const partes = partesDaMensagem(texto);
+  return (
+    <>
+      {partes.map((p, i) => {
+        if (typeof p !== "string") return ui?.Descritor ? <ui.Descritor key={i} id={p.descritorId} n={p.n} /> : <span key={i}>{DESCRITORES_POR_ID[p.descritorId]?.nome}</span>;
+        return ui?.TextoComDescritores ? <ui.TextoComDescritores key={i} texto={p} /> : <React.Fragment key={i}>{p}</React.Fragment>;
+      })}
+    </>
+  );
+}
+
+// Lista de descritores pra escolher (chat e mesa), com busca e N.
+function SeletorDeDescritor({ titulo, onEscolher, onFechar }) {
+  const [busca, setBusca] = useState("");
+  const [n, setN] = useState(1);
+  const termo = busca.trim().toLowerCase();
+  const lista = DESCRITORES.filter((d) => !termo || [d.nome, d.resumo].some((t) => String(t || "").toLowerCase().includes(termo)));
+  return (
+    <div role="dialog" aria-label={titulo} onPointerDown={(e) => e.stopPropagation()}
+      style={{ background: PANEL, border: `1px solid ${LINE}`, borderRadius: 10, boxShadow: "0 8px 24px #2B211633", padding: 10, width: 300, maxHeight: 360, display: "flex", flexDirection: "column", gap: 6 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+        <span style={{ fontFamily: "'Cinzel', serif", fontSize: 12.5, color: PURPLE, fontWeight: 700, flex: 1 }}>{titulo}</span>
+        <button type="button" aria-label="Fechar" onClick={onFechar} style={{ border: "none", background: "transparent", cursor: "pointer", color: MUTED, padding: 2 }}><XIcon size={15} /></button>
+      </div>
+      <div style={{ display: "flex", gap: 6 }}>
+        <input autoFocus value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar descritor..." aria-label="Buscar descritor"
+          style={{ flex: 1, minWidth: 0, padding: "5px 8px", borderRadius: 6, border: `1px solid ${LINE}`, background: "#fff", fontSize: 12.5 }} />
+        <label title="N, para descritores com número (Preciso N, Queimadura N...)" style={{ display: "inline-flex", alignItems: "center", gap: 3, fontSize: 11, color: MUTED }}>
+          N <input type="number" min={1} max={9} value={n} onChange={(e) => setN(Math.max(1, Math.min(9, Number(e.target.value) || 1)))} aria-label="N do descritor"
+            style={{ width: 40, padding: "4px", borderRadius: 6, border: `1px solid ${LINE}`, background: "#fff", fontSize: 12 }} />
+        </label>
+      </div>
+      <div style={{ overflowY: "auto", minHeight: 0 }}>
+        {TIPOS_DESCRITOR.map((tipo) => {
+          const doTipo = lista.filter((d) => d.tipo === tipo);
+          if (!doTipo.length) return null;
+          return (
+            <div key={tipo} style={{ marginBottom: 6 }}>
+              <div style={{ fontSize: 10, color: MUTED, fontFamily: "'IBM Plex Mono', monospace", textTransform: "uppercase", margin: "2px 0" }}>{tipo}</div>
+              {doTipo.map((d) => (
+                <button key={d.id} type="button" onClick={() => onEscolher(d, d.temN ? n : null)} data-descritor-opcao={d.id}
+                  style={{ display: "block", width: "100%", textAlign: "left", border: "none", borderRadius: 6, background: "transparent", padding: "4px 6px", cursor: "pointer", color: PARCHMENT }}
+                  onMouseEnter={(e) => { e.currentTarget.style.background = `${PURPLE}12`; }} onMouseLeave={(e) => { e.currentTarget.style.background = "transparent"; }}>
+                  <span style={{ fontSize: 12.5, fontWeight: 600 }}>{d.nome}{d.temN ? ` ${n}` : ""}</span>
+                  <span style={{ display: "block", fontSize: 11, color: MUTED, lineHeight: 1.35 }}>{d.resumo}</span>
+                </button>
+              ))}
+            </div>
+          );
+        })}
+        {!lista.length && <div style={{ fontSize: 12, color: MUTED, padding: 6 }}>Nenhum descritor.</div>}
+      </div>
+    </div>
+  );
+}
+
+function Mensagem({ m, rotuloPara, onResponder, animar, onRerrolar, ui }) {
   const sussurro = !!m.para;
   return (
     <div style={{
@@ -192,11 +254,11 @@ function Mensagem({ m, rotuloPara, onResponder, animar, onRerrolar }) {
         </div>
         {m.tipo === "rolagem" ? (
           <>
-            {m.texto && <div style={{ fontSize: 12, color: PARCHMENT, fontStyle: "italic" }}>{m.texto}</div>}
+            {m.texto && <div style={{ fontSize: 12, color: PARCHMENT, fontStyle: "italic" }}><TextoDaMensagem texto={m.texto} ui={ui} /></div>}
             {m.rolagem && <CartaoRolagem r={m.rolagem} animar={animar} onRerrolar={onRerrolar} />}
           </>
         ) : (
-          <div style={{ fontSize: 13, color: PARCHMENT, lineHeight: 1.45, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{m.texto}</div>
+          <div style={{ fontSize: 13, color: PARCHMENT, lineHeight: 1.45, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}><TextoDaMensagem texto={m.texto} ui={ui} /></div>
         )}
       </div>
     </div>
@@ -207,11 +269,12 @@ function Mensagem({ m, rotuloPara, onResponder, animar, onRerrolar }) {
 // ficha resumida (retrato, recursos, atributos e proficiências de combate,
 // com os bônus já aplicados) e um botão pra abrir a ficha completa. NPC:
 // só o que é público. Ficha "só GM" de outra pessoa: jogador vê só o nome.
-function PopupToken({ token, personagens, npcs, gm, minhas, resolverImagem, onAbrirFicha, onFechar }) {
+function PopupToken({ token, personagens, npcs, gm, minhas, resolverImagem, onAbrirFicha, onFechar, PainelAtaque, onPublicarAtaque }) {
   const ficha = token.fichaId ? (personagens || []).find((p) => p.id === token.fichaId) : null;
   const npc = token.npcId ? (npcs || []).find((n) => n.id === token.npcId) : null;
   const podeVerFicha = !!ficha && (gm || ficha.visivelJogador || (minhas || []).includes(ficha.id));
   const efetivo = useMemo(() => (podeVerFicha ? comGrausEfetivos(ficha).character : null), [podeVerFicha, ficha]);
+  const podeAtacar = !!PainelAtaque && !!ficha && (gm || (minhas || []).includes(ficha.id));
   const nome = ficha?.name || npc?.nome || token.nome || "Token";
   const img = ficha?.imageUrl ? resolverImagem(ficha.imageUrl) : npc?.img ? resolverImagem(npc.img) : token.url;
   const recurso = (rotulo, r, cor) => (r ? (
@@ -233,7 +296,8 @@ function PopupToken({ token, personagens, npcs, gm, minhas, resolverImagem, onAb
   return (
     <div role="dialog" aria-label={`Ficha de ${nome}`} onPointerDown={(e) => e.stopPropagation()} onClick={onFechar}
       style={{ position: "absolute", inset: 0, background: "#00000040", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 5 }}>
-      <div onClick={(e) => e.stopPropagation()} style={{ width: "min(520px, 92%)", maxHeight: "88%", overflowY: "auto", background: PANEL, borderRadius: 12, border: `1px solid ${LINE}`, boxShadow: "0 12px 40px #00000055", padding: 16 }}>
+      <div onClick={(e) => e.stopPropagation()} style={{ display: "flex", gap: 12, alignItems: "flex-start", justifyContent: "center", flexWrap: "wrap", maxWidth: "96%", maxHeight: "92%", overflowY: "auto", padding: 4 }}>
+      <div style={{ width: "min(520px, 100%)", background: PANEL, borderRadius: 12, border: `1px solid ${LINE}`, boxShadow: "0 12px 40px #00000055", padding: 16, boxSizing: "border-box" }}>
         <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
           <Avatar autor={{ nome, img, tipo: npc ? "npc" : "ficha" }} tamanho={64} />
           <div style={{ flex: 1, minWidth: 0 }}>
@@ -264,6 +328,13 @@ function PopupToken({ token, personagens, npcs, gm, minhas, resolverImagem, onAb
         )}
         {npc && !ficha && npc.texto && <p style={{ fontSize: 13, color: PARCHMENT, lineHeight: 1.5, marginTop: 12 }}>{npc.texto}</p>}
         {ficha && !podeVerFicha && <p style={{ fontSize: 12, color: MUTED, fontStyle: "italic", marginTop: 12 }}>Ficha guardada pelo Mestre.</p>}
+      </div>
+      {/* 02/12: quadro de ataque ao lado (Mestre, ou o jogador dono da ficha). */}
+      {podeAtacar && (
+        <div aria-label={`Ataque de ${nome}`} style={{ width: "min(330px, 100%)", background: PANEL, borderRadius: 12, border: `1px solid ${LINE}`, boxShadow: "0 12px 40px #00000055", padding: 14, boxSizing: "border-box" }}>
+          <PainelAtaque character={ficha} onPublicar={(r, rotulo) => onPublicarAtaque?.(ficha, r, rotulo)} />
+        </div>
+      )}
       </div>
     </div>
   );
@@ -452,7 +523,8 @@ function BarraDePlanos({ gm, cenas, cenaAtual, cenaJogadores, objetos, jogadores
   );
 }
 
-export default function MesaView({ gm, personagens, npcs, resolverImagem, supabase, onAbrirFicha, onAtualizarFicha }) {
+export default function MesaView({ gm, personagens, npcs, resolverImagem, supabase, onAbrirFicha, onAtualizarFicha, Descritor = null, TextoComDescritores = null, PainelAtaque = null }) {
+  const ui = useMemo(() => ({ Descritor, TextoComDescritores }), [Descritor, TextoComDescritores]);
   const conexao = useMemo(() => criarConexaoMesa(supabase), [supabase]);
   const [mensagens, setMensagens] = useState([]);
   const [objetos, setObjetos] = useState([]);
@@ -600,6 +672,14 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
     setMensagens((l) => juntarMensagem(l, msg));
     tentar(conexao.enviarMensagem(msg));
   }
+  // 02/12: resultado do quadro de ataque da mini ficha vai pro chat, falando
+  // como a ficha (dados do ataque no cartão; o resumo no rótulo).
+  function publicarAtaque(ficha, r, rotulo) {
+    const autorFicha = { id: `ficha:${ficha.id}`, nome: ficha.name, img: ficha.imageUrl ? resolverImagem(ficha.imageUrl) : null, tipo: "ficha" };
+    const ra = r.rolagemAtaque || {};
+    const faces = ra.dice || [];
+    publicar(mensagemDeRolagem(autorFicha, { faces, alvo: (r.limiar ?? 5) + 1, sucessos: ra.successes ?? 0, criticos: faces.filter((d) => d === 10).length }, { rotulo, ...opcoesMsg("") }));
+  }
   function enviarTexto() {
     let t = texto.trim();
     if (!t) return;
@@ -701,8 +781,8 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
     });
   }
   function enquadrar() {
-    const zoom = Math.min(tamanho.w / MESA_LARGURA, tamanho.h / MESA_ALTURA);
-    setCam({ zoom, x: -(tamanho.w / zoom - MESA_LARGURA) / 2, y: -(tamanho.h / zoom - MESA_ALTURA) / 2 });
+    const zoom = Math.min(3, Math.max(0.05, Math.min(tamanho.w / config.largura, tamanho.h / config.altura)));
+    setCam({ zoom, x: -(tamanho.w / zoom - config.largura) / 2, y: -(tamanho.h / zoom - config.altura) / 2 });
   }
   const enquadrouRef = useRef(false);
   useEffect(() => {
@@ -775,6 +855,7 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
   const tokens = imagensDaCamada(objetosCena, "token", gm);
   const imagensMestre = imagensDaCamada(objetosCena, "gm", gm);
   const tracos = objetosCena.filter((o) => o.tipo === "traco");
+  const marcadoresDescritor = objetosCena.filter((o) => o.tipo === "descritor" && DESCRITORES_POR_ID[o.descritorId]);
   const nevoas = camadasDeNevoa(objetosCena);
   // 09/11: ordem de turno (iniciativa) do plano atual — o Mestre monta e
   // passa a vez; todos veem.
@@ -814,7 +895,10 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
   const podeMexer = (o) => podeMoverImagem(o, { gm, camadaAtiva, eu, minhas });
   // Tokens de personagem (07/11): painel pra colocar, pop-up no duplo
   // clique, painel do Mestre pra atribuir fichas aos jogadores.
-  const [painel, setPainel] = useState(null); // null | "token" | "jogadores"
+  const [painel, setPainel] = useState(null); // null | "token" | "jogadores" | "descritor"
+  // 02/12: descritores no chat e marcadores de descritor na mesa.
+  const [seletorChat, setSeletorChat] = useState(false);
+  const [descritorPendente, setDescritorPendente] = useState(null); // { descritorId, n }
   const [buscaToken, setBuscaToken] = useState("");
   const [tokenAberto, setTokenAberto] = useState(null);
   function centroDaTela() {
@@ -852,7 +936,47 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
     tentar(conexao.apagarObjeto(id));
   }
 
+  // 02/12: marcador de descritor na mesa — o selo do app (clique ou passe o
+  // mouse pra ver o que o descritor faz). Tamanho mínimo na tela, pra ler
+  // mesmo com a mesa afastada. Mestre arrasta (ferramenta Selecionar) e
+  // apaga no ×.
+  function desenharMarcadorDescritor(o) {
+    const d = DESCRITORES_POR_ID[o.descritorId];
+    const fs = Math.max(config.tamanhoGrade * 0.4, 13 / cam.zoom);
+    const rotulo = `${d.nome}${o.n ? ` ${o.n}` : ""}`;
+    return (
+      <foreignObject key={o.id} x={o.x} y={o.y - fs * 1.2} width={fs * (rotulo.length * 0.75 + 4)} height={fs * 2.4} style={{ overflow: "visible", pointerEvents: "none" }} data-marcador-descritor={o.descritorId}>
+        <div
+          onPointerDown={(ev) => {
+            if (!gm || ferramenta !== "mover" || ev.button !== 0) return;
+            ev.stopPropagation();
+            const [x, y] = paraMundo(ev);
+            gestoRef.current = { tipo: "arrastar", id: o.id, dx: x - o.x, dy: y - o.y, original: o };
+            areaRef.current.setPointerCapture?.(ev.pointerId);
+          }}
+          style={{ display: "inline-flex", alignItems: "center", gap: fs * 0.25, pointerEvents: "auto", fontSize: fs, lineHeight: 1.2, background: `${PANEL}EE`, border: `${Math.max(1, fs * 0.06)}px solid ${LINE}`, borderRadius: fs * 0.4, padding: `${fs * 0.15}px ${fs * 0.3}px`, boxShadow: "0 2px 6px #2B211633", whiteSpace: "nowrap", cursor: gm && ferramenta === "mover" ? "move" : "default" }}>
+          <Tag size={fs * 0.9} color={PURPLE} />
+          {ui.Descritor ? <ui.Descritor id={o.descritorId} n={o.n} /> : <span title={d.resumo}>{rotulo}</span>}
+          {gm && (
+            <button type="button" aria-label={`Tirar ${rotulo} da mesa`} title="Tirar da mesa" onPointerDown={(e) => e.stopPropagation()} onClick={() => apagar(o.id)}
+              style={{ border: "none", background: "transparent", cursor: "pointer", color: MUTED, padding: 0, display: "inline-flex", fontSize: fs * 0.8 }}>
+              <XIcon size={fs * 0.8} />
+            </button>
+          )}
+        </div>
+      </foreignObject>
+    );
+  }
+
   function aoApertar(ev) {
+    if (gm && ferramenta === "descritor" && descritorPendente && ev.button === 0) {
+      const [x, y] = paraMundo(ev);
+      const m = marcadorDeDescritor({ id: novoId("d"), ...descritorPendente, x, y, ordem: proximaOrdem() });
+      if (m) salvar(m);
+      setDescritorPendente(null);
+      setFerramenta("mover");
+      return;
+    }
     if (ev.button === 1 || ferramenta === "mao") {
       gestoRef.current = { tipo: "pan", inicio: [ev.clientX, ev.clientY], cam };
       ev.currentTarget.setPointerCapture(ev.pointerId);
@@ -875,8 +999,8 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
       return;
     }
     if (ferramenta === "borracha") {
-      // Clique num traço apaga só ele (ver aoClicarTraco); arrastar no
-      // fundo marca uma área e apaga todos os traços que ela toca.
+      // Clique num traço apaga o traço inteiro (ver aoClicarTraco);
+      // arrastar marca uma área e apaga só o que dos traços cai dentro dela.
       if (ev.button !== 0) return;
       ev.currentTarget.setPointerCapture(ev.pointerId);
       const p = paraMundo(ev);
@@ -968,9 +1092,20 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
     if (!g) return;
     if (g.tipo === "regua") { setRegua(null); return; }
     if (g.tipo === "apagarArea") {
-      const area = areaApagar ? retanguloDeArraste(areaApagar.inicio, areaApagar.fim, 4 / cam.zoom) : null;
+      const area = areaApagar ? retanguloDeArraste(areaApagar.inicio, areaApagar.fim, 4 / cam.zoom, config) : null;
       setAreaApagar(null);
-      if (area) tracos.filter((t) => tracoTocaRetangulo(t.pontos, area)).forEach((t) => apagar(t.id));
+      const clicado = tracoClicadoRef.current;
+      tracoClicadoRef.current = null;
+      if (!area && clicado) { apagar(clicado); return; }
+      // 02/12: apaga só o pedaço de cada traço que fica dentro da área — o
+      // resto do traço continua (em um ou mais traços novos).
+      if (area) {
+        for (const t of tracos.filter((tr) => tracoTocaRetangulo(tr.pontos, area))) {
+          const { fora } = cortarTracoNoRetangulo(t.pontos, area);
+          apagar(t.id);
+          fora.forEach((pontos) => salvar({ ...t, id: novoId("t"), pontos }));
+        }
+      }
       return;
     }
     if (g.tipo === "retangulo") {
@@ -982,7 +1117,7 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
         const c = circuloDeArraste(atual.inicio, atual.fim);
         if (c) salvar({ id: novoId("n"), tipo, forma: "circulo", ordem: proximaOrdem(), ...c });
       } else {
-        const r = retanguloDeArraste(atual.inicio, atual.fim);
+        const r = retanguloDeArraste(atual.inicio, atual.fim, 8, config);
         if (r) salvar({ id: novoId("n"), tipo, forma: "retangulo", ordem: proximaOrdem(), ...r });
       }
       return;
@@ -1001,10 +1136,13 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
       if (final.x !== g.original.x || final.y !== g.original.y || final.w !== g.original.w) salvar(final);
     }
   }
+  // 02/12: o clique no traço não apaga na hora — o gesto segue pro fundo
+  // (área da borracha). Ao soltar sem ter arrastado, apaga o traço inteiro;
+  // arrastando, vale a área (só o pedaço de dentro).
+  const tracoClicadoRef = useRef(null);
   function aoClicarTraco(ev, t) {
     if (ferramenta !== "borracha") return;
-    ev.stopPropagation();
-    apagar(t.id);
+    tracoClicadoRef.current = t.id;
   }
 
   // ---- imagens (Mestre)
@@ -1031,7 +1169,7 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
       let x;
       let y;
       if (pedido === "mapa") {
-        w = MESA_LARGURA; x = 0; y = 0;
+        w = config.largura; x = 0; y = 0;
       } else {
         w = config.tamanhoGrade * 2;
         const cx = cam.x + tamanho.w / 2 / cam.zoom;
@@ -1087,7 +1225,7 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
 
   function cobrirTudo() {
     nevoas.forEach((n) => apagar(n.id));
-    salvar({ id: novoId("n"), tipo: "nevoa", forma: "retangulo", ordem: proximaOrdem(), x: 0, y: 0, w: MESA_LARGURA, h: MESA_ALTURA });
+    salvar({ id: novoId("n"), tipo: "nevoa", forma: "retangulo", ordem: proximaOrdem(), x: 0, y: 0, w: config.largura, h: config.altura });
   }
   function tirarTodaNevoa() {
     if (nevoas.length && window.confirm("Tirar toda a névoa do tabuleiro? Os jogadores vão ver tudo.")) nevoas.forEach((n) => apagar(n.id));
@@ -1243,10 +1381,10 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
               <path d={`M ${config.tamanhoGrade} 0 L 0 0 0 ${config.tamanhoGrade}`} fill="none" stroke="#2B211633" strokeWidth={1.2} />
             </pattern>
           </defs>
-          <rect x={0} y={0} width={MESA_LARGURA} height={MESA_ALTURA} fill={MESA_FUNDO} />
+          <rect x={0} y={0} width={config.largura} height={config.altura} fill={MESA_FUNDO} />
           {mapas.map(desenharImagem)}
-          {config.grade && <rect x={0} y={0} width={MESA_LARGURA} height={MESA_ALTURA} fill="url(#mesa-grade)" pointerEvents="none" />}
-          <rect x={0} y={0} width={MESA_LARGURA} height={MESA_ALTURA} fill="none" stroke="#2B211655" strokeWidth={3} pointerEvents="none" />
+          {config.grade && <rect x={0} y={0} width={config.largura} height={config.altura} fill="url(#mesa-grade)" pointerEvents="none" />}
+          <rect x={0} y={0} width={config.largura} height={config.altura} fill="none" stroke="#2B211655" strokeWidth={3} pointerEvents="none" />
           {tracos.map((t) => (
             <path
               key={t.id} d={caminhoDoTraco(t.pontos)} fill="none" stroke={t.cor} strokeWidth={t.largura} strokeLinecap="round" strokeLinejoin="round"
@@ -1274,31 +1412,32 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
             );
           })()}
           {areaApagar && (() => {
-            const area = retanguloDeArraste(areaApagar.inicio, areaApagar.fim, 0);
+            const area = retanguloDeArraste(areaApagar.inicio, areaApagar.fim, 0, config);
             if (!area) return null;
             const alvos = tracos.filter((t) => tracoTocaRetangulo(t.pontos, area));
             return (
               <g pointerEvents="none">
-                {alvos.map((t) => (
-                  <path key={`x-${t.id}`} d={caminhoDoTraco(t.pontos)} fill="none" stroke={EMBER} strokeOpacity={0.55} strokeWidth={(t.largura || 5) + 6 / cam.zoom} strokeLinecap="round" strokeLinejoin="round" />
-                ))}
+                {alvos.flatMap((t) => cortarTracoNoRetangulo(t.pontos, area).dentro.map((pontos, i) => (
+                  <path key={`x-${t.id}-${i}`} d={caminhoDoTraco(pontos)} fill="none" stroke={EMBER} strokeOpacity={0.55} strokeWidth={(t.largura || 5) + 6 / cam.zoom} strokeLinecap="round" strokeLinejoin="round" data-borracha="trecho" />
+                )))}
                 <rect x={area.x} y={area.y} width={area.w} height={area.h} fill={`${EMBER}18`} stroke={EMBER} strokeWidth={2 / cam.zoom} strokeDasharray={`${8 / cam.zoom} ${5 / cam.zoom}`} />
               </g>
             );
           })()}
           {tracoAtual && <path d={caminhoDoTraco(tracoAtual)} fill="none" stroke={cor} strokeWidth={largura} strokeLinecap="round" strokeLinejoin="round" opacity={0.85} pointerEvents="none" />}
           {tokens.map(desenharImagem)}
+          {marcadoresDescritor.map(desenharMarcadorDescritor)}
           {/* Névoa: máscara com os retângulos na ordem (cobrir = branco,
               revelar = preto). Jogador: opaca, esconde tudo embaixo; Mestre:
               semitransparente, pra ver o que está coberto. */}
           {nevoas.length > 0 && (
             <>
-              <mask id="mesa-nevoa" maskUnits="userSpaceOnUse" x={0} y={0} width={MESA_LARGURA} height={MESA_ALTURA}>
-                <rect x={0} y={0} width={MESA_LARGURA} height={MESA_ALTURA} fill="black" />
+              <mask id="mesa-nevoa" maskUnits="userSpaceOnUse" x={0} y={0} width={config.largura} height={config.altura}>
+                <rect x={0} y={0} width={config.largura} height={config.altura} fill="black" />
                 {nevoas.map((n) => <FormaNevoa key={n.id} n={n} fill={n.tipo === "revelado" ? "black" : "white"} />)}
               </mask>
               <rect
-                x={0} y={0} width={MESA_LARGURA} height={MESA_ALTURA} mask="url(#mesa-nevoa)" pointerEvents="none"
+                x={0} y={0} width={config.largura} height={config.altura} mask="url(#mesa-nevoa)" pointerEvents="none"
                 fill={gm ? "#2B2116" : "#1E1A14"} opacity={gm ? 0.42 : 1} data-nevoa="1"
               />
             </>
@@ -1313,7 +1452,7 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
               const c = circuloDeArraste(retanguloAtual.inicio, retanguloAtual.fim, 0);
               return c ? <circle cx={c.cx} cy={c.cy} r={c.r} style={estilo} /> : null;
             }
-            const r = retanguloDeArraste(retanguloAtual.inicio, retanguloAtual.fim, 0);
+            const r = retanguloDeArraste(retanguloAtual.inicio, retanguloAtual.fim, 0, config);
             return r ? <rect x={r.x} y={r.y} width={r.w} height={r.h} style={estilo} /> : null;
           })()}
           {poligonoAtual && poligonoAtual.pontos.length > 0 && (() => {
@@ -1342,9 +1481,10 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
           <BotaoFerramenta titulo="Mover a tela" ativo={ferramenta === "mao"} onClick={() => setFerramenta("mao")}><Hand size={18} /></BotaoFerramenta>
           <BotaoFerramenta titulo="Régua: arraste para medir a distância" ativo={ferramenta === "regua"} onClick={() => setFerramenta("regua")}><Ruler size={18} /></BotaoFerramenta>
           <BotaoFerramenta titulo="Desenhar" ativo={ferramenta === "lapis"} onClick={() => setFerramenta("lapis")}><Pencil size={18} /></BotaoFerramenta>
-          <BotaoFerramenta titulo="Borracha: clique num traço, ou arraste pra apagar uma área" ativo={ferramenta === "borracha"} onClick={() => setFerramenta("borracha")}><Eraser size={18} /></BotaoFerramenta>
+          <BotaoFerramenta titulo="Borracha: clique num traço pra apagar ele inteiro, ou arraste pra apagar só o pedaço dentro da área" ativo={ferramenta === "borracha"} onClick={() => setFerramenta("borracha")}><Eraser size={18} /></BotaoFerramenta>
           <div style={{ height: 1, background: LINE, margin: "3px 4px" }} />
           <BotaoFerramenta titulo={gm ? "Colocar token de personagem" : "Colocar meu token (ficha ou avatar)"} ativo={painel === "token"} onClick={() => setPainel(painel === "token" ? null : "token")}><UserPlus size={18} /></BotaoFerramenta>
+          {gm && <BotaoFerramenta titulo="Pôr um descritor na mesa (os jogadores clicam pra ver o que ele faz)" ativo={painel === "descritor" || ferramenta === "descritor"} onClick={() => setPainel(painel === "descritor" ? null : "descritor")}><Tag size={18} /></BotaoFerramenta>}
           {gm && <BotaoFerramenta titulo="Jogadores e fichas atribuídas" ativo={painel === "jogadores"} onClick={() => setPainel(painel === "jogadores" ? null : "jogadores")}><Users size={18} /></BotaoFerramenta>}
           {gm && (
             <>
@@ -1507,11 +1647,44 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
               <div style={{ width: 1, alignSelf: "stretch", background: LINE, margin: "0 2px" }} />
             </>
           )}
+          {gm && (
+            <>
+              <span title="Tamanho da mesa, em quadrados da grade (largura × altura)" style={{ display: "inline-flex", alignItems: "center", gap: 3, fontSize: 10.5, color: MUTED, fontFamily: "'IBM Plex Mono', monospace", padding: "0 4px" }}>
+                Mesa
+                <input type="number" min={5} max={400} step={1} aria-label="Largura da mesa (quadrados)" key={`l-${config.largura}-${config.tamanhoGrade}`}
+                  defaultValue={Math.round(config.largura / config.tamanhoGrade)}
+                  onBlur={(e) => { const v = tamanhoEmQuadrados(e.target.value, config.tamanhoGrade); if (v !== config.largura) mudarConfig({ largura: v }); }}
+                  onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }}
+                  style={{ width: 46, padding: "2px 4px", borderRadius: 5, border: `1px solid ${LINE}`, background: "#fff", fontSize: 11 }} />
+                ×
+                <input type="number" min={5} max={400} step={1} aria-label="Altura da mesa (quadrados)" key={`a-${config.altura}-${config.tamanhoGrade}`}
+                  defaultValue={Math.round(config.altura / config.tamanhoGrade)}
+                  onBlur={(e) => { const v = tamanhoEmQuadrados(e.target.value, config.tamanhoGrade); if (v !== config.altura) mudarConfig({ altura: v }); }}
+                  onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }}
+                  style={{ width: 46, padding: "2px 4px", borderRadius: 5, border: `1px solid ${LINE}`, background: "#fff", fontSize: 11 }} />
+              </span>
+              <div style={{ width: 1, alignSelf: "stretch", background: LINE, margin: "0 2px" }} />
+            </>
+          )}
           <BotaoFerramenta titulo="Afastar" onClick={() => zoomEm(1 / 1.2)}><ZoomOut size={16} /></BotaoFerramenta>
           <span style={{ fontSize: 10.5, color: MUTED, fontFamily: "'IBM Plex Mono', monospace", minWidth: 38, textAlign: "center" }}>{Math.round(cam.zoom * 100)}%</span>
           <BotaoFerramenta titulo="Aproximar" onClick={() => zoomEm(1.2)}><ZoomIn size={16} /></BotaoFerramenta>
           <BotaoFerramenta titulo="Ver a mesa inteira" onClick={enquadrar}><Maximize size={16} /></BotaoFerramenta>
         </div>
+
+        {/* Painel: descritor na mesa (02/12) */}
+        {painel === "descritor" && gm && (
+          <div style={{ position: "absolute", top: 10, left: 62, zIndex: 20 }} onPointerDown={(e) => e.stopPropagation()}>
+            <SeletorDeDescritor titulo="Descritor na mesa: escolha e clique no lugar" onFechar={() => setPainel(null)}
+              onEscolher={(d, n) => { setDescritorPendente({ descritorId: d.id, n }); setFerramenta("descritor"); setPainel(null); }} />
+          </div>
+        )}
+        {ferramenta === "descritor" && descritorPendente && (
+          <div style={{ position: "absolute", top: 10, left: "50%", transform: "translateX(-50%)", zIndex: 20, background: PANEL, border: `1px solid ${PURPLE}`, borderRadius: 8, padding: "5px 10px", fontSize: 12, color: PURPLE, display: "flex", alignItems: "center", gap: 8 }} onPointerDown={(e) => e.stopPropagation()}>
+            Clique na mesa pra pôr {DESCRITORES_POR_ID[descritorPendente.descritorId]?.nome}{descritorPendente.n ? ` ${descritorPendente.n}` : ""}
+            <button type="button" onClick={() => { setDescritorPendente(null); setFerramenta("mover"); }} style={{ border: "none", background: "transparent", cursor: "pointer", color: MUTED }} aria-label="Cancelar descritor"><XIcon size={14} /></button>
+          </div>
+        )}
 
         {/* Painel: colocar token */}
         {painel === "token" && (
@@ -1596,6 +1769,7 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
           <PopupToken
             token={tokenAberto} personagens={personagens} npcs={npcs} gm={gm} minhas={minhas} resolverImagem={resolverImagem}
             onAbrirFicha={onAbrirFicha} onFechar={() => setTokenAberto(null)}
+            PainelAtaque={PainelAtaque} onPublicarAtaque={publicarAtaque}
           />
         )}
 
@@ -1676,7 +1850,7 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
               Nada por aqui ainda. Escolha quem fala no pé do chat e mande a primeira mensagem — ou role os dados.
             </div>
           ) : mensagensVisiveis.map((m) => (
-            <Mensagem key={m.id} m={m} animar={deveAnimarRolagem(m, { abertaEm: abertaEmRef.current })} rotuloPara={m.para ? (m.para === "mestre" && !m.autor?.jogador ? "o Mestre (só ele)" : rotuloDoDestino(m.para, jogadores)) : ""}
+            <Mensagem key={m.id} m={m} ui={ui} animar={deveAnimarRolagem(m, { abertaEm: abertaEmRef.current })} rotuloPara={m.para ? (m.para === "mestre" && !m.autor?.jogador ? "o Mestre (só ele)" : rotuloDoDestino(m.para, jogadores)) : ""}
               onResponder={m.para ? () => responderA(m) : undefined}
               onRerrolar={podeRerrolar(m, { gm, eu: euValido ? eu : "" }) ? (i) => publicar(mensagemDeRerrolagem(m, i, { gm, porMestre: gm && m.autor?.tipo !== "mestre" })) : undefined} />
           ))}
@@ -1707,7 +1881,13 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
               {destinos.map((d) => <option key={d.id} value={d.id}>{d.nome}</option>)}
             </select>
           </label>
-          <div style={{ display: "flex", gap: 6, alignItems: "flex-end" }}>
+          <div style={{ display: "flex", gap: 6, alignItems: "flex-end", position: "relative" }}>
+            {seletorChat && (
+              <div style={{ position: "absolute", bottom: "calc(100% + 6px)", right: 0, zIndex: 30 }}>
+                <SeletorDeDescritor titulo="Descritor no chat" onFechar={() => setSeletorChat(false)}
+                  onEscolher={(d, n) => { setTexto((t) => `${t}${t && !/\s$/.test(t) ? " " : ""}${textoDoDescritorNoChat(d, n)} `); setSeletorChat(false); }} />
+              </div>
+            )}
             <textarea
               value={texto} onChange={(e) => setTexto(e.target.value)} rows={2} aria-label="Mensagem"
               placeholder={paraAtual
@@ -1716,6 +1896,10 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
               onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); enviarTexto(); } }}
               style={{ flex: 1, resize: "none", padding: "7px 9px", borderRadius: 8, border: `1px solid ${paraAtual ? PURPLE : LINE}`, background: "#fff", color: PARCHMENT, fontFamily: "'Spectral', serif", fontSize: 13.5 }}
             />
+            <button type="button" onClick={() => setSeletorChat((v) => !v)} title="Pôr um descritor na mensagem (todos veem o que ele faz)" aria-label="Descritor" aria-pressed={seletorChat}
+              style={{ width: 34, height: 40, borderRadius: 8, border: `1px solid ${seletorChat ? PURPLE : LINE}`, background: seletorChat ? `${PURPLE}14` : "#fff", color: PURPLE, display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}>
+              <Tag size={16} />
+            </button>
             <button type="button" onClick={enviarTexto} title="Enviar" aria-label="Enviar"
               style={{ width: 40, height: 40, borderRadius: 8, border: "none", background: PURPLE, color: PANEL, display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}>
               <Send size={17} />

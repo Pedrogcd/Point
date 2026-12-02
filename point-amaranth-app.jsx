@@ -8673,6 +8673,99 @@ function AnimatedDiceRow({ dice, limiar, sortudoAplicado, reduced, onRevealed })
 
 // `reduced` (prefers-reduced-motion) é passado pelo chamador — ele mesmo
 // decide via usePrefersReducedMotion(), aqui só repassa pro AnimatedDiceRow.
+// 02/12 (Pedro): na Mesa, a mini ficha do token ganha ao lado um quadro de
+// ataque igual ao modo Ataque da ficha (Atributo + Proficiência + extras +
+// características, contra um alvo sintético). Mesmo motor (resolveAtaque),
+// com os graus efetivos. `onPublicar(r, rotulo)` manda o resultado pro chat.
+export function PainelAtaqueRapido({ character, onPublicar }) {
+  const efetivo = useMemo(() => comGrausEfetivos(character).character, [character]);
+  const [atributo, setAtributo] = useState("destreza");
+  const [prof, setProf] = useState("combateCorpoACorpo");
+  const [extras, setExtras] = useState(0);
+  const [caracs, setCaracs] = useState([]);
+  const [vigor, setVigor] = useState(1);
+  const [dadosDefesa, setDadosDefesa] = useState(2);
+  const [tipoDefesa, setTipoDefesa] = useState("outra");
+  const [caracsAlvo, setCaracsAlvo] = useState([]);
+  const [resultado, setResultado] = useState(null);
+  const alternar = (setter, id) => setter((l) => (l.includes(id) ? l.filter((x) => x !== id) : [...l, id]));
+  const campo = { ...inputStyle, width: "100%", boxSizing: "border-box", padding: "5px 8px", fontSize: 12.5 };
+  const rotuloCampo = { display: "block", fontSize: 10.5, color: MUTED, fontFamily: "'IBM Plex Mono', monospace", marginBottom: 2 };
+  function rolar() {
+    const totalDiceAtaque = diceAtaqueFisico(efetivo, atributo, prof, 0) + (extras || 0);
+    const r = resolveAtaque({
+      attacker: efetivo, defender: { atributosGerais: { vigor }, descritores: caracsAlvo },
+      totalDiceAtaque, descritoresAtaque: descritoresEfetivosDoAtaque(efetivo, { descritores: caracs }),
+      feridas: 1, superficial: false,
+      totalDiceDefesaManual: dadosDefesa,
+      defesaAtributo: tipoDefesa === "esquiva" ? "destreza" : tipoDefesa === "bloqueio" ? "forca" : undefined,
+    });
+    setResultado(r);
+    const conta = `${ATRIBUTOS_GERAIS_LIST.find((a) => a.key === atributo)?.label} + ${PROFICIENCIAS_LIST.find((p) => p.key === prof)?.label}${extras ? ` + ${extras}d10` : ""}`;
+    const nomesCaracs = caracs.map((id) => `[${DESCRITOR_INFO[id]?.label || id}]`).join(" ");
+    const rotulo = `Ataque (${conta})${nomesCaracs ? ` ${nomesCaracs}` : ""}: ${r.sucessosLiquidos} líquido(s) contra ${r.rolagemDefesa?.successes ?? 0} da defesa — ${textoFerimentos(r)}`;
+    onPublicar?.(r, rotulo);
+  }
+  return (
+    <div data-painel-ataque-mesa style={{ fontSize: 12.5 }}>
+      <div style={{ fontFamily: "'Cinzel', serif", fontSize: 13, color: PURPLE, fontWeight: 700, marginBottom: 8, display: "flex", alignItems: "center", gap: 6 }}><Swords size={15} /> Ataque</div>
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+        <label><span style={rotuloCampo}>Atributo</span>
+          <select aria-label="Atributo do ataque" value={atributo} onChange={(e) => setAtributo(e.target.value)} style={campo}>
+            {ATRIBUTOS_GERAIS_LIST.map((a) => <option key={a.key} value={a.key}>{a.label} ({efetivo.atributosGerais?.[a.key] ?? 1})</option>)}
+          </select>
+        </label>
+        <label><span style={rotuloCampo}>Proficiência</span>
+          <select aria-label="Proficiência do ataque" value={prof} onChange={(e) => setProf(e.target.value)} style={campo}>
+            {PROFICIENCIAS_LIST.map((p) => <option key={p.key} value={p.key}>{p.label} ({efetivo.proficiencias?.[p.key] ?? 1})</option>)}
+          </select>
+        </label>
+      </div>
+      <label style={{ display: "block", marginTop: 6 }}><span style={rotuloCampo}>Dados extras (+d10)</span>
+        <input aria-label="Dados extras do ataque" type="number" min={0} value={extras} onChange={(e) => setExtras(Math.max(0, Number(e.target.value) || 0))} style={campo} />
+      </label>
+      <div style={{ ...rotuloCampo, marginTop: 8, textTransform: "uppercase" }}>Característica do ataque</div>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: "4px 10px" }}>
+        {CARACTERISTICAS_ATAQUE.map((id) => (
+          <label key={id} style={{ display: "flex", alignItems: "center", gap: 3, fontSize: 11.5 }}>
+            <input type="checkbox" checked={caracs.includes(id)} onChange={() => alternar(setCaracs, id)} /> <Descritor token={id} />
+          </label>
+        ))}
+      </div>
+      <div style={{ fontSize: 10.5, color: PURPLE, margin: "10px 0 4px", fontWeight: 600 }}>Alvo</div>
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+        <label><span style={rotuloCampo}>Vigor (grau)</span>
+          <select aria-label="Vigor do alvo" value={vigor} onChange={(e) => setVigor(Number(e.target.value))} style={campo}>
+            {GRADE_ORDER.map((g) => <option key={g} value={g}>{g}</option>)}
+          </select>
+        </label>
+        <label><span style={rotuloCampo}>Dados da defesa</span>
+          <input aria-label="Dados da defesa do alvo" type="number" min={0} value={dadosDefesa} onChange={(e) => setDadosDefesa(Math.max(0, Number(e.target.value) || 0))} style={campo} />
+        </label>
+      </div>
+      <label style={{ display: "block", marginTop: 6 }}><span style={rotuloCampo}>Tipo de defesa</span>
+        <select aria-label="Tipo de defesa do alvo" value={tipoDefesa} onChange={(e) => setTipoDefesa(e.target.value)} style={campo}>
+          <option value="esquiva">Esquiva (Preciso tira dados)</option>
+          <option value="bloqueio">Bloqueio (Esmagador tira dados)</option>
+          <option value="outra">Outra (sem Preciso nem Esmagador)</option>
+        </select>
+      </label>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: "4px 10px", marginTop: 6 }}>
+        {CARACTERISTICAS_ALVO.map((id) => (
+          <label key={id} style={{ display: "flex", alignItems: "center", gap: 3, fontSize: 11.5 }}>
+            <input type="checkbox" checked={caracsAlvo.includes(id)} onChange={() => alternar(setCaracsAlvo, id)} /> <Descritor token={id} />
+          </label>
+        ))}
+      </div>
+      <Btn variant="primary" onClick={rolar} style={{ width: "100%", justifyContent: "center", marginTop: 10, padding: "8px 12px", fontSize: 13 }}>
+        <Swords size={14} /> Rolar ataque
+      </Btn>
+      <div style={{ fontSize: 10.5, color: MUTED, marginTop: 4 }}>O resultado também vai pro chat da mesa.</div>
+      {resultado && <div style={{ marginTop: 10 }}><AttackResultPanel result={resultado} reduced /></div>}
+    </div>
+  );
+}
+
 function AttackResultPanel({ result, emptyMessage = "Escolha um ataque à esquerda pra ver o resultado aqui.", reduced }) {
   const [ataqueRevelado, setAtaqueRevelado] = useState(!!reduced);
   const [defesaRevelado, setDefesaRevelado] = useState(!!reduced);
@@ -14748,6 +14841,7 @@ export default function App() {
             npcs={npcsDaMesa}
             onAbrirFicha={(characterId) => { window.open(linkDaFicha(window.location.href, characterId), "_blank", "noopener"); }}
             onAtualizarFicha={updateCharacterFields}
+            Descritor={Descritor} TextoComDescritores={TextoComDescritores} PainelAtaque={PainelAtaqueRapido}
           />
         )}
         {tab === "jogadores" && gm && <JogadoresView supabase={supabase} personagens={characters} />}

@@ -475,3 +475,41 @@ describe("Treino em Armas cobre Armas, Desarmado e Armas de Fogo (27/10)", () =>
     assert.equal(treinoDeOficioNaProficiencia(p, "desarmado"), false);
   });
 });
+
+describe("Alquimia revisada (02/12, docs/revisao/alquimia.json)", async () => {
+  const m = await import("./magias.js");
+  const fs = await import("node:fs");
+  const J = JSON.parse(fs.readFileSync(new URL("../docs/revisao/alquimia.json", import.meta.url), "utf8"));
+  const porNome = Object.fromEntries(J.habilidades.map((h) => [h.nome, h]));
+  it("passiva do ofício com o texto exato do arquivo, começando por \"Passiva:\"", () => {
+    assert.equal(m.textoDaPassivaDoOficio("oficio-alquimia"), J.passivaDisciplina);
+    assert.equal(m.PASSIVA_POR_OFICIO["oficio-alquimia"].mecanizada, false);
+  });
+  it("os outros ofícios só ganham o prefixo \"Passiva:\" (conteúdo igual)", () => {
+    for (const id of ["oficio-magias-de-guerra", "oficio-encantamentos", "oficio-constructo", "oficio-invocacao"]) {
+      const t = m.textoDaPassivaDoOficio(id);
+      assert.match(t, /^Passiva: /, id);
+      assert.equal(t.slice("Passiva: ".length).toLowerCase(), m.PASSIVA_POR_OFICIO[id].texto.toLowerCase(), id);
+    }
+  });
+  it("Proficiência em Armas de Fogo: passiva, +1 grau em Armas de Fogo, mesmo id do antigo Treino", () => {
+    const p = m.getProficienciaDeOficioPorId("proficiencia_armas_de_fogo");
+    assert.equal(p.nome, "Proficiência em Armas de Fogo");
+    assert.equal(p.tipoHabilidade, "Passiva");
+    assert.deepEqual(p.bonusGrau, [{ tipo: "proficiencia", chave: "armasDeFogo" }]);
+    assert.equal(p.efeito, porNome["Proficiência em Armas de Fogo"].texto);
+  });
+  it("todas as poções, tônicos e bombas viram Passiva com descritores, ferimentos e texto do arquivo", () => {
+    assert.equal(m.ALQUIMIA.length, 18);
+    for (const item of m.ALQUIMIA) {
+      const h = porNome[item.nome];
+      assert.ok(h, item.nome);
+      assert.equal(item.tipoHabilidade, "Passiva", item.nome);
+      assert.equal(item.natureza, h.natureza, item.nome);
+      assert.equal(item.descritoresTexto, h.descritores, item.nome);
+      assert.equal(item.ferimentosTexto, h.ferimentos, item.nome);
+      assert.equal(item.efeito, h.texto, item.nome);
+      assert.equal(item.custoManaQuebrada, 1, item.nome);
+    }
+  });
+});

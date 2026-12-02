@@ -1093,3 +1093,14 @@ describe("Guerreiro Poder — passiva Poder (09/11)", () => {
     assert.equal(comGrausEfetivos({ ...base, atributosGerais: { forca: 3 } }).character.atributosGerais.forca, 3);
   });
 });
+
+describe("Alquimia — Proficiência em Armas de Fogo (02/12)", () => {
+  it("+1 grau em Armas de Fogo quando equipada no slot de Alquimia, teto 3", () => {
+    const base = { id: "a", name: "A", atributosGerais: {}, proficiencias: { armasDeFogo: 1 }, disciplinas: [{ disciplinaId: "oficio-alquimia", habilidadesAtivas: ["proficiencia_armas_de_fogo"] }] };
+    assert.equal(comGrausEfetivos(base).character.proficiencias.armasDeFogo, 2);
+    assert.equal(comGrausEfetivos({ ...base, disciplinas: [{ disciplinaId: "oficio-alquimia", habilidadesAtivas: [] }] }).character.proficiencias.armasDeFogo, 1);
+    assert.equal(comGrausEfetivos({ ...base, proficiencias: { armasDeFogo: 3 } }).character.proficiencias.armasDeFogo, 3);
+    // só vale no slot do ofício dono
+    assert.equal(comGrausEfetivos({ ...base, disciplinas: [{ disciplinaId: "oficio-encantamentos", habilidadesAtivas: ["proficiencia_armas_de_fogo"] }] }).character.proficiencias.armasDeFogo, 1);
+  });
+});

@@ -17,6 +17,17 @@ import { PROFICIENCIAS_LIST } from "../engine.js";
 
 export const ARQUETIPOS = ARQUETIPOS_DATA;
 
+// 02/12 (edição pelo app, data/edicoesHabilidades.js): o id de cada
+// habilidade é fixado aqui, a partir do nome do JSON, pra que renomear pelo
+// app não mude o id salvo em slot.habilidadesAtivas.
+for (const a of ARQUETIPOS) {
+  for (const v of a.variacoes || []) {
+    for (const h of v.habilidades || []) {
+      if (!h.id) h.id = slug(h.nome);
+    }
+  }
+}
+
 export const TIPO_DISCIPLINA_ARQUETIPO = "arquetipo";
 
 function slug(texto) {
@@ -40,6 +51,10 @@ function fixasDaVariacao(v) {
   return [v.fixaCombate, ...(v.outrasFixas || [])];
 }
 
+function bonusTextoDaVariacao(v) {
+  return `Escolha: +1 grau numa proficiência de Combate à escolha. Fixas: ${fixasDaVariacao(v).join(", ")}, +1 grau cada (teto 3). Recurso: ${v.recurso}. Passiva: ${v.passiva}`;
+}
+
 export const DISCIPLINAS_ARQUETIPO = ARQUETIPOS.flatMap((a) => (a.variacoes || []).map((v) => ({
   id: idDaVariacao(a.arquetipo, v.variacao),
   nome: `${a.arquetipo}: ${v.variacao}`,
@@ -50,9 +65,18 @@ export const DISCIPLINAS_ARQUETIPO = ARQUETIPOS.flatMap((a) => (a.variacoes || [
   // 04/11: habilidades desbloqueadas aos poucos (ids em
   // slot.habilidadesAtivas, ver idDaHabilidade) — até as 6 da variação.
   habilidadesMax: (v.habilidades || []).length,
-  bonusTexto: `Escolha: +1 grau numa proficiência de Combate à escolha. Fixas: ${fixasDaVariacao(v).join(", ")}, +1 grau cada (teto 3). Recurso: ${v.recurso}. Passiva: ${v.passiva}`,
+  bonusTexto: bonusTextoDaVariacao(v),
   descricao: `${v.foco}. ${v.conceito}`,
 })));
+
+// 02/12: depois de uma edição da passiva pelo app, o texto montado acima
+// precisa acompanhar (data/edicoesHabilidades.js:aplicarEdicoes).
+export function remontarTextosDasDisciplinasDeArquetipo() {
+  for (const d of DISCIPLINAS_ARQUETIPO) {
+    const v = getVariacaoPorId(d.id);
+    if (v) d.bonusTexto = bonusTextoDaVariacao(v);
+  }
+}
 
 export const BONUS_GRAU_POR_ARQUETIPO = Object.fromEntries(ARQUETIPOS.flatMap((a) => (a.variacoes || []).map((v) => [
   idDaVariacao(a.arquetipo, v.variacao),
@@ -102,7 +126,7 @@ export function tagDaHabilidade(h) {
 // Id de uma habilidade dentro da variação (o que fica salvo em
 // slot.habilidadesAtivas quando ela é desbloqueada).
 export function idDaHabilidade(h) {
-  return slug(h?.nome);
+  return h?.id || slug(h?.nome);
 }
 
 // 06/11 (Modal): habilidades com que a variação já começa, lidas da
@@ -135,6 +159,12 @@ export const HABILIDADES_RENOMEADAS_POR_VARIACAO = {
   "arquetipo-barbaro-poderoso": { "golpe-descontrolado": "tudo-ou-nada" },
   // 26/11: a habilidade Inamovível passou a se chamar Inabalável.
   "arquetipo-barbaro-inabalavel": { inamovivel: "inabalavel" },
+  // 02/12: Artista Marcial troca a geral Respiração por Golpe Rápido, e o
+  // Olho na Brecha do Guerreiro Preciso passa a se chamar Olho da Mente.
+  "arquetipo-artista-marcial-percussao": { respiracao: "golpe-rapido" },
+  "arquetipo-artista-marcial-pontos-vitais": { respiracao: "golpe-rapido" },
+  "arquetipo-artista-marcial-fluxo": { respiracao: "golpe-rapido" },
+  "arquetipo-guerreiro-preciso": { "olho-na-brecha": "olho-da-mente" },
 };
 
 // Variações renomeadas (id antigo -> novo): 04/11 Guardião -> Protetor;

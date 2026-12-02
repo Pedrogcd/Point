@@ -223,10 +223,10 @@
       "tipo": "Ataque",
       "custo": "2 MP",
       "descritores": "Leve",
-      "texto": "Realiza dois ataques com uma arma com o descritor Leve. O segundo ataque é feito com 1 grau a menos no atributo e na proficiência (mínimo 1 em cada).",
+      "texto": "Realiza dois ataques com uma arma com o descritor Leve ou desarmado. Os dois ataques são feitos com 1 grau a menos no atributo e na proficiência (mínimo 1 em cada).",
       "origem": "Única",
       "geral": false,
-      "nota": "Pedro 09/11: alterado completamente"
+      "nota": "Pedro 02/12: Leve ou desarmado; os dois ataques com 1 grau a menos"
      },
      {
       "nome": "Estocada",
@@ -239,14 +239,14 @@
       "nota": "Pedro 09/11"
      },
      {
-      "nome": "Olho na Brecha",
+      "nome": "Olho da Mente",
       "tipo": "Ataque",
-      "custo": "1 MP",
+      "custo": "2 MP",
       "descritores": "Sortudo",
       "texto": "Até o fim do turno, todos os seus ataques ganham Sortudo, mas todo ferimento que você causar no turno é superficial. Se o ataque já tiver Sortudo, rola +1d10 no ataque.",
       "origem": "Única",
       "geral": false,
-      "nota": "Pedro 09/11"
+      "nota": "Pedro 02/12: era Olho na Brecha (1 MP)"
      },
      {
       "nome": "Borrão",
@@ -1802,7 +1802,7 @@
   "arquetipo": "Artista Marcial",
   "gerais": [
    "Golpe Marcial",
-   "Respiração"
+   "Golpe Rápido"
   ],
   "variacoes": [
    {
@@ -1837,14 +1837,14 @@
       "nota": ""
      },
      {
-      "nome": "Respiração",
-      "tipo": "Suporte",
-      "custo": "1x por cena",
-      "descritores": "—",
-      "texto": "Recupera 1 MP.",
+      "nome": "Golpe Rápido",
+      "tipo": "Ataque",
+      "custo": "2 MP",
+      "descritores": "Leve",
+      "texto": "Realiza dois ataques com uma arma com o descritor Leve ou desarmado. Os dois ataques são feitos com 1 grau a menos no atributo e na proficiência (mínimo 1 em cada).",
       "origem": "Geral do arquétipo",
       "geral": true,
-      "nota": ""
+      "nota": "Pedro 02/12: substitui Respiração"
      },
      {
       "nome": "Quebra-Guarda",
@@ -1921,14 +1921,14 @@
       "nota": ""
      },
      {
-      "nome": "Respiração",
-      "tipo": "Suporte",
-      "custo": "1x por cena",
-      "descritores": "—",
-      "texto": "Recupera 1 MP.",
+      "nome": "Golpe Rápido",
+      "tipo": "Ataque",
+      "custo": "2 MP",
+      "descritores": "Leve",
+      "texto": "Realiza dois ataques com uma arma com o descritor Leve ou desarmado. Os dois ataques são feitos com 1 grau a menos no atributo e na proficiência (mínimo 1 em cada).",
       "origem": "Geral do arquétipo",
       "geral": true,
-      "nota": ""
+      "nota": "Pedro 02/12: substitui Respiração"
      },
      {
       "nome": "Golpe Penetrante",
@@ -2003,14 +2003,14 @@
       "nota": ""
      },
      {
-      "nome": "Respiração",
-      "tipo": "Suporte",
-      "custo": "1x por cena",
-      "descritores": "—",
-      "texto": "Recupera 1 MP.",
+      "nome": "Golpe Rápido",
+      "tipo": "Ataque",
+      "custo": "2 MP",
+      "descritores": "Leve",
+      "texto": "Realiza dois ataques com uma arma com o descritor Leve ou desarmado. Os dois ataques são feitos com 1 grau a menos no atributo e na proficiência (mínimo 1 em cada).",
       "origem": "Geral do arquétipo",
       "geral": true,
-      "nota": ""
+      "nota": "Pedro 02/12: substitui Respiração"
      },
      {
       "nome": "Contra-ataque",

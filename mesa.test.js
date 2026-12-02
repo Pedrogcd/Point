@@ -73,8 +73,8 @@ describe("objetos do tabuleiro", () => {
     assert.deepEqual(tirarObjeto(l, "y").map((o) => o.id), ["x"]);
   });
   it("config padrão: grade ligada, tamanho padrão", () => {
-    assert.deepEqual(configDaMesa([]), { grade: true, tamanhoGrade: GRADE_PADRAO, metrosPorQuadrado: 1.5 });
-    assert.deepEqual(configDaMesa([{ id: "config", grade: false, tamanhoGrade: 50, metrosPorQuadrado: 2 }]), { grade: false, tamanhoGrade: 50, metrosPorQuadrado: 2 });
+    assert.deepEqual(configDaMesa([]), { grade: true, tamanhoGrade: GRADE_PADRAO, metrosPorQuadrado: 1.5, largura: 3000, altura: 2000 });
+    assert.deepEqual(configDaMesa([{ id: "config", grade: false, tamanhoGrade: 50, metrosPorQuadrado: 2 }]), { grade: false, tamanhoGrade: 50, metrosPorQuadrado: 2, largura: 3000, altura: 2000 });
   });
   it("encaixar na grade", () => {
     assert.equal(encaixarNaGrade(104, 70), 70);
@@ -579,5 +579,41 @@ describe("re-rolar um dado do chat (09/11)", async () => {
     assert.equal(m.podeRerrolar(msg, { eu: "Ana" }), true);
     assert.equal(m.podeRerrolar(msg, { eu: "Bia" }), false);
     assert.equal(m.podeRerrolar({ ...msg, tipo: "fala" }, { gm: true }), false);
+  });
+});
+
+describe("Mesa 02/12: tamanho, borracha parcial e descritores", async () => {
+  const m = await import("./mesa.js");
+  it("tamanho da mesa vem da config da cena, com limites", () => {
+    assert.deepEqual([m.configDaMesa([]).largura, m.configDaMesa([]).altura], [m.MESA_LARGURA, m.MESA_ALTURA]);
+    const c = m.configDaMesa([{ id: "config", tipo: "config", largura: 5000, altura: 99999 }]);
+    assert.equal(c.largura, 5000);
+    assert.equal(c.altura, m.MESA_TAMANHO_MAX);
+    assert.equal(m.tamanhoEmQuadrados(60, 70), 4200);
+    assert.deepEqual(m.retanguloDeArraste([100, 100], [4500, 300], 8, { largura: 5000, altura: 2000 }), { x: 100, y: 100, w: 4400, h: 200 });
+  });
+  it("borracha corta só o pedaço do traço dentro da área", () => {
+    const { fora, dentro } = m.cortarTracoNoRetangulo([[0, 50], [100, 50]], { x: 40, y: 0, w: 20, h: 100 });
+    assert.deepEqual(fora, [[[0, 50], [40, 50]], [[60, 50], [100, 50]]]);
+    assert.deepEqual(dentro, [[[40, 50], [60, 50]]]);
+    const naBorda = m.cortarTracoNoRetangulo([[0, 0], [10, 0], [10, 10]], { x: -5, y: -5, w: 30, h: 30 });
+    assert.deepEqual(naBorda.fora, []);
+    const longe = m.cortarTracoNoRetangulo([[0, 0], [10, 0]], { x: 50, y: 50, w: 10, h: 10 });
+    assert.deepEqual(longe.fora, [[[0, 0], [10, 0]]]);
+  });
+  it("[Nome N] no chat vira descritor; o resto continua texto", () => {
+    assert.deepEqual(m.partesDaMensagem("ataco com [Preciso 2] e [letal], não [xyz]"), [
+      "ataco com ", { descritorId: "preciso", n: 2 }, " e ", { descritorId: "letal", n: null }, ", não [xyz]",
+    ]);
+    assert.deepEqual(m.partesDaMensagem("sem nada"), ["sem nada"]);
+    assert.equal(m.textoDoDescritorNoChat({ nome: "Preciso", temN: true }, 2), "[Preciso 2]");
+    assert.equal(m.textoDoDescritorNoChat({ nome: "Letal", temN: false }, 2), "[Letal]");
+  });
+  it("marcador de descritor na mesa é objeto do tabuleiro (vai com a cena)", () => {
+    const d = m.marcadorDeDescritor({ id: "d1", descritorId: "letal", n: 3, x: 10, y: 20 });
+    assert.deepEqual(d, { id: "d1", tipo: "descritor", descritorId: "letal", n: null, x: 10, y: 20, ordem: 0 });
+    assert.equal(m.marcadorDeDescritor({ id: "d2", descritorId: "nao-existe", x: 0, y: 0 }), null);
+    assert.ok(m.TIPOS_DO_TABULEIRO.includes("descritor"));
+    assert.equal(m.comCena(d, "c2").cena, "c2");
   });
 });

@@ -16,6 +16,7 @@
 // ---------------------------------------------------------------------
 
 import { grauNumero, aplicarFerimentos } from "./engine.js";
+import { DESCRITORES } from "./data/descritores.js";
 
 export const MESA_LARGURA = 3000;
 export const MESA_ALTURA = 2000;
@@ -122,11 +123,11 @@ export function gruposDeIdentidades(identidades) {
 // buraco), aplicados na ordem — o mais novo vale por cima. Só retângulos
 // { x, y, w, h }. Normaliza um retângulo arrastado em qualquer direção e
 // recorta na mesa; devolve null se ficar pequeno demais.
-export function retanguloDeArraste([x1, y1], [x2, y2], minimo = 8) {
+export function retanguloDeArraste([x1, y1], [x2, y2], minimo = 8, { largura = MESA_LARGURA, altura = MESA_ALTURA } = {}) {
   const x = Math.max(0, Math.min(x1, x2));
   const y = Math.max(0, Math.min(y1, y2));
-  const w = Math.min(MESA_LARGURA, Math.max(x1, x2)) - x;
-  const h = Math.min(MESA_ALTURA, Math.max(y1, y2)) - y;
+  const w = Math.min(largura, Math.max(x1, x2)) - x;
+  const h = Math.min(altura, Math.max(y1, y2)) - y;
   return w >= minimo && h >= minimo ? { x, y, w, h } : null;
 }
 
@@ -213,6 +214,114 @@ export function tracoTocaRetangulo(pontos, { x, y, w, h }) {
     if (lados.some(([a, b]) => segmentosCruzam(pts[i - 1], pts[i], a, b))) return true;
   }
   return false;
+}
+
+// 02/12 (Pedro: "a borracha apagar só uma parte do que seleciona e não
+// tudo"): corta o traço pelo retângulo. Devolve os trechos que ficam FORA
+// (o que sobra do traço) e os que ficam DENTRO (o que a borracha leva, pra
+// pré-visualização). Cada trecho é uma lista de pontos com pelo menos 2.
+// Recorte de cada segmento por Liang–Barsky, então o corte cai exatamente
+// na borda do retângulo, mesmo com pontos espaçados.
+function trechoDentro([ax, ay], [bx, by], { x, y, w, h }) {
+  const dx = bx - ax;
+  const dy = by - ay;
+  let t0 = 0;
+  let t1 = 1;
+  const bordas = [[-dx, ax - x], [dx, x + w - ax], [-dy, ay - y], [dy, y + h - ay]];
+  for (const [p, q] of bordas) {
+    if (p === 0) { if (q < 0) return null; continue; }
+    const r = q / p;
+    if (p < 0) { if (r > t1) return null; if (r > t0) t0 = r; }
+    else { if (r < t0) return null; if (r < t1) t1 = r; }
+  }
+  return t0 <= t1 ? [t0, t1] : null;
+}
+export function cortarTracoNoRetangulo(pontos, area) {
+  const pts = (pontos || []).filter((p) => Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1]));
+  const { x, y, w, h } = area;
+  const dentroPt = ([px, py]) => px >= x && px <= x + w && py >= y && py <= y + h;
+  if (pts.length < 2) return dentroPt(pts[0] || [NaN, NaN]) ? { fora: [], dentro: [pts] } : { fora: pts.length ? [pts] : [], dentro: [] };
+  const fora = [];
+  const dentro = [];
+  let atualFora = [];
+  let atualDentro = [];
+  const fecharFora = () => { if (atualFora.length >= 2) fora.push(atualFora); atualFora = []; };
+  const fecharDentro = () => { if (atualDentro.length >= 2) dentro.push(atualDentro); atualDentro = []; };
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1];
+    const b = pts[i];
+    const clip = trechoDentro(a, b, area);
+    const em = (t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+    if (!clip) {
+      fecharDentro();
+      if (!atualFora.length) atualFora.push(a);
+      atualFora.push(b);
+      continue;
+    }
+    const [t0, t1] = clip;
+    if (t0 > 0) { if (!atualFora.length) atualFora.push(a); atualFora.push(em(t0)); }
+    fecharFora();
+    if (!atualDentro.length) atualDentro.push(em(t0));
+    atualDentro.push(em(t1));
+    if (t1 < 1) { fecharDentro(); atualFora = [em(t1), b]; }
+  }
+  fecharFora();
+  fecharDentro();
+  return { fora, dentro };
+}
+
+// ---- Descritores no chat e na mesa (02/12) ------------------------
+// Pedro: "colocar descritores no chat e na mesa para os jogadores verem o
+// que são cada um e o que fazem". No chat, "[Preciso 2]" (nome do
+// descritor entre colchetes, com N opcional) vira o selo com a explicação;
+// o botão de descritor do chat insere esse texto. Na mesa, o Mestre coloca
+// um marcador { tipo: "descritor", descritorId, n, x, y }.
+function normalizarNome(t) {
+  return String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
+}
+const DESCRITOR_POR_NOME = new Map();
+for (const d of DESCRITORES) {
+  DESCRITOR_POR_NOME.set(normalizarNome(d.nome), d);
+  DESCRITOR_POR_NOME.set(normalizarNome(d.id.replace(/_/g, " ")), d);
+}
+// "Preciso 2" -> { descritor, n: 2 }; "Letal" -> { descritor, n: null }.
+export function acharDescritorPorNome(texto) {
+  const t = normalizarNome(texto);
+  if (!t) return null;
+  const direto = DESCRITOR_POR_NOME.get(t);
+  if (direto) return { descritor: direto, n: null };
+  const m = /^(.*\S)\s+(\d{1,2})$/.exec(t);
+  if (m) {
+    const d = DESCRITOR_POR_NOME.get(m[1]);
+    if (d && d.temN) return { descritor: d, n: Number(m[2]) };
+  }
+  return null;
+}
+// Texto de mensagem -> partes: strings e { descritorId, n } (só os
+// colchetes que batem com um descritor; o resto do texto fica como está).
+export function partesDaMensagem(texto) {
+  if (!texto || typeof texto !== "string") return [texto ?? ""];
+  const partes = [];
+  const re = /\[([^\[\]\n]{1,40})\]/g;
+  let pos = 0;
+  let m;
+  while ((m = re.exec(texto))) {
+    const achado = acharDescritorPorNome(m[1]);
+    if (!achado) continue;
+    if (m.index > pos) partes.push(texto.slice(pos, m.index));
+    partes.push({ descritorId: achado.descritor.id, n: achado.n });
+    pos = m.index + m[0].length;
+  }
+  if (pos < texto.length) partes.push(texto.slice(pos));
+  return partes.length ? partes : [texto];
+}
+export function textoDoDescritorNoChat(descritor, n = null) {
+  return `[${descritor.nome}${descritor.temN && n ? ` ${n}` : ""}]`;
+}
+export function marcadorDeDescritor({ id, descritorId, n = null, x, y, ordem = 0 }) {
+  const d = DESCRITORES.find((x) => x.id === descritorId);
+  if (!d) return null;
+  return { id, tipo: "descritor", descritorId, n: d.temN && Number(n) > 0 ? Number(n) : null, x, y, ordem };
 }
 
 // ---- Jogadores e tokens de personagem (07/11) ----------------------
@@ -405,6 +514,14 @@ export function tirarObjeto(lista, id) {
 }
 
 export const METROS_POR_QUADRADO_PADRAO = 1.5;
+// 02/12 (Pedro): o Mestre muda o tamanho da mesa, por cena. Em unidades do
+// mundo (as mesmas de x/y dos objetos); o editor mostra em quadrados.
+export const MESA_TAMANHO_MIN = 500;
+export const MESA_TAMANHO_MAX = 12000;
+function tamanhoDaMesa(v, padrao) {
+  const n = Number(v);
+  return Number.isFinite(n) && n > 0 ? Math.min(MESA_TAMANHO_MAX, Math.max(MESA_TAMANHO_MIN, Math.round(n))) : padrao;
+}
 export function configDaMesa(objetos) {
   const c = (objetos || []).find((o) => o.id === "config" || o.tipo === "config") || {};
   const metros = Number(c.metrosPorQuadrado);
@@ -412,7 +529,13 @@ export function configDaMesa(objetos) {
     grade: c.grade !== false,
     tamanhoGrade: Number(c.tamanhoGrade) > 10 ? Number(c.tamanhoGrade) : GRADE_PADRAO,
     metrosPorQuadrado: metros > 0 ? metros : METROS_POR_QUADRADO_PADRAO,
+    largura: tamanhoDaMesa(c.largura, MESA_LARGURA),
+    altura: tamanhoDaMesa(c.altura, MESA_ALTURA),
   };
+}
+// Quadrados -> tamanho salvo (largura/altura), com os limites acima.
+export function tamanhoEmQuadrados(quadrados, tamanhoGrade) {
+  return tamanhoDaMesa(Number(quadrados) * (tamanhoGrade || GRADE_PADRAO), MESA_LARGURA);
 }
 
 // Encaixa uma posição na grade (canto do quadrado).
@@ -601,7 +724,7 @@ function conexaoLocal() {
 // Onde estão os jogadores: { id: "estado", tipo: "estado", cenaJogadores }
 // (plano de todos) e, por jogador, `cena` no objeto "jogador" (exceção).
 export const CENA_PRINCIPAL = "principal";
-export const TIPOS_DO_TABULEIRO = ["imagem", "traco", "nevoa", "revelado", "config"];
+export const TIPOS_DO_TABULEIRO = ["imagem", "traco", "nevoa", "revelado", "config", "descritor"];
 export function cenaDoObjeto(o) {
   return o?.cena || CENA_PRINCIPAL;
 }

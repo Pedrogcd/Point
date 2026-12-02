@@ -5286,21 +5286,45 @@ function CartaoHabilidadeArquetipo({ h, usada, gratis, podeUsar, onUsar }) {
   );
 }
 
-// 02/12: resumo da disciplina no cartão da ficha. Ofício mágico: a passiva
-// primeiro, depois as proficiências (menos foco). Outras: como antes.
-function resumoDaDisciplina(def, slot) {
-  if (!def) return "";
+// 02/12 (Pedro): no cartão da disciplina na ficha, a PASSIVA em destaque
+// (todas as disciplinas: ofícios, Magia Inata e arquétipos) e, abaixo, em
+// menos destaque, os ganhos de proficiência (+ recurso dos arquétipos).
+function partesDaDisciplina(def, slot) {
+  if (!def) return null;
+  const rotulo = (k) => PROFICIENCIAS_LIST.find((p) => p.key === k)?.label || k;
   const escolha = slot?.escolhaCombate
-    ? `Escolha de Combate: ${PROFICIENCIAS_LIST.find((p) => p.key === slot.escolhaCombate)?.label || slot.escolhaCombate}.`
-    : "Escolha de Combate ainda não feita.";
+    ? `+1 grau em ${rotulo(slot.escolhaCombate)} (escolha de Combate)`
+    : "escolha de Combate ainda não feita";
   if (def.tipo === "oficio-magico") {
     const passiva = def.id === "oficio-magias-de-guerra" && slot?.passivaAnterior
       ? `Passiva (anterior): ${PASSIVA_POR_OFICIO["oficio-magias-de-guerra"].alternativa.texto}`
       : textoDaPassivaDoOficio(def.id);
-    const fixas = (BONUS_GRAU_POR_OFICIO[def.id] || []).map((b) => PROFICIENCIAS_LIST.find((p) => p.key === b.chave)?.label || b.chave).join(", ");
-    return `${passiva} — Proficiências: ${fixas} (+1 grau cada). ${escolha}`;
+    const fixas = (BONUS_GRAU_POR_OFICIO[def.id] || []).map((b) => rotulo(b.chave)).join(", ");
+    return { passiva, ganhos: `Proficiências: ${fixas} (+1 grau cada, teto 3) · ${escolha}.` };
   }
-  return `${escolha} ${def.bonusTexto}`;
+  if (def.tipo === TIPO_DISCIPLINA_ARQUETIPO) {
+    const v = getVariacaoPorId(def.id);
+    const fixas = (BONUS_GRAU_POR_ARQUETIPO[def.id] || []).map((b) => rotulo(b.chave)).join(", ");
+    return { passiva: v?.passiva ? `Passiva: ${v.passiva}` : null, ganhos: `Proficiências: ${fixas} (+1 grau cada, teto 3) · ${escolha}.${v?.recurso ? ` Recurso: ${v.recurso}.` : ""}` };
+  }
+  if (def.id === "magia-inata") {
+    return { passiva: "Passiva: +1 MP máximo e +1d10 extra em todas as rolagens de magia (não conta como ofício mágico, não dá proficiências fixas nem passiva de ofício).", ganhos: `Proficiências: ${escolha} (teto 3).` };
+  }
+  return { passiva: null, ganhos: `${escolha}. ${def.bonusTexto || ""}` };
+}
+function CorpoDaDisciplina({ def, slot, extra }) {
+  const partes = partesDaDisciplina(def, slot);
+  if (!partes) return null;
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+      {partes.passiva && (
+        <div data-disciplina-passiva style={{ fontSize: 12.5, color: PARCHMENT, lineHeight: 1.5, fontWeight: 500, padding: "6px 8px", borderRadius: 6, background: `${PURPLE}10`, borderLeft: `3px solid ${PURPLE}` }}>
+          <TextoComDescritores texto={partes.passiva} />
+        </div>
+      )}
+      <div data-disciplina-ganhos style={{ fontSize: 10, color: MUTED, lineHeight: 1.4 }}>{partes.ganhos}{extra ? ` ${extra}` : ""}</div>
+    </div>
+  );
 }
 
 // 02/12: cartão de habilidade passiva de ofício (Alquimia): nome, "Passiva ·
@@ -5326,7 +5350,7 @@ function CartaoHabilidadePassivaOficio({ nome, natureza, descritoresTexto, chips
   );
 }
 
-function SlotBox({ etiqueta, cor, Icon, titulo, subtitulo, corpo, efeito, vazio, onClick, acao }) {
+function SlotBox({ etiqueta, cor, Icon, titulo, subtitulo, corpo, corpoNode, efeito, vazio, onClick, acao }) {
   const clicavel = !!onClick;
   const corIcone = vazio ? MUTED : cor;
   return (
@@ -5358,7 +5382,7 @@ function SlotBox({ etiqueta, cor, Icon, titulo, subtitulo, corpo, efeito, vazio,
           <>
             <div style={{ fontSize: 13, fontWeight: 700, color: PARCHMENT, lineHeight: 1.25 }}>{titulo}</div>
             {subtitulo && <div style={{ fontSize: 9.5, fontFamily: "'IBM Plex Mono', monospace", color: cor }}>{subtitulo}</div>}
-            <div style={{ fontSize: 11.5, color: MUTED, lineHeight: 1.45 }}><TextoComDescritores texto={corpo} /></div>
+            {corpoNode || <div style={{ fontSize: 11.5, color: MUTED, lineHeight: 1.45 }}><TextoComDescritores texto={corpo} /></div>}
             {efeito && <div style={{ fontSize: 11, color: INK, marginTop: 2, fontStyle: "italic" }}>Efeito: <TextoComDescritores texto={efeito} /></div>}
           </>
         )}
@@ -5558,18 +5582,21 @@ function DisciplinaSlotPicker({
   // 02/12 (Pedro / spec "Sistema Point", seção Ofícios): nos ofícios
   // mágicos a passiva da disciplina vem PRIMEIRO e em destaque; as
   // proficiências aparecem abaixo, menores e neutras.
-  const ehOficio = def?.tipo === "oficio-magico";
-  const textoPassivaOficio = ehOficio
-    ? (def.id === "oficio-magias-de-guerra" && atual?.passivaAnterior && outraFonteArmas
-      ? `Passiva: ${PASSIVA_POR_OFICIO["oficio-magias-de-guerra"].alternativa.texto.replace(/^./, (c) => c.toLowerCase())}`
-      : textoDaPassivaDoOficio(def.id))
-    : null;
+  // 02/12 (Pedro): vale pra TODAS as disciplinas (ofícios, Magia Inata e
+  // arquétipos): passiva em destaque, proficiências com menos foco.
+  const ehOficio = !!def;
+  const textoPassivaOficio = !def ? null
+    : def.tipo === "oficio-magico"
+      ? (def.id === "oficio-magias-de-guerra" && atual?.passivaAnterior && outraFonteArmas
+        ? `Passiva: ${PASSIVA_POR_OFICIO["oficio-magias-de-guerra"].alternativa.texto.replace(/^./, (c) => c.toLowerCase())}`
+        : textoDaPassivaDoOficio(def.id))
+      : partesDaDisciplina(def, atual)?.passiva || null;
   function renderDetalhe() {
     return (
       <>
         {ehOficio && textoPassivaOficio && (
           <div aria-label="Passiva do ofício" style={{ marginTop: 8, padding: "12px 14px", borderRadius: 10, background: `${PURPLE}14`, border: `1.5px solid ${PURPLE}`, borderLeft: `5px solid ${PURPLE}` }}>
-            <div style={{ fontSize: 10.5, color: PURPLE, fontWeight: 700, marginBottom: 6, textTransform: "uppercase", letterSpacing: 0.6 }}>Passiva do ofício</div>
+            <div style={{ fontSize: 10.5, color: PURPLE, fontWeight: 700, marginBottom: 6, textTransform: "uppercase", letterSpacing: 0.6 }}>{def?.tipo === "oficio-magico" ? "Passiva do ofício" : "Passiva da disciplina"}</div>
             <div style={{ fontSize: 14, color: PARCHMENT, lineHeight: 1.5, fontWeight: 500 }}><TextoComDescritores texto={textoPassivaOficio} /></div>
           </div>
         )}
@@ -5582,7 +5609,7 @@ function DisciplinaSlotPicker({
           <div style={ehOficio
             ? { fontSize: 9.5, color: MUTED, fontWeight: 600, marginBottom: 4, letterSpacing: 0.3 }
             : { fontSize: 10.5, color: PURPLE, fontWeight: 700, marginBottom: 6, textTransform: "uppercase", letterSpacing: 0.4 }}>
-            {ehOficio ? "Proficiências do ofício (+1 grau cada, teto 3)" : "Proficiências (+1 grau cada, teto 3)"}
+            {def?.tipo === "oficio-magico" ? "Proficiências do ofício (+1 grau cada, teto 3)" : "Proficiências (+1 grau cada, teto 3)"}
           </div>
           {fixasDaEscolha.length > 0 && (
             <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center", marginBottom: ehOficio ? 4 : 8 }}>
@@ -5621,7 +5648,6 @@ function DisciplinaSlotPicker({
               <div style={{ marginTop: 16 }}>
                 <div style={{ fontSize: 11, color: PARCHMENT, lineHeight: 1.5 }}>
                   <div><b>Recurso:</b> {v.recurso}</div>
-                  <div><b>Passiva:</b> <TextoComDescritores texto={v.passiva} /></div>
                   <div><b>Descritores do estilo:</b> {(v.descritores || []).join(", ")}</div>
                   <div style={{ color: MUTED }}><b>Fraqueza:</b> {v.fraqueza}</div>
                 </div>
@@ -7526,9 +7552,10 @@ export function CharacterSheet({ character, onBack, onEdit, onRequestDelete, onR
                 titulo={ehDisciplinaHumano ? nomeDaDisciplina(extraDef) : habSecundaria?.nome}
                 subtitulo={ehDisciplinaHumano ? (extraDef?.temTelaDeMana ? "Tela de mana" : null) : (racaInfo?.nome || null)}
                 corpo={ehDisciplinaHumano
-                  ? (extraDef ? resumoDaDisciplina(extraDef, character.disciplinaExtraHumano) : "Nenhuma disciplina escolhida ainda — clique pra escolher.")
+                  ? (extraDef ? "" : "Nenhuma disciplina escolhida ainda — clique pra escolher.")
                   : (secundariaVazia ? "Nenhuma secundária escolhida ainda." : (habSecundaria?.descricao || "Sem descrição."))}
                 efeito={!ehDisciplinaHumano && !secundariaVazia ? habSecundaria?.efeito : undefined}
+                corpoNode={ehDisciplinaHumano && extraDef ? <CorpoDaDisciplina def={extraDef} slot={character.disciplinaExtraHumano} /> : null}
                 onClick={ehDisciplinaHumano
                   ? (onUpdateCharacter ? () => setDisciplinaSlotAberto("extra") : undefined)
                   : (racaInfo && onUpdateCharacter ? () => setHabilidadeRacaAberta("secundaria") : undefined)}
@@ -7563,8 +7590,9 @@ export function CharacterSheet({ character, onBack, onEdit, onRequestDelete, onR
                   titulo={nomeDaDisciplina(def)}
                   subtitulo={def?.temTelaDeMana ? "Tela de mana" : null}
                   corpo={def
-                    ? `${resumoDaDisciplina(def, slot)}${(slot?.habilidadesAtivas || []).length === 0 && def.temMagias ? " · Nenhuma magia equipada ainda." : ""}`
+                    ? ""
                     : "Vazia — clique pra escolher."}
+                  corpoNode={def ? <CorpoDaDisciplina def={def} slot={slot} extra={(slot?.habilidadesAtivas || []).length === 0 && def.temMagias ? "Nenhuma magia equipada ainda." : ""} /> : null}
                   onClick={onUpdateCharacter ? () => setDisciplinaSlotAberto(i) : undefined}
                 />
                 <ChipsHabilidadesDisciplina ids={slot?.habilidadesAtivas} onClick={onUpdateCharacter ? () => setDisciplinaSlotAberto(i) : undefined} />

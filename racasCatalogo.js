@@ -710,6 +710,19 @@ export function bonusGrauDoPersonagem(character) {
       alvo[b.chave] = (alvo[b.chave] || 0) + 1;
     }
   }
+  // 02/12 (Alquimia): habilidade passiva de ofício que dá grau quando está
+  // equipada no slot do ofício dono — Proficiência em Armas de Fogo, +1 em
+  // Armas de Fogo (teto 3 em comGrausEfetivos).
+  for (const slot of disciplinasDoPersonagem(character)) {
+    for (const id of slot.habilidadesAtivas || []) {
+      const p = getProficienciaDeOficioPorId(id);
+      if (!p || p.disciplinaId !== slot.disciplinaId) continue;
+      for (const b of p.bonusGrau || []) {
+        const alvo = b.tipo === "atributo" ? resultado.atributos : resultado.proficiencias;
+        alvo[b.chave] = (alvo[b.chave] || 0) + 1;
+      }
+    }
+  }
   // 04/11 (docs/revisao/ATUALIZACAO_04-11.md, regra 1): disciplina de
   // arquétipo dá +1 grau nas 3 fixas da variação (fixaCombate + 2 outras,
   // ver data/arquetipos.js:BONUS_GRAU_POR_ARQUETIPO). A escolha livre de

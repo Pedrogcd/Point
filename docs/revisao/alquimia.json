@@ -1,0 +1,204 @@
+{
+ "oficio": "Alquimia",
+ "passivaDisciplina": "Passiva: no descanso longo, prepara qualquer habilidade de Alquimia em quantidade igual à Inteligência, sem quebrar mana. (Não mecanizada: o app não tem descanso longo nem contagem de itens de graça.)",
+ "mecanizada": false,
+ "proficiencias": {
+  "fixaCombate": "Fortitude",
+  "fixas": [
+   "Medicina",
+   "Ofício"
+  ],
+  "escolhaCombate": "+1 grau em uma proficiência de combate à escolha"
+ },
+ "habilidades": [
+  {
+   "nome": "Proficiência em Armas de Fogo",
+   "tipo": "Passiva",
+   "natureza": "Proficiência",
+   "descritores": "+1 grau em Armas de Fogo (teto 3); 1 MP: usa os dois descritores da arma de fogo",
+   "custoPreparo": "1 MP por ataque (só para usar os dois descritores)",
+   "ferimentos": "—",
+   "texto": "Soma +1 grau em Armas de Fogo no pool de ataque (teto 3). Quando quiser, gasta 1 MP para usar os DOIS descritores da arma de fogo no ataque (curta: Veloz + Sortudo; longa: Perfurante + Sortudo; dispersão: Preciso 1 + Em área). Sem pagar, escolhe um só. Substitui o antigo \"Treino em Armas de Fogo\" para este ofício."
+  },
+  {
+   "nome": "Poção de Cura",
+   "tipo": "Passiva",
+   "natureza": "Suporte",
+   "descritores": "—",
+   "custoPreparo": "Cota da passiva (0) ou 1 mana quebrada",
+   "ferimentos": "—",
+   "texto": "Quem bebe cura 1 ferimento superficial (ferida leve). Cada pessoa só pode usar uma vez por descanso longo, não importa quantas poções existam."
+  },
+  {
+   "nome": "Bomba Incendiária",
+   "tipo": "Passiva",
+   "natureza": "Ataque",
+   "descritores": "Magia, Em área, Queimadura 3",
+   "custoPreparo": "Cota da passiva (0) ou 1 mana quebrada",
+   "ferimentos": "— (só Queimadura)",
+   "texto": "Explode na zona alvo. Rola o ataque; se causar ao menos 1 sucesso líquido, não há ferimento do ataque e rola 3 dados de Queimadura (8+). Aliados na zona também são atingidos."
+  },
+  {
+   "nome": "Bomba Estilhaço",
+   "tipo": "Passiva",
+   "natureza": "Ataque",
+   "descritores": "Magia",
+   "custoPreparo": "Cota da passiva (0) ou 1 mana quebrada",
+   "ferimentos": "1 superficial",
+   "texto": "Versão pior do Tiro mágico: a bomba estilhaça e perde força (ferimento sempre superficial)."
+  },
+  {
+   "nome": "Bomba de Impacto",
+   "tipo": "Passiva",
+   "natureza": "Ataque",
+   "descritores": "Magia, Em área, Preciso 2",
+   "custoPreparo": "Cota da passiva (0) ou 1 mana quebrada",
+   "ferimentos": "1 superficial",
+   "texto": "Onda de choque na zona alvo (não na do usuário). Aliados na zona também são atingidos."
+  },
+  {
+   "nome": "Bomba de Fragmentação",
+   "tipo": "Passiva",
+   "natureza": "Ataque",
+   "descritores": "Magia, Em área",
+   "custoPreparo": "Cota da passiva (0) ou 1 mana quebrada",
+   "ferimentos": "1",
+   "texto": "Versão pior do Bombardeio de Mana: atinge a zona alvo, mas sem Preciso."
+  },
+  {
+   "nome": "Bomba Perfurante",
+   "tipo": "Passiva",
+   "natureza": "Ataque",
+   "descritores": "Magia, Perfurante",
+   "custoPreparo": "Cota da passiva (0) ou 1 mana quebrada",
+   "ferimentos": "1 superficial",
+   "texto": "Versão pior do Laser Mágico: ignora Blindado, mas o ferimento é sempre superficial."
+  },
+  {
+   "nome": "Bomba Pesada",
+   "tipo": "Passiva",
+   "natureza": "Ataque",
+   "descritores": "Magia, Letal",
+   "custoPreparo": "Cota da passiva (0) ou 1 mana quebrada",
+   "ferimentos": "1",
+   "texto": "Mesmo descritor Letal da Torrente Mágica, mas 1 ferimento em vez de 2 e sem o Pesado."
+  },
+  {
+   "nome": "Bomba de Fumaça",
+   "tipo": "Passiva",
+   "natureza": "Suporte",
+   "descritores": "Azarado",
+   "custoPreparo": "Cota da passiva (0) ou 1 mana quebrada",
+   "ferimentos": "—",
+   "texto": "Sem rolagem. A zona alvo fica encoberta por uma cena: quem atacar ou testar contra alguém na zona fica Azarado (re-rola o primeiro sucesso)."
+  },
+  {
+   "nome": "Tônico Veloz",
+   "tipo": "Passiva",
+   "natureza": "Suporte",
+   "descritores": "Veloz",
+   "custoPreparo": "Cota da passiva (0) ou 1 mana quebrada",
+   "ferimentos": "—",
+   "texto": "Sem rolagem. Quem bebe ganha Veloz por uma cena. Qualquer pessoa pode usar, com os parâmetros de quem criou."
+  },
+  {
+   "nome": "Elixir de Mana",
+   "tipo": "Passiva",
+   "natureza": "Suporte",
+   "descritores": "Reabastecer",
+   "custoPreparo": "Cota da passiva (0) ou 1 mana quebrada",
+   "ferimentos": "—",
+   "texto": "Sem rolagem. Quem bebe recupera 1 MP gasto (não quebrado) e ganha Reabastecer por uma cena. Reabastecer de fontes diferentes não soma: vale um só. Uma vez por cena por pessoa."
+  },
+  {
+   "nome": "Óleo Inflamável",
+   "tipo": "Passiva",
+   "natureza": "Suporte",
+   "descritores": "Queimadura 1",
+   "custoPreparo": "Cota da passiva (0) ou 1 mana quebrada",
+   "ferimentos": "—",
+   "texto": "Sem rolagem. Usado em uma arma (própria ou de aliado), dá Queimadura 1 à arma durante a cena. Usado em um alvo, a próxima Queimadura que ele receber rola +2 dados (vale até essa Queimadura ou o fim da cena)."
+  },
+  {
+   "nome": "Ácido Corrosivo",
+   "tipo": "Passiva",
+   "natureza": "Suporte",
+   "descritores": "Corrosivo",
+   "custoPreparo": "Cota da passiva (0) ou 1 mana quebrada",
+   "ferimentos": "—",
+   "texto": "Sem rolagem. Um alvo perde o Blindado e tem os efeitos (descritores) da armadura cancelados até o fim da cena (Goethiano inclusive). Pool do arremesso, se precisar acertar: atributo à escolha (Destreza ou Inteligência) + Magia Ofensiva."
+  },
+  {
+   "nome": "Frasco de Gosma",
+   "tipo": "Passiva",
+   "natureza": "Suporte",
+   "descritores": "Em área, Lento 1",
+   "custoPreparo": "Cota da passiva (0) ou 1 mana quebrada",
+   "ferimentos": "—",
+   "texto": "Sem dano. Quem estiver na zona alvo fica Lento 1 durante a cena."
+  },
+  {
+   "nome": "Catalisador",
+   "tipo": "Passiva",
+   "natureza": "Suporte",
+   "descritores": "—",
+   "custoPreparo": "Cota da passiva (0) ou 1 mana quebrada",
+   "ferimentos": "—",
+   "texto": "Sem rolagem. A próxima magia do alvo custa 1 MP a menos (mínimo 0) e rola 1d10 a mais. Não vale para itens e constructos."
+  },
+  {
+   "nome": "Elixir de Vigor",
+   "tipo": "Passiva",
+   "natureza": "Suporte",
+   "descritores": "Resistente",
+   "custoPreparo": "Cota da passiva (0) ou 1 mana quebrada",
+   "ferimentos": "—",
+   "texto": "Sem rolagem. Quem bebe ganha Resistente por uma cena. Não acumula com Resistente de outra fonte."
+  },
+  {
+   "nome": "Bomba Tóxica",
+   "tipo": "Passiva",
+   "natureza": "Ataque",
+   "descritores": "Magia, Em área, Envenenamento 2",
+   "custoPreparo": "Cota da passiva (0) ou 1 mana quebrada",
+   "ferimentos": "— (só Envenenamento)",
+   "texto": "Explode na zona alvo. Rola o ataque; se causar ao menos 1 sucesso líquido, cada alvo atingido rola 2 dados de Envenenamento (7+; ignora defesa e Blindado). Com pelo menos 1 sucesso, recebe 1 ferimento superficial (limite 2). Aliados na zona também são atingidos."
+  },
+  {
+   "nome": "Veneno de Arma",
+   "tipo": "Passiva",
+   "natureza": "Suporte",
+   "descritores": "Envenenamento 1",
+   "custoPreparo": "Cota da passiva (0) ou 1 mana quebrada",
+   "ferimentos": "—",
+   "texto": "Sem rolagem. A arma do alvo (própria ou de aliado) fica com Envenenamento 1 durante a cena."
+  },
+  {
+   "nome": "Bomba Elétrica",
+   "tipo": "Passiva",
+   "natureza": "Ataque",
+   "descritores": "Magia, Em área, Carga 2",
+   "custoPreparo": "Cota da passiva (0) ou 1 mana quebrada",
+   "ferimentos": "— (só Carga)",
+   "texto": "Explode na zona alvo. Rola o ataque; cada sucesso líquido deixa 1 carga em cada alvo atingido. Ao chegar a 2 cargas, o alvo descarrega um ataque extra de 2 dados. Aliados na zona também são atingidos."
+  },
+  {
+   "nome": "Sensor",
+   "tipo": "Utilidade",
+   "natureza": "Magia",
+   "descritores": "Magia",
+   "custoPreparo": "1 MP",
+   "ferimentos": "—",
+   "texto": "Marca 1 pessoa numa rede de visão: você sabe onde ela está. Dura até o descanso longo. Qualquer ofício pode pegar esta habilidade (ocupa 1 dos 3 espaços do ofício)."
+  },
+  {
+   "nome": "Conduíte mágico",
+   "tipo": "Passiva",
+   "natureza": "Proficiência",
+   "descritores": "+1 grau em Magia Ofensiva",
+   "custoPreparo": "— (ocupa 1 slot)",
+   "ferimentos": "—",
+   "texto": "Ocupa 1 dos 3 slots de habilidade do ofício. Equipado, soma +1 grau em Magia Ofensiva (teto 3) no pool de ataque mágico. A parte que mexia na recuperação de mana fica a revisar (24/10). Não é magia e não custa MP. Todo ofício pode ter um, mas só um Conduíte funciona por vez."
+  }
+ ]
+}

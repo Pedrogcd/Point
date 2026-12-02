@@ -6404,12 +6404,12 @@ function MesaDeEstilo({ character, maestria, arma, onAtualizar }) {
 
       {maestria.modal && (
         <>
-          <div style={titulo}>1. Postura (clique para trocar · 1ª troca da cena grátis, depois {CUSTO_TROCA_POSTURA} MP)</div>
+          <div style={titulo}>1. Postura (clique para trocar · 1ª troca da cena grátis, depois {CUSTO_TROCA_POSTURA} MP — o app não desconta, reduza o MP você mesmo)</div>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(96px, 1fr))", gap: 6, marginBottom: 8 }}>
             {POSTURAS.map((p) => {
               const ativa = (postura?.id || null) === p.id;
               const bloqueada = p.id && !maestria.posturasDesbloqueadas.includes(p.id);
-              const semMp = !ativa && !trocaGratis && (mp.current || 0) < CUSTO_TROCA_POSTURA;
+              const semMp = false; // 02/12: a troca não desconta MP no app
               return (
                 <button key={p.id || "nenhuma"} type="button" aria-pressed={ativa} aria-label={`Postura ${p.nome}${bloqueada ? " (bloqueada)" : ""}`}
                   disabled={!editar || ativa || bloqueada || semMp} onClick={() => editar(trocarPostura(character, maestria, p.id))}
@@ -6417,7 +6417,7 @@ function MesaDeEstilo({ character, maestria, arma, onAtualizar }) {
                   style={{ textAlign: "left", padding: "8px 9px", borderRadius: 8, cursor: !editar || ativa || bloqueada || semMp ? "default" : "pointer",
                     border: ativa ? `2px solid ${p.cor}` : `1px solid ${LINE}`, background: ativa ? `${p.cor}1F` : PANEL, opacity: bloqueada ? 0.45 : 1, color: p.cor }}>
                   <div style={{ fontSize: 12.5, fontWeight: 700 }}>{p.nome}</div>
-                  <div style={{ fontSize: 9.5, color: MUTED }}>{bloqueada ? "bloqueada" : ativa ? "ativa" : p.extras.length ? `+ ${p.extras.map((x) => DESCRITOR_INFO[x]?.label || x).join(" ou ")}` : p.id === "postura-ofensiva" ? "ataques + Letal" : "—"}</div>
+                  <div style={{ fontSize: 9.5, color: MUTED }}>{bloqueada ? "bloqueada" : ativa ? "ativa" : !trocaGratis ? `trocar: ${CUSTO_TROCA_POSTURA} MP (desconte)` : p.extras.length ? `+ ${p.extras.map((x) => DESCRITOR_INFO[x]?.label || x).join(" ou ")}` : p.id === "postura-ofensiva" ? "ataques + Letal" : "—"}</div>
                 </button>
               );
             })}
@@ -7106,6 +7106,10 @@ export function CharacterSheet({ character, onBack, onEdit, onRequestDelete, onR
             })()}
           </div>
 
+        </div>
+
+        {/* Coluna 2: ataques (equipamento) + itens + estatísticas de combate */}
+        <div>
           {/* Equipamento (21/10, docs/ATUALIZACAO_21-10.md itens 6-7): 1 arma
               + 1 armadura + 1 escudo + 1 acessório (Regra 5, estendida pra
               arma a pedido do Pedro). Equipar uma peça defensiva com
@@ -7144,7 +7148,7 @@ export function CharacterSheet({ character, onBack, onEdit, onRequestDelete, onR
                     <>
                       <Field label="Nome da arma">
                         <input
-                          style={inputStyle} value={eq.nomeArma || ""} disabled={!onUpdateCharacter}
+                          style={{ ...inputStyle, width: "100%", boxSizing: "border-box" }} value={eq.nomeArma || ""} disabled={!onUpdateCharacter}
                           placeholder={armaCatalogo.exemplos}
                           onChange={(e) => onUpdateCharacter(character.id, { equipamento: { ...eq, nomeArma: e.target.value } })}
                         />
@@ -7267,33 +7271,15 @@ export function CharacterSheet({ character, onBack, onEdit, onRequestDelete, onR
               });
             })()}
             <div style={{ fontSize: 10, color: MUTED, marginTop: 2, fontStyle: "italic" }}>Ver "Catálogo de Armaduras" na aba Sistema pros detalhes de cada tipo.</div>
-          </div>
-        </div>
-
-        {/* Coluna 2: ataques (equipamento) + itens + estatísticas de combate */}
-        <div>
-          <div style={panelStyle}>
-            <div style={panelHeadStyle}>Ataques</div>
-            {attacks.length === 0 && missingDefaultAttacks.length === 0 && ataquesDasDisciplinas.length === 0 && !armaEquipadaAtaque && (
-              <p style={{ color: MUTED, fontSize: 12.5 }}>Nenhum ataque cadastrado.</p>
-            )}
-            {(attacks.length > 0 || ataquesDasDisciplinas.length > 0 || armaEquipadaAtaque) && (
-              <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                {armaEquipadaAtaque && <AttackCard key="arma-equipada" atk={armaEquipadaAtaque} character={characterEfetivo} />}
-                {attacks.map((atk, i) => <AttackCard key={`f-${i}`} atk={atk} character={characterEfetivo} />)}
-                {ataquesDasDisciplinas.map((atk, i) => <AttackCard key={`m-${i}`} atk={atk} character={characterEfetivo} />)}
+            {/* 02/12 (Pedro): a tabela de Ataques saiu; no lugar fica o
+                Equipamento, e a arma escolhida gera o ataque embaixo, só pra
+                referência (armaEquipadaAtaque). */}
+            {armaEquipadaAtaque && (
+              <div data-ataque-da-arma style={{ marginTop: 10 }}>
+                <div style={{ fontSize: 10.5, color: PURPLE, fontWeight: 600, margin: "0 0 6px" }}>Ataque da arma (referência)</div>
+                <AttackCard key="arma-equipada" atk={armaEquipadaAtaque} character={characterEfetivo} />
               </div>
             )}
-            {missingDefaultAttacks.length > 0 && onRestoreAttacks && (
-              <div style={{ marginTop: 8 }}>
-                <Btn onClick={() => onRestoreAttacks(character)}>
-                  <Plus size={13} /> Adicionar ataque{missingDefaultAttacks.length > 1 ? "s" : ""} padrão faltando ({missingDefaultAttacks.map((a) => a.nome).join(", ")})
-                </Btn>
-              </div>
-            )}
-            <div style={{ fontSize: 10, color: MUTED, marginTop: 10, fontStyle: "italic" }}>
-              Ataques físicos: dados = Destreza + proficiência da arma (Armas, Desarmado ou Armas de Fogo) + ajuste, sucesso 6+ (7+ contra Blindado, exceto Perfurante). Sem treino (grau 0) não há dados de proficiência. Magias equipadas nas Disciplinas aparecem aqui também (dados = Base mágica + Inteligência + Magia Ofensiva) — pra conjurar de verdade, com escolha de mana extra e do atributo, use a aba "Magia" no painel Teste. Use o Confronto pra resolver contra um alvo.
-            </div>
           </div>
 
           <div style={panelStyle}>

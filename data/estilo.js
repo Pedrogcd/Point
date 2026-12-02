@@ -2,8 +2,8 @@
 // seção 5). Só a interface muda; as regras são as de 06/11 e 09/11
 // (data/arquetipos.json), com as respostas do Pedro de 02/12:
 //   - trocar de postura (só Guerreiro Modal): 0 MP na 1ª troca da cena,
-//     2 MP nas demais; só as posturas desbloqueadas; trocar limpa o
-//     modificador escolhido;
+//     2 MP nas demais (o app não desconta: o jogador reduz o MP); só as
+//     posturas desbloqueadas; trocar limpa o modificador escolhido;
 //   - os descritores da postura entram sozinhos: Ofensiva dá Letal aos
 //     ataques (se o ataque já tem Letal, +1d10); Veloz dá Veloz ao
 //     personagem (se já tem Veloz, Sortudo; se já tem Sortudo, Potente
@@ -96,12 +96,13 @@ export function trocarPostura(character, maestria, novaId) {
   const atual = posturaAtiva(character, maestria)?.id || null;
   if ((novaId || null) === atual) return null;
   const estilo = { ...estiloDaFicha(character), postura: novaId || null, modificadores: [], segundo: false };
+  // 02/12, mais tarde (Pedro): trocar de postura não desconta MP no app —
+  // a 1ª troca da cena continua marcada como a grátis; as demais custam
+  // 2 MP, mas quem desconta é o próprio jogador.
   if (trocaGratisRestante(character)) {
     return { estilo, usosCena: { ...(character.usosCena || {}), [CHAVE_TROCA_POSTURA]: true } };
   }
-  const mp = character.mp || { current: 0, max: 3 };
-  if ((mp.current || 0) < CUSTO_TROCA_POSTURA) return null;
-  return { estilo, mp: { ...mp, current: mp.current - CUSTO_TROCA_POSTURA } };
+  return { estilo };
 }
 
 // Escolher (ou trocar) o modificador. Começar um uso cobra o custo do uso;

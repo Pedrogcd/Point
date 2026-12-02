@@ -67,6 +67,7 @@ import {
   comGrausEfetivos, BONUS_GRAU_ESCOLHA_POR_HABILIDADE, DESCRITOR_ESCOLHA_POR_HABILIDADE, disciplinasDoPersonagem,
 } from "./racasCatalogo.js";
 import { TIPO_DISCIPLINA_ARQUETIPO, getVariacaoPorId, habilidadesDeArquetipoDoPersonagem, tagDaHabilidade, custoDaHabilidade, idDaHabilidade, BONUS_GRAU_POR_ARQUETIPO, habilidadesIniciaisDaVariacao } from "./data/arquetipos.js";
+import { RUNAS, GRUPOS_RUNA, grupoDaRuna, custoDaRuna, textoDoCusto, runasEquipadasDaFicha, equiparRuna, desequiparRuna, motivoParaNaoAtivar, ativarRuna, repararRuna, resumoDasRunas, MAX_RUNAS_EQUIPADAS } from "./data/runas.js";
 import { CHAVE_EDICOES_HABILIDADES, aplicarEdicoes, normalizarEdicoes, catalogoDeHabilidadesEditaveis, camposDaChave, definicaoDoCampo, valorOriginal, editarCampo, restaurarChave } from "./data/edicoesHabilidades.js";
 import { storage, checkSeedOpportunity, commitSeedFromLocal } from "./storage.js";
 import { supabase } from "./supabaseClient.js";
@@ -5786,30 +5787,11 @@ function DisciplinaSlotPicker({
               engine.js:quebrarMana); desativar REPARA (devolve, de graça —
               "fora de combate" é confiança de mesa, o app não modela
               combate/turnos como estado pra travar isso). */}
+          {/* 02/12: os encantamentos viraram runas, no painel abaixo da
+              disciplina na ficha (PainelRunas). */}
           {atual && def?.id === "oficio-encantamentos" && (
-            <div style={{ marginTop: 16 }}>
-              <div style={{ fontSize: 10.5, color: PURPLE, margin: "0 0 6px", fontWeight: 600 }}>
-                Encantamentos ativos (mana quebrada)
-              </div>
-              <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-                {ENCANTAMENTOS.map((enc) => {
-                  const ativo = (encantamentosAtivos || []).includes(enc.id);
-                  const semManaPraAtivar = !ativo && ((mpAtual || 0) < enc.custoManaQuebrada || (enc.custoSpQuebrado && (spAtual || 0) < 1));
-                  return (
-                    <label
-                      key={enc.id} title={enc.descricao}
-                      style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 10.5, color: semManaPraAtivar ? MUTED : PARCHMENT, opacity: semManaPraAtivar ? 0.5 : 1, flexWrap: "wrap" }}
-                    >
-                      <input type="checkbox" checked={ativo} disabled={semManaPraAtivar} onChange={() => onToggleEncantamento(enc.id)} />
-                      {enc.nome} ({enc.custoManaQuebrada} mana{enc.custoSpQuebrado ? " + 1 SP" : ""} quebrada{enc.custoSpQuebrado ? "s" : ""})
-                      {enc.descritoresConcedidos?.map((id) => <Descritor key={id} token={id} />)}
-                    </label>
-                  );
-                })}
-              </div>
-              <div style={{ fontSize: 9.5, color: MUTED, marginTop: 6, fontStyle: "italic" }}>
-                Ativar desconta a mana (e o SP, nos 6 mais fortes) de verdade; desativar repara de graça. SP só volta de verdade no "Restaurar MP e SP" (equivalente provisório do descanso longo).
-              </div>
+            <div style={{ marginTop: 16, fontSize: 10.5, color: PURPLE }}>
+              Encantamentos: equipe e ative as runas no painel "Runas de encantamento", abaixo da disciplina na ficha.
             </div>
           )}
 
@@ -6224,6 +6206,171 @@ function FrascosAlquimia({ lista, inteligencia, onMudar }) {
           ))}
         </div>
       )}
+    </div>
+  );
+}
+
+// 02/12 (Pedro): Encantamentos como runas, no padrão dos Frascos da
+// Alquimia (data/runas.js). Passiva em chips no topo (proficiência à
+// escolha, +1 grau, teto 3), contadores de mana/SP quebrados, runas por
+// grupo (clique equipa), engastes (clique ativa mostrando o custo antes;
+// Reparar só fora de combate), resumo ao vivo com avisos de redundância e
+// Dreno de Mana/Sensor como botões à parte.
+function RunaSvg({ cor, ativa, tamanho = 26 }) {
+  return (
+    <svg width={tamanho} height={tamanho * 1.15} viewBox="0 0 26 30" aria-hidden="true">
+      <path d="M13 1.5 23.5 8v14L13 28.5 2.5 22V8z" fill={ativa ? cor : `${cor}1F`} stroke={cor} strokeWidth="1.6" strokeLinejoin="round" />
+      <path d="M13 7v16M8.5 11l9 8M17.5 11l-9 8" stroke={ativa ? PANEL : cor} strokeWidth="1.5" strokeLinecap="round" opacity={ativa ? 0.95 : 0.8} />
+    </svg>
+  );
+}
+function PainelRunas({ character, habilidadesDoSlot = [], onAtualizar }) {
+  const [armada, setArmada] = useState(null); // engaste com o custo à mostra
+  const [dica, setDica] = useState(null);
+  const efetivo = useMemo(() => comGrausEfetivos(character).character, [character]);
+  // Outras fontes dos descritores (raça, arma, equipamento) — sem as runas.
+  const outrasFontes = useMemo(() => {
+    const semRunas = comGrausEfetivos({ ...character, encantamentosAtivos: [] }).character;
+    const arma = getArmaPorId(character.equipamento?.armaId);
+    const daArma = arma ? descritoresEfetivosArma(arma, normalizarDescritoresArma(character.equipamento?.descritoresArma ?? character.equipamento?.descritorArmaEscolhido, arma)) : [];
+    return [...(semRunas.descritores || []), ...daArma];
+  }, [character]);
+  const equipadas = runasEquipadasDaFicha(character);
+  const ativas = character.encantamentosAtivos || [];
+  const emCombate = !!character.emCombate;
+  const maxMp = computeMaxMana(character);
+  const maxSp = computeMaxSP(character);
+  const mpQuebrada = character.mp?.quebrada || 0;
+  const spQuebrado = character.sp?.quebrada || 0;
+  const resumo = resumoDasRunas(character, outrasFontes);
+  const editar = onAtualizar ? (patch) => { if (patch) onAtualizar(patch); } : null;
+  const passiva = character.passivaEncantamentos || null;
+  const chip = (ativo, cor = PURPLE) => ({ fontSize: 10.5, padding: "2px 8px", borderRadius: 12, cursor: editar ? "pointer" : "default", border: `1px solid ${ativo ? cor : LINE}`, background: ativo ? `${cor}1F` : "transparent", color: ativo ? cor : PARCHMENT, fontWeight: ativo ? 700 : 400 });
+  const contador = (rotulo, x, max, cor) => (
+    <span data-contador={rotulo} style={{ fontSize: 10.5, fontFamily: "'IBM Plex Mono', monospace", color: cor, border: `1px solid ${cor}55`, borderRadius: 6, padding: "2px 7px", background: `${cor}0F` }}>
+      {rotulo} {x}/{max}
+    </span>
+  );
+  const usarHabilidade = (m) => {
+    const mp = character.mp || { current: 0, max: 3 };
+    if (!editar || (mp.current || 0) < (m.custoMp || 0)) return;
+    editar({ mp: { ...mp, current: mp.current - (m.custoMp || 0) } });
+  };
+  const aParte = ["dreno_de_mana", "sensor"].map((id) => getMagiaPorId(id)).filter((m) => m && habilidadesDoSlot.includes(m.id));
+  return (
+    <div aria-label="Runas de encantamento" style={{ marginTop: 6, padding: 8, borderRadius: 8, border: `1px solid ${PURPLE}55`, background: `${PURPLE}0D` }}>
+      <div style={{ fontSize: 9.5, color: PURPLE, fontWeight: 700, letterSpacing: 0.4, textTransform: "uppercase", marginBottom: 6 }}>Passiva · +1 grau em (teto 3)</div>
+      <div role="group" aria-label="Proficiência da passiva" style={{ display: "flex", flexWrap: "wrap", gap: 4, marginBottom: 8 }}>
+        {PROFICIENCIAS_LIST.map((p) => (
+          <button key={p.key} type="button" aria-pressed={passiva === p.key} disabled={!editar} onClick={() => editar?.({ passivaEncantamentos: passiva === p.key ? null : p.key })} style={chip(passiva === p.key)}>
+            {p.label}{passiva === p.key ? ` ${efetivo.proficiencias?.[p.key] ?? 0}` : ""}
+          </button>
+        ))}
+      </div>
+
+      <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap", marginBottom: 6 }}>
+        <span style={{ fontSize: 9.5, color: PURPLE, fontWeight: 700, letterSpacing: 0.4, textTransform: "uppercase" }}>Runas de encantamento</span>
+        {contador("Mana quebrada", mpQuebrada, maxMp, MP_COLOR)}
+        {contador("SP quebrado", spQuebrado, maxSp, SP_COLOR)}
+        <label style={{ marginLeft: "auto", display: "inline-flex", alignItems: "center", gap: 4, fontSize: 10.5, color: emCombate ? EMBER : MUTED }}>
+          <input type="checkbox" checked={emCombate} disabled={!editar} onChange={() => editar?.({ emCombate: !emCombate })} /> Em combate
+        </label>
+      </div>
+
+      {/* Engastes */}
+      <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 8 }}>
+        {Array.from({ length: Math.max(MAX_RUNAS_EQUIPADAS, equipadas.length) }, (_, i) => {
+          const id = equipadas[i];
+          const runa = id ? RUNAS.find((r) => r.id === id) : null;
+          const cor = runa ? grupoDaRuna(id).cor : LINE;
+          const ativa = runa && ativas.includes(id);
+          const motivo = runa && !ativa ? motivoParaNaoAtivar(character, id) : null;
+          return (
+            <div key={i} style={{ width: 118, minHeight: 86, borderRadius: 8, padding: 4, border: `1px ${runa ? "solid" : "dashed"} ${armada === i ? PURPLE : runa ? `${cor}99` : LINE}`, background: ativa ? `${cor}14` : "transparent", display: "flex", flexDirection: "column", alignItems: "center", gap: 2 }}>
+              <button type="button" aria-label={runa ? `Engaste ${i + 1}: ${runa.nome}${ativa ? " (ativa)" : ""}` : `Engaste ${i + 1}: vazio`} disabled={!runa || !editar}
+                onClick={() => setArmada(armada === i ? null : i)} title={runa?.descricao}
+                style={{ border: "none", background: "transparent", cursor: runa && editar ? "pointer" : "default", display: "flex", flexDirection: "column", alignItems: "center", gap: 2, padding: 0 }}>
+                {runa ? <RunaSvg cor={cor} ativa={ativa} /> : <span style={{ width: 26, height: 30, display: "block" }} />}
+                <span style={{ fontSize: 9, lineHeight: 1.15, color: runa ? PARCHMENT : MUTED, fontStyle: runa ? "normal" : "italic", textAlign: "center" }}>{runa ? runa.nome.replace(/^Encantamento:\s*/, "") : "engaste vazio"}</span>
+                {ativa && <span style={{ fontSize: 8.5, color: cor, fontWeight: 700, letterSpacing: 0.4 }}>ATIVA</span>}
+              </button>
+              {armada === i && runa && !ativa && (
+                <>
+                  <button type="button" disabled={!!motivo} onClick={() => { editar(ativarRuna(character, id)); setArmada(null); }} title={motivo || ""}
+                    style={{ fontSize: 9.5, borderRadius: 6, padding: "2px 6px", cursor: motivo ? "not-allowed" : "pointer", border: `1px solid ${cor}`, background: motivo ? "transparent" : `${cor}22`, color: motivo ? MUTED : cor }}>
+                    Ativar ({textoDoCusto(id)})
+                  </button>
+                  {motivo && <span style={{ fontSize: 8.5, color: EMBER, textAlign: "center" }}>{motivo}</span>}
+                  <button type="button" onClick={() => { editar(desequiparRuna(character, id)); setArmada(null); }} style={{ fontSize: 9, border: "none", background: "transparent", color: MUTED, cursor: "pointer", textDecoration: "underline" }}>tirar do engaste</button>
+                </>
+              )}
+              {armada === i && ativa && (
+                <>
+                  <button type="button" disabled={emCombate} onClick={() => { editar(repararRuna(character, id, { emCombate })); setArmada(null); }}
+                    title={emCombate ? "Só fora de combate" : "Apaga a runa e devolve a mana (o SP quebrado só volta no descanso longo)"}
+                    style={{ fontSize: 9.5, borderRadius: 6, padding: "2px 6px", cursor: emCombate ? "not-allowed" : "pointer", border: `1px solid ${emCombate ? LINE : EMBER}`, background: "transparent", color: emCombate ? MUTED : EMBER }}>
+                    Reparar (devolve {custoDaRuna(id).mana} mana)
+                  </button>
+                  {emCombate && <span style={{ fontSize: 8.5, color: MUTED, textAlign: "center" }}>só fora de combate</span>}
+                </>
+              )}
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Runas por grupo: clique equipa */}
+      {GRUPOS_RUNA.map((g) => (
+        <div key={g.id} style={{ display: "flex", alignItems: "center", gap: 4, flexWrap: "wrap", marginBottom: 4 }}>
+          <span style={{ fontSize: 9, color: g.cor, fontWeight: 700, width: 58, textTransform: "uppercase", letterSpacing: 0.4 }}>{g.nome}</span>
+          {RUNAS.filter((r) => r.grupo === g.id).map((r) => {
+            const ja = equipadas.includes(r.id);
+            const cheio = equipadas.length >= MAX_RUNAS_EQUIPADAS;
+            return (
+              <span key={r.id} style={{ position: "relative" }} onMouseEnter={() => setDica(r.id)} onMouseLeave={() => setDica((x) => (x === r.id ? null : x))}>
+                {dica === r.id && (
+                  <span role="tooltip" data-runa-dica={r.id} style={{ position: "absolute", bottom: "calc(100% + 6px)", left: "50%", transform: "translateX(-50%)", zIndex: 40, width: 240, padding: "7px 9px", borderRadius: 8, background: PANEL, border: `1px solid ${g.cor}`, boxShadow: "0 6px 18px #2B211633", pointerEvents: "none", fontSize: 10.5, color: PARCHMENT, lineHeight: 1.4 }}>
+                    <strong style={{ display: "block", fontSize: 11.5 }}>{r.nome}</strong>
+                    <span style={{ display: "block", fontSize: 9.5, color: MUTED, fontFamily: "'IBM Plex Mono', monospace" }}>{g.nome} · {textoDoCusto(r.id)}</span>
+                    {r.descricao}
+                  </span>
+                )}
+                <button type="button" aria-label={`Runa ${r.nome}${ja ? " (equipada)" : ""}`} disabled={!editar || ja || cheio} onClick={() => editar(equiparRuna(character, r.id))}
+                  style={{ display: "inline-flex", alignItems: "center", gap: 3, fontSize: 10, padding: "1px 6px 1px 2px", borderRadius: 12, border: `1px solid ${ja ? g.cor : `${g.cor}66`}`, background: ja ? `${g.cor}1F` : "transparent", color: PARCHMENT, cursor: !editar || ja || cheio ? "default" : "pointer", opacity: !ja && cheio ? 0.5 : 1 }}>
+                  <RunaSvg cor={g.cor} ativa={ativas.includes(r.id)} tamanho={14} />
+                  {r.nome.replace(/^Encantamento:\s*/, "")}{r.custoSpQuebrado ? " ✦" : ""}
+                </button>
+              </span>
+            );
+          })}
+        </div>
+      ))}
+      <div style={{ fontSize: 9, color: MUTED, margin: "2px 0 6px" }}>Clique numa runa para equipar (máx. {MAX_RUNAS_EQUIPADAS}); clique no engaste para ativar. ✦ = quebra também 1 SP.</div>
+
+      {/* Resumo ao vivo */}
+      <div data-resumo-runas style={{ fontSize: 10.5, color: PARCHMENT, lineHeight: 1.6, borderTop: `1px dashed ${LINE}`, paddingTop: 6 }}>
+        <span style={{ color: MUTED }}>Seus ataques ganham:</span> {resumo.ataque.length ? resumo.ataque.map((d) => <Descritor key={d} token={d} />) : <em style={{ color: MUTED }}>nada</em>}
+        <span style={{ color: MUTED }}> · Você ganha:</span> {resumo.voce.length ? resumo.voce.map((d) => <Descritor key={d} token={d} />) : <em style={{ color: MUTED }}>nada</em>}
+        {resumo.especiais.length > 0 && <span style={{ color: MUTED }}> · Ativa: {resumo.especiais.join(", ")}</span>}
+        {resumo.avisos.map((a) => (
+          <div key={a} data-aviso-redundancia style={{ fontSize: 10, color: BRASS_BRIGHT }}>⚠ {a} (o descritor já vem de outra fonte).</div>
+        ))}
+      </div>
+
+      {/* Dreno de Mana e Sensor: habilidades à parte */}
+      <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center", marginTop: 6 }}>
+        <span style={{ fontSize: 9, color: MUTED, textTransform: "uppercase", letterSpacing: 0.4 }}>Habilidades à parte</span>
+        {aParte.length === 0 && <span style={{ fontSize: 9.5, color: MUTED, fontStyle: "italic" }}>Dreno de Mana e Sensor entram pelas habilidades do ofício (clique na disciplina).</span>}
+        {aParte.map((m) => {
+          const semMp = (character.mp?.current || 0) < (m.custoMp || 0);
+          return (
+            <button key={m.id} type="button" title={m.efeito + (m.semRolagem ? "" : " A rolagem do ataque fica no painel Magia.")} disabled={!editar || semMp} onClick={() => usarHabilidade(m)}
+              style={{ fontSize: 10.5, padding: "3px 9px", borderRadius: 6, border: `1px solid ${PURPLE}`, background: `${PURPLE}12`, color: semMp ? MUTED : PURPLE, cursor: !editar || semMp ? "not-allowed" : "pointer" }}>
+              {m.nome} — Usar (−{m.custoMp} MP)
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 }
@@ -7569,6 +7716,12 @@ export function CharacterSheet({ character, onBack, onEdit, onRequestDelete, onR
             )}
           </div>
         </div>
+        {ehDisciplinaHumano && extraDef?.id === "oficio-encantamentos" && (
+          <div style={{ marginBottom: 10 }}>
+            <PainelRunas character={character} habilidadesDoSlot={character.disciplinaExtraHumano?.habilidadesAtivas || []}
+              onAtualizar={onUpdateCharacter ? (patch) => onUpdateCharacter(character.id, patch) : undefined} />
+          </div>
+        )}
         {ehDisciplinaHumano && extraDef?.id === "oficio-alquimia" && (
           <div style={{ marginBottom: 10 }}>
             <FrascosAlquimia lista={character.frascosAlquimia} inteligencia={grauNumero(characterEfetivo.atributosGerais?.inteligencia)}
@@ -7600,6 +7753,10 @@ export function CharacterSheet({ character, onBack, onEdit, onRequestDelete, onR
                 {def?.id === "oficio-alquimia" && (
                   <FrascosAlquimia lista={character.frascosAlquimia} inteligencia={grauNumero(characterEfetivo.atributosGerais?.inteligencia)}
                     onMudar={onUpdateCharacter ? (novos) => onUpdateCharacter(character.id, { frascosAlquimia: novos }) : undefined} />
+                )}
+                {def?.id === "oficio-encantamentos" && (
+                  <PainelRunas character={character} habilidadesDoSlot={slot?.habilidadesAtivas || []}
+                    onAtualizar={onUpdateCharacter ? (patch) => onUpdateCharacter(character.id, patch) : undefined} />
                 )}
               </div>
             );

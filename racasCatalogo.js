@@ -723,6 +723,14 @@ export function bonusGrauDoPersonagem(character) {
       }
     }
   }
+  // 02/12 (Encantamentos): a passiva do ofício é uma proficiência à escolha
+  // (character.passivaEncantamentos, chips no topo das runas na ficha), +1
+  // grau, teto 3 em comGrausEfetivos. Só vale com o ofício equipado.
+  const profPassivaEnc = character?.passivaEncantamentos;
+  if (profPassivaEnc && PROFICIENCIAS_LIST.some((p) => p.key === profPassivaEnc)
+    && disciplinasDoPersonagem(character).some((s) => s.disciplinaId === "oficio-encantamentos")) {
+    resultado.proficiencias[profPassivaEnc] = (resultado.proficiencias[profPassivaEnc] || 0) + 1;
+  }
   // 04/11 (docs/revisao/ATUALIZACAO_04-11.md, regra 1): disciplina de
   // arquétipo dá +1 grau nas 3 fixas da variação (fixaCombate + 2 outras,
   // ver data/arquetipos.js:BONUS_GRAU_POR_ARQUETIPO). A escolha livre de

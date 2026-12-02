@@ -81,7 +81,7 @@ export const DISCIPLINAS_OFICIOS = [
   },
   {
     id: "oficio-encantamentos", nome: "Ofício Mágico: Encantamentos", tipo: "oficio-magico",
-    bonusTexto: "Escolha: +1 grau numa proficiência de Combate à escolha. Fixas: Vontade, Magias Gerais e Ofício, +1 grau cada (teto 3). Passiva: a cada descanso longo, escolhe uma proficiência qualquer (inclusive de Combate) e ganha +1 grau nela até o próximo descanso longo, teto 3 (não mecanizada: o app não tem descanso longo nem essa escolha).",
+    bonusTexto: "Escolha: +1 grau numa proficiência de Combate à escolha. Fixas: Vontade, Magias Gerais e Ofício, +1 grau cada (teto 3). Passiva: a cada descanso longo, escolhe uma proficiência qualquer (inclusive de Combate) e ganha +1 grau nela até o próximo descanso longo, teto 3 — na ficha, chips no topo das runas (troca manual; o app não tem descanso longo).",
     descricao: "Disciplina de ofício mágico. Cada encantamento quebra 1 mana e concede um descritor ao usuário (ou aos ataques dele, físicos e mágicos) enquanto ela estiver quebrada. Nomes no formato 'Encantamento: Descritor'.",
   },
   {
@@ -226,9 +226,13 @@ export const PASSIVA_POR_OFICIO = {
       mecanizada: false,
     },
   },
+  // 02/12 (Pedro): a passiva vira um seletor de proficiência na ficha
+  // (chips no topo das runas, character.passivaEncantamentos) — escolha
+  // livre, +1 grau, teto 3 (racasCatalogo.js:bonusGrauDoPersonagem). O app
+  // não tem descanso longo: a troca é manual.
   "oficio-encantamentos": {
-    texto: "A cada descanso longo, escolhe uma proficiência (qualquer uma, inclusive de Combate) e ganha +1 grau nela até o próximo descanso longo, respeitando o teto 3.",
-    mecanizada: false,
+    texto: "A cada descanso longo, escolhe uma proficiência (qualquer uma, inclusive de Combate) e ganha +1 grau nela até o próximo descanso longo, respeitando o teto 3. Na ficha, a escolha fica nos chips do topo das runas.",
+    mecanizada: true,
   },
   // 02/12 (docs/revisao/alquimia.json); mesmo dia, pedido do Pedro: a cota
   // passa a Inteligência + 2 e vira frascos na ficha (FRASCOS_ALQUIMIA).

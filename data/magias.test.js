@@ -383,12 +383,12 @@ describe("PASSIVA_POR_OFICIO / getPassivaDoOficio", () => {
       assert.ok(p.texto.length > 0, id);
     }
   });
-  it("só a de Magias de guerra (Treino em todas as armas) é mecanizada; 24/10: a de Invocação (armas invocadas treinadas) não", () => {
+  it("mecanizadas: Magias de guerra (Treino em todas as armas) e, desde 02/12, Alquimia (frascos); Invocação não", () => {
     assert.equal(PASSIVA_POR_OFICIO["oficio-invocacao"].mecanizada, false);
     assert.equal(PASSIVA_POR_OFICIO["oficio-magias-de-guerra"].mecanizada, true);
     assert.equal(PASSIVA_POR_OFICIO["oficio-magias-de-guerra"].alternativa.mecanizada, false);
     assert.equal(PASSIVA_POR_OFICIO["oficio-encantamentos"].mecanizada, false);
-    assert.equal(PASSIVA_POR_OFICIO["oficio-alquimia"].mecanizada, false);
+    assert.equal(PASSIVA_POR_OFICIO["oficio-alquimia"].mecanizada, true);
     assert.equal(PASSIVA_POR_OFICIO["oficio-constructo"].mecanizada, false);
   });
   it("getPassivaDoOficio retorna null pra id desconhecido", () => {
@@ -481,9 +481,23 @@ describe("Alquimia revisada (02/12, docs/revisao/alquimia.json)", async () => {
   const fs = await import("node:fs");
   const J = JSON.parse(fs.readFileSync(new URL("../docs/revisao/alquimia.json", import.meta.url), "utf8"));
   const porNome = Object.fromEntries(J.habilidades.map((h) => [h.nome, h]));
-  it("passiva do ofício com o texto exato do arquivo, começando por \"Passiva:\"", () => {
-    assert.equal(m.textoDaPassivaDoOficio("oficio-alquimia"), J.passivaDisciplina);
-    assert.equal(m.PASSIVA_POR_OFICIO["oficio-alquimia"].mecanizada, false);
+  it("passiva do ofício: Inteligência + 2, em frascos na ficha (Pedro, 02/12, depois do arquivo)", () => {
+    const t = m.textoDaPassivaDoOficio("oficio-alquimia");
+    assert.match(t, /^Passiva: no descanso longo, prepara qualquer habilidade de Alquimia em quantidade igual à Inteligência \+ 2, sem quebrar mana\./);
+    assert.match(t, /frasco/);
+    assert.equal(m.PASSIVA_POR_OFICIO["oficio-alquimia"].mecanizada, true);
+  });
+  it("frascos: Inteligência + 2 espaços, ids inválidos viram vazio, encher e esvaziar", () => {
+    assert.equal(m.quantidadeDeFrascos(1), 3);
+    assert.equal(m.quantidadeDeFrascos(4), 6);
+    assert.equal(m.quantidadeDeFrascos(undefined), 2);
+    assert.deepEqual(m.frascosDaFicha(["pocao_de_cura", "nao_existe"], 3), ["pocao_de_cura", null, null]);
+    assert.deepEqual(m.frascosDaFicha(["pocao_de_cura", "tonico_veloz", "catalisador"], 2), ["pocao_de_cura", "tonico_veloz"]);
+    let f = m.encherFrasco([], 3, 2, "bomba_incendiaria");
+    assert.deepEqual(f, [null, null, "bomba_incendiaria"]);
+    f = m.encherFrasco(f, 3, 2, null);
+    assert.deepEqual(f, [null, null, null]);
+    assert.deepEqual(m.encherFrasco(f, 3, 9, "pocao_de_cura"), [null, null, null]);
   });
   it("os outros ofícios só ganham o prefixo \"Passiva:\" (conteúdo igual)", () => {
     for (const id of ["oficio-magias-de-guerra", "oficio-encantamentos", "oficio-constructo", "oficio-invocacao"]) {

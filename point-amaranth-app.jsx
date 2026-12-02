@@ -26,7 +26,8 @@ import {
 import {
   MAGIAS, getMagiaPorId, DISCIPLINAS, getDisciplinaPorId, nomeDaDisciplina, MAX_DISCIPLINAS, BONUS_GRAU_POR_OFICIO, ENCANTAMENTOS, getEncantamentoPorId,
   ALQUIMIA, getItemAlquimicoPorId, CONDUITE_MAGICO, INVOCACAO, getInvocacaoPorId,
-  PROFICIENCIAS_DE_OFICIO, getHabilidadeDeOficioPorId, PASSIVA_POR_OFICIO, textoDaPassivaDoOficio, periciaDeOficioCobreArma, periciaDeOficioCobreArmadura, treinoDeOficioNaProficiencia,
+  PROFICIENCIAS_DE_OFICIO, getHabilidadeDeOficioPorId, PASSIVA_POR_OFICIO, textoDaPassivaDoOficio,
+  quantidadeDeFrascos, frascosDaFicha, encherFrasco, FRASCOS_EXTRAS_ALQUIMIA, periciaDeOficioCobreArma, periciaDeOficioCobreArmadura, treinoDeOficioNaProficiencia,
 } from "./data/magias.js";
 import { ARMAS, getArmaPorId, descritoresEfetivosArma, normalizarDescritoresArma, profKeyDaArma, ALCANCE_LABEL } from "./data/armas.js";
 import {
@@ -5835,7 +5836,7 @@ function DisciplinaSlotPicker({
                 })}
               </div>
               <div style={{ fontSize: 9.5, color: MUTED, marginTop: 6, fontStyle: "italic" }}>
-                Preparar fora da cota desconta 1 mana de verdade (fica quebrada, não volta sozinha); despreparar repara de graça. A cota da passiva do ofício (itens sem quebrar mana) não é mecanizada.
+                Preparar fora da cota desconta 1 mana de verdade (fica quebrada, não volta sozinha); despreparar repara de graça. A cota da passiva (Inteligência + 2, sem quebrar mana) fica nos frascos abaixo da disciplina, na ficha.
               </div>
             </div>
           )}
@@ -6109,6 +6110,70 @@ function descricaoCurtaMagia(m) {
   const descs = (m.descritores || []).filter((d) => d !== "magia").map((d) => nomeDoToken(d));
   if (descs.length) partes.push(descs.join(", "));
   return partes.join(" · ") || "Magia do catálogo.";
+}
+
+// 02/12 (Pedro): frascos da passiva da Alquimia — Inteligência + 2, abaixo
+// da disciplina. Clicar num frasco abre a lista de itens; o escolhido fica
+// "preparado" sem quebrar mana. "Esvaziar" quando o item for usado.
+function FrascoSvg({ cheio, cor }) {
+  return (
+    <svg width="26" height="32" viewBox="0 0 26 32" aria-hidden="true">
+      <path d="M9 2h8v3h-1v7l7 13a3 3 0 0 1-2.6 4.5H5.6A3 3 0 0 1 3 25l7-13V5H9z" fill={cheio ? `${cor}33` : "none"} stroke={cheio ? cor : MUTED} strokeWidth="1.6" strokeLinejoin="round" />
+      {cheio && <path d="M6 22h14l2.4 4.4a1.6 1.6 0 0 1-1.4 2.4H5a1.6 1.6 0 0 1-1.4-2.4z" fill={cor} opacity="0.85" />}
+    </svg>
+  );
+}
+function FrascosAlquimia({ lista, inteligencia, onMudar }) {
+  const n = quantidadeDeFrascos(inteligencia);
+  const frascos = frascosDaFicha(lista, n);
+  const [aberto, setAberto] = useState(null);
+  const corDe = (item) => (item?.natureza === "Ataque" ? EMBER : item?.natureza === "Suporte" ? "#2F8577" : PURPLE);
+  const cheios = frascos.filter(Boolean).length;
+  return (
+    <div aria-label="Frascos da Alquimia" style={{ marginTop: 6, padding: 8, borderRadius: 8, border: `1px solid ${PURPLE}55`, background: `${PURPLE}0D` }}>
+      <div style={{ fontSize: 9.5, color: PURPLE, fontWeight: 700, letterSpacing: 0.4, textTransform: "uppercase", marginBottom: 6 }}>
+        Frascos da passiva · {cheios}/{n} <span style={{ color: MUTED, fontWeight: 400, textTransform: "none", letterSpacing: 0 }}>(Inteligência {Math.max(0, inteligencia || 0)} + {FRASCOS_EXTRAS_ALQUIMIA}, sem quebrar mana)</span>
+      </div>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+        {frascos.map((id, i) => {
+          const item = id ? getItemAlquimicoPorId(id) : null;
+          return (
+            <button key={i} type="button" onClick={onMudar ? () => setAberto(aberto === i ? null : i) : undefined} disabled={!onMudar}
+              aria-label={item ? `Frasco ${i + 1}: ${item.nome}` : `Frasco ${i + 1}: vazio`} title={item ? `${item.nome} — ${item.efeito}` : "Frasco vazio — clique pra escolher o item"}
+              style={{ width: 62, display: "flex", flexDirection: "column", alignItems: "center", gap: 2, padding: "4px 2px", borderRadius: 8, cursor: onMudar ? "pointer" : "default",
+                border: `1px ${item ? "solid" : "dashed"} ${aberto === i ? PURPLE : item ? `${corDe(item)}88` : LINE}`, background: aberto === i ? `${PURPLE}18` : "transparent" }}>
+              <FrascoSvg cheio={!!item} cor={corDe(item)} />
+              <span style={{ fontSize: 8.5, lineHeight: 1.15, color: item ? PARCHMENT : MUTED, textAlign: "center", fontStyle: item ? "normal" : "italic", wordBreak: "break-word" }}>{item ? item.nome : "vazio"}</span>
+            </button>
+          );
+        })}
+      </div>
+      {aberto !== null && onMudar && (
+        <div role="dialog" aria-label={`Escolher item do frasco ${aberto + 1}`} style={{ marginTop: 6, padding: 8, borderRadius: 8, background: PANEL, border: `1px solid ${LINE}`, maxHeight: 260, overflowY: "auto" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6, gap: 6 }}>
+            <strong style={{ fontSize: 10.5, color: PURPLE }}>Frasco {aberto + 1}: qual item?</strong>
+            <span style={{ display: "flex", gap: 6 }}>
+              {frascos[aberto] && <button type="button" onClick={() => { onMudar(encherFrasco(lista, n, aberto, null)); setAberto(null); }} style={{ fontSize: 10, border: `1px solid ${EMBER}`, color: EMBER, background: "transparent", borderRadius: 6, padding: "2px 6px", cursor: "pointer" }}>Esvaziar (usado)</button>}
+              <button type="button" onClick={() => setAberto(null)} style={{ fontSize: 10, border: `1px solid ${LINE}`, background: "transparent", borderRadius: 6, padding: "2px 6px", cursor: "pointer", color: MUTED }}>Fechar</button>
+            </span>
+          </div>
+          {["Ataque", "Suporte"].map((nat) => (
+            <div key={nat} style={{ marginBottom: 4 }}>
+              <div style={{ fontSize: 9, color: MUTED, letterSpacing: 0.5, textTransform: "uppercase", margin: "4px 0 2px" }}>{nat}</div>
+              {ALQUIMIA.filter((it) => (it.natureza || it.tipo) === nat).map((it) => (
+                <button key={it.id} type="button" onClick={() => { onMudar(encherFrasco(lista, n, aberto, it.id)); setAberto(null); }} title={it.efeito}
+                  style={{ display: "flex", alignItems: "center", gap: 6, width: "100%", textAlign: "left", padding: "3px 6px", borderRadius: 6, cursor: "pointer", fontSize: 10.5, color: PARCHMENT,
+                    border: `1px solid ${frascos[aberto] === it.id ? PURPLE : "transparent"}`, background: frascos[aberto] === it.id ? `${PURPLE}14` : "transparent" }}>
+                  {it.nome}
+                  <span style={{ display: "inline-flex", gap: 3, fontSize: 9, pointerEvents: "none" }}>{(it.descritores || it.descritoresConcedidos || []).map((d) => <Descritor key={d} token={d} />)}</span>
+                </button>
+              ))}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
 }
 
 function ChipsHabilidadesDisciplina({ ids, onClick }) {
@@ -7451,6 +7516,12 @@ export function CharacterSheet({ character, onBack, onEdit, onRequestDelete, onR
             )}
           </div>
         </div>
+        {ehDisciplinaHumano && extraDef?.id === "oficio-alquimia" && (
+          <div style={{ marginBottom: 10 }}>
+            <FrascosAlquimia lista={character.frascosAlquimia} inteligencia={grauNumero(characterEfetivo.atributosGerais?.inteligencia)}
+              onMudar={onUpdateCharacter ? (novos) => onUpdateCharacter(character.id, { frascosAlquimia: novos }) : undefined} />
+          </div>
+        )}
         <div style={{ fontSize: 10.5, color: PURPLE, margin: "2px 0 8px", fontWeight: 600 }}>
           Disciplinas (até 3 — docs/DISCIPLINAS_MAGIA.md). Clique numa caixa (ou nas magias embaixo) pra escolher, trocar magias ou esvaziar.
         </div>
@@ -7472,6 +7543,10 @@ export function CharacterSheet({ character, onBack, onEdit, onRequestDelete, onR
                   onClick={onUpdateCharacter ? () => setDisciplinaSlotAberto(i) : undefined}
                 />
                 <ChipsHabilidadesDisciplina ids={slot?.habilidadesAtivas} onClick={onUpdateCharacter ? () => setDisciplinaSlotAberto(i) : undefined} />
+                {def?.id === "oficio-alquimia" && (
+                  <FrascosAlquimia lista={character.frascosAlquimia} inteligencia={grauNumero(characterEfetivo.atributosGerais?.inteligencia)}
+                    onMudar={onUpdateCharacter ? (novos) => onUpdateCharacter(character.id, { frascosAlquimia: novos }) : undefined} />
+                )}
               </div>
             );
           })}

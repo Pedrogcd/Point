@@ -628,8 +628,18 @@ export function computeMaxSP(character) {
 // booleano — não soma por fonte).
 export const MANA_MIN = 1;
 export const MANA_MAX = 6;
+// 02/12: Magia Inata hoje é uma DISCIPLINA no slot ("magia-inata" em
+// character.disciplinas ou no encaixe extra do Humano). O flag antigo
+// `disciplinaMagica.magiaInata` (ficha efetiva / fichas antigas) continua
+// valendo. Antes, a ficha (que passa a ficha crua) não via o slot e o +1
+// MP/+1d10 sumia.
+export function temMagiaInata(character) {
+  if (character?.disciplinaMagica?.magiaInata) return true;
+  const slots = [...(character?.disciplinas || []), character?.disciplinaExtraHumano];
+  return slots.some((s) => s && s.disciplinaId === "magia-inata");
+}
 export function computeMaxMana(character) {
-  const bonusMagiaInata = character?.disciplinaMagica?.magiaInata ? 1 : 0;
+  const bonusMagiaInata = temMagiaInata(character) ? 1 : 0;
   const bonusDescritor = temDescritor(character, "mp_maximo_1") ? 1 : 0;
   const base = character?.mp?.max ?? 3;
   return Math.max(MANA_MIN, Math.min(MANA_MAX, base + bonusMagiaInata + bonusDescritor));
@@ -999,7 +1009,7 @@ export function dadosAtributoMaisMagiaOfensiva(personagem, atributoKey = "inteli
 // proficiência Magia Ofensiva + ajuste da magia + 1 dado fixo com Magia
 // Inata. O número de ofícios mágicos não conta mais.
 export function diceAtaqueMagico(attacker, manaGasta, custoMagia, atributoKey = "inteligencia", ajusteDados = 0) {
-  const bonusMagiaInata = attacker?.disciplinaMagica?.magiaInata ? 1 : 0;
+  const bonusMagiaInata = temMagiaInata(attacker) ? 1 : 0;
   const base = diceBaseMagica(manaGasta, custoMagia) + dadosAtributoMaisMagiaOfensiva(attacker, atributoKey) + bonusMagiaInata;
   return Math.max(0, base + (ajusteDados || 0));
 }

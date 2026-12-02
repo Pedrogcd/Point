@@ -21,16 +21,15 @@ describe("Mesa de estilo (02/12, seção 5)", () => {
     assert.equal(p.modal, false);
     assert.equal(maestriaDoPersonagem([{ disciplinaId: "arquetipo-guerreiro-preciso", habilidadesAtivas: [] }]), null);
   });
-  it("troca de postura: 1ª da cena grátis, depois 2 MP; bloqueada não troca; limpa o modificador", () => {
+  it("troca de postura: marca a grátis da cena, não desconta MP (o jogador desconta); bloqueada não troca; limpa o modificador", () => {
     const m = maestriaDoPersonagem(modal());
-    let c = ficha({ estilo: { modificadores: ["letal"] } });
+    let c = ficha({ mp: { current: 0, max: 3 }, estilo: { modificadores: ["letal"] } });
     c = ap(c, trocarPostura(c, m, "postura-ofensiva"));
-    assert.equal(c.mp.current, 3);
     assert.equal(trocaGratisRestante(c), 0);
     assert.deepEqual(c.estilo.modificadores, []);
     c = ap(c, trocarPostura(c, m, "postura-defensiva"));
-    assert.equal(c.mp.current, 1);
-    assert.equal(trocarPostura(c, m, "postura-veloz"), null, "sem 2 MP");
+    assert.equal(c.estilo.postura, "postura-defensiva");
+    assert.equal(c.mp.current, 0, "MP não muda");
     assert.equal(trocarPostura(c, m, "postura-de-fogo"), null, "não desbloqueada");
   });
   it("modificadores: base + os da postura", () => {

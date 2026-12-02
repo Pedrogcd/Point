@@ -521,7 +521,7 @@ export function defaultAttacksForCharacter() {
 // Encantamento dá Esmagador a um personagem no guia (só Preciso), e
 // Esmagador descreve o ATAQUE sendo difícil de bloquear, não uma
 // característica do atacante — mantido fora até existir uma fonte real.
-const DESCRITORES_DE_ATAQUE_DO_PERSONAGEM = /^(letal|perfurante|sortudo|drenante|preciso(_\d+)?|queimadura(_\d+)?|carga(_\d+)?|envenenamento(_\d+)?|sangramento(_\d+)?)$/;
+const DESCRITORES_DE_ATAQUE_DO_PERSONAGEM = /^(letal|perfurante|sortudo|drenante|preciso(_\d+)?|esmagador(_\d+)?|queimadura(_\d+)?|carga(_\d+)?|envenenamento(_\d+)?|sangramento(_\d+)?)$/;
 
 export function descritoresEfetivosDoAtaque(attacker, attack) {
   const base = attack?.descritores || [];

@@ -383,11 +383,11 @@ describe("PASSIVA_POR_OFICIO / getPassivaDoOficio", () => {
       assert.ok(p.texto.length > 0, id);
     }
   });
-  it("mecanizadas: Magias de guerra (Treino em todas as armas) e, desde 02/12, Alquimia (frascos); Invocação não", () => {
+  it("mecanizadas: Magias de guerra (Treino em todas as armas) e, desde 02/12, Alquimia (frascos) e Encantamentos (chips); Invocação não", () => {
     assert.equal(PASSIVA_POR_OFICIO["oficio-invocacao"].mecanizada, false);
     assert.equal(PASSIVA_POR_OFICIO["oficio-magias-de-guerra"].mecanizada, true);
     assert.equal(PASSIVA_POR_OFICIO["oficio-magias-de-guerra"].alternativa.mecanizada, false);
-    assert.equal(PASSIVA_POR_OFICIO["oficio-encantamentos"].mecanizada, false);
+    assert.equal(PASSIVA_POR_OFICIO["oficio-encantamentos"].mecanizada, true);
     assert.equal(PASSIVA_POR_OFICIO["oficio-alquimia"].mecanizada, true);
     assert.equal(PASSIVA_POR_OFICIO["oficio-constructo"].mecanizada, false);
   });

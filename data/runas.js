@@ -19,6 +19,12 @@ import { quebrarMana, repararMana, quebrarSP } from "../engine.js";
 import { resolverDescritorToken } from "./descritores.js";
 
 export const MAX_RUNAS_EQUIPADAS = 3;
+// Seção 4 da spec de 02/12: "máx. 3 espaços do ofício; Conduíte ocupa 1".
+// Pedro (02/12): o limite de runas ativas é esse mesmo (3); Dreno de Mana e
+// Sensor contam à parte; Perícia Encantada fica 1 mana quebrada.
+export function maxRunasEquipadas(character) {
+  return MAX_RUNAS_EQUIPADAS - (character?.conduiteAtivo ? 1 : 0);
+}
 
 export const GRUPOS_RUNA = [
   { id: "ofensivo", nome: "Ofensivo", cor: "#A83A2E" },
@@ -68,12 +74,12 @@ export function runasEquipadasDaFicha(character) {
   // A ordem dos engastes é a salva (ativar não muda a runa de lugar); ativas
   // que não estavam salvas entram no fim.
   const lista = [...new Set([...salvas, ...ativas])];
-  return lista.slice(0, Math.max(MAX_RUNAS_EQUIPADAS, ativas.length));
+  return lista.slice(0, Math.max(maxRunasEquipadas(character), ativas.length));
 }
 
 export function equiparRuna(character, id) {
   const equipadas = runasEquipadasDaFicha(character);
-  if (!getEncantamentoPorId(id) || equipadas.includes(id) || equipadas.length >= MAX_RUNAS_EQUIPADAS) return null;
+  if (!getEncantamentoPorId(id) || equipadas.includes(id) || equipadas.length >= maxRunasEquipadas(character)) return null;
   return { runasEquipadas: [...equipadas, id] };
 }
 // Tirar do engaste uma runa que não está ativa (ativa só sai reparando).

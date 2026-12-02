@@ -54,42 +54,42 @@
      {
       "nome": "Postura Ofensiva",
       "tipo": "Postura",
-      "custo": "1 MP",
+      "custo": "0 MP (1ª troca da cena); 2 MP nas demais",
       "descritores": "Letal",
       "texto": "Só ativa quando você escolhe uma postura diferente da do turno anterior. Até trocar de postura: seus ataques ganham Letal; se já tiverem Letal, ganham +1d10 no ataque. Sem penalidade de defesa.",
       "origem": "Única",
       "geral": false,
-      "nota": "Pedro 06/11"
+      "nota": "Pedro 06/11 | Pedro 02/12: troca 0 MP na 1ª da cena, 2 MP depois (era 1 MP)"
      },
      {
       "nome": "Postura Defensiva",
       "tipo": "Postura",
-      "custo": "1 MP",
+      "custo": "0 MP (1ª troca da cena); 2 MP nas demais",
       "descritores": "Firme 1 | Ágil 1",
       "texto": "Até trocar de postura: Maestria de Estilo ganha a opção Firme 1 (ao bloquear) ou Ágil 1 (ao esquivar). Se já tiver o descritor escolhido, rola +1d10 nessa defesa.",
       "origem": "Única",
       "geral": false,
-      "nota": "Pedro 06/11: Ágil 1 é descritor novo"
+      "nota": "Pedro 06/11: Ágil 1 é descritor novo | Pedro 02/12: troca 0 MP na 1ª da cena, 2 MP depois (era 1 MP)"
      },
      {
       "nome": "Postura Veloz",
       "tipo": "Postura",
-      "custo": "1 MP",
+      "custo": "0 MP (1ª troca da cena); 2 MP nas demais",
       "descritores": "Veloz",
       "texto": "Até trocar de postura: ganha Veloz. No seu turno, precisa trocar de postura antes de agir. Se já tiver Veloz, ganha Sortudo; se já tiver Sortudo, ganha Potência de Destreza.",
       "origem": "Única",
       "geral": false,
-      "nota": "Pedro 06/11"
+      "nota": "Pedro 06/11 | Pedro 02/12: troca 0 MP na 1ª da cena, 2 MP depois (era 1 MP)"
      },
      {
       "nome": "Postura de Fogo",
       "tipo": "Postura",
-      "custo": "1 MP",
+      "custo": "0 MP (1ª troca da cena); 2 MP nas demais",
       "descritores": "Queimadura 1",
       "texto": "Até trocar de postura: Maestria de Estilo ganha a opção Queimadura 1 nos golpes. Se o ataque com Queimadura errar o alvo, no turno seguinte você pode escolher esta mesma postura de novo, e ela conta como troca de postura para as outras habilidades.",
       "origem": "Única",
       "geral": false,
-      "nota": "Pedro 06/11: substitui Troca Fluida"
+      "nota": "Pedro 06/11: substitui Troca Fluida | Pedro 02/12: troca 0 MP na 1ª da cena, 2 MP depois (era 1 MP)"
      }
     ]
    },

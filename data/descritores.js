@@ -39,6 +39,7 @@ export const DESCRITORES_INTERNOS = {
   sortudo_esquiva: { label: "Sortudo (esquiva)", descricao: "Como o Sortudo, mas só vale ao esquivar (defesa por Destreza): o primeiro dado que sair 1 ou 2 é re-rolado automaticamente, uma vez." },
   sortudo_fisico: { label: "Sortudo (físico)", descricao: "Como o Sortudo, mas só vale em rolagens de ataque físico (não mágico): o primeiro dado que sair 1 ou 2 é re-rolado automaticamente, uma vez." },
   imune_envenenamento: { label: "Imune a Envenenamento", descricao: "O descritor Envenenamento não tem nenhum efeito contra você." },
+  ignora_resistente: { label: "Ignora Resistente", descricao: "O ataque ignora o Resistente do alvo (Perfurante repetido na Maestria de Estilo)." },
   ignora_blindado: { label: "Ignora Blindado", descricao: "Seus ataques físicos ignoram o efeito Blindado do alvo (retrocompatibilidade — nenhuma raça concede isso hoje)." },
   hp_maximo_1: { label: "+1 HP máximo", descricao: "Soma +1 ao HP máximo do personagem." },
   sp_maximo_menos_1: { label: "-1 SP máximo", descricao: "Subtrai 1 do SP máximo do personagem." },

@@ -67,7 +67,8 @@ import {
   comGrausEfetivos, BONUS_GRAU_ESCOLHA_POR_HABILIDADE, DESCRITOR_ESCOLHA_POR_HABILIDADE, disciplinasDoPersonagem,
 } from "./racasCatalogo.js";
 import { TIPO_DISCIPLINA_ARQUETIPO, getVariacaoPorId, habilidadesDeArquetipoDoPersonagem, tagDaHabilidade, custoDaHabilidade, idDaHabilidade, BONUS_GRAU_POR_ARQUETIPO, habilidadesIniciaisDaVariacao } from "./data/arquetipos.js";
-import { RUNAS, GRUPOS_RUNA, grupoDaRuna, custoDaRuna, textoDoCusto, runasEquipadasDaFicha, equiparRuna, desequiparRuna, motivoParaNaoAtivar, ativarRuna, repararRuna, resumoDasRunas, MAX_RUNAS_EQUIPADAS } from "./data/runas.js";
+import { POSTURAS, maestriaDoPersonagem, estiloDaFicha, posturaAtiva, modificadoresDisponiveis, custoDoUso, trocaGratisRestante, trocarPostura, escolherModificador, alternarSegundo, aplicarEstiloNoAtaque, consumirModificadores, repeteNaFicha, CUSTO_TROCA_POSTURA, CUSTO_SEGUNDO_MODIFICADOR } from "./data/estilo.js";
+import { RUNAS, GRUPOS_RUNA, grupoDaRuna, custoDaRuna, textoDoCusto, runasEquipadasDaFicha, equiparRuna, desequiparRuna, motivoParaNaoAtivar, ativarRuna, repararRuna, resumoDasRunas, maxRunasEquipadas } from "./data/runas.js";
 import { CHAVE_EDICOES_HABILIDADES, aplicarEdicoes, normalizarEdicoes, catalogoDeHabilidadesEditaveis, camposDaChave, definicaoDoCampo, valorOriginal, editarCampo, restaurarChave } from "./data/edicoesHabilidades.js";
 import { storage, checkSeedOpportunity, commitSeedFromLocal } from "./storage.js";
 import { supabase } from "./supabaseClient.js";
@@ -6236,6 +6237,7 @@ function PainelRunas({ character, habilidadesDoSlot = [], onAtualizar }) {
     return [...(semRunas.descritores || []), ...daArma];
   }, [character]);
   const equipadas = runasEquipadasDaFicha(character);
+  const maxEquip = maxRunasEquipadas(character);
   const ativas = character.encantamentosAtivos || [];
   const emCombate = !!character.emCombate;
   const maxMp = computeMaxMana(character);
@@ -6279,7 +6281,7 @@ function PainelRunas({ character, habilidadesDoSlot = [], onAtualizar }) {
 
       {/* Engastes */}
       <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 8 }}>
-        {Array.from({ length: Math.max(MAX_RUNAS_EQUIPADAS, equipadas.length) }, (_, i) => {
+        {Array.from({ length: Math.max(maxEquip, equipadas.length) }, (_, i) => {
           const id = equipadas[i];
           const runa = id ? RUNAS.find((r) => r.id === id) : null;
           const cor = runa ? grupoDaRuna(id).cor : LINE;
@@ -6325,7 +6327,7 @@ function PainelRunas({ character, habilidadesDoSlot = [], onAtualizar }) {
           <span style={{ fontSize: 9, color: g.cor, fontWeight: 700, width: 58, textTransform: "uppercase", letterSpacing: 0.4 }}>{g.nome}</span>
           {RUNAS.filter((r) => r.grupo === g.id).map((r) => {
             const ja = equipadas.includes(r.id);
-            const cheio = equipadas.length >= MAX_RUNAS_EQUIPADAS;
+            const cheio = equipadas.length >= maxEquip;
             return (
               <span key={r.id} style={{ position: "relative" }} onMouseEnter={() => setDica(r.id)} onMouseLeave={() => setDica((x) => (x === r.id ? null : x))}>
                 {dica === r.id && (
@@ -6345,7 +6347,7 @@ function PainelRunas({ character, habilidadesDoSlot = [], onAtualizar }) {
           })}
         </div>
       ))}
-      <div style={{ fontSize: 9, color: MUTED, margin: "2px 0 6px" }}>Clique numa runa para equipar (máx. {MAX_RUNAS_EQUIPADAS}); clique no engaste para ativar. ✦ = quebra também 1 SP.</div>
+      <div style={{ fontSize: 9, color: MUTED, margin: "2px 0 6px" }}>Clique numa runa para equipar (máx. {maxEquip}{character.conduiteAtivo ? ", o Conduíte ocupa 1 dos 3 espaços" : ""}); clique no engaste para ativar. ✦ = quebra também 1 SP.</div>
 
       {/* Resumo ao vivo */}
       <div data-resumo-runas style={{ fontSize: 10.5, color: PARCHMENT, lineHeight: 1.6, borderTop: `1px dashed ${LINE}`, paddingTop: 6 }}>
@@ -6370,6 +6372,99 @@ function PainelRunas({ character, habilidadesDoSlot = [], onAtualizar }) {
             </button>
           );
         })}
+      </div>
+    </div>
+  );
+}
+
+// 02/12 (docs/revisao/ATUALIZACAO_02-12.md seção 5): mesa de estilo da
+// Maestria de Estilo, no padrão dos Frascos/Runas (data/estilo.js).
+function MesaDeEstilo({ character, maestria, arma, onAtualizar }) {
+  const e = estiloDaFicha(character);
+  const postura = posturaAtiva(character, maestria);
+  const mods = modificadoresDisponiveis(character, maestria);
+  const custo = custoDoUso(character, maestria);
+  const mp = character.mp || { current: 0, max: 3 };
+  const maxMp = computeMaxMana(character);
+  const editar = onAtualizar ? (patch) => { if (patch) onAtualizar(patch); } : null;
+  const descArma = arma?.descritores || [];
+  const previa = aplicarEstiloNoAtaque(character, maestria, descArma);
+  const trocaGratis = trocaGratisRestante(character);
+  const caixa = { marginTop: 6, padding: 8, borderRadius: 8, border: `1px solid ${PURPLE}55`, background: `${PURPLE}0D` };
+  const titulo = { fontSize: 9.5, color: PURPLE, fontWeight: 700, letterSpacing: 0.4, textTransform: "uppercase", margin: "2px 0 6px" };
+  return (
+    <div aria-label="Mesa de estilo" style={caixa}>
+      <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginBottom: 4 }}>
+        <span style={{ fontFamily: "'Cinzel', serif", fontSize: 12.5, color: PARCHMENT, fontWeight: 700 }}>Maestria de Estilo</span>
+        <span style={{ fontSize: 10, color: MUTED }}>{nomeDaDisciplina(getDisciplinaPorId(maestria.disciplinaId))}{arma ? ` · arma: ${arma.nome}` : ""}</span>
+        <span data-estilo-contadores style={{ marginLeft: "auto", fontSize: 10.5, fontFamily: "'IBM Plex Mono', monospace", color: MUTED }}>
+          {maestria.modal && <>Troca grátis {trocaGratis}/1 · </>}MP {mp.current ?? 0}/{maxMp}
+        </span>
+      </div>
+
+      {maestria.modal && (
+        <>
+          <div style={titulo}>1. Postura (clique para trocar · 1ª troca da cena grátis, depois {CUSTO_TROCA_POSTURA} MP)</div>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(96px, 1fr))", gap: 6, marginBottom: 8 }}>
+            {POSTURAS.map((p) => {
+              const ativa = (postura?.id || null) === p.id;
+              const bloqueada = p.id && !maestria.posturasDesbloqueadas.includes(p.id);
+              const semMp = !ativa && !trocaGratis && (mp.current || 0) < CUSTO_TROCA_POSTURA;
+              return (
+                <button key={p.id || "nenhuma"} type="button" aria-pressed={ativa} aria-label={`Postura ${p.nome}${bloqueada ? " (bloqueada)" : ""}`}
+                  disabled={!editar || ativa || bloqueada || semMp} onClick={() => editar(trocarPostura(character, maestria, p.id))}
+                  title={bloqueada ? "Desbloqueie a postura na disciplina" : semMp ? `Precisa de ${CUSTO_TROCA_POSTURA} MP` : ""}
+                  style={{ textAlign: "left", padding: "8px 9px", borderRadius: 8, cursor: !editar || ativa || bloqueada || semMp ? "default" : "pointer",
+                    border: ativa ? `2px solid ${p.cor}` : `1px solid ${LINE}`, background: ativa ? `${p.cor}1F` : PANEL, opacity: bloqueada ? 0.45 : 1, color: p.cor }}>
+                  <div style={{ fontSize: 12.5, fontWeight: 700 }}>{p.nome}</div>
+                  <div style={{ fontSize: 9.5, color: MUTED }}>{bloqueada ? "bloqueada" : ativa ? "ativa" : p.extras.length ? `+ ${p.extras.map((x) => DESCRITOR_INFO[x]?.label || x).join(" ou ")}` : p.id === "postura-ofensiva" ? "ataques + Letal" : "—"}</div>
+                </button>
+              );
+            })}
+          </div>
+        </>
+      )}
+
+      <div style={titulo}>{maestria.modal ? "2. " : ""}Modificador do próximo ataque</div>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 6 }}>
+        {mods.map((m) => {
+          const on = e.modificadores.includes(m);
+          const repete = repeteNaFicha(m, character, maestria, descArma);
+          const bloqueado = !e.modificadores.length && custo.mp > (mp.current || 0);
+          return (
+            <button key={m} type="button" aria-pressed={on} aria-label={`Modificador ${DESCRITOR_INFO[m]?.label || m}${repete ? " (repete)" : ""}`} disabled={!editar || on || bloqueado}
+              onClick={() => editar(escolherModificador(character, maestria, m))}
+              style={{ borderRadius: 999, padding: "4px 12px", fontSize: 11.5, cursor: !editar || on || bloqueado ? "default" : "pointer",
+                border: on ? `2px solid ${PURPLE}` : `1px solid ${LINE}`, background: on ? `${PURPLE}1A` : "#fff", color: PARCHMENT, opacity: bloqueado && !on ? 0.5 : 1 }}>
+              <span style={{ pointerEvents: "none" }}><Descritor token={m} /></span>
+              {repete && <span style={{ fontSize: 9.5, color: BRASS_BRIGHT, marginLeft: 4 }}>repete</span>}
+            </button>
+          );
+        })}
+      </div>
+      <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", fontSize: 10.5, color: MUTED, marginBottom: 6 }}>
+        <span data-estilo-custo>
+          {e.modificadores.length ? "Uso já pago — trocar a ficha não custa." : custo.gratis ? `Este uso: 0 MP (1º ${custo.gratis === "turno" ? "do turno" : "da cena"})` : `Este uso: ${custo.mp} MP`}
+        </span>
+        {maestria.modal && (
+          <button type="button" aria-pressed={e.segundo} disabled={!editar || (!e.segundo && (mp.current || 0) < CUSTO_SEGUNDO_MODIFICADOR)} onClick={() => editar(alternarSegundo(character, maestria))}
+            style={{ fontSize: 10.5, padding: "3px 10px", borderRadius: 6, cursor: "pointer", border: `1px solid ${e.segundo ? PURPLE : LINE}`, background: e.segundo ? `${PURPLE}1A` : "transparent", color: PURPLE }}>
+            {e.segundo ? "Segundo modificador ligado (clique pra devolver os 2 MP)" : `Segundo modificador (${CUSTO_SEGUNDO_MODIFICADOR} MP)`}
+          </button>
+        )}
+      </div>
+
+      <div data-estilo-resumo style={{ borderRadius: 8, border: `1px solid ${LINE}`, background: PANEL, padding: "7px 9px", fontSize: 11, color: PARCHMENT, lineHeight: 1.5 }}>
+        <div style={{ ...titulo, margin: "0 0 3px" }}>{maestria.modal ? "3. " : ""}Próximo ataque</div>
+        {previa.linhas.length || arma ? (
+          <>
+            <div>{arma ? arma.nome : "Ataque"}{descArma.length ? <> ({descArma.map((d) => <Descritor key={d} token={d} />)})</> : null}</div>
+            {previa.linhas.map((l) => <div key={l}>· {l}</div>)}
+            {previa.dadosExtras > 0 && <div>· +{previa.dadosExtras}d10 no ataque</div>}
+          </>
+        ) : <em style={{ color: MUTED }}>Escolha um modificador acima.</em>}
+        {postura?.id === "postura-veloz" && <div style={{ color: MUTED }}>Postura Veloz: você ganha Veloz (se já tem, Sortudo; se já tem Sortudo, Potente Destreza).</div>}
+        <div style={{ fontSize: 9.5, color: MUTED, marginTop: 3 }}>O modificador entra no próximo ataque rolado na ficha (Ataque ou Magia) e é consumido nele; a postura continua.</div>
       </div>
     </div>
   );
@@ -6621,13 +6716,22 @@ export function CharacterSheet({ character, onBack, onEdit, onRequestDelete, onR
     descritores: ataqueCaracteristicasAlvo,
   };
 
+  // 02/12 (Maestria de Estilo): postura + modificador escolhido na mesa de
+  // estilo entram no próximo ataque rolado aqui e o modificador é consumido.
+  const maestriaDaFicha = maestriaDoPersonagem(disciplinasDoPersonagem(character));
+  function consumirEstilo(patchExtra = null) {
+    const c = consumirModificadores(character);
+    if (onUpdateCharacter && (c || patchExtra)) onUpdateCharacter(character.id, { ...(patchExtra || {}), ...(c || {}) });
+  }
   function rollAtaque() {
-    const totalDiceAtaque = diceAtaqueFisico(characterEfetivo, ataqueAtributo, ataqueProf, 0) + (ataqueDadosExtras || 0);
+    const estilo = aplicarEstiloNoAtaque(character, maestriaDaFicha, ataqueCaracteristicas);
+    const totalDiceAtaque = diceAtaqueFisico(characterEfetivo, ataqueAtributo, ataqueProf, 0) + (ataqueDadosExtras || 0) + estilo.dadosExtras;
     // descritoresEfetivosDoAtaque soma a Queimadura concedida pelo PERSONAGEM
     // (Encantamento Flamejante, 19/10) às características escolhidas aqui.
+    consumirEstilo();
     const r = resolveAtaque({
       attacker: characterEfetivo, defender: ataqueAlvoSintetico,
-      totalDiceAtaque, descritoresAtaque: descritoresEfetivosDoAtaque(characterEfetivo, { descritores: ataqueCaracteristicas }),
+      totalDiceAtaque, descritoresAtaque: descritoresEfetivosDoAtaque(characterEfetivo, { descritores: estilo.descritores }),
       feridas: 1, superficial: false,
       totalDiceDefesaManual: ataqueDadosDefesa,
       defesaAtributo: ataqueTipoDefesa === "esquiva" ? "destreza" : ataqueTipoDefesa === "bloqueio" ? "forca" : undefined,
@@ -6653,14 +6757,18 @@ export function CharacterSheet({ character, onBack, onEdit, onRequestDelete, onR
     if (!onUpdateCharacter || manaInsuficiente) return;
     const manaGasta = manaGastaMagia;
     let resultadoAtaque = null;
+    let estiloConsumido = null;
     if (!magiaSelecionada.semRolagem) {
-      const totalDiceAtaque = diceAtaqueMagico(characterEfetivo, manaGasta, magiaSelecionada.custoMp || 0, fonteMagia, magiaSelecionada.ajusteDados || 0) + dadosExtraMagia;
+      // 02/12: postura + modificador da Maestria de Estilo também valem na magia.
+      const estilo = aplicarEstiloNoAtaque(character, maestriaDaFicha, magiaSelecionada.descritores || []);
+      estiloConsumido = consumirModificadores(character);
+      const totalDiceAtaque = diceAtaqueMagico(characterEfetivo, manaGasta, magiaSelecionada.custoMp || 0, fonteMagia, magiaSelecionada.ajusteDados || 0) + dadosExtraMagia + estilo.dadosExtras;
       // descritoresEfetivosDoAtaque soma a Queimadura concedida pelo
       // PERSONAGEM (Encantamento Flamejante, 19/10) aos descritores da magia
       // — "os ataques do usuário (físicos e mágicos) ganham Queimadura 1".
       resultadoAtaque = resolveAtaque({
         attacker: characterEfetivo, defender: ataqueAlvoSintetico,
-        totalDiceAtaque, descritoresAtaque: descritoresEfetivosDoAtaque(characterEfetivo, magiaSelecionada),
+        totalDiceAtaque, descritoresAtaque: descritoresEfetivosDoAtaque(characterEfetivo, { ...magiaSelecionada, descritores: estilo.descritores }),
         feridas: magiaSelecionada.feridas || 1, superficial: !!magiaSelecionada.superficial,
         limiarOverride: limiarMagia, totalDiceDefesaManual: ataqueDadosDefesa,
       });
@@ -6672,6 +6780,7 @@ export function CharacterSheet({ character, onBack, onEdit, onRequestDelete, onR
     setMagiaHistory((h) => [{ ...r, id: Date.now() }, ...h].slice(0, 6));
     const mpAtual = character.mp || { current: 0, max: 3 };
     onUpdateCharacter(character.id, {
+      ...(estiloConsumido || {}),
       mp: {
         ...mpAtual,
         current: Math.max(0, mpAtual.current - manaGasta),
@@ -7807,8 +7916,15 @@ export function CharacterSheet({ character, onBack, onEdit, onRequestDelete, onR
               onUpdateCharacter(character.id, { sp: { ...character.sp, current: spAtual - c.sp } });
             }
           }
+          const maestriaFicha = maestriaDoPersonagem(slotsArquetipo);
           return (
             <div style={{ marginTop: 14 }}>
+              {maestriaFicha && (
+                <div style={{ marginBottom: 10 }}>
+                  <MesaDeEstilo character={character} maestria={maestriaFicha} arma={armaEquipadaAtaque}
+                    onAtualizar={onUpdateCharacter ? (patch) => onUpdateCharacter(character.id, patch) : undefined} />
+                </div>
+              )}
               <div style={{ fontSize: 10.5, color: PURPLE, margin: "0 0 6px", fontWeight: 600 }}>
                 Habilidades de arquétipo — "Usar" só desconta o custo (MP/SP) ou marca o uso na cena; o efeito é aplicado na mesa. SP gasto e usos "1x por cena" voltam no "Fim de cena".
               </div>

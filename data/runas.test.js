@@ -81,3 +81,12 @@ describe("Runas: engastes não trocam de lugar ao ativar", () => {
     assert.deepEqual(runasEquipadasDaFicha(c), ["encantamento_letal", "encantamento_sortudo", "encantamento_veloz"]);
   });
 });
+
+describe("Runas: Conduíte ocupa 1 dos 3 espaços (spec 02/12, seção 4)", () => {
+  it("com Conduíte, só 2 runas equipadas", () => {
+    let c = base({ conduiteAtivo: true });
+    c = aplicar(c, equiparRuna(c, "encantamento_letal"));
+    c = aplicar(c, equiparRuna(c, "encantamento_veloz"));
+    assert.equal(equiparRuna(c, "encantamento_sortudo"), null);
+  });
+});

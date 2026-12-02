@@ -1419,7 +1419,9 @@ export function resolveAtaque({
   const rolagemDefesa = resolveRolagemDefesa({ defensor: defender, defesaAtributo, descritoresAtaque, ehMagia, totalDiceManual: totalDiceDefesaManual });
   const sucessosLiquidos = Math.max(0, rolagemAtaque.successes - rolagemDefesa.successes);
   const letal = descritoresAtaque.includes("letal");
-  const resistente = temDescritor(defender, "resistente");
+  // 02/12 (Maestria de Estilo): Perfurante repetido ignora também Resistente
+  // (marcador interno ignora_resistente, ver data/estilo.js).
+  const resistente = temDescritor(defender, "resistente") && !descritoresAtaque.includes("ignora_resistente");
   const vigorGrauCheio = grauNumero(getAttrGrade(defender, "vigor"));
   const tipoFerimento = determinarFerimento({ sucessosLiquidos, vigorGrauCheio, letal, resistente, superficialForcado: superficial });
   const queimadura = resolveQueimadura({ attacker, defender, descritoresAtaque, sucessosLiquidosAtaque: sucessosLiquidos });

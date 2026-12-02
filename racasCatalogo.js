@@ -5,6 +5,7 @@ import catalogo from "./catalogo-racas.json" with { type: "json" };
 import { PROFICIENCIAS_LIST, grauNumero } from "./engine.js";
 import { DISCIPLINAS, getDisciplinaPorId, descritoresDeEncantamentosAtivos, descritoresDeInvocacoesAtivas, BONUS_GRAU_POR_OFICIO, escolhaCombateDoSlot, getProficienciaDeOficioPorId, periciasDeOficio, periciaDeOficioCobreArmadura } from "./data/magias.js";
 import { BONUS_GRAU_POR_ARQUETIPO, BONUS_GRAU_POR_HABILIDADE_ARQUETIPO } from "./data/arquetipos.js";
+import { maestriaDoPersonagem, descritoresDaPostura } from "./data/estilo.js";
 import { descritoresDeEquipamentoDefensivo, penalidadeDefesaSemPericiaDoPersonagem, bonusDefesaDeEquipamento } from "./data/armaduras.js";
 
 export const CATALOGO_RACAS = catalogo;
@@ -844,7 +845,13 @@ export function comGrausEfetivos(character) {
   // "um Potente à escolha"; ver DESCRITOR_ESCOLHA_POR_HABILIDADE acima).
   const descritoresEscolhidos = descritorEscolhidoDoPersonagem(character);
   const descritoresTransformacao = descritoresDeTransformacaoAtiva(character);
-  const descritoresExtras = [...descritoresEncantamentos, ...descritoresInvocacoes, ...descritoresEquipamento, ...descritoresEscolhidos, ...descritoresTransformacao];
+  const descritoresExtrasSemPostura = [...descritoresEncantamentos, ...descritoresInvocacoes, ...descritoresEquipamento, ...descritoresEscolhidos, ...descritoresTransformacao];
+  // 02/12 (Maestria de Estilo, Guerreiro Modal): Postura Veloz dá Veloz ao
+  // personagem (se já tem, Sortudo; se já tem Sortudo, Potente Destreza).
+  const descritoresPostura = character?.estilo?.postura
+    ? descritoresDaPostura(character, maestriaDoPersonagem(disciplinasDoPersonagem(character)), [...(character.descritores || []), ...descritoresExtrasSemPostura])
+    : [];
+  const descritoresExtras = [...descritoresExtrasSemPostura, ...descritoresPostura];
   const descritoresSomados = descritoresExtras.length
     ? [...new Set([...(character.descritores || []), ...descritoresExtras])]
     : character.descritores;

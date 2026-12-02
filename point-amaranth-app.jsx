@@ -6127,6 +6127,7 @@ function FrascosAlquimia({ lista, inteligencia, onMudar }) {
   const n = quantidadeDeFrascos(inteligencia);
   const frascos = frascosDaFicha(lista, n);
   const [aberto, setAberto] = useState(null);
+  const [emFoco, setEmFoco] = useState(null);
   const corDe = (item) => (item?.natureza === "Ataque" ? EMBER : item?.natureza === "Suporte" ? "#2F8577" : PURPLE);
   const cheios = frascos.filter(Boolean).length;
   return (
@@ -6138,13 +6139,37 @@ function FrascosAlquimia({ lista, inteligencia, onMudar }) {
         {frascos.map((id, i) => {
           const item = id ? getItemAlquimicoPorId(id) : null;
           return (
-            <button key={i} type="button" onClick={onMudar ? () => setAberto(aberto === i ? null : i) : undefined} disabled={!onMudar}
-              aria-label={item ? `Frasco ${i + 1}: ${item.nome}` : `Frasco ${i + 1}: vazio`} title={item ? `${item.nome} — ${item.efeito}` : "Frasco vazio — clique pra escolher o item"}
+            <div key={i} style={{ position: "relative" }}
+              onMouseEnter={() => setEmFoco(i)} onMouseLeave={() => setEmFoco((x) => (x === i ? null : x))}
+              onFocus={() => setEmFoco(i)} onBlur={() => setEmFoco((x) => (x === i ? null : x))}>
+            {/* 02/12 (Pedro): passar o mouse mostra a descrição do item. */}
+            {emFoco === i && aberto !== i && (
+              <div role="tooltip" data-frasco-dica={i} style={{ position: "absolute", bottom: "calc(100% + 6px)", left: "50%", transform: "translateX(-50%)", zIndex: 40, width: 250, padding: "8px 10px", borderRadius: 8, background: PANEL, border: `1px solid ${item ? corDe(item) : LINE}`, boxShadow: "0 6px 18px #2B211633", pointerEvents: "none", textAlign: "left" }}>
+                {item ? (
+                  <>
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 6 }}>
+                      <strong style={{ fontFamily: "'Cinzel', serif", fontSize: 12, color: PARCHMENT }}>{item.nome}</strong>
+                      <span style={{ fontSize: 9, fontFamily: "'IBM Plex Mono', monospace", color: MUTED }}>Passiva · {item.natureza || item.tipo}</span>
+                    </div>
+                    {(item.descritores || item.descritoresConcedidos || []).length > 0 && (
+                      <div style={{ display: "flex", gap: 3, flexWrap: "wrap", margin: "4px 0", fontSize: 9 }}>{(item.descritores || item.descritoresConcedidos).map((d) => <Descritor key={d} token={d} />)}</div>
+                    )}
+                    {item.ferimentosTexto && item.ferimentosTexto !== "—" && <div style={{ fontSize: 9.5, color: MUTED, fontFamily: "'IBM Plex Mono', monospace" }}>Ferimentos: {item.ferimentosTexto}</div>}
+                    <div style={{ fontSize: 11, color: PARCHMENT, lineHeight: 1.45, marginTop: 4 }}>{item.efeito}</div>
+                  </>
+                ) : (
+                  <div style={{ fontSize: 11, color: MUTED, fontStyle: "italic" }}>Frasco vazio — clique pra escolher o item.</div>
+                )}
+              </div>
+            )}
+            <button type="button" onClick={onMudar ? () => setAberto(aberto === i ? null : i) : undefined} disabled={!onMudar}
+              aria-label={item ? `Frasco ${i + 1}: ${item.nome}` : `Frasco ${i + 1}: vazio`}
               style={{ width: 62, display: "flex", flexDirection: "column", alignItems: "center", gap: 2, padding: "4px 2px", borderRadius: 8, cursor: onMudar ? "pointer" : "default",
                 border: `1px ${item ? "solid" : "dashed"} ${aberto === i ? PURPLE : item ? `${corDe(item)}88` : LINE}`, background: aberto === i ? `${PURPLE}18` : "transparent" }}>
               <FrascoSvg cheio={!!item} cor={corDe(item)} />
               <span style={{ fontSize: 8.5, lineHeight: 1.15, color: item ? PARCHMENT : MUTED, textAlign: "center", fontStyle: item ? "normal" : "italic", wordBreak: "break-word" }}>{item ? item.nome : "vazio"}</span>
             </button>
+            </div>
           );
         })}
       </div>

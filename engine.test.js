@@ -1785,3 +1785,17 @@ describe("Pesado (09/11): 2 ferimentos, nunca 2 agravantes", () => {
     assert.deepEqual(ferimentosDoAtaque("agravante", 1, ["pesado", "em_area"]), { feridas: 2, agravantes: 1, superficiais: 1 });
   });
 });
+
+describe("Magia Inata como disciplina no slot (02/12)", () => {
+  it("+1 MP máximo com \"magia-inata\" em disciplinas, no encaixe extra ou no flag antigo", () => {
+    assert.equal(computeMaxMana({ mp: { max: 3 }, disciplinas: [{ disciplinaId: "arquetipo-artista-marcial-fluxo" }, { disciplinaId: "magia-inata" }, null] }), 4);
+    assert.equal(computeMaxMana({ mp: { max: 3 }, disciplinas: [], disciplinaExtraHumano: { disciplinaId: "magia-inata" } }), 4);
+    assert.equal(computeMaxMana({ mp: { max: 3 }, disciplinaMagica: { magiaInata: true } }), 4);
+    assert.equal(computeMaxMana({ mp: { max: 3 }, disciplinas: [{ disciplinaId: "oficio-alquimia" }] }), 3);
+  });
+  it("+1d10 no ataque mágico com Magia Inata no slot", () => {
+    const sem = { atributosGerais: { inteligencia: 2 }, proficiencias: { magiaOfensiva: 1 }, disciplinas: [] };
+    const com = { ...sem, disciplinas: [{ disciplinaId: "magia-inata" }] };
+    assert.equal(diceAtaqueMagico(com, 0, 0) - diceAtaqueMagico(sem, 0, 0), 1);
+  });
+});

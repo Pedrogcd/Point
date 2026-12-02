@@ -86,7 +86,7 @@ export const DISCIPLINAS_OFICIOS = [
   },
   {
     id: "oficio-alquimia", nome: "Ofício Mágico: Alquimia", tipo: "oficio-magico",
-    bonusTexto: "Escolha: +1 grau numa proficiência de Combate à escolha. Fixas: Fortitude, Medicina e Ofício, +1 grau cada (teto 3). Passiva: no descanso longo, prepara qualquer habilidade de Alquimia em quantidade igual à Inteligência, sem quebrar mana (não mecanizada: o app não tem descanso longo nem contagem de itens de graça).",
+    bonusTexto: "Escolha: +1 grau numa proficiência de Combate à escolha. Fixas: Fortitude, Medicina e Ofício, +1 grau cada (teto 3). Passiva: no descanso longo, prepara qualquer habilidade de Alquimia em quantidade igual à Inteligência + 2, sem quebrar mana — na ficha, frascos abaixo da disciplina.",
     descricao: "Disciplina de ofício mágico. Itens preparados que quebram mana pra existir, fora de combate — qualquer pessoa pode usá-los depois.",
   },
   {
@@ -230,10 +230,11 @@ export const PASSIVA_POR_OFICIO = {
     texto: "A cada descanso longo, escolhe uma proficiência (qualquer uma, inclusive de Combate) e ganha +1 grau nela até o próximo descanso longo, respeitando o teto 3.",
     mecanizada: false,
   },
-  // 02/12 (docs/revisao/alquimia.json, texto exato do Pedro).
+  // 02/12 (docs/revisao/alquimia.json); mesmo dia, pedido do Pedro: a cota
+  // passa a Inteligência + 2 e vira frascos na ficha (FRASCOS_ALQUIMIA).
   "oficio-alquimia": {
-    texto: "Passiva: no descanso longo, prepara qualquer habilidade de Alquimia em quantidade igual à Inteligência, sem quebrar mana. (Não mecanizada: o app não tem descanso longo nem contagem de itens de graça.)",
-    mecanizada: false,
+    texto: "Passiva: no descanso longo, prepara qualquer habilidade de Alquimia em quantidade igual à Inteligência + 2, sem quebrar mana. Na ficha, cada preparo é um frasco abaixo da disciplina: clique no frasco para escolher qual item ele é e esvazie quando usar.",
+    mecanizada: true,
   },
   "oficio-constructo": {
     texto: "Já começa com um constructo acompanhando a pessoa (à escolha), sem quebrar mana. Se for destruído, só volta no descanso longo.",
@@ -247,6 +248,26 @@ export const PASSIVA_POR_OFICIO = {
     mecanizada: false,
   },
 };
+
+// 02/12 (Pedro): a cota da passiva da Alquimia vira FRASCOS na ficha —
+// Inteligência (grau efetivo) + 2 espaços em `character.frascosAlquimia`
+// (lista de ids de ALQUIMIA ou null). Cada frasco é um item preparado sem
+// quebrar mana; o jogador escolhe qual item é e esvazia ao usar.
+export const FRASCOS_EXTRAS_ALQUIMIA = 2;
+export function quantidadeDeFrascos(inteligenciaGrau) {
+  return Math.max(0, Math.floor(Number(inteligenciaGrau) || 0)) + FRASCOS_EXTRAS_ALQUIMIA;
+}
+export function frascosDaFicha(lista, quantidade, itensValidos = ALQUIMIA) {
+  const ids = new Set(itensValidos.map((i) => i.id));
+  const salvos = Array.isArray(lista) ? lista : [];
+  return Array.from({ length: Math.max(0, quantidade) }, (_, i) => (ids.has(salvos[i]) ? salvos[i] : null));
+}
+export function encherFrasco(lista, quantidade, indice, itemId) {
+  const atual = frascosDaFicha(lista, quantidade);
+  if (indice < 0 || indice >= atual.length) return atual;
+  atual[indice] = itemId || null;
+  return atual;
+}
 
 export function getPassivaDoOficio(disciplinaId) {
   return PASSIVA_POR_OFICIO[disciplinaId] || null;

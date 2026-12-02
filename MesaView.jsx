@@ -86,7 +86,7 @@ function BotaoFerramenta({ ativo, titulo, onClick, children, perigo }) {
     <button
       type="button" title={titulo} aria-label={titulo} aria-pressed={!!ativo} onClick={onClick}
       style={{
-        width: 38, height: 38, borderRadius: 8, display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer",
+        width: 38, height: 38, flexShrink: 0, borderRadius: 8, display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer",
         border: `1px solid ${ativo ? PURPLE : "transparent"}`, background: ativo ? PURPLE : "transparent",
         color: ativo ? PANEL : perigo ? EMBER : PARCHMENT, transition: "background 0.12s",
       }}
@@ -775,7 +775,7 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
   }
   function zoomEm(fator, centro) {
     setCam((c) => {
-      const zoom = Math.min(3, Math.max(0.15, c.zoom * fator));
+      const zoom = Math.min(3, Math.max(0.05, c.zoom * fator));
       const [cx, cy] = centro || [c.x + tamanho.w / 2 / c.zoom, c.y + tamanho.h / 2 / c.zoom];
       return { zoom, x: cx - (cx - c.x) * (c.zoom / zoom), y: cy - (cy - c.y) * (c.zoom / zoom) };
     });
@@ -811,10 +811,12 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
     const el = areaRef.current;
     if (!el) return undefined;
     function roda(ev) {
+      // 02/12: a rodinha em cima da barra de ferramentas rola a barra.
+      if (ev.target?.closest?.(".mesa-barra-ferramentas")) return;
       ev.preventDefault();
       const r = el.getBoundingClientRect();
       setCam((c) => {
-        const zoom = Math.min(3, Math.max(0.15, c.zoom * (ev.deltaY < 0 ? 1.12 : 1 / 1.12)));
+        const zoom = Math.min(3, Math.max(0.05, c.zoom * (ev.deltaY < 0 ? 1.12 : 1 / 1.12)));
         const cx = c.x + (ev.clientX - r.left) / c.zoom;
         const cy = c.y + (ev.clientY - r.top) / c.zoom;
         return { zoom, x: cx - (ev.clientX - r.left) / zoom, y: cy - (ev.clientY - r.top) / zoom };
@@ -1351,7 +1353,7 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
   }
 
   return (
-    <div className="mesa-layout" style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) 340px", gap: 12, height: "calc(100vh - 210px)", minHeight: 560 }}>
+    <div className="mesa-layout" style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) 340px", gap: 12, height: "calc(100vh - 210px)", minHeight: 420 }}>
       <style>{`
         @keyframes mesaEntrada { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
         @keyframes mesaDado { 0% { transform: rotate(0deg) translateY(0); } 30% { transform: rotate(-14deg) translateY(-3px); } 70% { transform: rotate(12deg) translateY(1px); } 100% { transform: rotate(0deg) translateY(0); } }
@@ -1476,19 +1478,21 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
         </svg>
 
         {/* Ferramentas (vertical, à esquerda) */}
-        <div style={{ ...barraFlutuante, top: 10, left: 10, flexDirection: "column" }} onPointerDown={(e) => e.stopPropagation()}>
+        {/* 02/12: em tela baixa a barra não passa do tabuleiro — fica acima
+            do aviso "Ao vivo" e rola (todos os botões continuam alcançáveis). */}
+        <div className="mesa-barra-ferramentas" style={{ ...barraFlutuante, top: 10, left: 10, flexDirection: "column", maxHeight: "calc(100% - 64px)", overflowY: "auto", overflowX: "hidden", scrollbarWidth: "thin", overscrollBehavior: "contain" }} onPointerDown={(e) => e.stopPropagation()}>
           <BotaoFerramenta titulo="Selecionar e mover (arraste o fundo pra mover a tela)" ativo={ferramenta === "mover"} onClick={() => setFerramenta("mover")}><MousePointer2 size={18} /></BotaoFerramenta>
           <BotaoFerramenta titulo="Mover a tela" ativo={ferramenta === "mao"} onClick={() => setFerramenta("mao")}><Hand size={18} /></BotaoFerramenta>
           <BotaoFerramenta titulo="Régua: arraste para medir a distância" ativo={ferramenta === "regua"} onClick={() => setFerramenta("regua")}><Ruler size={18} /></BotaoFerramenta>
           <BotaoFerramenta titulo="Desenhar" ativo={ferramenta === "lapis"} onClick={() => setFerramenta("lapis")}><Pencil size={18} /></BotaoFerramenta>
           <BotaoFerramenta titulo="Borracha: clique num traço pra apagar ele inteiro, ou arraste pra apagar só o pedaço dentro da área" ativo={ferramenta === "borracha"} onClick={() => setFerramenta("borracha")}><Eraser size={18} /></BotaoFerramenta>
-          <div style={{ height: 1, background: LINE, margin: "3px 4px" }} />
+          <div style={{ height: 1, flexShrink: 0, background: LINE, margin: "3px 4px" }} />
           <BotaoFerramenta titulo={gm ? "Colocar token de personagem" : "Colocar meu token (ficha ou avatar)"} ativo={painel === "token"} onClick={() => setPainel(painel === "token" ? null : "token")}><UserPlus size={18} /></BotaoFerramenta>
           {gm && <BotaoFerramenta titulo="Pôr um descritor na mesa (os jogadores clicam pra ver o que ele faz)" ativo={painel === "descritor" || ferramenta === "descritor"} onClick={() => setPainel(painel === "descritor" ? null : "descritor")}><Tag size={18} /></BotaoFerramenta>}
           {gm && <BotaoFerramenta titulo="Jogadores e fichas atribuídas" ativo={painel === "jogadores"} onClick={() => setPainel(painel === "jogadores" ? null : "jogadores")}><Users size={18} /></BotaoFerramenta>}
           {gm && (
             <>
-              <div style={{ height: 1, background: LINE, margin: "3px 4px" }} />
+              <div style={{ height: 1, flexShrink: 0, background: LINE, margin: "3px 4px" }} />
               <BotaoFerramenta titulo={`Adicionar imagem na camada ${CAMADAS_IMAGEM.find((c) => c.id === camadaAtiva)?.nome}`} onClick={() => pedirImagem(camadaAtiva === "mapa" ? "mapa-peca" : camadaAtiva)}><ImagePlus size={18} /></BotaoFerramenta>
               <BotaoFerramenta titulo="Adicionar mapa de fundo" onClick={() => pedirImagem("mapa")}><MapIcon size={18} /></BotaoFerramenta>
               <BotaoFerramenta titulo="Névoa: cobrir uma área" ativo={ferramenta === "nevoa"} onClick={() => setFerramenta("nevoa")}><CloudFog size={18} /></BotaoFerramenta>
@@ -1633,7 +1637,7 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
         )}
 
         {/* Zoom e grade */}
-        <div style={{ ...barraFlutuante, bottom: 10, right: 10, alignItems: "center" }} onPointerDown={(e) => e.stopPropagation()}>
+        <div className="mesa-barra-zoom" style={{ ...barraFlutuante, bottom: 10, right: 10, alignItems: "center", flexWrap: "wrap", justifyContent: "flex-end", maxWidth: "calc(100% - 250px)", minWidth: 180 }} onPointerDown={(e) => e.stopPropagation()}>
           {gm && config.grade && (
             <>
               <BotaoFerramenta titulo="Grade menor" onClick={() => mudarConfig({ tamanhoGrade: Math.max(30, config.tamanhoGrade - 10) })}><Minus size={14} /></BotaoFerramenta>

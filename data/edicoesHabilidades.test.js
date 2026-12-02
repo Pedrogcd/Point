@@ -16,7 +16,7 @@ describe("Trocas de 02/12 no JSON", () => {
       const h = habDe(`arquetipo-artista-marcial-${v}`, "golpe-rapido");
       assert.ok(h && h.geral, v);
       assert.equal(h.custo, "2 MP");
-      assert.match(h.texto, /Leve ou desarmado\. Os dois ataques/);
+      assert.match(h.texto, /Leve ou desarmado\. Os dois ataques são feitos com 1 grau a menos no atributo \(mínimo 1\)\.$/);
       assert.equal(habDe(`arquetipo-artista-marcial-${v}`, "respiracao"), undefined);
     }
   });

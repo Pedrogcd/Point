@@ -11,6 +11,7 @@ import { SISTEMA_DOD } from "./mesa.js";
 import { supabase } from "./supabaseClient.js";
 import { senhaGmConfere, gmLiberadoNoNavegador, liberarGmNoNavegador, bloquearGmNoNavegador } from "./gmSenha.js";
 import FichasDod, { useFichasDod } from "./dod/FichasDod.jsx";
+import CompendioDod from "./dod/CompendioDod.jsx";
 import { ATRIBUTOS as ATR_SKY, valorDoAtributo, protecao, pvAtual, pvMaximo, peAtual, peMaximo, CLASSES as CLASSES_SKY } from "./dod/skyfall.js";
 
 // Paleta: noite, osso, vela e sangue — "fantasia trágica".
@@ -34,6 +35,7 @@ const ABAS = [
   { id: "mesa", label: "Mesa", icon: MapIcon },
   { id: "fichas", label: "Fichas", icon: ScrollText },
   { id: "sistema", label: "Sistema", icon: BookOpen },
+  { id: "compendio", label: "Compêndio", icon: Swords },
   { id: "plano", label: "Plano", icon: ListChecks },
 ];
 
@@ -81,6 +83,7 @@ function Inicio({ irPara }) {
           { id: "mesa", t: "Mesa", d: "Tabuleiro, chat e dados d20 ao vivo, no estilo Roll20.", icon: MapIcon, cor: DOD.espectro },
           { id: "fichas", t: "Fichas", d: "Fichas Skyfall: atributos, Proteções, PV, PE, catarse, sombra e testes d20.", icon: ScrollText, cor: DOD.vela },
           { id: "sistema", t: "Sistema", d: "Resumo das regras do Skyfall que a ficha vai calcular.", icon: BookOpen, cor: DOD.espectro },
+          { id: "compendio", t: "Compêndio", d: "O Livro Básico organizado: regras, classes, trilhas, equipamento, magias e condições, com busca.", icon: Swords, cor: DOD.vela },
           { id: "plano", t: "Plano", d: "O que falta decidir e construir para jogar.", icon: ListChecks, cor: DOD.sangue },
         ].map((c) => (
           <button key={c.id} type="button" onClick={() => irPara(c.id)}
@@ -117,7 +120,7 @@ function Sistema() {
         O jogo se organiza em cenas: combate, desafio, interação social, exploração e descanso. O descanso recupera ênfase e pontos de vida.
       </Cartao>
       <div style={{ gridColumn: "1 / -1", fontFamily: fonteTexto, fontSize: 12.5, color: DOD.ossoSuave, fontStyle: "italic" }}>
-        Resumo nosso, para a ficha. A regra completa está no Livro Básico do Skyfall RPG; o texto dele não é copiado para cá porque o site é público.
+        Resumo nosso, para a ficha. O conteúdo organizado do livro está na aba Compêndio.
       </div>
     </div>
   );
@@ -253,6 +256,7 @@ export default function DodApp({ onTrocarSite }) {
         {aba === "inicio" && <Inicio irPara={setAba} />}
         {aba === "fichas" && <FichasDod dados={dadosFichas} gm={modo === "gm"} />}
         {aba === "sistema" && <Sistema />}
+        {aba === "compendio" && <CompendioDod />}
         {aba === "plano" && <Plano />}
       </main>
     </div>

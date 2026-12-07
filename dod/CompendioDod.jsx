@@ -1,0 +1,206 @@
+// Aba Compêndio do site do DoD: o Livro Básico do Skyfall organizado por
+// seção, com busca e a página do livro em cada item. Dados em compendio.js.
+import React, { useState } from "react";
+import { Search } from "lucide-react";
+import {
+  SECOES, REGRAS, CRIACAO, LEGADOS, MALDICOES, NOTA_LEGADOS, ANTECEDENTES, NOTA_ANTECEDENTES, CLASSES, NOTA_CLASSES,
+  TRILHAS, DEUSAS, PERICIAS, CONDICOES, ARMAS, ARMADURAS, DESCRITORES_DE_EQUIPAMENTO, OUTROS_EQUIPAMENTOS, MAGIA, MUNDO, buscarNoCompendio,
+} from "./compendio.js";
+
+const C = {
+  painel: "#241F31", linha: "#3A3348", osso: "#ECE4D3", ossoSuave: "#B9AF9C", vela: "#D9A441", sangue: "#9E2F3C", espectro: "#7FB8AE", noite2: "#1E1A28",
+};
+const fTitulo = "'Cinzel', serif";
+const fTexto = "'Spectral', serif";
+const fMono = "'IBM Plex Mono', monospace";
+
+function Pag({ n }) {
+  return <span title="Página do Livro Básico" style={{ fontFamily: fMono, fontSize: 11, color: C.espectro, whiteSpace: "nowrap" }}>p. {n}</span>;
+}
+function Bloco({ titulo, pagina, children, cor = C.vela }) {
+  return (
+    <section style={{ background: C.painel, border: `1px solid ${C.linha}`, borderRadius: 12, padding: "14px 16px", minWidth: 0 }}>
+      {titulo && (
+        <h3 style={{ margin: "0 0 8px", display: "flex", justifyContent: "space-between", gap: 8, alignItems: "baseline", fontFamily: fTitulo, fontSize: 14, letterSpacing: 1, color: cor }}>
+          <span>{titulo}</span>{pagina && <Pag n={pagina} />}
+        </h3>
+      )}
+      <div style={{ fontFamily: fTexto, fontSize: 14, color: C.osso, lineHeight: 1.6 }}>{children}</div>
+    </section>
+  );
+}
+const grade = (min = 260) => ({ display: "grid", gap: 12, gridTemplateColumns: `repeat(auto-fit, minmax(min(${min}px, 100%), 1fr))` });
+function Lista({ itens }) {
+  return (
+    <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+      {itens.map((i) => (
+        <span key={i.nome} style={{ background: C.noite2, border: `1px solid ${C.linha}`, borderRadius: 8, padding: "6px 10px", display: "inline-flex", gap: 8, alignItems: "baseline" }}>
+          {i.nome} <Pag n={i.pagina} />
+        </span>
+      ))}
+    </div>
+  );
+}
+function Tabela({ colunas, linhas }) {
+  return (
+    <div style={{ overflowX: "auto" }}>
+      <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
+        <thead>
+          <tr>{colunas.map((c) => <th key={c} style={{ textAlign: "left", padding: "6px 8px", borderBottom: `1px solid ${C.linha}`, fontFamily: fMono, fontSize: 11, color: C.ossoSuave, fontWeight: 500, whiteSpace: "nowrap" }}>{c}</th>)}</tr>
+        </thead>
+        <tbody>
+          {linhas.map((l, i) => (
+            <tr key={i}>{l.map((v, j) => <td key={j} style={{ padding: "6px 8px", borderBottom: `1px solid ${C.linha}55`, whiteSpace: j === l.length - 1 ? "normal" : "nowrap", color: j === 0 ? C.osso : C.ossoSuave }}>{v}</td>)}</tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+const Nota = ({ children }) => <p style={{ margin: "0 0 12px", fontFamily: fTexto, fontStyle: "italic", fontSize: 13.5, color: C.ossoSuave }}>{children}</p>;
+
+function Secao({ id }) {
+  if (id === "regras") return (
+    <div style={grade(300)}>{REGRAS.map((r) => <Bloco key={r.titulo} titulo={r.titulo} pagina={r.pagina}>{r.texto}</Bloco>)}</div>
+  );
+  if (id === "criacao") return (
+    <div style={{ display: "grid", gap: 12 }}>
+      <Bloco titulo="Passo a passo" pagina={CRIACAO.pagina}><ol style={{ margin: 0, paddingLeft: 20 }}>{CRIACAO.passos.map((p) => <li key={p}>{p}</li>)}</ol></Bloco>
+      <div style={grade(260)}>{CRIACAO.atributos.map((a) => <Bloco key={a.nome} titulo={a.nome} pagina={CRIACAO.paginaAtributos} cor={C.espectro}>{a.texto}</Bloco>)}</div>
+    </div>
+  );
+  if (id === "legados") return (
+    <div style={{ display: "grid", gap: 12 }}>
+      <Nota>{NOTA_LEGADOS}</Nota>
+      <Bloco titulo={`Legados (${LEGADOS.length})`} pagina={66}><Lista itens={LEGADOS} /></Bloco>
+      <Bloco titulo={`Maldições (${MALDICOES.length})`} pagina={112} cor={C.sangue}><Lista itens={MALDICOES} /></Bloco>
+    </div>
+  );
+  if (id === "antecedentes") return (
+    <div style={{ display: "grid", gap: 12 }}>
+      <Nota>{NOTA_ANTECEDENTES}</Nota>
+      <Bloco titulo={`Antecedentes (${ANTECEDENTES.length})`} pagina={122}><Lista itens={ANTECEDENTES} /></Bloco>
+    </div>
+  );
+  if (id === "classes") return (
+    <div style={{ display: "grid", gap: 12 }}>
+      <Nota>{NOTA_CLASSES}</Nota>
+      <div style={grade(280)}>
+        {CLASSES.map((c) => (
+          <Bloco key={c.nome} titulo={c.nome} pagina={c.pagina}>
+            <Tabela colunas={["", ""]} linhas={[
+              ["Dado de vida", c.dado], ["PV no 1º nível", c.pv1], ["PV por nível", c.pvNivel], ["Ênfase", c.pe],
+              ["Armaduras", c.armaduras], ["Armas", c.armas], ["Proteções", c.protecoes], ["Perícias", c.pericias], ["Extras", c.extras], ["Dinheiro inicial", c.dinheiro],
+            ]} />
+          </Bloco>
+        ))}
+      </div>
+    </div>
+  );
+  if (id === "trilhas") return (
+    <div style={{ display: "grid", gap: 12 }}>
+      <Nota>Trilhas especializam a classe a partir do 1º nível; multitrilha na p. 153.</Nota>
+      <Bloco titulo={`Trilhas (${TRILHAS.length})`} pagina={156}><Lista itens={TRILHAS} /></Bloco>
+      <Bloco titulo="Deusas e bênçãos" pagina={DEUSAS.pagina} cor={C.espectro}>{DEUSAS.texto}</Bloco>
+    </div>
+  );
+  if (id === "pericias") return (
+    <Bloco titulo={`Perícias (${PERICIAS.length})`} pagina={27}><Tabela colunas={["Perícia", "Para quê"]} linhas={PERICIAS.map((p) => [p.nome, p.texto])} /></Bloco>
+  );
+  if (id === "condicoes") return (
+    <Bloco titulo={`Condições (${CONDICOES.length})`} pagina={495}><Tabela colunas={["Condição", "Efeito"]} linhas={CONDICOES.map((p) => [p.nome, p.texto])} /></Bloco>
+  );
+  if (id === "equipamento") return (
+    <div style={{ display: "grid", gap: 12 }}>
+      {ARMAS.map((g) => (
+        <Bloco key={g.grupo} titulo={g.grupo} pagina={g.pagina}>
+          <Tabela colunas={["Arma", "Mãos", "Preço", "Dano", "Alcance", "Volume", "Descritores"]} linhas={g.itens.map((a) => [a.nome, a.maos, a.preco, a.dano, a.alcance, a.volume, a.descritores])} />
+        </Bloco>
+      ))}
+      <Bloco titulo="Armaduras e escudos" pagina={ARMADURAS.pagina} cor={C.espectro}>
+        <Nota>{ARMADURAS.nota}</Nota>
+        <Tabela colunas={["Item", "Tipo", "Preço", "Redução", "Volume", "Descritores"]} linhas={ARMADURAS.itens.map((a) => [a.nome, a.tipo, a.preco, a.reducao, a.volume, a.descritores])} />
+      </Bloco>
+      <Bloco titulo="Descritores de equipamento" pagina={229}><Tabela colunas={["Descritor", "Efeito (resumo)"]} linhas={DESCRITORES_DE_EQUIPAMENTO.map((d) => [d.nome, d.texto])} /></Bloco>
+      <Bloco titulo="Outros equipamentos" cor={C.espectro}><Lista itens={OUTROS_EQUIPAMENTOS} /></Bloco>
+    </div>
+  );
+  if (id === "magia") return (
+    <div style={{ display: "grid", gap: 12 }}>
+      <div style={grade(280)}>{MAGIA.regras.map((r) => <Bloco key={r.titulo} titulo={r.titulo} pagina={r.pagina} cor={C.espectro}>{r.texto}</Bloco>)}</div>
+      {MAGIA.listas.map((l) => (
+        <Bloco key={l.camada} titulo={l.camada} pagina={l.pagina}>
+          <div style={grade(200)}>
+            {Object.entries(l.tipos).map(([tipo, nomes]) => (
+              <div key={tipo}>
+                <div style={{ fontFamily: fMono, fontSize: 11, letterSpacing: 2, color: C.ossoSuave, marginBottom: 4 }}>{tipo.toUpperCase()}</div>
+                <ul style={{ margin: 0, paddingLeft: 18 }}>{nomes.map((n) => <li key={n}>{n}</li>)}</ul>
+              </div>
+            ))}
+          </div>
+        </Bloco>
+      ))}
+    </div>
+  );
+  if (id === "mundo") return (
+    <div style={{ display: "grid", gap: 12 }}>
+      <Bloco titulo="Regiões de Opath" pagina={337}><Lista itens={MUNDO.regioes} /></Bloco>
+      <Bloco titulo="Mundo, guildas e Mestre" cor={C.espectro}><Lista itens={MUNDO.outros} /></Bloco>
+    </div>
+  );
+  return null;
+}
+
+export default function CompendioDod() {
+  const [secao, setSecao] = useState("regras");
+  const [busca, setBusca] = useState("");
+  const resultados = buscarNoCompendio(busca);
+  const nomeDaSecao = (id) => SECOES.find((s) => s.id === id)?.nome || id;
+  return (
+    <div style={{ display: "grid", gap: 14 }}>
+      <div>
+        <h2 style={{ margin: "0 0 4px", fontFamily: fTitulo, letterSpacing: 3, color: C.osso, fontSize: 22 }}>COMPÊNDIO SKYFALL</h2>
+        <div style={{ fontFamily: fTexto, fontSize: 13.5, color: C.ossoSuave, fontStyle: "italic" }}>Livro Básico do Skyfall RPG organizado por assunto. Cada item mostra a página do livro.</div>
+      </div>
+      <label style={{ display: "flex", alignItems: "center", gap: 8, background: C.painel, border: `1px solid ${C.linha}`, borderRadius: 10, padding: "8px 12px" }}>
+        <Search size={16} color={C.ossoSuave} />
+        <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar regra, arma, magia, condição…" aria-label="Buscar no compêndio"
+          style={{ flex: 1, minWidth: 0, background: "transparent", border: "none", outline: "none", color: C.osso, fontFamily: fTexto, fontSize: 15 }} />
+      </label>
+      {busca.trim().length >= 2 ? (
+        <div style={{ display: "grid", gap: 8 }}>
+          <div style={{ fontFamily: fMono, fontSize: 11, color: C.ossoSuave }}>{resultados.length} resultado(s)</div>
+          {resultados.slice(0, 80).map((r, i) => (
+            <button key={i} type="button" onClick={() => { setSecao(r.secao); setBusca(""); }}
+              style={{ textAlign: "left", cursor: "pointer", background: C.painel, border: `1px solid ${C.linha}`, borderRadius: 10, padding: "10px 12px", color: C.osso }}>
+              <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
+                <span style={{ fontFamily: fTitulo, color: C.vela }}>{r.titulo}</span>
+                <span style={{ fontFamily: fMono, fontSize: 11, color: C.ossoSuave }}>{nomeDaSecao(r.secao)} · p. {r.pagina}</span>
+              </div>
+              {r.texto && <div style={{ fontFamily: fTexto, fontSize: 13, color: C.ossoSuave, marginTop: 4 }}>{r.texto}</div>}
+            </button>
+          ))}
+        </div>
+      ) : (
+        <>
+          <nav aria-label="Seções do compêndio" style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+            {SECOES.map((s) => {
+              const ativa = s.id === secao;
+              return (
+                <button key={s.id} type="button" onClick={() => setSecao(s.id)} aria-pressed={ativa}
+                  style={{ cursor: "pointer", borderRadius: 999, padding: "6px 12px", fontFamily: fTitulo, fontSize: 12, letterSpacing: 0.8,
+                    background: ativa ? C.vela : "transparent", color: ativa ? "#15121C" : C.osso, border: `1px solid ${ativa ? C.vela : C.linha}` }}>
+                  {s.nome}
+                </button>
+              );
+            })}
+          </nav>
+          <Secao id={secao} />
+        </>
+      )}
+      <div style={{ fontFamily: fTexto, fontSize: 12, color: C.ossoSuave, fontStyle: "italic" }}>
+        Fonte: Skyfall RPG — Livro Básico. Resumos e tabelas para consulta na mesa; a regra completa está no livro, na página indicada.
+      </div>
+    </div>
+  );
+}

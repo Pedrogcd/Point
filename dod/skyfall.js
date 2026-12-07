@@ -87,6 +87,7 @@ export function fichaNova(id, nome = "Nova ficha") {
     id, tipo: "ficha", ordem: -7000, nome, jogador: "", retrato: "", legado: "", maldicao: "", antecedente: "", classe: "", trilha: "",
     nivel: 1, atributos: { for: 0, des: 0, con: 0, int: 0, sab: 0, car: 0 }, protecoes: [], pericias: {}, aptidoes: "",
     pv: null, pe: null, catarse: 0, sombra: SOMBRA_INICIAL, deslocamento: "9 m", idiomas: "", equipamento: "", notas: "",
+    atributoConjuracao: "", ataques: [], habilidades: [],
   };
 }
 // Normaliza o que vier do banco (campos faltando, valores fora do limite).
@@ -96,7 +97,9 @@ export function normalizarFicha(f) {
   const pericias = Object.fromEntries(Object.entries(f?.pericias || {}).filter(([k, v]) => PERICIAS.includes(k) && (v === "prof" || v === "expert")));
   const out = { ...base, ...(f || {}), tipo: "ficha", atributos, pericias, nivel: limitar(f?.nivel ?? 1, NIVEL_MIN, NIVEL_MAX),
     protecoes: (f?.protecoes || []).filter((p) => ATRIBUTOS.some((a) => a.id === p)),
-    catarse: limitar(f?.catarse ?? 0, 0, CATARSE_MAX), sombra: limitar(f?.sombra ?? SOMBRA_INICIAL, 0, 99) };
+    catarse: limitar(f?.catarse ?? 0, 0, CATARSE_MAX), sombra: limitar(f?.sombra ?? SOMBRA_INICIAL, 0, 99),
+    ataques: Array.isArray(f?.ataques) ? f.ataques.filter((a) => a && a.id) : [],
+    habilidades: Array.isArray(f?.habilidades) ? f.habilidades.filter((h) => h && h.id) : [] };
   return out;
 }
 // Recursos atuais (vazio = cheio).
@@ -108,3 +111,69 @@ export const PROTECOES_DA_CLASSE = {
   especialista: "duas à escolha",
   ocultista: "o atributo de conjuração e mais uma",
 };
+
+// ---- Ataques, habilidades e magias (07/12) ---------------------------
+// Ataque: atributo (FOR corpo a corpo, DES à distância, atributo-chave na
+// magia) + proficiência (se proficiente) contra a Proteção do alvo. Dano:
+// dados da arma + atributo. 20 natural sempre acerta e dobra os dados de
+// dano; 1 natural sempre erra. Magia que erra causa metade do dano (quando
+// a magia diz). Habilidades e magias custam PE; as modificações somam no
+// máximo o bônus de proficiência em PE.
+export const TIPOS_DE_DANO = ["Contundente", "Cortante", "Perfurante", "Ácido", "Elétrico", "Energético", "Gélido", "Ígneo", "Necrótico", "Psíquico", "Radiante", "Trovejante", "Venenoso", "Especial"];
+export const CAMADAS = ["Truque", "Superficial", "Rasa", "Profunda"];
+export const TIPOS_DE_MODIFICACAO = ["ADICIONA", "MUDA", "REMOVE"];
+export const ATRIBUTOS_DE_CONJURACAO = ["int", "sab", "car"];
+
+// Dados válidos: "1d8", "2d6+1d4", "1d10+2". Sem atributo (vem à parte).
+export function dadosValidos(expr) {
+  return /^\s*\d{0,2}d\d{1,3}(\s*[+-]\s*(\d{0,2}d\d{1,3}|\d{1,3}))*\s*$/i.test(String(expr || ""));
+}
+// Crítico: dobra a quantidade de cada grupo de dados ("1d4+1d6+3" -> "2d4+2d6+3").
+export function dobrarDados(expr) {
+  return String(expr || "").replace(/(\d*)d(\d+)/gi, (_, n, l) => `${(n === "" ? 1 : Number(n)) * 2}d${l}`);
+}
+function comMod(base, mod) {
+  return `${base}${mod > 0 ? `+${mod}` : mod < 0 ? `${mod}` : ""}`;
+}
+function atributoDoAtaque(f, atk) {
+  return atk?.atributo === "chave" ? (f?.atributoConjuracao || "int") : (atk?.atributo || "for");
+}
+export function bonusDeAtaque(f, atk) {
+  const prof = atk?.proficiente ? bonusDeProficiencia(nivelDaFicha(f)) : 0;
+  return valorDoAtributo(f, atributoDoAtaque(f, atk)) + prof;
+}
+export function expressaoDoAtaque(f, atk, vantagem = "") {
+  const d = vantagem === "vantagem" ? "2d20kh1" : vantagem === "desvantagem" ? "2d20kl1" : "1d20";
+  return comMod(d, bonusDeAtaque(f, atk));
+}
+export function expressaoDoDano(f, atk, { critico = false } = {}) {
+  if (!dadosValidos(atk?.dano)) return null;
+  const base = String(atk.dano).replace(/\s+/g, "");
+  const dados = critico ? dobrarDados(base) : base;
+  const mod = atk.somaAtributo === false ? 0 : valorDoAtributo(f, atributoDoAtaque(f, atk));
+  return comMod(dados, mod);
+}
+// Resultado do ataque pelo d20 natural (null se não for 1 nem 20).
+export function resultadoNatural(natural) {
+  return natural === 20 ? "critico" : natural === 1 ? "erro" : null;
+}
+
+export function custoTotal(hab, modIds = []) {
+  const mods = (hab?.modificacoes || []).filter((m) => modIds.includes(m.id));
+  const extra = mods.reduce((a, m) => a + (Number(m.custo) || 0), 0);
+  return { base: Math.max(0, Number(hab?.custo) || 0), extra, total: Math.max(0, Number(hab?.custo) || 0) + extra };
+}
+// Por que não dá pra usar (null = dá).
+export function motivoParaNaoUsar(f, hab, modIds = []) {
+  const c = custoTotal(hab, modIds);
+  const limite = bonusDeProficiencia(nivelDaFicha(f));
+  if (c.extra > limite) return `Modificações passam do limite (${c.extra} PE; máximo ${limite}).`;
+  if (peAtual(f) < c.total) return `PE insuficiente (${peAtual(f)} de ${c.total}).`;
+  return null;
+}
+export function textoDoUso(hab, modIds = []) {
+  const c = custoTotal(hab, modIds);
+  const mods = (hab?.modificacoes || []).filter((m) => modIds.includes(m.id)).map((m) => `${m.nome}${m.tipo ? ` [${m.tipo}]` : ""}`);
+  const camada = hab?.tipo === "magia" && hab.camada ? ` (${hab.camada})` : "";
+  return `usa ${hab?.nome || "habilidade"}${camada} — ${c.total} PE${mods.length ? ` · ${mods.join(", ")}` : ""}${hab?.efeito ? `: ${hab.efeito}` : ""}`;
+}

@@ -58,6 +58,98 @@ export function rolarDados(dados, alvo = ALVO_PADRAO, aleatorio = Math.random) {
   return { faces, alvo, sucessos, criticos: faces.filter((d) => d === 10).length };
 }
 
+// ---- Dados por expressão, estilo Roll20 (07/12, Mesa do DoD) ---------
+// "2d20kh1+3", "4d6dl1", "1d6!", "d%", "3d8+2d6-1". Termos somados com + e
+// -; cada grupo de dados aceita kh/kl/k (manter maiores/menores), dh/dl
+// (descartar) e ! (explode no máximo, até 20 vezes por dado). Até 100
+// dados por grupo e 10 grupos. Devolve null se a expressão não for válida.
+export const MAX_DADOS_EXPRESSAO = 100;
+const RE_TERMO = /^(\d*)d(\d+|%)(!)?(?:(kh|kl|k|dh|dl)(\d+))?$/i;
+export function rolarExpressao(expressao, aleatorio = Math.random) {
+  const limpa = String(expressao || "").replace(/\s+/g, "").toLowerCase();
+  if (!limpa || limpa.length > 80 || !/d/.test(limpa)) return null;
+  const pedacos = limpa.match(/[+-]?[^+-]+/g);
+  if (!pedacos || pedacos.length > 12 || pedacos.join("") !== limpa) return null;
+  const grupos = [];
+  let total = 0;
+  let mod = 0;
+  for (const p of pedacos) {
+    const sinal = p.startsWith("-") ? -1 : 1;
+    const corpo = p.replace(/^[+-]/, "");
+    if (/^\d+$/.test(corpo)) { mod += sinal * parseInt(corpo, 10); continue; }
+    const m = RE_TERMO.exec(corpo);
+    if (!m) return null;
+    const qtd = m[1] === "" ? 1 : parseInt(m[1], 10);
+    const lados = m[2] === "%" ? 100 : parseInt(m[2], 10);
+    if (qtd < 1 || qtd > MAX_DADOS_EXPRESSAO || lados < 2 || lados > 1000 || grupos.length >= 10) return null;
+    const explode = !!m[3] && lados > 1;
+    const faces = [];
+    for (let i = 0; i < qtd; i++) {
+      let v = Math.floor(aleatorio() * lados) + 1;
+      let soma = v;
+      let n = 0;
+      while (explode && v === lados && n < 20) { v = Math.floor(aleatorio() * lados) + 1; soma += v; n += 1; }
+      faces.push(soma);
+    }
+    const ordem = faces.map((v, i) => [v, i]).sort((a, b) => a[0] - b[0]);
+    let mantidos = new Set(faces.map((_, i) => i));
+    if (m[4]) {
+      const k = Math.min(qtd, Math.max(0, parseInt(m[5], 10)));
+      const op = m[4];
+      const pegar = (lista) => new Set(lista.map(([, i]) => i));
+      if (op === "kh" || op === "k") mantidos = pegar(ordem.slice(qtd - k));
+      else if (op === "kl") mantidos = pegar(ordem.slice(0, k));
+      else if (op === "dh") mantidos = pegar(ordem.slice(0, qtd - k));
+      else if (op === "dl") mantidos = pegar(ordem.slice(k));
+    }
+    const subtotal = faces.reduce((acc, v, i) => acc + (mantidos.has(i) ? v : 0), 0);
+    total += sinal * subtotal;
+    grupos.push({ texto: (sinal < 0 ? "-" : "") + corpo, qtd, lados, faces, mantidos: [...mantidos].sort((a, b) => a - b), sinal, subtotal, explode });
+  }
+  if (!grupos.length) return null;
+  total += mod;
+  const natural = grupos.length === 1 && grupos[0].lados === 20 && grupos[0].mantidos.length === 1 ? grupos[0].faces[grupos[0].mantidos[0]] : null;
+  return { tipo: "soma", expressao: limpa, grupos, mod, total, natural, critico: natural === 20, falhaCritica: natural === 1 };
+}
+// Detalhe em texto: "2d20kh1 (17, ~~4~~) + 3 = 20".
+export function textoDaExpressao(r) {
+  if (!r) return "";
+  const partes = r.grupos.map((g, n) => `${g.sinal < 0 ? "- " : n > 0 ? "+ " : ""}${g.texto.replace(/^-/, "")} (${g.faces.map((v, i) => (g.mantidos.includes(i) ? v : `~~${v}~~`)).join(", ")})`);
+  if (r.mod) partes.push(`${r.mod < 0 ? "- " : "+ "}${Math.abs(r.mod)}`);
+  return `${partes.join(" ")} = ${r.total}`;
+}
+
+// Rolagens no meio do texto: "Ataco [[1d20+5]] e causo [[2d6+3]]". Troca
+// cada [[expr]] por ⟦n⟧ e devolve os resultados (inválidas ficam como
+// estavam). Não aninha.
+export function rolagensNoTexto(texto, aleatorio = Math.random) {
+  const inline = [];
+  const saida = String(texto || "").replace(/\[\[([^\[\]]{1,80})\]\]/g, (inteiro, expr) => {
+    const r = rolarExpressao(expr, aleatorio);
+    if (!r || inline.length >= 10) return inteiro;
+    inline.push(r);
+    return `⟦${inline.length - 1}⟧`;
+  });
+  return { texto: saida, inline };
+}
+
+// Comandos do chat no estilo Roll20: /r /roll (rolagem), /gr (só o Mestre
+// vê), /em /me (emote), /ooc (fora do personagem), /desc (narração).
+export function parseComandoChat(texto) {
+  const t = String(texto || "").trim();
+  const m = /^\/(r|roll|rolar|gr|gmroll|em|me|ooc|desc)\s+([\s\S]+)$/i.exec(t);
+  if (!m) return null;
+  const cmd = m[1].toLowerCase();
+  const resto = m[2].trim();
+  if (cmd === "em" || cmd === "me") return { tipo: "emote", texto: resto };
+  if (cmd === "ooc") return { tipo: "ooc", texto: resto };
+  if (cmd === "desc") return { tipo: "desc", texto: resto };
+  const exp = /^(\S+)\s*(.*)$/.exec(resto);
+  const r = exp && rolarExpressao(exp[1]) ? { expressao: exp[1], rotulo: exp[2].trim() } : null;
+  if (!r) return null;
+  return { tipo: "soma", ...r, secreta: cmd === "gr" || cmd === "gmroll" };
+}
+
 // Quem fala no chat: { id, nome, img, tipo: "mestre" | "ficha" | "npc" }.
 // Jogador: só as fichas. Mestre: "Mestre (narrador)", fichas e NPCs do
 // mundo. `resolverImagem` transforma caminho relativo em URL (assetUrl).
@@ -431,10 +523,13 @@ function autorResumido(autor, jogador) {
 }
 
 // Sussurro (08/11): `para` — null (todos), "mestre" ou "jogador:<slug>".
-export function mensagemDeFala(autor, texto, { gm = false, agora = new Date(), para = null, jogador = null } = {}) {
+// 07/12: `tipo` também pode ser "emote", "ooc" ou "desc" (comandos /em,
+// /ooc e /desc) e `rolagem` leva as rolagens [[ ]] do texto ({ inline }).
+export const TIPOS_DE_FALA = ["fala", "emote", "ooc", "desc"];
+export function mensagemDeFala(autor, texto, { gm = false, agora = new Date(), para = null, jogador = null, tipo = "fala", rolagem = null } = {}) {
   const t = String(texto || "").trim();
   if (!t) return null;
-  return { id: novoId(""), criado_em: agora.toISOString(), tipo: "fala", autor: autorResumido(autor, jogador), texto: t.slice(0, 2000), rolagem: null, gm: !!gm, para: para || null };
+  return { id: novoId(""), criado_em: agora.toISOString(), tipo: TIPOS_DE_FALA.includes(tipo) ? tipo : "fala", autor: autorResumido(autor, jogador), texto: t.slice(0, 2000), rolagem, gm: !!gm, para: para || null };
 }
 
 export function mensagemDeRolagem(autor, rolagem, { rotulo = "", gm = false, agora = new Date(), para = null, jogador = null } = {}) {
@@ -598,8 +693,10 @@ export function linhaParaMensagem(linha) {
 
 export const TABELA_MENSAGENS = "point_mesa_mensagens";
 export const TABELA_OBJETOS = "point_mesa_objetos";
-const CHAVE_LOCAL_MENSAGENS = "point-mesa-mensagens";
-const CHAVE_LOCAL_OBJETOS = "point-mesa-objetos";
+// 07/12: cada site tem a sua mesa (tabelas, cache local e canal próprios) —
+// o Dance of the Dead não vê nada da mesa do Point e vice-versa.
+export const ESPACO_POINT = { tabelaMensagens: TABELA_MENSAGENS, tabelaObjetos: TABELA_OBJETOS, chaveLocalMensagens: "point-mesa-mensagens", chaveLocalObjetos: "point-mesa-objetos", canal: "point-mesa" };
+export const ESPACO_DOD = { tabelaMensagens: "dod_mesa_mensagens", tabelaObjetos: "dod_mesa_objetos", chaveLocalMensagens: "dod-mesa-mensagens", chaveLocalObjetos: "dod-mesa-objetos", canal: "dod-mesa" };
 
 function lerLocal(chave) {
   try { return JSON.parse(localStorage.getItem(chave) || "[]"); } catch (e) { return []; }
@@ -611,12 +708,15 @@ function gravarLocal(chave, valor) {
 // Devolve { modo, carregar, enviarMensagem, limparMensagens, salvarObjeto,
 // apagarObjeto, assinar }. `assinar({ aoMensagem, aoApagarMensagens,
 // aoObjeto, aoApagarObjeto, aoStatus })` devolve a função que cancela.
-export function criarConexaoMesa(supabase) {
-  if (supabase) return conexaoSupabase(supabase);
-  return conexaoLocal();
+export function criarConexaoMesa(supabase, espaco = ESPACO_POINT) {
+  if (supabase) return conexaoSupabase(supabase, espaco);
+  return conexaoLocal(espaco);
 }
 
-function conexaoSupabase(supabase) {
+function conexaoSupabase(supabase, espaco) {
+  const TABELA_MENSAGENS = espaco.tabelaMensagens;
+  const TABELA_OBJETOS = espaco.tabelaObjetos;
+  let canalAtual = null;
   return {
     modo: "online",
     async carregar() {
@@ -650,9 +750,14 @@ function conexaoSupabase(supabase) {
       const { error } = await supabase.from(TABELA_OBJETOS).delete().eq("id", id);
       if (error) throw error;
     },
-    assinar({ aoMensagem, aoApagarMensagem, aoObjeto, aoApagarObjeto, aoStatus, aoReconectar }) {
+    // 07/12: ping (efêmero, não vai pro banco) pelo broadcast do Realtime.
+    async enviarPing(ping) {
+      if (canalAtual) await canalAtual.send({ type: "broadcast", event: "ping", payload: ping });
+    },
+    assinar({ aoMensagem, aoApagarMensagem, aoObjeto, aoApagarObjeto, aoStatus, aoReconectar, aoPing }) {
       const canal = supabase
-        .channel("point-mesa")
+        .channel(espaco.canal, { config: { broadcast: { self: false } } })
+        .on("broadcast", { event: "ping" }, ({ payload }) => { if (payload) aoPing?.(payload); })
         .on("postgres_changes", { event: "*", schema: "public", table: TABELA_MENSAGENS }, (payload) => {
           if (payload.eventType === "DELETE") { if (payload.old?.id) aoApagarMensagem?.(payload.old.id); }
           else { const msg = linhaParaMensagem(payload.new); if (msg) aoMensagem?.(msg); }
@@ -665,18 +770,21 @@ function conexaoSupabase(supabase) {
           aoStatus?.(status);
           if (status === "SUBSCRIBED") aoReconectar?.();
         });
-      return () => { supabase.removeChannel(canal); };
+      canalAtual = canal;
+      return () => { if (canalAtual === canal) canalAtual = null; supabase.removeChannel(canal); };
     },
   };
 }
 
-function conexaoLocal() {
+function conexaoLocal(espaco) {
+  const CHAVE_LOCAL_MENSAGENS = espaco.chaveLocalMensagens;
+  const CHAVE_LOCAL_OBJETOS = espaco.chaveLocalObjetos;
   const temCanal = typeof BroadcastChannel !== "undefined";
   // Canal aberto só pelo tempo de mandar o aviso (um canal aberto à toa
   // segura o processo do Node nos testes); quem ouve abre o seu em assinar.
   const avisar = (evento) => {
     if (!temCanal) return;
-    try { const c = new BroadcastChannel("point-mesa"); c.postMessage(evento); c.close(); } catch (e) { /* ignora */ }
+    try { const c = new BroadcastChannel(espaco.canal); c.postMessage(evento); c.close(); } catch (e) { /* ignora */ }
   };
   return {
     modo: "local",
@@ -700,16 +808,18 @@ function conexaoLocal() {
       gravarLocal(CHAVE_LOCAL_OBJETOS, tirarObjeto(lerLocal(CHAVE_LOCAL_OBJETOS), id));
       avisar({ tipo: "apagarObjeto", id });
     },
-    assinar({ aoMensagem, aoApagarMensagem, aoObjeto, aoApagarObjeto, aoStatus }) {
+    async enviarPing(ping) { avisar({ tipo: "ping", ping }); },
+    assinar({ aoMensagem, aoApagarMensagem, aoObjeto, aoApagarObjeto, aoStatus, aoPing }) {
       aoStatus?.("LOCAL");
       if (!temCanal) return () => {};
-      const canal = new BroadcastChannel("point-mesa");
+      const canal = new BroadcastChannel(espaco.canal);
       const ouvir = (e) => {
         const ev = e.data || {};
         if (ev.tipo === "mensagem") aoMensagem?.(ev.msg);
         else if (ev.tipo === "apagarMensagem") aoApagarMensagem?.(ev.id);
         else if (ev.tipo === "objeto") aoObjeto?.(ev.obj);
         else if (ev.tipo === "apagarObjeto") aoApagarObjeto?.(ev.id);
+        else if (ev.tipo === "ping") aoPing?.(ev.ping);
       };
       canal.addEventListener("message", ouvir);
       return () => { canal.removeEventListener("message", ouvir); canal.close(); };
@@ -724,7 +834,9 @@ function conexaoLocal() {
 // Onde estão os jogadores: { id: "estado", tipo: "estado", cenaJogadores }
 // (plano de todos) e, por jogador, `cena` no objeto "jogador" (exceção).
 export const CENA_PRINCIPAL = "principal";
-export const TIPOS_DO_TABULEIRO = ["imagem", "traco", "nevoa", "revelado", "config", "descritor"];
+// 07/12: "texto" (ferramenta de texto) e "area" (área de efeito) também
+// são do plano.
+export const TIPOS_DO_TABULEIRO = ["imagem", "traco", "nevoa", "revelado", "config", "descritor", "texto", "area"];
 export function cenaDoObjeto(o) {
   return o?.cena || CENA_PRINCIPAL;
 }
@@ -1024,9 +1136,21 @@ export const CONDICOES = [
   { id: "caido", nome: "Caído", letra: "↓", cor: "#6B5D45" },
   { id: "marcado", nome: "Marcado", letra: "M", cor: "#A9762C" },
 ];
-export function condicoesDoToken(o) {
+// 07/12: condições do Skyfall RPG (Apêndice A do Livro Básico — só os
+// nomes; a regra fica com a mesa).
+export const CONDICOES_SKYFALL = [
+  ["agarrado", "Agarrado", "Ag", "#6B5D45"], ["amedrontado", "Amedrontado", "Am", "#7A5BA8"], ["atordoado", "Atordoado", "At", "#8E6BB8"],
+  ["caido", "Caído", "↓", "#6B5D45"], ["desorientado", "Desorientado", "Do", "#A9762C"], ["desprotegido", "Desprotegido", "Dp", "#A83A2E"],
+  ["em-chamas", "Em Chamas", "🔥", "#D9682A"], ["encantado", "Encantado", "En", "#C25B9C"], ["envenenado", "Envenenado", "V", "#4C8A3A"],
+  ["incapacitado", "Incapacitado", "In", "#5A5A6A"], ["inconsciente", "Inconsciente", "Zz", "#3A3A4A"], ["inspirado", "Inspirado", "Is", "#D9A441"],
+  ["invisivel", "Invisível", "Iv", "#7FB8AE"], ["machucado", "Machucado", "Ma", "#9E2F3C"], ["marcado", "Marcado", "M", "#A9762C"],
+  ["paralisado", "Paralisado", "Pa", "#4A6B96"], ["petrificado", "Petrificado", "Pe", "#8A8A8A"], ["protegido", "Protegido", "Pr", "#2F8577"],
+  ["provocado", "Provocado", "Pv", "#B5532E"],
+].map(([id, nome, letra, cor]) => ({ id, nome, letra, cor }));
+
+export function condicoesDoToken(o, lista = CONDICOES) {
   const ids = new Set(o?.condicoes || []);
-  return CONDICOES.filter((c) => ids.has(c.id));
+  return lista.filter((c) => ids.has(c.id));
 }
 export function alternarCondicao(o, id) {
   const atuais = o?.condicoes || [];
@@ -1092,3 +1216,114 @@ export function mensagemDeRerrolagem(m, indice, { gm = false, porMestre = false,
   const rotulo = `Re-rolagem do dado ${r.indice + 1} (${r.de} → ${r.para})${porMestre ? " pelo Mestre" : ""}${base ? ` — ${base}` : ""}`;
   return mensagemDeRolagem(m.autor, rolagem, { rotulo, gm, agora, para: m.para || null, jogador: m.autor?.jogador || null });
 }
+
+// ---- Mesa estilo Roll20 (07/12) --------------------------------------
+// Ferramentas de mesa que não dependem de sistema: texto no tabuleiro,
+// áreas de efeito, handouts (Diário), tabelas sorteáveis, barra de PV em
+// token sem ficha e iniciativa d20.
+
+// Texto no tabuleiro: { id, tipo: "texto", x, y, texto, cor, tamanho }.
+export function objetoDeTexto({ id, x, y, texto, cor = "#2B2116", tamanho = 28, ordem = 0 }) {
+  const t = String(texto || "").trim().slice(0, 200);
+  if (!t) return null;
+  return { id, tipo: "texto", x, y, texto: t, cor, tamanho: Math.max(10, Math.min(120, Number(tamanho) || 28)), ordem };
+}
+
+// Área de efeito: círculo (raio), quadrado (lado a partir do canto), cone
+// (90° a partir da origem) ou linha (largura de 1 quadrado). Origem (x, y)
+// e ponto final (x2, y2) do arraste.
+export const FORMAS_DE_AREA = [
+  { id: "circulo", nome: "Círculo" }, { id: "cone", nome: "Cone" }, { id: "linha", nome: "Linha" }, { id: "quadrado", nome: "Quadrado" },
+];
+export function objetoDeArea({ id, forma, x, y, x2, y2, cor = "#A83A2E", ordem = 0 }) {
+  if (!FORMAS_DE_AREA.some((f) => f.id === forma)) return null;
+  if (Math.hypot(x2 - x, y2 - y) < 4) return null;
+  return { id, tipo: "area", forma, x, y, x2, y2, cor, ordem };
+}
+export function caminhoDaArea(a, tamanhoGrade = GRADE_PADRAO) {
+  const { x, y, x2, y2 } = a;
+  const r = Math.hypot(x2 - x, y2 - y);
+  const ang = Math.atan2(y2 - y, x2 - x);
+  const p = (d, t) => [x + d * Math.cos(t), y + d * Math.sin(t)];
+  if (a.forma === "circulo") return `M ${x - r} ${y} a ${r} ${r} 0 1 0 ${2 * r} 0 a ${r} ${r} 0 1 0 ${-2 * r} 0 Z`;
+  if (a.forma === "quadrado") {
+    const lado = Math.max(Math.abs(x2 - x), Math.abs(y2 - y));
+    const sx = x2 >= x ? 1 : -1;
+    const sy = y2 >= y ? 1 : -1;
+    return `M ${x} ${y} L ${x + sx * lado} ${y} L ${x + sx * lado} ${y + sy * lado} L ${x} ${y + sy * lado} Z`;
+  }
+  if (a.forma === "cone") {
+    const [ax, ay] = p(r, ang - Math.PI / 4);
+    const [bx, by] = p(r, ang + Math.PI / 4);
+    return `M ${x} ${y} L ${ax} ${ay} A ${r} ${r} 0 0 1 ${bx} ${by} Z`;
+  }
+  const meia = (tamanhoGrade || GRADE_PADRAO) / 2;
+  const [ax, ay] = [x + meia * Math.cos(ang - Math.PI / 2), y + meia * Math.sin(ang - Math.PI / 2)];
+  const [bx, by] = [x + meia * Math.cos(ang + Math.PI / 2), y + meia * Math.sin(ang + Math.PI / 2)];
+  const dx = x2 - x;
+  const dy = y2 - y;
+  return `M ${ax} ${ay} L ${ax + dx} ${ay + dy} L ${bx + dx} ${by + dy} L ${bx} ${by} Z`;
+}
+
+// Handout (Diário): { id: "handout:<id>", tipo: "handout", titulo, texto,
+// img, visivel }. Jogador só vê os visíveis.
+export function handoutsVisiveis(objetos, gm) {
+  return (objetos || []).filter((o) => o.tipo === "handout" && (gm || o.visivel)).sort((a, b) => String(a.titulo).localeCompare(String(b.titulo), "pt-BR"));
+}
+
+// Tabela sorteável: { id: "tabela:<id>", tipo: "tabela", nome, itens: [{ texto, peso }] }.
+export function itensDaTabelaDeTexto(texto) {
+  // Uma linha por item; "3x Texto" ou "Texto | 3" dá peso 3.
+  return String(texto || "").split("\n").map((l) => l.trim()).filter(Boolean).slice(0, 200).map((l) => {
+    let m = /^(\d+)\s*x\s+(.+)$/i.exec(l);
+    if (m) return { texto: m[2].trim(), peso: Math.max(1, parseInt(m[1], 10)) };
+    m = /^(.+?)\s*\|\s*(\d+)$/.exec(l);
+    if (m) return { texto: m[1].trim(), peso: Math.max(1, parseInt(m[2], 10)) };
+    return { texto: l, peso: 1 };
+  });
+}
+export function sortearTabela(tabela, aleatorio = Math.random) {
+  const itens = (tabela?.itens || []).filter((i) => i && i.texto);
+  const total = itens.reduce((a, i) => a + (Math.max(1, Number(i.peso) || 1)), 0);
+  if (!total) return null;
+  let alvo = aleatorio() * total;
+  for (const i of itens) {
+    alvo -= Math.max(1, Number(i.peso) || 1);
+    if (alvo < 0) return i;
+  }
+  return itens[itens.length - 1];
+}
+
+// Barra de PV de token sem ficha (DoD): { atual, max } -> fração 0..1.
+export function fracaoDePv(pv) {
+  const max = Number(pv?.max) || 0;
+  if (max <= 0) return null;
+  return Math.max(0, Math.min(1, (Number(pv?.atual) || 0) / max));
+}
+
+// Iniciativa d20 (DoD): cada entrada rola 1d20 + bônus (e.bonus).
+export function rolarIniciativaD20(ini, { aleatorio = Math.random } = {}) {
+  const resumo = [];
+  const entradas = ini.entradas.map((e) => {
+    const d = Math.floor(aleatorio() * 20) + 1;
+    const bonus = Number(e.bonus) || 0;
+    resumo.push({ nome: e.nome, valor: d + bonus, faces: [d], bonus });
+    return { ...e, valor: d + bonus };
+  });
+  return { ini: { ...ini, entradas: ordenarIniciativa(entradas), vez: null, rodada: 1 }, resumo };
+}
+export function textoDaIniciativaD20(resumo) {
+  if (!resumo.length) return "";
+  return `Iniciativa: ${resumo.map((r) => `${r.nome} ${r.valor} [d20 ${r.faces[0]}${r.bonus ? (r.bonus > 0 ? ` +${r.bonus}` : ` ${r.bonus}`) : ""}]`).join(" · ")}`;
+}
+
+// Ping: { x, y, cena, cor, autor, t }. Dura alguns segundos na tela.
+export const DURACAO_PING = 2500;
+export function pingsVivos(pings, agora = Date.now()) {
+  return (pings || []).filter((p) => agora - (p.t || 0) < DURACAO_PING);
+}
+
+// Sistemas de mesa: Point (3d10 por sucessos) e DoD (Skyfall, d20).
+export const SISTEMA_POINT = { id: "point", dados: "sucesso", condicoes: CONDICOES, descritores: true, espaco: ESPACO_POINT, prefixo: "point-mesa" };
+export const SISTEMA_DOD = { id: "dod", dados: "d20", condicoes: CONDICOES_SKYFALL, descritores: false, espaco: ESPACO_DOD, prefixo: "dod-mesa" };
+

@@ -20,10 +20,10 @@ const ENTRY = path.join(PROJECT_ROOT, "point-amaranth-app.jsx");
 
 // Carrega point-amaranth-app.jsx compilado. Devolve os exports nomeados
 // usados nos testes (CharacterForm, CompareView, SEED_CHARACTERS) + default.
-export async function loadAppModule() {
+export async function loadAppModule(entrada = ENTRY) {
   const outFile = path.join(PROJECT_ROOT, `.render-test-bundle.${process.pid}.${Date.now()}.mjs`);
   await build({
-    input: ENTRY,
+    input: entrada,
     cwd: PROJECT_ROOT,
     // Mantém como import nu de verdade (não inlineia) pra Node resolver
     // normalmente via node_modules — nenhum desses tem JSX nem precisa de

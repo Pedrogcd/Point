@@ -6,6 +6,7 @@ import {
   ChevronDown, ChevronRight, Star, Crown, Home, ScrollText, Target, Check,
   Upload, Download, ExternalLink, Eye, EyeOff, Route, RefreshCw,
   ChevronUp, UserPlus, Skull, Play, StopCircle, Network, Tags, Search,
+  Lock,
 } from "lucide-react";
 import {
   GRADE_VALUE, GRADE_ORDER, grauNumero, LETRAS_GRAU,
@@ -67,6 +68,7 @@ import {
   comGrausEfetivos, BONUS_GRAU_ESCOLHA_POR_HABILIDADE, DESCRITOR_ESCOLHA_POR_HABILIDADE, disciplinasDoPersonagem,
 } from "./racasCatalogo.js";
 import { TIPO_DISCIPLINA_ARQUETIPO, getVariacaoPorId, habilidadesDeArquetipoDoPersonagem, tagDaHabilidade, custoDaHabilidade, idDaHabilidade, BONUS_GRAU_POR_ARQUETIPO, habilidadesIniciaisDaVariacao } from "./data/arquetipos.js";
+import { senhaGmConfere, gmLiberadoNoNavegador, liberarGmNoNavegador, bloquearGmNoNavegador } from "./gmSenha.js";
 import { POSTURAS, maestriaDoPersonagem, estiloDaFicha, posturaAtiva, modificadoresDisponiveis, custoDoUso, trocaGratisRestante, trocarPostura, escolherModificador, alternarSegundo, aplicarEstiloNoAtaque, consumirModificadores, repeteNaFicha, CUSTO_TROCA_POSTURA, CUSTO_SEGUNDO_MODIFICADOR } from "./data/estilo.js";
 import { RUNAS, GRUPOS_RUNA, grupoDaRuna, custoDaRuna, textoDoCusto, runasEquipadasDaFicha, equiparRuna, desequiparRuna, motivoParaNaoAtivar, ativarRuna, repararRuna, resumoDasRunas, maxRunasEquipadas } from "./data/runas.js";
 import { CHAVE_EDICOES_HABILIDADES, aplicarEdicoes, normalizarEdicoes, catalogoDeHabilidadesEditaveis, camposDaChave, definicaoDoCampo, valorOriginal, editarCampo, restaurarChave } from "./data/edicoesHabilidades.js";
@@ -9993,8 +9995,63 @@ function GmBadge() {
   );
 }
 
+// 07/12 (Pedro): entrar no GM pede a senha (gmSenha.js). Acertando, este
+// navegador fica liberado até alguém clicar em "Trancar".
+function SenhaGmModal({ onLiberar, onCancelar }) {
+  const [senha, setSenha] = useState("");
+  const [erro, setErro] = useState("");
+  const [conferindo, setConferindo] = useState(false);
+  async function entrar(ev) {
+    ev?.preventDefault?.();
+    if (conferindo) return;
+    setConferindo(true);
+    const ok = await senhaGmConfere(senha);
+    setConferindo(false);
+    if (ok) { liberarGmNoNavegador(); onLiberar(); }
+    else { setErro("Senha incorreta."); setSenha(""); }
+  }
+  return (
+    <div role="dialog" aria-modal="true" aria-label="Senha de GM" onClick={onCancelar}
+      style={{ position: "fixed", inset: 0, background: "#00000066", zIndex: 1000, display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
+      <form onSubmit={entrar} onClick={(e) => e.stopPropagation()}
+        style={{ width: "min(340px, 100%)", background: PANEL, border: `1px solid ${LINE}`, borderRadius: 12, padding: 18, boxShadow: "0 12px 40px #00000055" }}>
+        <div style={{ fontFamily: "'Cinzel', serif", fontSize: 16, color: PURPLE, fontWeight: 700, marginBottom: 4, display: "flex", alignItems: "center", gap: 6 }}>
+          <EyeOff size={16} /> Área de GM
+        </div>
+        <div style={{ fontSize: 12.5, color: MUTED, marginBottom: 10 }}>Digite a senha para ver como GM.</div>
+        <input type="password" autoFocus aria-label="Senha de GM" value={senha} onChange={(e) => { setSenha(e.target.value); setErro(""); }}
+          style={{ ...inputStyle, width: "100%", boxSizing: "border-box" }} placeholder="Senha" />
+        {erro && <div role="alert" style={{ color: EMBER, fontSize: 12, marginTop: 6 }}>{erro}</div>}
+        <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", marginTop: 12 }}>
+          <Btn onClick={onCancelar}>Cancelar</Btn>
+          <Btn variant="primary" onClick={entrar} disabled={conferindo || !senha}>{conferindo ? "Conferindo…" : "Entrar"}</Btn>
+        </div>
+      </form>
+    </div>
+  );
+}
+
 // Seletor Jogador / GM do canto superior direito.
 function ModoVisaoToggle({ modo, setModo }) {
+  const [pedindoSenha, setPedindoSenha] = useState(false);
+  const escolher = (id) => {
+    if (id === "gm" && modo !== "gm" && !gmLiberadoNoNavegador()) { setPedindoSenha(true); return; }
+    setModo(id);
+  };
+  return (
+    <>
+    {pedindoSenha && <SenhaGmModal onLiberar={() => { setPedindoSenha(false); setModo("gm"); }} onCancelar={() => setPedindoSenha(false)} />}
+    {modo === "gm" && (
+      <button type="button" title="Trancar o GM neste navegador (volta a pedir a senha)" aria-label="Trancar GM"
+        onClick={() => { bloquearGmNoNavegador(); setModo("jogador"); }}
+        style={{ display: "flex", alignItems: "center", padding: "4px 6px", borderRadius: 4, cursor: "pointer", border: `1px solid ${PURPLE_TEXT}55`, background: "transparent", color: `${PURPLE_TEXT}CC` }}>
+        <Lock size={12} />
+      </button>
+    )}
+    {renderToggle()}
+    </>
+  );
+  function renderToggle() {
   return (
     <div role="group" aria-label="Ver como" style={{ display: "flex", alignItems: "center", gap: 2, border: `1px solid ${PURPLE_TEXT}55`, borderRadius: 6, padding: 2 }}>
       <span style={{ fontSize: 9.5, color: `${PURPLE_TEXT}99`, fontFamily: "'IBM Plex Mono', monospace", padding: "0 6px" }}>VER COMO</span>
@@ -10002,7 +10059,7 @@ function ModoVisaoToggle({ modo, setModo }) {
         const ativo = modo === id;
         return (
           <button
-            key={id} aria-pressed={ativo} onClick={() => setModo(id)}
+            key={id} aria-pressed={ativo} onClick={() => escolher(id)}
             style={{
               display: "flex", alignItems: "center", gap: 4, padding: "4px 9px", borderRadius: 4, cursor: "pointer",
               border: "none", background: ativo ? "#F0D98C" : "transparent", color: ativo ? INK : `${PURPLE_TEXT}CC`,
@@ -10015,6 +10072,7 @@ function ModoVisaoToggle({ modo, setModo }) {
       })}
     </div>
   );
+  }
 }
 
 // HTML do conteúdo fixo, com botões internos (data-term / data-person /
@@ -14087,7 +14145,7 @@ function RulesView() {
 /* ---------------------------------------------------------------
    APP PRINCIPAL
 ----------------------------------------------------------------*/
-export default function App() {
+export default function App({ onTrocarSite = null } = {}) {
   const [characters, setCharacters] = useState(SEED_CHARACTERS);
   const [kingdoms, setKingdoms] = useState(SEED_KINGDOMS);
   // Edições do GM sobre o dossiê de uma cidade (conteúdo fixo em
@@ -14163,7 +14221,11 @@ export default function App() {
   // nos NPCs. Sem login por enquanto: qualquer um pode trocar. Fica salvo só
   // neste navegador; começa em Jogador.
   const [modoVisao, setModoVisaoState] = useState(() => {
-    try { return normalizarModo(localStorage.getItem(CHAVE_MODO)); } catch (e) { return normalizarModo(null); }
+    // 07/12: GM salvo só vale se este navegador já passou pela senha.
+    try {
+      const m = normalizarModo(localStorage.getItem(CHAVE_MODO));
+      return m === "gm" && !gmLiberadoNoNavegador() ? normalizarModo("jogador") : m;
+    } catch (e) { return normalizarModo(null); }
   });
   const setModoVisao = (m) => {
     const v = normalizarModo(m);
@@ -14895,7 +14957,16 @@ export default function App() {
         flexWrap: "wrap", gap: 12,
       }}>
         <div>
-          <div style={{ fontFamily: "'Cinzel', serif", fontSize: 20, letterSpacing: 2, color: "#F0D98C" }}>POINT</div>
+          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            <div style={{ fontFamily: "'Cinzel', serif", fontSize: 20, letterSpacing: 2, color: "#F0D98C" }}>POINT</div>
+            {/* 07/12: vai para o site do Dance of the Dead (Skyfall). */}
+            {onTrocarSite && (
+              <button type="button" onClick={() => onTrocarSite("dod")} title="Ir para o Dance of the Dead (Skyfall RPG)" aria-label="Ir para o Dance of the Dead"
+                style={{ display: "flex", alignItems: "center", gap: 5, padding: "3px 9px", borderRadius: 999, cursor: "pointer", border: `1px solid ${PURPLE_TEXT}66`, background: "#15121C", color: "#ECE4D3", fontFamily: "'Cinzel', serif", fontSize: 10.5, letterSpacing: 1 }}>
+                <Skull size={11} color="#D9A441" /> DoD
+              </button>
+            )}
+          </div>
           <div style={{ fontSize: 10.5, color: `${PURPLE_TEXT}AA`, letterSpacing: 1, fontFamily: "'IBM Plex Mono', monospace" }}>DOSSIÊS TÁTICOS · AMARANTH</div>
         </div>
         <nav className="point-nav" aria-label="Seções">

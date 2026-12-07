@@ -50,3 +50,31 @@ describe("Ficha Skyfall (DoD)", () => {
     assert.equal(CLASSES.length, 3);
   });
 });
+
+import { dadosValidos, dobrarDados, bonusDeAtaque, expressaoDoAtaque, expressaoDoDano, resultadoNatural, custoTotal, motivoParaNaoUsar, textoDoUso } from "./skyfall.js";
+
+describe("Ataques, habilidades e magias (DoD)", () => {
+  const f = normalizarFicha({ ...fichaNova("ficha:a"), nivel: 5, atributos: { for: 3, des: 2, int: 4 }, atributoConjuracao: "int", pe: 10 });
+  it("acerto: atributo + proficiência; conjuração usa o atributo-chave", () => {
+    assert.equal(bonusDeAtaque(f, { atributo: "for", proficiente: true }), 6);
+    assert.equal(bonusDeAtaque(f, { atributo: "des", proficiente: false }), 2);
+    assert.equal(expressaoDoAtaque(f, { atributo: "chave", proficiente: true }, "desvantagem"), "2d20kl1+7");
+  });
+  it("dano: dados + atributo; crítico dobra os dados, não o modificador", () => {
+    assert.equal(expressaoDoDano(f, { atributo: "for", dano: "1d8" }), "1d8+3");
+    assert.equal(expressaoDoDano(f, { atributo: "for", dano: "1d4+1d6" }, { critico: true }), "2d4+2d6+3");
+    assert.equal(expressaoDoDano(f, { atributo: "for", dano: "2d6", somaAtributo: false }), "2d6");
+    assert.equal(expressaoDoDano(f, { atributo: "for", dano: "abc" }), null);
+    assert.equal(dobrarDados("d8+2"), "2d8+2");
+    assert.ok(dadosValidos("2d6+1d4+2") && !dadosValidos("2d6+x"));
+    assert.deepEqual([resultadoNatural(20), resultadoNatural(1), resultadoNatural(7)], ["critico", "erro", null]);
+  });
+  it("custo em PE com modificações até o bônus de proficiência", () => {
+    const h = { nome: "Raio", tipo: "magia", camada: "Superficial", custo: 2, efeito: "fogo", modificacoes: [{ id: "a", nome: "Ampliar", custo: 2, tipo: "ADICIONA" }, { id: "b", nome: "Duplo", custo: 2 }] };
+    assert.deepEqual(custoTotal(h, ["a"]), { base: 2, extra: 2, total: 4 });
+    assert.equal(motivoParaNaoUsar(f, h, ["a"]), null);
+    assert.match(motivoParaNaoUsar(f, h, ["a", "b"]), /limite/);
+    assert.match(motivoParaNaoUsar({ ...f, pe: 1 }, h, []), /PE insuficiente/);
+    assert.equal(textoDoUso(h, ["a"]), "usa Raio (Superficial) — 4 PE · Ampliar [ADICIONA]: fogo");
+  });
+});

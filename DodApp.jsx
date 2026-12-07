@@ -10,6 +10,8 @@ import MesaView from "./MesaView.jsx";
 import { SISTEMA_DOD } from "./mesa.js";
 import { supabase } from "./supabaseClient.js";
 import { senhaGmConfere, gmLiberadoNoNavegador, liberarGmNoNavegador, bloquearGmNoNavegador } from "./gmSenha.js";
+import FichasDod, { useFichasDod } from "./dod/FichasDod.jsx";
+import { ATRIBUTOS as ATR_SKY, valorDoAtributo, protecao, pvAtual, pvMaximo, peAtual, peMaximo, CLASSES as CLASSES_SKY } from "./dod/skyfall.js";
 
 // Paleta: noite, osso, vela e sangue — "fantasia trágica".
 const DOD = {
@@ -71,13 +73,13 @@ function Inicio({ irPara }) {
         <div style={{ fontFamily: fonteMono, fontSize: 11, letterSpacing: 4, color: DOD.espectro }}>MESA · SKYFALL RPG</div>
         <h1 style={{ margin: "8px 0 6px", fontFamily: fonteTitulo, fontSize: "clamp(28px, 5vw, 46px)", letterSpacing: 6, color: DOD.osso }}>DANCE OF THE DEAD</h1>
         <p style={{ margin: 0, maxWidth: 560, fontFamily: fonteTexto, fontStyle: "italic", fontSize: 16, color: DOD.ossoSuave }}>
-          Uma mesa de fantasia trágica. As fichas ainda vão nascer aqui; por enquanto este é o salão vazio antes do baile.
+          Uma mesa de fantasia trágica, no sistema Skyfall RPG.
         </p>
       </div>
       <div style={{ display: "grid", gap: 12, gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))" }}>
         {[
           { id: "mesa", t: "Mesa", d: "Tabuleiro, chat e dados d20 ao vivo, no estilo Roll20.", icon: MapIcon, cor: DOD.espectro },
-          { id: "fichas", t: "Fichas", d: "Nenhuma ficha ainda. Veja como a ficha Skyfall vai ficar.", icon: ScrollText, cor: DOD.vela },
+          { id: "fichas", t: "Fichas", d: "Fichas Skyfall: atributos, Proteções, PV, PE, catarse, sombra e testes d20.", icon: ScrollText, cor: DOD.vela },
           { id: "sistema", t: "Sistema", d: "Resumo das regras do Skyfall que a ficha vai calcular.", icon: BookOpen, cor: DOD.espectro },
           { id: "plano", t: "Plano", d: "O que falta decidir e construir para jogar.", icon: ListChecks, cor: DOD.sangue },
         ].map((c) => (
@@ -87,42 +89,6 @@ function Inicio({ irPara }) {
             <div style={{ fontFamily: fonteTexto, fontSize: 13.5, color: DOD.ossoSuave, marginTop: 6 }}>{c.d}</div>
           </button>
         ))}
-      </div>
-    </div>
-  );
-}
-
-// Esqueleto da ficha: os blocos que a ficha Skyfall vai ter.
-const ATRIBUTOS = [["FOR", "Força"], ["DES", "Destreza"], ["CON", "Constituição"], ["INT", "Inteligência"], ["SAB", "Sabedoria"], ["CAR", "Carisma"]];
-function Fichas() {
-  const bloco = (t, itens, icon, cor) => (
-    <Cartao titulo={t} icon={icon} cor={cor}>
-      <ul style={{ margin: 0, paddingLeft: 18, color: DOD.ossoSuave, fontSize: 13.5 }}>{itens.map((i) => <li key={i}>{i}</li>)}</ul>
-    </Cartao>
-  );
-  return (
-    <div style={{ display: "grid", gap: 14 }}>
-      <Cartao titulo="Fichas" icon={ScrollText}>
-        <p style={{ margin: 0 }}>Ainda não há fichas no Dance of the Dead. Abaixo está o esqueleto da ficha Skyfall que vamos construir. Os números são calculados pelo site; o jogador só escolhe.</p>
-      </Cartao>
-      <div data-dod-esqueleto style={{ display: "grid", gap: 12, gridTemplateColumns: "repeat(auto-fit, minmax(250px, 1fr))" }}>
-        <Cartao titulo="Atributos e Proteções" icon={Shield} cor={DOD.espectro} style={{ gridColumn: "1 / -1" }}>
-          <div style={{ display: "grid", gap: 8, gridTemplateColumns: "repeat(auto-fit, minmax(110px, 1fr))" }}>
-            {ATRIBUTOS.map(([sig, nome]) => (
-              <div key={sig} style={{ border: `1px solid ${DOD.linha}`, borderRadius: 10, padding: "10px 8px", textAlign: "center", background: DOD.noite2 }}>
-                <div style={{ fontFamily: fonteMono, fontSize: 11, color: DOD.espectro, letterSpacing: 2 }}>{sig}</div>
-                <div style={{ fontFamily: fonteTitulo, fontSize: 24, color: DOD.osso }}>+0</div>
-                <div style={{ fontSize: 11, color: DOD.ossoSuave }}>{nome}</div>
-                <div style={{ fontFamily: fonteMono, fontSize: 10.5, color: DOD.vela, marginTop: 4 }}>Proteção 10</div>
-              </div>
-            ))}
-          </div>
-        </Cartao>
-        {bloco("Quem é", ["Nome, retrato e jogador", "Legado (e Maldição, se houver)", "Antecedente e evento marcante", "Classe e Trilha (multiclasse)", "Nível e bônus de proficiência", "Deslocamento, idiomas, atributo de conjuração"], Feather, DOD.vela)}
-        {bloco("Recursos", ["Pontos de vida (dado de vida + CON)", "Pontos de ênfase (pelo nível)", "Catarse (até 5, dado d6)", "Pontos de sombra (começa com 5)", "Testes de morte e grilhão"], Heart, DOD.sangue)}
-        {bloco("Perícias e testes", ["Lista de perícias com proficiência", "Rolagem d20 + atributo + proficiência", "Vantagem e desvantagem", "Catarse somando ou tirando 1d6"], Sparkles, DOD.espectro)}
-        {bloco("Combate e magia", ["Ataques contra a Proteção do alvo", "Habilidades com custo em ênfase e modificações", "Magias por camada (truques, superficial, rasa, profunda)", "Descritores"], Swords, DOD.sangue)}
-        {bloco("Equipamento", ["Armas, armaduras e escudos", "Volume e riqueza", "Itens mágicos e sintonização (CAR)", "Consumíveis"], Flame, DOD.vela)}
       </div>
     </div>
   );
@@ -158,7 +124,7 @@ function Sistema() {
 }
 
 const PLANO = [
-  { t: "Ficha Skyfall", itens: ["Identidade: nome, retrato, jogador, legado, maldição, antecedente, classe e trilha, nível", "Atributos com Proteções calculadas", "PV, PE, catarse e sombra com botões de gastar e recuperar", "Perícias com proficiência e rolagem d20", "Ataques, habilidades e magias com custo em ênfase", "Equipamento, volume e riqueza"] },
+  { t: "Ficha Skyfall (feita em 07/12)", itens: ["Identidade, atributos com Proteções, PV e PE calculados pela classe e nível", "Catarse, sombra e perícias (proficiente/expert) com testes d20 no chat da Mesa", "Falta: multiclasse, ataques com dano, habilidades e magias com custo em ênfase, equipamento estruturado"] },
   { t: "Dados do sistema", itens: ["Catálogos de legados, classes, trilhas, perícias, magias e equipamentos", "Decidir onde moram: só os nomes e números no site, e os textos num banco privado (o livro é comercial)"] },
   { t: "Mesa e banco", itens: ["Banco próprio do DoD, separado do Point (tabelas novas no Supabase)", "Usar a Mesa do Point (tabuleiro e chat) com rolagem d20, ou uma mesa própria", "Área de GM do DoD com senha"] },
   { t: "Mundo", itens: ["Cenário: Opath do livro ou um mundo próprio do DoD", "Jogadores e personagens iniciais"] },
@@ -214,8 +180,38 @@ function GmDod({ modo, setModo }) {
   );
 }
 
+// Resumo da ficha Skyfall no pop-up do token da Mesa.
+function ResumoFichaDod({ ficha }) {
+  const f = ficha?.original;
+  if (!f) return null;
+  const sin = (v) => (v > 0 ? `+${v}` : `${v}`);
+  return (
+    <div style={{ fontFamily: "'Spectral', serif", color: "#2B2116" }}>
+      <div style={{ fontSize: 12.5, color: "#6B5D45", marginBottom: 8 }}>{[f.legado, CLASSES_SKY.find((c) => c.id === f.classe)?.nome, f.trilha].filter(Boolean).join(" · ")} · nível {f.nivel}</div>
+      <div style={{ display: "flex", gap: 8, marginBottom: 10 }}>
+        <span style={{ flex: 1, textAlign: "center", padding: 6, borderRadius: 8, background: "#EADFC4" }}>PV <strong>{pvAtual(f) ?? "—"}/{pvMaximo(f) ?? "—"}</strong></span>
+        <span style={{ flex: 1, textAlign: "center", padding: 6, borderRadius: 8, background: "#EADFC4" }}>PE <strong>{peAtual(f)}/{peMaximo(f)}</strong></span>
+        <span style={{ flex: 1, textAlign: "center", padding: 6, borderRadius: 8, background: "#EADFC4" }}>Catarse <strong>{f.catarse}</strong></span>
+      </div>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "4px 12px", fontSize: 12.5 }}>
+        {ATR_SKY.map((a) => (
+          <div key={a.id} style={{ display: "flex", justifyContent: "space-between", borderBottom: "1px dotted #C9B78E" }}>
+            <span>{a.sigla} <strong>{sin(valorDoAtributo(f, a.id))}</strong></span><span style={{ color: "#6B5D45" }}>Prot. {protecao(f, a.id)}</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export default function DodApp({ onTrocarSite }) {
   const [aba, setAba] = useState("inicio");
+  const dadosFichas = useFichasDod(supabase);
+  // Fichas no formato que a Mesa espera (id, name, imageUrl), com o PV.
+  const personagensMesa = dadosFichas.fichas.map((f) => ({
+    id: f.id, name: f.nome || "Ficha", imageUrl: f.retrato || "", visivelJogador: true, grupo: "dod",
+    pvMesa: pvMaximo(f) ? { atual: pvAtual(f), max: pvMaximo(f) } : null, original: f,
+  }));
   const [modo, setModoState] = useState(lerModoDod);
   const setModo = (m) => { setModoState(m); try { localStorage.setItem(CHAVE_MODO_DOD, m); } catch (e) { /* ok */ } };
   return (
@@ -249,12 +245,13 @@ export default function DodApp({ onTrocarSite }) {
       </header>
       {aba === "mesa" && (
         <main style={{ padding: "16px 16px 24px" }}>
-          <MesaView gm={modo === "gm"} personagens={[]} npcs={[]} supabase={supabase} resolverImagem={(u) => u} sistema={SISTEMA_DOD} />
+          <MesaView gm={modo === "gm"} personagens={personagensMesa} npcs={[]} supabase={supabase} resolverImagem={(u) => u} sistema={SISTEMA_DOD}
+            ResumoFicha={ResumoFichaDod} onAbrirFicha={() => setAba("fichas")} />
         </main>
       )}
       <main style={{ maxWidth: 1180, margin: "0 auto", padding: "22px 16px 40px", display: aba === "mesa" ? "none" : "block" }}>
         {aba === "inicio" && <Inicio irPara={setAba} />}
-        {aba === "fichas" && <Fichas />}
+        {aba === "fichas" && <FichasDod dados={dadosFichas} gm={modo === "gm"} />}
         {aba === "sistema" && <Sistema />}
         {aba === "plano" && <Plano />}
       </main>

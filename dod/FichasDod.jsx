@@ -41,14 +41,23 @@ export function useFichasDod(supabase) {
     }
     carregar();
     const parar = conexao.assinar({
-      aoObjeto: (o) => { if (o.tipo === "ficha") setFichas((l) => juntarObjeto(l, normalizarFicha(o))); },
+      // O eco de um salvamento mais antigo (o banco devolve cada gravação) não
+      // pode desfazer o que foi editado depois: vale a versão mais nova.
+      aoObjeto: (o) => {
+        if (o.tipo !== "ficha") return;
+        setFichas((l) => {
+          const atual = l.find((x) => x.id === o.id);
+          if (atual && (Number(atual.editadoEm) || 0) > (Number(o.editadoEm) || 0)) return l;
+          return juntarObjeto(l, normalizarFicha(o));
+        });
+      },
       aoApagarObjeto: (id) => setFichas((l) => tirarObjeto(l, id)),
       aoReconectar: carregar,
     });
     return () => { vivo = false; parar(); };
   }, [conexao]);
   function salvar(f) {
-    const ficha = normalizarFicha(f);
+    const ficha = normalizarFicha({ ...f, editadoEm: Date.now() });
     setFichas((l) => juntarObjeto(l, ficha));
     clearTimeout(timers.current[ficha.id]);
     timers.current[ficha.id] = setTimeout(() => {

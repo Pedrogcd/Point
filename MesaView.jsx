@@ -476,11 +476,13 @@ function Mensagem({ m, rotuloPara, onResponder, animar, onRerrolar, ui }) {
 // ficha resumida (retrato, recursos, atributos e proficiências de combate,
 // com os bônus já aplicados) e um botão pra abrir a ficha completa. NPC:
 // só o que é público. Ficha "só GM" de outra pessoa: jogador vê só o nome.
-function PopupToken({ token, personagens, npcs, gm, minhas, resolverImagem, onAbrirFicha, onFechar, PainelAtaque, onPublicarAtaque }) {
+function PopupToken({ token, personagens, npcs, gm, minhas, resolverImagem, onAbrirFicha, onFechar, PainelAtaque, onPublicarAtaque, ResumoFicha = null }) {
   const ficha = token.fichaId ? (personagens || []).find((p) => p.id === token.fichaId) : null;
   const npc = token.npcId ? (npcs || []).find((n) => n.id === token.npcId) : null;
   const podeVerFicha = !!ficha && (gm || ficha.visivelJogador || (minhas || []).includes(ficha.id));
-  const efetivo = useMemo(() => (podeVerFicha ? comGrausEfetivos(ficha).character : null), [podeVerFicha, ficha]);
+  // 07/12: no DoD a ficha é Skyfall — o resumo vem de fora (ResumoFicha) e
+  // o motor do Point não roda nela.
+  const efetivo = useMemo(() => (podeVerFicha && !ResumoFicha ? comGrausEfetivos(ficha).character : null), [podeVerFicha, ficha, ResumoFicha]);
   const podeAtacar = !!PainelAtaque && !!ficha && (gm || (minhas || []).includes(ficha.id));
   const nome = ficha?.name || npc?.nome || token.nome || "Token";
   const img = ficha?.imageUrl ? resolverImagem(ficha.imageUrl) : npc?.img ? resolverImagem(npc.img) : token.url;
@@ -516,7 +518,18 @@ function PopupToken({ token, personagens, npcs, gm, minhas, resolverImagem, onAb
           </div>
           <button type="button" onClick={onFechar} aria-label="Fechar" style={{ border: "none", background: "transparent", cursor: "pointer", color: MUTED }}><XIcon size={20} /></button>
         </div>
-        {podeVerFicha && (
+        {podeVerFicha && ResumoFicha && (
+          <div style={{ marginTop: 12 }}>
+            <ResumoFicha ficha={ficha} />
+            {onAbrirFicha && (
+              <button type="button" onClick={() => onAbrirFicha(ficha.id)}
+                style={{ marginTop: 14, width: "100%", padding: "8px 12px", borderRadius: 8, border: "none", background: PURPLE, color: PANEL, cursor: "pointer", fontFamily: "'Cinzel', serif", display: "flex", alignItems: "center", justifyContent: "center", gap: 6 }}>
+                <ExternalLink size={15} /> Abrir ficha
+              </button>
+            )}
+          </div>
+        )}
+        {podeVerFicha && !ResumoFicha && (
           <>
             <div style={{ display: "flex", gap: 8, marginTop: 12 }}>
               {recurso("HP", ficha.hp, EMBER)}{recurso("MP", ficha.mp, "#4A6B96")}{recurso("SP", ficha.sp, "#2F8577")}
@@ -742,7 +755,7 @@ function BarraDePlanos({ gm, cenas, cenaAtual, cenaJogadores, objetos, jogadores
   );
 }
 
-export default function MesaView({ gm, personagens, npcs, resolverImagem, supabase, onAbrirFicha, onAtualizarFicha, Descritor = null, TextoComDescritores = null, PainelAtaque = null, sistema = SISTEMA_POINT }) {
+export default function MesaView({ gm, personagens, npcs, resolverImagem, supabase, onAbrirFicha, onAtualizarFicha, Descritor = null, TextoComDescritores = null, PainelAtaque = null, sistema = SISTEMA_POINT, ResumoFicha = null }) {
   // 07/12: a mesma Mesa serve ao Point (3d10 por sucessos) e ao Dance of the
   // Dead (Skyfall, d20) — `sistema` (mesa.js) escolhe o banco, os dados, as
   // condições e se há descritores do Point.
@@ -1603,15 +1616,22 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
             );
           })}
           {/* 07/12 (DoD): barra de PV do token (estilo Roll20), sem ficha. */}
-          {d20 && fracaoDePv(o.pv) !== null && (gm || o.pvVisivel) && (() => {
-            const f = fracaoDePv(o.pv);
+          {d20 && (() => {
+            const daFicha = o.fichaId ? (personagens || []).find((p) => p.id === o.fichaId)?.pvMesa : null;
+            const pv = o.pv || daFicha;
+            if (fracaoDePv(pv) === null || !(gm || o.pvVisivel || daFicha)) return null;
+            return { pv };
+          })() && (() => {
+            const daFicha = o.fichaId ? (personagens || []).find((p) => p.id === o.fichaId)?.pvMesa : null;
+            const pvTok = o.pv || daFicha;
+            const f = fracaoDePv(pvTok);
             const larg = r * 1.8;
             const alt = Math.max(6, r * 0.16);
             const x0 = cx - larg / 2;
             const y0 = cy - r - alt - Math.max(4, r * 0.1);
             const corPv = f > 0.5 ? "#3F8F4E" : f > 0.25 ? "#D9A441" : EMBER;
             return (
-              <g pointerEvents="none" data-pv={`${o.pv.atual}/${o.pv.max}`}>
+              <g pointerEvents="none" data-pv={`${pvTok.atual}/${pvTok.max}`}>
                 <rect x={x0 - 2} y={y0 - 2} width={larg + 4} height={alt + 4} rx={3} fill="#2B2116AA" />
                 <rect x={x0} y={y0} width={larg * f} height={alt} rx={1.5} fill={corPv} />
               </g>
@@ -2186,7 +2206,7 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
           <PopupToken
             token={tokenAberto} personagens={personagens} npcs={npcs} gm={gm} minhas={minhas} resolverImagem={resolverImagem}
             onAbrirFicha={onAbrirFicha} onFechar={() => setTokenAberto(null)}
-            PainelAtaque={PainelAtaque} onPublicarAtaque={publicarAtaque}
+            PainelAtaque={PainelAtaque} onPublicarAtaque={publicarAtaque} ResumoFicha={ResumoFicha}
           />
         )}
 

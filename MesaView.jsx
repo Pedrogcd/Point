@@ -14,6 +14,7 @@ import {
   CloudFog, Cloud, CloudOff, Eye, Square, Circle, Pentagon, Magnet, Undo2, Check, X as XIcon, Users, Layers,
   UserPlus, UserRound, ExternalLink, Lock, Reply, ScrollText, Flag, PencilLine,
   Copy, EyeOff, Focus, ChevronLeft, ChevronRight, Ruler, Swords, SkipForward, SkipBack, Tag,
+  Type, Triangle, BookOpen, ListOrdered, MapPin,
 } from "lucide-react";
 import {
   tamanhoEmQuadrados, CORES_DESENHO, ALVO_PADRAO, MAX_DADOS, AUTOR_MESTRE, ALVOS_DE_ROLAGEM,
@@ -33,6 +34,9 @@ import {
   ferimentoNoHp, textoDoFerimento, CONDICOES, condicoesDoToken, alternarCondicao,
   macrosDaFicha, adicionarMacro, tirarMacro, podeEditarMacros, podeRerrolar, mensagemDeRerrolagem,
   partesDaMensagem, textoDoDescritorNoChat, marcadorDeDescritor,
+  rolarExpressao, textoDaExpressao, rolagensNoTexto, parseComandoChat, SISTEMA_POINT,
+  objetoDeTexto, objetoDeArea, caminhoDaArea, FORMAS_DE_AREA, handoutsVisiveis, itensDaTabelaDeTexto, sortearTabela,
+  fracaoDePv, rolarIniciativaD20, textoDaIniciativaD20, pingsVivos, DURACAO_PING, medirDistancia as medirDistanciaArea,
 } from "./mesa.js";
 import { DESCRITORES, DESCRITORES_POR_ID, TIPOS_DESCRITOR } from "./data/descritores.js";
 import { ATRIBUTOS_GERAIS_LIST, PROFICIENCIAS_LIST, grauNumero } from "./engine.js";
@@ -57,10 +61,8 @@ const BRASS = "#A9762C";
 const EMBER = "#A83A2E";
 const PURPLE = "#4B3B6B";
 const MESA_FUNDO = "#E4D7B5";
-const CHAVE_AUTOR = "point-mesa-autor";
-const CHAVE_ROLAGEM_FICHA = "point-mesa-rolagem-ficha";
-const CHAVE_CENA = "point-mesa-cena";
-const CHAVE_JOGADOR = "point-mesa-jogador";
+// 07/12: as chaves do navegador (autor, cena, jogador, rolagem da ficha)
+// ficam dentro da MesaView, com o prefixo do sistema (point-mesa / dod-mesa).
 
 function iniciais(nome) {
   return String(nome || "?").split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]).join("").toUpperCase();
@@ -172,8 +174,20 @@ function CartaoRolagem({ r, animar = false, onRerrolar }) {
 // 02/12: texto de mensagem com descritores — "[Preciso 2]" vira o selo com
 // a explicação (o componente Descritor vem do app, via `ui`), e os nomes de
 // descritor soltos no texto também viram selo (TextoComDescritores).
-function TextoDaMensagem({ texto, ui }) {
-  const partes = partesDaMensagem(texto);
+function TextoDaMensagem({ texto, ui, inline = [] }) {
+  // 07/12: ⟦n⟧ é uma rolagem [[ ]] feita no envio (m.rolagem.inline).
+  if (inline.length && /⟦\d+⟧/.test(texto || "")) {
+    const pedacos = String(texto).split(/(⟦\d+⟧)/);
+    return (
+      <>
+        {pedacos.map((p, i) => {
+          const m = /^⟦(\d+)⟧$/.exec(p);
+          return m ? <RolagemInline key={i} r={inline[Number(m[1])]} /> : <TextoDaMensagem key={i} texto={p} ui={ui} />;
+        })}
+      </>
+    );
+  }
+  const partes = ui?.semDescritores ? [texto] : partesDaMensagem(texto);
   return (
     <>
       {partes.map((p, i) => {
@@ -229,6 +243,191 @@ function SeletorDeDescritor({ titulo, onEscolher, onFechar }) {
   );
 }
 
+// 07/12 (Mesa estilo Roll20): rolagem por expressão ("2d20kh1+3"). Dados
+// mantidos em destaque, descartados riscados; 20 natural e 1 natural
+// marcados quando é um d20 só.
+function CartaoSoma({ r }) {
+  const cor = r.critico ? "#2F8577" : r.falhaCritica ? EMBER : BRASS;
+  return (
+    <div data-rolagem-soma={r.total} style={{ marginTop: 4, padding: "8px 10px", borderRadius: 8, background: PANEL, border: `1px solid ${r.critico || r.falhaCritica ? cor : LINE}` }}>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 4, alignItems: "center" }}>
+        {r.grupos.map((g, gi) => (
+          <React.Fragment key={gi}>
+            {gi > 0 && <span style={{ color: MUTED, fontSize: 12 }}>{g.sinal < 0 ? "−" : "+"}</span>}
+            {g.faces.map((v, i) => {
+              const mantido = g.mantidos.includes(i);
+              const max = v >= g.lados;
+              return (
+                <span key={i} title={`d${g.lados}`} style={{
+                  minWidth: 26, height: 26, padding: "0 4px", borderRadius: 5, display: "inline-flex", alignItems: "center", justifyContent: "center",
+                  fontFamily: "'IBM Plex Mono', monospace", fontSize: 12.5, fontWeight: 700,
+                  background: mantido ? (max ? PURPLE : BRASS) : "transparent", color: mantido ? PANEL : MUTED,
+                  border: `1px solid ${mantido ? "transparent" : LINE}`, textDecoration: mantido ? "none" : "line-through",
+                }}>{v}</span>
+              );
+            })}
+          </React.Fragment>
+        ))}
+        {r.mod !== 0 && <span style={{ fontFamily: "'IBM Plex Mono', monospace", fontSize: 12.5, color: PARCHMENT }}>{r.mod > 0 ? `+ ${r.mod}` : `− ${Math.abs(r.mod)}`}</span>}
+      </div>
+      <div style={{ marginTop: 6, display: "flex", alignItems: "baseline", gap: 8 }}>
+        <span style={{ fontFamily: "'Cinzel', serif", fontSize: 19, fontWeight: 700, color: cor }}>{r.total}</span>
+        {r.critico && <span style={{ fontSize: 11, color: cor, fontWeight: 700 }}>20 natural!</span>}
+        {r.falhaCritica && <span style={{ fontSize: 11, color: cor, fontWeight: 700 }}>1 natural</span>}
+        <span style={{ fontSize: 10.5, color: MUTED, fontFamily: "'IBM Plex Mono', monospace" }}>{r.expressao}</span>
+      </div>
+    </div>
+  );
+}
+// Rolagem [[ ]] no meio do texto: o total num selo; o detalhe ao passar o mouse.
+function RolagemInline({ r }) {
+  if (!r) return null;
+  const cor = r.critico ? "#2F8577" : r.falhaCritica ? EMBER : BRASS;
+  return (
+    <span data-rolagem-inline={r.total} title={textoDaExpressao(r).replace(/~~(\d+)~~/g, "[$1 descartado]")}
+      style={{ display: "inline-block", padding: "0 6px", margin: "0 1px", borderRadius: 5, border: `1px solid ${cor}`, background: `${cor}1A`, color: PARCHMENT, fontFamily: "'IBM Plex Mono', monospace", fontWeight: 700, fontSize: 12, cursor: "help" }}>
+      {r.total}
+    </span>
+  );
+}
+
+// Barra de dados do d20 (DoD): expressão livre, dados rápidos, vantagem,
+// desvantagem e catarse (1d6).
+function BarraD20({ onRolar }) {
+  const [expr, setExpr] = useState("1d20");
+  const [mod, setMod] = useState(0);
+  const comMod = (base) => `${base}${mod ? (mod > 0 ? `+${mod}` : `${mod}`) : ""}`;
+  const valida = !!rolarExpressao(expr);
+  const bt = { padding: "4px 7px", borderRadius: 6, border: `1px solid ${LINE}`, background: "#fff", cursor: "pointer", fontSize: 11.5, color: PARCHMENT, fontFamily: "'IBM Plex Mono', monospace" };
+  return (
+    <div aria-label="Dados" style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+        <Dices size={16} color={BRASS} />
+        <input value={expr} onChange={(e) => setExpr(e.target.value)} aria-label="Expressão de dados" placeholder="1d20+5"
+          onKeyDown={(e) => { if (e.key === "Enter" && valida) onRolar(expr); }}
+          style={{ flex: 1, minWidth: 0, padding: "5px 8px", borderRadius: 6, border: `1px solid ${valida ? LINE : EMBER}`, background: "#fff", fontSize: 13, fontFamily: "'IBM Plex Mono', monospace" }} />
+        <label title="Modificador para d20, vantagem e desvantagem" style={{ display: "inline-flex", alignItems: "center", gap: 3, fontSize: 11, color: MUTED }}>
+          mod <input type="number" value={mod} onChange={(e) => setMod(Math.max(-30, Math.min(30, Number(e.target.value) || 0)))} aria-label="Modificador"
+            style={{ width: 44, padding: "4px", borderRadius: 6, border: `1px solid ${LINE}`, fontSize: 12 }} />
+        </label>
+        <button type="button" disabled={!valida} onClick={() => onRolar(expr)}
+          style={{ padding: "6px 14px", borderRadius: 8, border: "none", cursor: valida ? "pointer" : "not-allowed", background: `linear-gradient(180deg, #8B6914, ${BRASS})`, color: "#fff", fontFamily: "'Cinzel', serif", fontWeight: 700, fontSize: 12.5 }}>
+          Rolar
+        </button>
+      </div>
+      <div style={{ display: "flex", alignItems: "center", gap: 4, flexWrap: "wrap" }}>
+        <button type="button" onClick={() => onRolar(comMod("1d20"))} style={{ ...bt, borderColor: BRASS }}>d20{mod ? comMod("").replace(/^/, " ") : ""}</button>
+        <button type="button" onClick={() => onRolar(comMod("2d20kh1"), "vantagem")} style={{ ...bt, borderColor: "#2F8577", color: "#2F8577" }}>Vantagem</button>
+        <button type="button" onClick={() => onRolar(comMod("2d20kl1"), "desvantagem")} style={{ ...bt, borderColor: EMBER, color: EMBER }}>Desvantagem</button>
+        <button type="button" onClick={() => onRolar("1d6", "catarse")} title="Dado de catarse: soma ou tira do resultado" style={{ ...bt, borderColor: PURPLE, color: PURPLE }}>Catarse d6</button>
+        {[4, 6, 8, 10, 12, 100].map((n) => <button key={n} type="button" onClick={() => onRolar(`1d${n}`)} style={bt}>d{n}</button>)}
+      </div>
+    </div>
+  );
+}
+
+// Diário (handouts, estilo Roll20): o Mestre escreve; os jogadores leem os
+// marcados como visíveis.
+function PainelDiario({ objetos, gm, aoSalvar, aoApagar, aoFechar, aoMostrarNoChat }) {
+  const lista = handoutsVisiveis(objetos, gm);
+  const [abertoId, setAbertoId] = useState(null);
+  const [editando, setEditando] = useState(null);
+  const aberto = lista.find((h) => h.id === abertoId) || null;
+  const campo = { width: "100%", boxSizing: "border-box", padding: "5px 7px", borderRadius: 6, border: `1px solid ${LINE}`, background: "#fff", fontSize: 12.5, fontFamily: "'Spectral', serif" };
+  return (
+    <section aria-label="Diário" style={{ borderBottom: `1px solid ${LINE}`, padding: "8px 10px", background: `${PANEL_2}AA`, maxHeight: "46%", overflowY: "auto" }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 6 }}>
+        <BookOpen size={13} color={PURPLE} />
+        <strong style={{ fontFamily: "'Cinzel', serif", fontSize: 12, color: PURPLE }}>Diário</strong>
+        {gm && <button type="button" onClick={() => setEditando({ id: `handout:${novoId("h")}`, tipo: "handout", titulo: "", texto: "", img: "", visivel: false, ordem: -9000 })}
+          style={{ marginLeft: "auto", fontSize: 11, border: `1px solid ${LINE}`, background: PANEL, borderRadius: 6, padding: "2px 8px", cursor: "pointer" }}><Plus size={11} /> Novo</button>}
+        <button type="button" aria-label="Fechar o Diário" onClick={aoFechar} style={{ marginLeft: gm ? 0 : "auto", border: "none", background: "transparent", cursor: "pointer", color: MUTED }}><XIcon size={13} /></button>
+      </div>
+      {editando ? (
+        <form onSubmit={(e) => { e.preventDefault(); if (!editando.titulo.trim()) return; aoSalvar({ ...editando, titulo: editando.titulo.trim().slice(0, 80), texto: editando.texto.slice(0, 5000) }); setEditando(null); setAbertoId(editando.id); }}
+          style={{ display: "flex", flexDirection: "column", gap: 5 }}>
+          <input value={editando.titulo} onChange={(e) => setEditando({ ...editando, titulo: e.target.value })} placeholder="Título" aria-label="Título do handout" style={campo} />
+          <input value={editando.img} onChange={(e) => setEditando({ ...editando, img: e.target.value })} placeholder="Link de imagem (opcional)" aria-label="Imagem do handout" style={campo} />
+          <textarea value={editando.texto} onChange={(e) => setEditando({ ...editando, texto: e.target.value })} rows={5} placeholder="Texto" aria-label="Texto do handout" style={{ ...campo, resize: "vertical" }} />
+          <label style={{ fontSize: 11.5, color: MUTED, display: "flex", alignItems: "center", gap: 5 }}>
+            <input type="checkbox" checked={!!editando.visivel} onChange={(e) => setEditando({ ...editando, visivel: e.target.checked })} /> Jogadores veem
+          </label>
+          <div style={{ display: "flex", gap: 6, justifyContent: "flex-end" }}>
+            <button type="button" onClick={() => setEditando(null)} style={{ fontSize: 11.5, border: `1px solid ${LINE}`, background: PANEL, borderRadius: 6, padding: "3px 10px", cursor: "pointer" }}>Cancelar</button>
+            <button type="submit" style={{ fontSize: 11.5, border: "none", background: PURPLE, color: PANEL, borderRadius: 6, padding: "3px 10px", cursor: "pointer" }}>Salvar</button>
+          </div>
+        </form>
+      ) : aberto ? (
+        <div>
+          <button type="button" onClick={() => setAbertoId(null)} style={{ fontSize: 11, border: "none", background: "transparent", color: PURPLE, cursor: "pointer", padding: 0, marginBottom: 4 }}>← todos</button>
+          <div style={{ fontFamily: "'Cinzel', serif", fontSize: 14, color: PARCHMENT, fontWeight: 700 }}>{aberto.titulo}{gm && !aberto.visivel && <span style={{ fontSize: 10, color: EMBER, marginLeft: 6 }}>só GM</span>}</div>
+          {aberto.img && <img src={aberto.img} alt="" style={{ maxWidth: "100%", borderRadius: 8, margin: "6px 0" }} />}
+          <div style={{ fontSize: 12.5, color: PARCHMENT, whiteSpace: "pre-wrap", lineHeight: 1.5 }}>{aberto.texto}</div>
+          {gm && (
+            <div style={{ display: "flex", gap: 6, marginTop: 6, flexWrap: "wrap" }}>
+              <button type="button" onClick={() => setEditando({ img: "", texto: "", ...aberto })} style={{ fontSize: 11, border: `1px solid ${LINE}`, background: PANEL, borderRadius: 6, padding: "2px 8px", cursor: "pointer" }}>Editar</button>
+              <button type="button" onClick={() => aoSalvar({ ...aberto, visivel: !aberto.visivel })} style={{ fontSize: 11, border: `1px solid ${LINE}`, background: PANEL, borderRadius: 6, padding: "2px 8px", cursor: "pointer" }}>{aberto.visivel ? "Esconder dos jogadores" : "Mostrar aos jogadores"}</button>
+              <button type="button" onClick={() => aoMostrarNoChat(aberto)} style={{ fontSize: 11, border: `1px solid ${LINE}`, background: PANEL, borderRadius: 6, padding: "2px 8px", cursor: "pointer" }}>Avisar no chat</button>
+              <button type="button" onClick={() => { if (window.confirm(`Apagar "${aberto.titulo}"?`)) { aoApagar(aberto.id); setAbertoId(null); } }} style={{ fontSize: 11, border: `1px solid ${EMBER}`, color: EMBER, background: "transparent", borderRadius: 6, padding: "2px 8px", cursor: "pointer" }}>Apagar</button>
+            </div>
+          )}
+        </div>
+      ) : (
+        <>
+          {lista.length === 0 && <p style={{ fontSize: 11.5, color: MUTED, margin: 0, fontStyle: "italic" }}>{gm ? "Nenhum handout ainda. Use Novo." : "Nada no Diário ainda."}</p>}
+          {lista.map((h) => (
+            <button key={h.id} type="button" onClick={() => setAbertoId(h.id)} style={{ display: "block", width: "100%", textAlign: "left", border: "none", background: "transparent", padding: "4px 2px", cursor: "pointer", fontSize: 12.5, color: PARCHMENT, borderBottom: `1px dotted ${LINE}` }}>
+              {h.titulo}{gm && !h.visivel && <span style={{ fontSize: 10, color: EMBER, marginLeft: 6 }}>só GM</span>}
+            </button>
+          ))}
+        </>
+      )}
+    </section>
+  );
+}
+
+// Tabelas sorteáveis (estilo Roll20): o Mestre cria; todos sorteiam no chat.
+function PainelTabelas({ objetos, gm, aoSalvar, aoApagar, aoFechar, aoSortear }) {
+  const tabelas = (objetos || []).filter((o) => o.tipo === "tabela").sort((a, b) => String(a.nome).localeCompare(String(b.nome), "pt-BR"));
+  const [editando, setEditando] = useState(null);
+  const campo = { width: "100%", boxSizing: "border-box", padding: "5px 7px", borderRadius: 6, border: `1px solid ${LINE}`, background: "#fff", fontSize: 12.5 };
+  return (
+    <section aria-label="Tabelas sorteáveis" style={{ borderBottom: `1px solid ${LINE}`, padding: "8px 10px", background: `${PANEL_2}AA`, maxHeight: "46%", overflowY: "auto" }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 6 }}>
+        <ListOrdered size={13} color={PURPLE} />
+        <strong style={{ fontFamily: "'Cinzel', serif", fontSize: 12, color: PURPLE }}>Tabelas</strong>
+        {gm && <button type="button" onClick={() => setEditando({ id: `tabela:${novoId("t")}`, tipo: "tabela", nome: "", itensTexto: "", ordem: -8000 })}
+          style={{ marginLeft: "auto", fontSize: 11, border: `1px solid ${LINE}`, background: PANEL, borderRadius: 6, padding: "2px 8px", cursor: "pointer" }}><Plus size={11} /> Nova</button>}
+        <button type="button" aria-label="Fechar as tabelas" onClick={aoFechar} style={{ marginLeft: gm ? 0 : "auto", border: "none", background: "transparent", cursor: "pointer", color: MUTED }}><XIcon size={13} /></button>
+      </div>
+      {editando ? (
+        <form onSubmit={(e) => { e.preventDefault(); const itens = itensDaTabelaDeTexto(editando.itensTexto); if (!editando.nome.trim() || !itens.length) return; const { itensTexto, ...resto } = editando; aoSalvar({ ...resto, nome: editando.nome.trim().slice(0, 60), itens }); setEditando(null); }}
+          style={{ display: "flex", flexDirection: "column", gap: 5 }}>
+          <input value={editando.nome} onChange={(e) => setEditando({ ...editando, nome: e.target.value })} placeholder="Nome da tabela" aria-label="Nome da tabela" style={campo} />
+          <textarea value={editando.itensTexto} onChange={(e) => setEditando({ ...editando, itensTexto: e.target.value })} rows={6} aria-label="Itens da tabela"
+            placeholder={"Um item por linha.\nPeso: 3x Item  ou  Item | 3"} style={{ ...campo, resize: "vertical", fontFamily: "'IBM Plex Mono', monospace", fontSize: 12 }} />
+          <div style={{ display: "flex", gap: 6, justifyContent: "flex-end" }}>
+            <button type="button" onClick={() => setEditando(null)} style={{ fontSize: 11.5, border: `1px solid ${LINE}`, background: PANEL, borderRadius: 6, padding: "3px 10px", cursor: "pointer" }}>Cancelar</button>
+            <button type="submit" style={{ fontSize: 11.5, border: "none", background: PURPLE, color: PANEL, borderRadius: 6, padding: "3px 10px", cursor: "pointer" }}>Salvar</button>
+          </div>
+        </form>
+      ) : (
+        <>
+          {tabelas.length === 0 && <p style={{ fontSize: 11.5, color: MUTED, margin: 0, fontStyle: "italic" }}>{gm ? "Nenhuma tabela ainda. Use Nova." : "Nenhuma tabela ainda."}</p>}
+          {tabelas.map((t) => (
+            <div key={t.id} style={{ display: "flex", alignItems: "center", gap: 6, padding: "3px 0", borderBottom: `1px dotted ${LINE}` }}>
+              <span style={{ flex: 1, fontSize: 12.5, color: PARCHMENT }}>{t.nome} <span style={{ fontSize: 10, color: MUTED }}>({t.itens?.length || 0})</span></span>
+              <button type="button" onClick={() => aoSortear(t)} style={{ fontSize: 11, border: "none", background: BRASS, color: PANEL, borderRadius: 6, padding: "2px 8px", cursor: "pointer" }}><Dices size={11} /> Sortear</button>
+              {gm && <button type="button" onClick={() => setEditando({ ...t, itensTexto: (t.itens || []).map((i) => (i.peso > 1 ? `${i.peso}x ${i.texto}` : i.texto)).join("\n") })} style={{ fontSize: 11, border: `1px solid ${LINE}`, background: PANEL, borderRadius: 6, padding: "2px 6px", cursor: "pointer" }}>Editar</button>}
+              {gm && <button type="button" aria-label={`Apagar ${t.nome}`} onClick={() => { if (window.confirm(`Apagar a tabela "${t.nome}"?`)) aoApagar(t.id); }} style={{ border: "none", background: "transparent", color: MUTED, cursor: "pointer" }}><XIcon size={12} /></button>}
+            </div>
+          ))}
+        </>
+      )}
+    </section>
+  );
+}
+
 function Mensagem({ m, rotuloPara, onResponder, animar, onRerrolar, ui }) {
   const sussurro = !!m.para;
   return (
@@ -255,10 +454,18 @@ function Mensagem({ m, rotuloPara, onResponder, animar, onRerrolar, ui }) {
         {m.tipo === "rolagem" ? (
           <>
             {m.texto && <div style={{ fontSize: 12, color: PARCHMENT, fontStyle: "italic" }}><TextoDaMensagem texto={m.texto} ui={ui} /></div>}
-            {m.rolagem && <CartaoRolagem r={m.rolagem} animar={animar} onRerrolar={onRerrolar} />}
+            {m.rolagem?.tipo === "soma" ? <CartaoSoma r={m.rolagem} /> : m.rolagem && <CartaoRolagem r={m.rolagem} animar={animar} onRerrolar={onRerrolar} />}
           </>
         ) : (
-          <div style={{ fontSize: 13, color: PARCHMENT, lineHeight: 1.45, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}><TextoDaMensagem texto={m.texto} ui={ui} /></div>
+          <div data-tipo-mensagem={m.tipo} style={{
+            fontSize: 13, color: m.tipo === "ooc" ? MUTED : PARCHMENT, lineHeight: 1.45, whiteSpace: "pre-wrap", overflowWrap: "anywhere",
+            ...(m.tipo === "emote" ? { fontStyle: "italic", color: PURPLE } : {}),
+            ...(m.tipo === "desc" ? { fontStyle: "italic", fontFamily: "'Spectral', serif", borderLeft: `3px solid ${BRASS}`, paddingLeft: 8, color: PARCHMENT } : {}),
+          }}>
+            {m.tipo === "emote" && <strong>{m.autor?.nome} </strong>}
+            {m.tipo === "ooc" && <span style={{ fontFamily: "'IBM Plex Mono', monospace", fontSize: 10.5 }}>(OOC) </span>}
+            <TextoDaMensagem texto={m.texto} ui={ui} inline={m.rolagem?.inline || []} />
+          </div>
         )}
       </div>
     </div>
@@ -343,7 +550,7 @@ function PopupToken({ token, personagens, npcs, gm, minhas, resolverImagem, onAb
 // Ordem de turno (09/11): sem regra de rolagem (iniciativa ainda pendente
 // no vault) — o Mestre digita o valor e a lista se ordena; todos veem de
 // quem é a vez e a rodada.
-function PainelTurnos({ ini, gm, aoSalvar, aoFechar, tokensLivres, aoAdicionarToken, aoRolar }) {
+function PainelTurnos({ ini, gm, aoSalvar, aoFechar, tokensLivres, aoAdicionarToken, aoRolar, d20 = false }) {
   const [nomeLivre, setNomeLivre] = useState("");
   const [atrib, setAtrib] = useState(INICIATIVA_PADRAO.atributo);
   const [prof, setProf] = useState(INICIATIVA_PADRAO.proficiencia);
@@ -367,7 +574,14 @@ function PainelTurnos({ ini, gm, aoSalvar, aoFechar, tokensLivres, aoAdicionarTo
         )}
       </div>
       {ini.entradas.length === 0 && <p style={{ fontSize: 11.5, color: MUTED, margin: "0 0 6px", fontStyle: "italic" }}>Selecione um token e use o botão de espadas, ou adicione abaixo.</p>}
-      {gm && temFicha && (
+      {gm && d20 && ini.entradas.length > 0 && (
+        <div style={{ display: "flex", alignItems: "center", gap: 4, marginBottom: 6, flexWrap: "wrap" }}>
+          <span style={{ fontSize: 11, color: MUTED }}>Cada um rola 1d20 + bônus (campo +).</span>
+          <button type="button" onClick={() => aoRolar()} title="Rola 1d20 + bônus para todos da ordem"
+            style={{ ...botao, background: BRASS, color: PANEL, border: "none", marginLeft: "auto" }}><Dices size={12} /> Rolar d20</button>
+        </div>
+      )}
+      {gm && !d20 && temFicha && (
         <div style={{ display: "flex", alignItems: "center", gap: 4, marginBottom: 6, flexWrap: "wrap" }}>
           <select value={atrib} onChange={(e) => setAtrib(e.target.value)} aria-label="Atributo da iniciativa" style={seletor}>
             {ATRIBUTOS_GERAIS_LIST.map((a) => <option key={a.key} value={a.key}>{a.label}</option>)}
@@ -390,7 +604,12 @@ function PainelTurnos({ ini, gm, aoSalvar, aoFechar, tokensLivres, aoAdicionarTo
             }}>
               <Avatar autor={{ nome: e.nome, img: e.img }} tamanho={20} />
               <span style={{ flex: 1, fontSize: 12.5, fontWeight: vez ? 700 : 400, color: PARCHMENT, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{e.nome}</span>
-              {gm ? (
+              {gm && d20 && (
+                <input type="number" value={e.bonus ?? 0} aria-label={`Bônus de iniciativa de ${e.nome}`} title="Bônus de iniciativa"
+                  onChange={(ev) => aoSalvar({ ...ini, entradas: ini.entradas.map((x) => (x.id === e.id ? { ...x, bonus: Number(ev.target.value) || 0 } : x)) })}
+                  style={{ width: 38, padding: "2px 3px", borderRadius: 5, border: `1px solid ${LINE}`, background: "#fff", fontSize: 11, fontFamily: "'IBM Plex Mono', monospace" }} />
+              )}
+              {d20 ? null : gm ? (
                 <button type="button" aria-pressed={!!e.veloz} aria-label={`Veloz: ${e.nome}`} title="Veloz (+1 na iniciativa)" onClick={() => aoSalvar(velozNaIniciativa(ini, e.id, !e.veloz))}
                   style={{ border: `1px solid ${e.veloz ? BRASS : LINE}`, background: e.veloz ? BRASS : "transparent", color: e.veloz ? PANEL : MUTED, borderRadius: 5, fontSize: 9.5, padding: "1px 4px", cursor: "pointer", fontFamily: "'Cinzel', serif" }}>Veloz</button>
               ) : e.veloz ? <span style={{ fontSize: 9.5, color: BRASS, fontFamily: "'Cinzel', serif" }}>Veloz</span> : null}
@@ -523,9 +742,26 @@ function BarraDePlanos({ gm, cenas, cenaAtual, cenaJogadores, objetos, jogadores
   );
 }
 
-export default function MesaView({ gm, personagens, npcs, resolverImagem, supabase, onAbrirFicha, onAtualizarFicha, Descritor = null, TextoComDescritores = null, PainelAtaque = null }) {
-  const ui = useMemo(() => ({ Descritor, TextoComDescritores }), [Descritor, TextoComDescritores]);
-  const conexao = useMemo(() => criarConexaoMesa(supabase), [supabase]);
+export default function MesaView({ gm, personagens, npcs, resolverImagem, supabase, onAbrirFicha, onAtualizarFicha, Descritor = null, TextoComDescritores = null, PainelAtaque = null, sistema = SISTEMA_POINT }) {
+  // 07/12: a mesma Mesa serve ao Point (3d10 por sucessos) e ao Dance of the
+  // Dead (Skyfall, d20) — `sistema` (mesa.js) escolhe o banco, os dados, as
+  // condições e se há descritores do Point.
+  const d20 = sistema.dados === "d20";
+  const CHAVE_AUTOR = `${sistema.prefixo}-autor`;
+  const CHAVE_ROLAGEM_FICHA = `${sistema.prefixo}-rolagem-ficha`;
+  const CHAVE_CENA = `${sistema.prefixo}-cena`;
+  const CHAVE_JOGADOR = `${sistema.prefixo}-jogador`;
+  const CONDICOES_DA_MESA = sistema.condicoes;
+  const ui = useMemo(() => ({ Descritor: sistema.descritores ? Descritor : null, TextoComDescritores: sistema.descritores ? TextoComDescritores : null, semDescritores: !sistema.descritores }), [Descritor, TextoComDescritores, sistema.descritores]);
+  const conexao = useMemo(() => criarConexaoMesa(supabase, sistema.espaco), [supabase, sistema.espaco]);
+  // 07/12: pings (Alt + clique, ou a ferramenta de ping) — efêmeros.
+  const [pings, setPings] = useState([]);
+  const [relogio, setRelogio] = useState(0);
+  useEffect(() => {
+    if (!pings.length) return undefined;
+    const t = setInterval(() => { setRelogio((n) => n + 1); setPings((l) => pingsVivos(l)); }, 120);
+    return () => clearInterval(t);
+  }, [pings.length]);
   const [mensagens, setMensagens] = useState([]);
   const [objetos, setObjetos] = useState([]);
   const [status, setStatus] = useState(conexao.modo === "local" ? "LOCAL" : "CONECTANDO");
@@ -554,6 +790,7 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
       aoApagarObjeto: (id) => setObjetos((l) => tirarObjeto(l, id)),
       aoStatus: (s) => setStatus(s),
       aoReconectar: () => recarregar(),
+      aoPing: (p) => setPings((l) => (l.some((x) => x.id && x.id === p.id) ? l : [...pingsVivos(l), { ...p, t: Date.now() }])),
     });
     return () => { vivo = false; parar(); };
   }, [conexao]);
@@ -691,9 +928,21 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
       para = sus.para;
       t = sus.texto;
     }
-    const cmd = parseComandoRolagem(t);
+    // 07/12: comandos estilo Roll20 — /r 2d20kh1+3, /gr (só o Mestre vê),
+    // /em, /ooc, /desc — e [[expressão]] no meio do texto.
+    const chat = parseComandoChat(t);
+    if (chat?.tipo === "soma") {
+      publicar(mensagemDeRolagem(autor, rolarExpressao(chat.expressao), { rotulo: chat.rotulo, ...opcoesMsg(chat.secreta ? "mestre" : para) }));
+      setTexto("");
+      return;
+    }
+    const cmd = !chat && !d20 ? parseComandoRolagem(t) : null;
     if (cmd) publicar(mensagemDeRolagem(autor, rolarDados(cmd.dados, cmd.alvo), { rotulo: cmd.rotulo, ...opcoesMsg(para) }));
-    else publicar(mensagemDeFala(autor, t, opcoesMsg(para)));
+    else if (!chat && /^\/(?:r|roll|rolar|gr)\b/i.test(t)) { setErro(d20 ? "Rolagem: use /r 1d20+5 (ou 2d20kh1, 4d6dl1, 1d6!)." : "Rolagem: use /r 5 (5d10) ou /r 2d6+1."); return; }
+    else {
+      const inl = rolagensNoTexto(chat ? chat.texto : t);
+      publicar(mensagemDeFala(autor, inl.texto, { ...opcoesMsg(para), tipo: chat ? chat.tipo : "fala", rolagem: inl.inline.length ? { inline: inl.inline } : null }));
+    }
     setTexto("");
   }
   // Rolar da ficha (08/11): quando quem fala é uma ficha, escolhe Atributo
@@ -858,6 +1107,8 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
   const imagensMestre = imagensDaCamada(objetosCena, "gm", gm);
   const tracos = objetosCena.filter((o) => o.tipo === "traco");
   const marcadoresDescritor = objetosCena.filter((o) => o.tipo === "descritor" && DESCRITORES_POR_ID[o.descritorId]);
+  const textosDoPlano = objetosCena.filter((o) => o.tipo === "texto");
+  const areasDoPlano = objetosCena.filter((o) => o.tipo === "area");
   const nevoas = camadasDeNevoa(objetosCena);
   // 09/11: ordem de turno (iniciativa) do plano atual — o Mestre monta e
   // passa a vez; todos veem.
@@ -881,6 +1132,13 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
   // Rolar iniciativa (regra de 09/11): só fichas rolam; NPC/nome livre fica
   // com o valor digitado. O resultado vai pro chat, do Mestre, para todos.
   function rolarIniciativaDaMesa(atributo, proficiencia) {
+    if (d20) {
+      const { ini, resumo } = rolarIniciativaD20(iniciativa);
+      if (!resumo.length) return;
+      salvar(ini);
+      publicar(mensagemDeFala(AUTOR_MESTRE, textoDaIniciativaD20(resumo), opcoesMsg("")));
+      return;
+    }
     const fichaDe = (e) => {
       const fid = e.fichaId || objetos.find((o) => o.id === e.tokenId)?.fichaId;
       const f = fid ? (personagens || []).find((p) => p.id === fid) : null;
@@ -901,6 +1159,10 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
   // 02/12: descritores no chat e marcadores de descritor na mesa.
   const [seletorChat, setSeletorChat] = useState(false);
   const [descritorPendente, setDescritorPendente] = useState(null); // { descritorId, n }
+  // 07/12 (estilo Roll20): texto, área de efeito, ping, Diário e Tabelas.
+  const [formaArea, setFormaArea] = useState("circulo");
+  const [areaAtual, setAreaAtual] = useState(null); // { x, y, x2, y2 }
+  const [painelChat, setPainelChat] = useState(null); // null | "diario" | "tabelas"
   const [buscaToken, setBuscaToken] = useState("");
   const [tokenAberto, setTokenAberto] = useState(null);
   function centroDaTela() {
@@ -970,7 +1232,32 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
     );
   }
 
+  function mandarPing(x, y) {
+    const p = { id: novoId("p"), x, y, cena: cenaAtual, cor: gm ? PURPLE : BRASS, autor: gm ? "Mestre" : (euValido ? eu : ""), t: Date.now() };
+    setPings((l) => [...pingsVivos(l), p]);
+    tentar(conexao.enviarPing({ ...p, t: undefined }));
+  }
   function aoApertar(ev) {
+    // 07/12: Alt + clique (ou a ferramenta de ping) marca um ponto pra todos.
+    if (ev.button === 0 && (ev.altKey || ferramenta === "ping")) {
+      const [x, y] = paraMundo(ev);
+      mandarPing(x, y);
+      return;
+    }
+    if (ferramenta === "texto" && ev.button === 0) {
+      const [x, y] = paraMundo(ev);
+      const t = window.prompt("Texto no tabuleiro:");
+      const o = objetoDeTexto({ id: novoId("x"), x, y, texto: t, cor, tamanho: Math.round(config.tamanhoGrade * 0.4), ordem: proximaOrdem() });
+      if (o) salvar(o);
+      return;
+    }
+    if (ferramenta === "area" && ev.button === 0) {
+      ev.currentTarget.setPointerCapture(ev.pointerId);
+      const [x, y] = config.grade ? centroDoQuadrado(paraMundo(ev), config.tamanhoGrade) : paraMundo(ev);
+      setAreaAtual({ x, y, x2: x, y2: y });
+      gestoRef.current = { tipo: "area" };
+      return;
+    }
     if (gm && ferramenta === "descritor" && descritorPendente && ev.button === 0) {
       const [x, y] = paraMundo(ev);
       const m = marcadorDeDescritor({ id: novoId("d"), ...descritorPendente, x, y, ordem: proximaOrdem() });
@@ -1064,6 +1351,19 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
     const g = gestoRef.current;
     if (poligonoAtual) setCursorMundo(pontoDaNevoa(ev));
     if (!g) return;
+    if (g.tipo === "area") {
+      const [x2, y2] = paraMundo(ev);
+      setAreaAtual((a) => (a ? { ...a, x2, y2 } : a));
+      return;
+    }
+    if (g.tipo === "moverArea") {
+      const [x, y] = paraMundo(ev);
+      const dx = x - g.inicio[0];
+      const dy = y - g.inicio[1];
+      const o = g.original;
+      setObjetos((l) => l.map((it) => (it.id === o.id ? { ...it, x: o.x + dx, y: o.y + dy, x2: o.x2 + dx, y2: o.y2 + dy } : it)));
+      return;
+    }
     if (g.tipo === "pan") {
       const [x0, y0] = g.inicio;
       setCam({ ...g.cam, x: g.cam.x - (ev.clientX - x0) / g.cam.zoom, y: g.cam.y - (ev.clientY - y0) / g.cam.zoom });
@@ -1092,6 +1392,17 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
     const g = gestoRef.current;
     gestoRef.current = null;
     if (!g) return;
+    if (g.tipo === "area") {
+      const a = areaAtual;
+      setAreaAtual(null);
+      if (a) { const o = objetoDeArea({ id: novoId("a"), forma: formaArea, ...a, cor, ordem: proximaOrdem() }); if (o) salvar(o); }
+      return;
+    }
+    if (g.tipo === "moverArea") {
+      const o = objetos.find((x) => x.id === g.original.id);
+      if (o && (o.x !== g.original.x || o.y !== g.original.y)) salvar(o);
+      return;
+    }
     if (g.tipo === "regua") { setRegua(null); return; }
     if (g.tipo === "apagarArea") {
       const area = areaApagar ? retanguloDeArraste(areaApagar.inicio, areaApagar.fim, 4 / cam.zoom, config) : null;
@@ -1250,7 +1561,7 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
   }); // eslint-disable-line react-hooks/exhaustive-deps
 
   const viewBox = `${cam.x} ${cam.y} ${Math.max(1, tamanho.w) / cam.zoom} ${Math.max(1, tamanho.h) / cam.zoom}`;
-  const cursor = ferramenta === "regua" || ferramenta === "lapis" || ferramenta === "nevoa" || ferramenta === "revelar" ? "crosshair" : ferramenta === "mao" ? (gestoRef.current ? "grabbing" : "grab") : ferramenta === "borracha" ? "crosshair" : "default";
+  const cursor = ferramenta === "texto" ? "text" : ferramenta === "area" || ferramenta === "ping" ? "crosshair" : ferramenta === "regua" || ferramenta === "lapis" || ferramenta === "nevoa" || ferramenta === "revelar" ? "crosshair" : ferramenta === "mao" ? (gestoRef.current ? "grabbing" : "grab") : ferramenta === "borracha" ? "crosshair" : "default";
   const online = status === "SUBSCRIBED";
 
   function desenharImagem(o) {
@@ -1278,7 +1589,7 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
             <circle cx={cx} cy={cy} r={r + Math.max(4, r * 0.14)} fill="none" stroke={BRASS} strokeWidth={Math.max(3, r * 0.1)}
               strokeDasharray={`${r * 0.35} ${r * 0.18}`} pointerEvents="none" data-vez="sim" style={{ animation: "mesaVez 1.4s ease-in-out infinite" }} />
           )}
-          {condicoesDoToken(o).map((c, i) => {
+          {condicoesDoToken(o, CONDICOES_DA_MESA).map((c, i) => {
             const ang = (-50 + i * 28) * (Math.PI / 180);
             const rc = Math.max(7, r * 0.2);
             const px = cx + Math.cos(ang) * (r + rc * 0.2);
@@ -1291,6 +1602,21 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
               </g>
             );
           })}
+          {/* 07/12 (DoD): barra de PV do token (estilo Roll20), sem ficha. */}
+          {d20 && fracaoDePv(o.pv) !== null && (gm || o.pvVisivel) && (() => {
+            const f = fracaoDePv(o.pv);
+            const larg = r * 1.8;
+            const alt = Math.max(6, r * 0.16);
+            const x0 = cx - larg / 2;
+            const y0 = cy - r - alt - Math.max(4, r * 0.1);
+            const corPv = f > 0.5 ? "#3F8F4E" : f > 0.25 ? "#D9A441" : EMBER;
+            return (
+              <g pointerEvents="none" data-pv={`${o.pv.atual}/${o.pv.max}`}>
+                <rect x={x0 - 2} y={y0 - 2} width={larg + 4} height={alt + 4} rx={3} fill="#2B2116AA" />
+                <rect x={x0} y={y0} width={larg * f} height={alt} rx={1.5} fill={corPv} />
+              </g>
+            );
+          })()}
           {podeVerVida(o, { gm, minhas }) && (() => {
             const ficha = (personagens || []).find((p) => p.id === o.fichaId);
             const pts = pontosDeVida(ficha?.hp);
@@ -1426,9 +1752,67 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
               </g>
             );
           })()}
+          {/* 07/12: áreas de efeito (abaixo dos tokens) */}
+          {areasDoPlano.map((a) => {
+            const r = medirDistanciaArea([a.x, a.y], [a.x2, a.y2], { tamanhoGrade: config.tamanhoGrade, metrosPorQuadrado: config.metrosPorQuadrado });
+            const apaga = ferramenta === "borracha";
+            return (
+              <g key={a.id} data-area={a.forma}>
+                <path d={caminhoDaArea(a, config.tamanhoGrade)} fill={`${a.cor}33`} stroke={a.cor} strokeWidth={2 / cam.zoom}
+                  style={{ cursor: apaga ? "pointer" : ferramenta === "mover" ? "move" : "inherit" }}
+                  pointerEvents={apaga || ferramenta === "mover" ? "all" : "none"}
+                  onPointerDown={(ev) => {
+                    if (apaga) { ev.stopPropagation(); apagar(a.id); return; }
+                    if (ferramenta !== "mover" || ev.button !== 0) return;
+                    ev.stopPropagation();
+                    gestoRef.current = { tipo: "moverArea", inicio: paraMundo(ev), original: a };
+                    areaRef.current.setPointerCapture?.(ev.pointerId);
+                  }} />
+                <text x={a.x2} y={a.y2} dy={-8 / cam.zoom} textAnchor="middle" fontSize={Math.max(12 / cam.zoom, 14)} fontFamily="'IBM Plex Mono', monospace" fill={a.cor} pointerEvents="none"
+                  stroke="#fff" strokeWidth={3 / cam.zoom} paintOrder="stroke">{`${String(r.metros).replace(".", ",")} m`}</text>
+              </g>
+            );
+          })}
+          {areaAtual && (() => {
+            const prev = { ...areaAtual, forma: formaArea, cor };
+            const r = medirDistanciaArea([prev.x, prev.y], [prev.x2, prev.y2], { tamanhoGrade: config.tamanhoGrade, metrosPorQuadrado: config.metrosPorQuadrado });
+            return (
+              <g pointerEvents="none">
+                <path d={caminhoDaArea(prev, config.tamanhoGrade)} fill={`${cor}2A`} stroke={cor} strokeWidth={2 / cam.zoom} strokeDasharray={`${8 / cam.zoom} ${5 / cam.zoom}`} />
+                <text x={prev.x2} y={prev.y2} dy={-8 / cam.zoom} textAnchor="middle" fontSize={Math.max(12 / cam.zoom, 14)} fontFamily="'IBM Plex Mono', monospace" fill={cor} stroke="#fff" strokeWidth={3 / cam.zoom} paintOrder="stroke">{`${String(r.metros).replace(".", ",")} m`}</text>
+              </g>
+            );
+          })()}
           {tracoAtual && <path d={caminhoDoTraco(tracoAtual)} fill="none" stroke={cor} strokeWidth={largura} strokeLinecap="round" strokeLinejoin="round" opacity={0.85} pointerEvents="none" />}
           {tokens.map(desenharImagem)}
           {marcadoresDescritor.map(desenharMarcadorDescritor)}
+          {/* 07/12: texto no tabuleiro */}
+          {textosDoPlano.map((t) => (
+            <text key={t.id} x={t.x} y={t.y} fontSize={t.tamanho} fill={t.cor} fontFamily="'Spectral', serif" fontWeight={600} dominantBaseline="middle"
+              stroke="#F3E9D2" strokeWidth={Math.max(2, t.tamanho * 0.12)} paintOrder="stroke" data-texto-mesa={t.texto}
+              style={{ cursor: ferramenta === "borracha" ? "pointer" : ferramenta === "mover" ? "move" : "inherit", userSelect: "none" }}
+              pointerEvents={ferramenta === "borracha" || ferramenta === "mover" ? "all" : "none"}
+              onPointerDown={(ev) => {
+                if (ferramenta === "borracha") { ev.stopPropagation(); apagar(t.id); return; }
+                if (ferramenta !== "mover" || ev.button !== 0) return;
+                ev.stopPropagation();
+                const [x, y] = paraMundo(ev);
+                gestoRef.current = { tipo: "arrastar", id: t.id, dx: x - t.x, dy: y - t.y, original: t };
+                areaRef.current.setPointerCapture?.(ev.pointerId);
+              }}>{t.texto}</text>
+          ))}
+          {/* 07/12: pings */}
+          {pings.filter((p) => (p.cena || CENA_PRINCIPAL) === cenaAtual).map((p, i) => {
+            const idade = Math.min(1, (Date.now() - (p.t || 0)) / DURACAO_PING);
+            const base = 18 / cam.zoom;
+            return (
+              <g key={`${p.t}-${i}`} pointerEvents="none" data-ping="sim" opacity={1 - idade}>
+                <circle cx={p.x} cy={p.y} r={base * (1 + idade * 3)} fill="none" stroke={p.cor || BRASS} strokeWidth={4 / cam.zoom} />
+                <circle cx={p.x} cy={p.y} r={base * 0.45} fill={p.cor || BRASS} />
+                {p.autor && <text x={p.x} y={p.y - base * 1.6} textAnchor="middle" fontSize={13 / cam.zoom} fill={p.cor || BRASS} stroke="#fff" strokeWidth={3 / cam.zoom} paintOrder="stroke">{p.autor}</text>}
+              </g>
+            );
+          })}
           {/* Névoa: máscara com os retângulos na ordem (cobrir = branco,
               revelar = preto). Jogador: opaca, esconde tudo embaixo; Mestre:
               semitransparente, pra ver o que está coberto. */}
@@ -1486,9 +1870,12 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
           <BotaoFerramenta titulo="Régua: arraste para medir a distância" ativo={ferramenta === "regua"} onClick={() => setFerramenta("regua")}><Ruler size={18} /></BotaoFerramenta>
           <BotaoFerramenta titulo="Desenhar" ativo={ferramenta === "lapis"} onClick={() => setFerramenta("lapis")}><Pencil size={18} /></BotaoFerramenta>
           <BotaoFerramenta titulo="Borracha: clique num traço pra apagar ele inteiro, ou arraste pra apagar só o pedaço dentro da área" ativo={ferramenta === "borracha"} onClick={() => setFerramenta("borracha")}><Eraser size={18} /></BotaoFerramenta>
+          <BotaoFerramenta titulo="Texto: clique no tabuleiro pra escrever (a borracha apaga)" ativo={ferramenta === "texto"} onClick={() => setFerramenta("texto")}><Type size={18} /></BotaoFerramenta>
+          <BotaoFerramenta titulo="Área de efeito: arraste do centro/origem (círculo, cone, linha, quadrado)" ativo={ferramenta === "area"} onClick={() => setFerramenta("area")}><Triangle size={18} /></BotaoFerramenta>
+          <BotaoFerramenta titulo="Ping: clique pra marcar um ponto pra todos (ou Alt + clique em qualquer ferramenta)" ativo={ferramenta === "ping"} onClick={() => setFerramenta("ping")}><MapPin size={18} /></BotaoFerramenta>
           <div style={{ height: 1, flexShrink: 0, background: LINE, margin: "3px 4px" }} />
           <BotaoFerramenta titulo={gm ? "Colocar token de personagem" : "Colocar meu token (ficha ou avatar)"} ativo={painel === "token"} onClick={() => setPainel(painel === "token" ? null : "token")}><UserPlus size={18} /></BotaoFerramenta>
-          {gm && <BotaoFerramenta titulo="Pôr um descritor na mesa (os jogadores clicam pra ver o que ele faz)" ativo={painel === "descritor" || ferramenta === "descritor"} onClick={() => setPainel(painel === "descritor" ? null : "descritor")}><Tag size={18} /></BotaoFerramenta>}
+          {gm && sistema.descritores && <BotaoFerramenta titulo="Pôr um descritor na mesa (os jogadores clicam pra ver o que ele faz)" ativo={painel === "descritor" || ferramenta === "descritor"} onClick={() => setPainel(painel === "descritor" ? null : "descritor")}><Tag size={18} /></BotaoFerramenta>}
           {gm && <BotaoFerramenta titulo="Jogadores e fichas atribuídas" ativo={painel === "jogadores"} onClick={() => setPainel(painel === "jogadores" ? null : "jogadores")}><Users size={18} /></BotaoFerramenta>}
           {gm && (
             <>
@@ -1508,16 +1895,25 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
         </div>
 
         {/* Paleta do lápis */}
-        {ferramenta === "lapis" && (
-          <div style={{ ...barraFlutuante, top: 10, left: 62, alignItems: "center", padding: "6px 8px", gap: 6 }} onPointerDown={(e) => e.stopPropagation()}>
+        {(ferramenta === "lapis" || ferramenta === "texto" || ferramenta === "area") && (
+          <div style={{ ...barraFlutuante, top: 10, left: 62, alignItems: "center", padding: "6px 8px", gap: 6, flexWrap: "wrap", maxWidth: "calc(100% - 80px)" }} onPointerDown={(e) => e.stopPropagation()}>
+            {ferramenta === "area" && (
+              <>
+                {FORMAS_DE_AREA.map((f) => (
+                  <button key={f.id} type="button" aria-pressed={formaArea === f.id} onClick={() => setFormaArea(f.id)}
+                    style={{ padding: "3px 8px", borderRadius: 6, cursor: "pointer", fontSize: 11.5, border: `1px solid ${formaArea === f.id ? PURPLE : LINE}`, background: formaArea === f.id ? `${PURPLE}1A` : "transparent", color: PARCHMENT }}>{f.nome}</button>
+                ))}
+                <div style={{ width: 1, alignSelf: "stretch", background: LINE }} />
+              </>
+            )}
             {CORES_DESENHO.map((c) => (
               <button
                 key={c} type="button" title="Cor" aria-label={`Cor ${c}`} aria-pressed={c === cor} onClick={() => setCor(c)}
                 style={{ width: 22, height: 22, borderRadius: "50%", background: c, cursor: "pointer", border: c === cor ? `3px solid ${PURPLE}` : `1px solid ${LINE}` }}
               />
             ))}
-            <div style={{ width: 1, alignSelf: "stretch", background: LINE }} />
-            {[3, 5, 10].map((l) => (
+            {ferramenta === "lapis" && <div style={{ width: 1, alignSelf: "stretch", background: LINE }} />}
+            {ferramenta === "lapis" && [3, 5, 10].map((l) => (
               <button key={l} type="button" title={`Espessura ${l}`} aria-pressed={l === largura} onClick={() => setLargura(l)}
                 style={{ width: 26, height: 26, borderRadius: 6, display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", background: l === largura ? PANEL_2 : "transparent", border: `1px solid ${l === largura ? LINE : "transparent"}` }}>
                 <span style={{ width: l + 2, height: l + 2, borderRadius: "50%", background: cor }} />
@@ -1594,9 +1990,26 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
                   <button type="button" onClick={() => ferirToken(selecionado, "recuperarPonto")} title="Devolve 1 ponto de vida (correção)" style={bt}>+ Ponto</button>
                 </div>
               )}
+              {d20 && (
+                <div aria-label="Pontos de vida do token" style={{ display: "flex", alignItems: "center", gap: 4, flexWrap: "wrap", fontSize: 11.5, color: MUTED }}>
+                  <span style={{ padding: "0 4px" }}>PV</span>
+                  <button type="button" aria-label="Tirar 1 PV" onClick={() => salvar({ ...selecionado, pv: { atual: (Number(selecionado.pv?.atual) || 0) - 1, max: Number(selecionado.pv?.max) || 0 } })} style={bt}>−1</button>
+                  <input type="number" aria-label="PV atual" value={selecionado.pv?.atual ?? ""} placeholder="atual"
+                    onChange={(e) => salvar({ ...selecionado, pv: { atual: Number(e.target.value) || 0, max: Number(selecionado.pv?.max) || 0 } })}
+                    style={{ width: 54, padding: "3px 4px", borderRadius: 6, border: `1px solid ${LINE}`, fontSize: 12 }} />
+                  /
+                  <input type="number" aria-label="PV máximo" value={selecionado.pv?.max ?? ""} placeholder="máx"
+                    onChange={(e) => { const max = Number(e.target.value) || 0; salvar({ ...selecionado, pv: { atual: selecionado.pv?.atual ?? max, max } }); }}
+                    style={{ width: 54, padding: "3px 4px", borderRadius: 6, border: `1px solid ${LINE}`, fontSize: 12 }} />
+                  <button type="button" aria-label="Somar 1 PV" onClick={() => salvar({ ...selecionado, pv: { atual: (Number(selecionado.pv?.atual) || 0) + 1, max: Number(selecionado.pv?.max) || 0 } })} style={bt}>+1</button>
+                  <label style={{ display: "inline-flex", alignItems: "center", gap: 3 }}>
+                    <input type="checkbox" checked={!!selecionado.pvVisivel} onChange={(e) => salvar({ ...selecionado, pvVisivel: e.target.checked })} /> jogadores veem
+                  </label>
+                </div>
+              )}
               <div role="group" aria-label="Condições" style={{ display: "flex", alignItems: "center", gap: 4, flexWrap: "wrap" }}>
                 <span style={{ fontSize: 10.5, color: MUTED, padding: "0 4px" }}>Condições:</span>
-                {CONDICOES.map((c) => (
+                {CONDICOES_DA_MESA.map((c) => (
                   <button key={c.id} type="button" aria-pressed={ativas.has(c.id)} onClick={() => alternarCondicaoDoToken(selecionado, c.id)}
                     style={{ ...bt, padding: "3px 7px", fontSize: 11, background: ativas.has(c.id) ? c.cor : "#fff", color: ativas.has(c.id) ? "#fff" : PARCHMENT, borderColor: c.cor }}>{c.nome}</button>
                 ))}
@@ -1819,14 +2232,24 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
 
       {/* Chat */}
       <div className="mesa-chat" style={{ display: "flex", flexDirection: "column", borderRadius: 10, border: `1px solid ${LINE}`, background: `${PANEL}CC`, overflow: "hidden", minHeight: 0 }}>
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "10px 12px", borderBottom: `1px solid ${LINE}` }}>
-          <span style={{ fontFamily: "'Cinzel', serif", fontSize: 13, letterSpacing: 1, color: PURPLE, fontWeight: 700 }}>CHAT DA MESA</span>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 6, padding: "10px 12px", borderBottom: `1px solid ${LINE}` }}>
+          <span style={{ fontFamily: "'Cinzel', serif", fontSize: 13, letterSpacing: 1, color: PURPLE, fontWeight: 700, whiteSpace: "nowrap" }}>CHAT</span>
           {!gm && eu && (
             <button type="button" title="Trocar de jogador" onClick={() => { setEu(""); try { localStorage.removeItem(CHAVE_JOGADOR); } catch (e) { /* ignora */ } }}
               style={{ fontSize: 11, color: MUTED, background: "transparent", border: "none", cursor: "pointer" }}>
               Você: <strong style={{ color: PARCHMENT }}>{eu}</strong> (trocar)
             </button>
           )}
+          <span style={{ display: "inline-flex", gap: 8, marginLeft: "auto", marginRight: 8 }}>
+            <button type="button" onClick={() => setPainelChat((v) => (v === "diario" ? null : "diario"))} title="Diário (handouts)" aria-label="Diário" aria-pressed={painelChat === "diario"}
+              style={{ display: "inline-flex", alignItems: "center", gap: 3, fontSize: 10.5, color: PURPLE, background: "transparent", border: "none", cursor: "pointer", fontFamily: "'Cinzel', serif", fontWeight: painelChat === "diario" ? 700 : 400 }}>
+              <BookOpen size={12} /> Diário
+            </button>
+            <button type="button" onClick={() => setPainelChat((v) => (v === "tabelas" ? null : "tabelas"))} title="Tabelas sorteáveis" aria-label="Tabelas" aria-pressed={painelChat === "tabelas"}
+              style={{ display: "inline-flex", alignItems: "center", gap: 3, fontSize: 10.5, color: PURPLE, background: "transparent", border: "none", cursor: "pointer", fontFamily: "'Cinzel', serif", fontWeight: painelChat === "tabelas" ? 700 : 400 }}>
+              <ListOrdered size={12} /> Tabelas
+            </button>
+          </span>
           {gm && (
             <button type="button" onClick={() => setMostrarTurnos((v) => !v)} title="Ordem de turno (iniciativa)" aria-label="Ordem de turno"
               style={{ display: "inline-flex", alignItems: "center", gap: 3, fontSize: 10.5, color: PURPLE, background: "transparent", border: "none", cursor: "pointer", fontFamily: "'Cinzel', serif" }}>
@@ -1845,8 +2268,16 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
           <PainelTurnos
             ini={iniciativa} gm={gm} aoSalvar={salvar} aoFechar={() => setMostrarTurnos(false)}
             tokensLivres={tokens.concat(imagensMestre).filter((o) => o.redondo && !iniciativa.entradas.some((e) => e.tokenId === o.id))}
-            aoAdicionarToken={colocarNaIniciativa} aoRolar={rolarIniciativaDaMesa}
+            aoAdicionarToken={colocarNaIniciativa} aoRolar={rolarIniciativaDaMesa} d20={d20}
           />
+        )}
+        {painelChat === "diario" && (
+          <PainelDiario objetos={objetos} gm={gm} aoSalvar={salvar} aoApagar={apagar} aoFechar={() => setPainelChat(null)}
+            aoMostrarNoChat={(h) => publicar(mensagemDeFala(AUTOR_MESTRE, `Novo no Diário: ${h.titulo}`, { ...opcoesMsg(""), tipo: "desc" }))} />
+        )}
+        {painelChat === "tabelas" && (
+          <PainelTabelas objetos={objetos} gm={gm} aoSalvar={salvar} aoApagar={apagar} aoFechar={() => setPainelChat(null)}
+            aoSortear={(t) => { const item = sortearTabela(t); if (item) publicar(mensagemDeFala(autor, `Tabela "${t.nome}": ${item.texto}`, opcoesMsg(paraAtual))); }} />
         )}
         <div ref={listaRef} style={{ flex: 1, overflowY: "auto", padding: "4px 0" }} aria-live="polite">
           {mensagensVisiveis.length === 0 ? (
@@ -1900,15 +2331,16 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
               onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); enviarTexto(); } }}
               style={{ flex: 1, resize: "none", padding: "7px 9px", borderRadius: 8, border: `1px solid ${paraAtual ? PURPLE : LINE}`, background: "#fff", color: PARCHMENT, fontFamily: "'Spectral', serif", fontSize: 13.5 }}
             />
-            <button type="button" onClick={() => setSeletorChat((v) => !v)} title="Pôr um descritor na mensagem (todos veem o que ele faz)" aria-label="Descritor" aria-pressed={seletorChat}
+            {sistema.descritores && <button type="button" onClick={() => setSeletorChat((v) => !v)} title="Pôr um descritor na mensagem (todos veem o que ele faz)" aria-label="Descritor" aria-pressed={seletorChat}
               style={{ width: 34, height: 40, borderRadius: 8, border: `1px solid ${seletorChat ? PURPLE : LINE}`, background: seletorChat ? `${PURPLE}14` : "#fff", color: PURPLE, display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}>
               <Tag size={16} />
-            </button>
+            </button>}
             <button type="button" onClick={enviarTexto} title="Enviar" aria-label="Enviar"
               style={{ width: 40, height: 40, borderRadius: 8, border: "none", background: PURPLE, color: PANEL, display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}>
               <Send size={17} />
             </button>
           </div>
+          {d20 ? <BarraD20 onRolar={(expr, rotulo) => { const r = rolarExpressao(expr); if (r) publicar(mensagemDeRolagem(autor, r, { rotulo: rotulo || "", ...opcoesMsg(paraAtual) })); }} /> : (
           <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 11.5, color: MUTED }}>
             <Dices size={16} color={BRASS} />
             <button type="button" aria-label="Menos dados" onClick={() => setQtdDados((n) => Math.max(1, n - 1))} style={passo}>−</button>
@@ -1923,6 +2355,7 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
               Rolar
             </button>
           </div>
+          )}
           {contaFicha && (
             <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 11.5, color: MUTED, flexWrap: "wrap", paddingTop: 6, borderTop: `1px dashed ${LINE}` }}>
               <ScrollText size={15} color={PURPLE} />

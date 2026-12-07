@@ -5,7 +5,11 @@
 // as nossas palavras (o livro é comercial: nada de texto copiado dele aqui,
 // o site é público) e a aba Plano lista o que falta decidir e construir.
 import React, { useState } from "react";
-import { Moon, Skull, ScrollText, BookOpen, ListChecks, Swords, Heart, Sparkles, Flame, Shield, Users, Feather, ArrowLeftRight } from "lucide-react";
+import { Moon, Skull, ScrollText, BookOpen, ListChecks, Swords, Heart, Sparkles, Flame, Shield, Users, Feather, ArrowLeftRight, Eye, EyeOff, Lock, Map as MapIcon } from "lucide-react";
+import MesaView from "./MesaView.jsx";
+import { SISTEMA_DOD } from "./mesa.js";
+import { supabase } from "./supabaseClient.js";
+import { senhaGmConfere, gmLiberadoNoNavegador, liberarGmNoNavegador, bloquearGmNoNavegador } from "./gmSenha.js";
 
 // Paleta: noite, osso, vela e sangue — "fantasia trágica".
 const DOD = {
@@ -25,6 +29,7 @@ const fonteMono = "'IBM Plex Mono', monospace";
 
 const ABAS = [
   { id: "inicio", label: "Início", icon: Moon },
+  { id: "mesa", label: "Mesa", icon: MapIcon },
   { id: "fichas", label: "Fichas", icon: ScrollText },
   { id: "sistema", label: "Sistema", icon: BookOpen },
   { id: "plano", label: "Plano", icon: ListChecks },
@@ -71,6 +76,7 @@ function Inicio({ irPara }) {
       </div>
       <div style={{ display: "grid", gap: 12, gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))" }}>
         {[
+          { id: "mesa", t: "Mesa", d: "Tabuleiro, chat e dados d20 ao vivo, no estilo Roll20.", icon: MapIcon, cor: DOD.espectro },
           { id: "fichas", t: "Fichas", d: "Nenhuma ficha ainda. Veja como a ficha Skyfall vai ficar.", icon: ScrollText, cor: DOD.vela },
           { id: "sistema", t: "Sistema", d: "Resumo das regras do Skyfall que a ficha vai calcular.", icon: BookOpen, cor: DOD.espectro },
           { id: "plano", t: "Plano", d: "O que falta decidir e construir para jogar.", icon: ListChecks, cor: DOD.sangue },
@@ -169,8 +175,49 @@ function Plano() {
   );
 }
 
+// GM do DoD: a mesma senha do Point (gmSenha.js); liberar num site libera
+// o outro neste navegador. O modo (jogador/GM) do DoD é guardado à parte.
+const CHAVE_MODO_DOD = "dod-modo-visao";
+function lerModoDod() {
+  try { return localStorage.getItem(CHAVE_MODO_DOD) === "gm" && gmLiberadoNoNavegador() ? "gm" : "jogador"; } catch (e) { return "jogador"; }
+}
+function GmDod({ modo, setModo }) {
+  const [pedindo, setPedindo] = useState(false);
+  const [senha, setSenha] = useState("");
+  const [erro, setErro] = useState("");
+  async function entrar(ev) {
+    ev.preventDefault();
+    if (await senhaGmConfere(senha)) { liberarGmNoNavegador(); setPedindo(false); setSenha(""); setModo("gm"); }
+    else { setErro("Senha incorreta."); setSenha(""); }
+  }
+  const bt = (ativo) => ({ display: "flex", alignItems: "center", gap: 4, padding: "4px 9px", borderRadius: 6, cursor: "pointer", border: "none", background: ativo ? DOD.vela : "transparent", color: ativo ? DOD.noite : DOD.ossoSuave, fontFamily: fonteTitulo, fontSize: 11, letterSpacing: 0.5 });
+  return (
+    <div role="group" aria-label="Ver como" style={{ display: "flex", alignItems: "center", gap: 2, border: `1px solid ${DOD.linha}`, borderRadius: 8, padding: 2 }}>
+      <button type="button" aria-pressed={modo === "jogador"} onClick={() => setModo("jogador")} style={bt(modo === "jogador")}><Eye size={12} /> Jogador</button>
+      <button type="button" aria-pressed={modo === "gm"} onClick={() => (gmLiberadoNoNavegador() ? setModo("gm") : setPedindo(true))} style={bt(modo === "gm")}><EyeOff size={12} /> GM</button>
+      {modo === "gm" && <button type="button" aria-label="Trancar GM" title="Trancar o GM neste navegador" onClick={() => { bloquearGmNoNavegador(); setModo("jogador"); }} style={bt(false)}><Lock size={12} /></button>}
+      {pedindo && (
+        <div role="dialog" aria-modal="true" aria-label="Senha de GM" onClick={() => setPedindo(false)} style={{ position: "fixed", inset: 0, background: "#000000aa", zIndex: 1000, display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
+          <form onSubmit={entrar} onClick={(e) => e.stopPropagation()} style={{ width: "min(340px, 100%)", background: DOD.painel, border: `1px solid ${DOD.linha}`, borderRadius: 12, padding: 18 }}>
+            <div style={{ fontFamily: fonteTitulo, color: DOD.vela, fontSize: 15, marginBottom: 8 }}>Área de GM</div>
+            <input type="password" autoFocus aria-label="Senha de GM" value={senha} onChange={(e) => { setSenha(e.target.value); setErro(""); }} placeholder="Senha"
+              style={{ width: "100%", boxSizing: "border-box", padding: "8px 10px", borderRadius: 8, border: `1px solid ${DOD.linha}`, background: DOD.noite2, color: DOD.osso, fontSize: 14 }} />
+            {erro && <div role="alert" style={{ color: "#E0707C", fontSize: 12, marginTop: 6 }}>{erro}</div>}
+            <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", marginTop: 12 }}>
+              <button type="button" onClick={() => setPedindo(false)} style={{ padding: "6px 12px", borderRadius: 8, border: `1px solid ${DOD.linha}`, background: "transparent", color: DOD.ossoSuave, cursor: "pointer" }}>Cancelar</button>
+              <button type="submit" disabled={!senha} style={{ padding: "6px 12px", borderRadius: 8, border: "none", background: DOD.vela, color: DOD.noite, cursor: "pointer", fontWeight: 700 }}>Entrar</button>
+            </div>
+          </form>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function DodApp({ onTrocarSite }) {
   const [aba, setAba] = useState("inicio");
+  const [modo, setModoState] = useState(lerModoDod);
+  const setModo = (m) => { setModoState(m); try { localStorage.setItem(CHAVE_MODO_DOD, m); } catch (e) { /* ok */ } };
   return (
     <div data-site="dod" style={{ minHeight: "100vh", background: `linear-gradient(180deg, ${DOD.noite} 0%, ${DOD.noite2} 100%)`, color: DOD.osso }}>
       <style>{`@import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Spectral:ital,wght@0,400;0,500;1,400&family=IBM+Plex+Mono:wght@400;500&display=swap'); body { margin: 0; background: ${DOD.noite}; }`}</style>
@@ -187,7 +234,7 @@ export default function DodApp({ onTrocarSite }) {
             </button>
           )}
         </div>
-        <nav aria-label="Seções do DoD" style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
+        <nav aria-label="Seções do DoD" style={{ display: "flex", gap: 4, flexWrap: "wrap", alignItems: "center" }}>
           {ABAS.map((a) => {
             const ativa = aba === a.id;
             return (
@@ -197,9 +244,15 @@ export default function DodApp({ onTrocarSite }) {
               </button>
             );
           })}
+          <GmDod modo={modo} setModo={setModo} />
         </nav>
       </header>
-      <main style={{ maxWidth: 1180, margin: "0 auto", padding: "22px 16px 40px" }}>
+      {aba === "mesa" && (
+        <main style={{ padding: "16px 16px 24px" }}>
+          <MesaView gm={modo === "gm"} personagens={[]} npcs={[]} supabase={supabase} resolverImagem={(u) => u} sistema={SISTEMA_DOD} />
+        </main>
+      )}
+      <main style={{ maxWidth: 1180, margin: "0 auto", padding: "22px 16px 40px", display: aba === "mesa" ? "none" : "block" }}>
         {aba === "inicio" && <Inicio irPara={setAba} />}
         {aba === "fichas" && <Fichas />}
         {aba === "sistema" && <Sistema />}

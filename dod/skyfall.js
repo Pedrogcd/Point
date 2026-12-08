@@ -63,7 +63,9 @@ export function pvCalculado(f) {
   if (!c) return null; // sem classe, sem PV calculado
   const con = valorDoAtributo(f, "con");
   const n = nivelDaFicha(f);
-  return Math.max(1, c.pv1 + con + (n - 1) * (c.pvNivel + con));
+  // Bênção "Corpo São e Mente Sã" (A Vida, p. 214): +1 PV por nível.
+  const corpoSao = f?.deusa === "A Vida" && Array.isArray(f?.bencaos) && f.bencaos.includes("Corpo São e Mente Sã") ? n : 0;
+  return Math.max(1, c.pv1 + con + (n - 1) * (c.pvNivel + con)) + corpoSao;
 }
 export function peMaximo(f) { return 3 * nivelDaFicha(f); }
 

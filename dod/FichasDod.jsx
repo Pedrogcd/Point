@@ -15,6 +15,7 @@ import {
 import { HABILIDADES_DE_CLASSE, CLASSES_DO_CATALOGO, gruposDaClasse, habilidadeParaFicha } from "./habilidades.js";
 import { HABILIDADES_DE_TRILHA, gruposDaTrilha, trilhaParaFicha } from "./trilhas.js";
 import { HABILIDADES_DE_LEGADO, MALDICOES_DO_CATALOGO, gruposDoLegado, herancasDoLegado, legadoParaFicha } from "./legados.js";
+import { HABILIDADES_DE_BENCAO, NOMES_DAS_DEUSAS, bencaosDaDeusa, bencaoParaFicha } from "./bencaos.js";
 import { ganhoDoNivel, recursosDaClasse, resumoAutomatico, sincronizarHabilidades } from "./progressao.js";
 import { magiasPrincipais, paraFicha, CAMADAS_DE_MAGIA } from "./magias.js";
 import { uploadPortrait } from "../imageUpload.js";
@@ -398,6 +399,7 @@ function CartaoHabilidade({ f, h, muda, rolarNoChat, falarNoChat, gm, vantagem, 
 export function SeletorDeMagias({ jaTem = [], onEscolher, onFechar, onCriarDoZero }) {
   const [busca, setBusca] = useState("");
   const [camada, setCamada] = useState("");
+  const [deusa, setDeusa] = useState(NOMES_DAS_DEUSAS.includes(deusaInicial) ? deusaInicial : NOMES_DAS_DEUSAS[0]);
   const sem = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
   const q = sem(busca.trim());
   const lista = magiasPrincipais().filter((m) => (!camada || m.camada === camada) && (!q || sem(`${m.nome} ${m.descritores} ${m.efeito || ""} ${m.acerto || ""}`).includes(q)));
@@ -437,24 +439,26 @@ export function SeletorDeMagias({ jaTem = [], onEscolher, onFechar, onCriarDoZer
 
 // Escolher habilidades de classe (dod/habilidades.js, 10/12) e de trilha
 // (dod/trilhas.js, 08/12) do catálogo.
-export function SeletorDeHabilidades({ classeInicial = "", trilhaInicial = "", legadoInicial = "", abaInicial = "", jaTem = [], onEscolher, onFechar, onCriarDoZero }) {
+export function SeletorDeHabilidades({ classeInicial = "", trilhaInicial = "", legadoInicial = "", deusaInicial = "", abaInicial = "", jaTem = [], onEscolher, onFechar, onCriarDoZero }) {
   const [busca, setBusca] = useState("");
   const [aba, setAba] = useState(abaInicial || (CLASSES_DO_CATALOGO.some((c) => c.id === classeInicial) ? classeInicial : trilhaInicial ? "trilha" : "combatente"));
   const [trilha, setTrilha] = useState(TRILHAS.includes(trilhaInicial) ? trilhaInicial : TRILHAS[0]);
   const [legado, setLegado] = useState([...LEGADOS, ...MALDICOES_DO_CATALOGO].includes(legadoInicial) ? legadoInicial : LEGADOS[0]);
+  const [deusa, setDeusa] = useState(NOMES_DAS_DEUSAS.includes(deusaInicial) ? deusaInicial : NOMES_DAS_DEUSAS[0]);
   const sem = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
   const q = sem(busca.trim());
-  const todas = [...HABILIDADES_DE_CLASSE, ...HABILIDADES_DE_TRILHA, ...HABILIDADES_DE_LEGADO];
-  const doGrupo = (h) => (q && (h.trilha || h.legado) ? `${h.trilha || h.legado} · ${h.grupo}` : h.grupo);
+  const todas = [...HABILIDADES_DE_CLASSE, ...HABILIDADES_DE_TRILHA, ...HABILIDADES_DE_LEGADO, ...HABILIDADES_DE_BENCAO];
+  const doGrupo = (h) => (q && (h.trilha || h.legado || h.deusa) ? `${h.trilha || h.legado || h.deusa} · ${h.grupo}` : h.grupo);
   const lista = q
-    ? todas.filter((h) => sem(`${h.nome} ${h.grupo} ${h.trilha || ""} ${h.legado || ""} ${h.efeito || ""} ${h.acerto || ""}`).includes(q))
+    ? todas.filter((h) => sem(`${h.nome} ${h.grupo} ${h.trilha || ""} ${h.legado || ""} ${h.deusa || ""} ${h.efeito || ""} ${h.acerto || ""}`).includes(q))
     : aba === "trilha" ? HABILIDADES_DE_TRILHA.filter((h) => h.trilha === trilha)
-    : aba === "legado" ? HABILIDADES_DE_LEGADO.filter((h) => h.legado === legado) : HABILIDADES_DE_CLASSE.filter((h) => h.classe === aba);
-  const grupos = q ? [...new Set(lista.map(doGrupo))] : aba === "trilha" ? gruposDaTrilha(trilha) : aba === "legado" ? gruposDoLegado(legado) : gruposDaClasse(aba);
+    : aba === "legado" ? HABILIDADES_DE_LEGADO.filter((h) => h.legado === legado)
+    : aba === "bencao" ? HABILIDADES_DE_BENCAO.filter((h) => h.deusa === deusa) : HABILIDADES_DE_CLASSE.filter((h) => h.classe === aba);
+  const grupos = q ? [...new Set(lista.map(doGrupo))] : aba === "trilha" ? gruposDaTrilha(trilha) : aba === "legado" ? gruposDoLegado(legado) : aba === "bencao" ? ["Bênçãos", "Canalizar Divindade"] : gruposDaClasse(aba);
   const abaBotao = (id, nome) => (
     <button key={id} type="button" aria-pressed={!q && aba === id} onClick={() => { setAba(id); setBusca(""); }} style={{ padding: "3px 8px", borderRadius: 6, cursor: "pointer", fontFamily: fM, fontSize: 11, border: `1px solid ${!q && aba === id ? C.vela : C.linha}`, background: !q && aba === id ? `${C.vela}33` : "transparent", color: !q && aba === id ? C.vela : C.ossoSuave }}>{nome}</button>
   );
-  const origem = (h) => (h.trilha || h.legado || CLASSES_DO_CATALOGO.find((c) => c.id === h.classe)?.nome);
+  const origem = (h) => (h.trilha || h.legado || h.deusa || CLASSES_DO_CATALOGO.find((c) => c.id === h.classe)?.nome);
   return (
     <div role="dialog" aria-label="Habilidades do compêndio" style={{ border: `1px solid ${C.vela}`, borderRadius: 10, padding: 10, background: C.noite2, display: "grid", gap: 8 }}>
       <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
@@ -464,7 +468,7 @@ export function SeletorDeHabilidades({ classeInicial = "", trilhaInicial = "", l
       </div>
       <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
         <Search size={14} color={C.ossoSuave} />
-        <input aria-label="Buscar habilidade" autoFocus value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar em classes e trilhas…" style={{ ...pequeno, flex: 1, minWidth: 150 }} />
+        <input aria-label="Buscar habilidade" autoFocus value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar em classes, trilhas, legados e bênçãos…" style={{ ...pequeno, flex: 1, minWidth: 150 }} />
         {CLASSES_DO_CATALOGO.map((c) => abaBotao(c.id, c.nome))}
         {abaBotao("trilha", "Trilhas")}
         {!q && aba === "trilha" && (
@@ -477,6 +481,12 @@ export function SeletorDeHabilidades({ classeInicial = "", trilhaInicial = "", l
           <select aria-label="Legado da lista" value={legado} onChange={(e) => setLegado(e.target.value)} style={{ ...pequeno, width: "auto" }}>
             <optgroup label="Legados">{LEGADOS.map((t) => <option key={t} value={t}>{t}</option>)}</optgroup>
             <optgroup label="Maldições">{MALDICOES_DO_CATALOGO.map((t) => <option key={t} value={t}>{t}</option>)}</optgroup>
+          </select>
+        )}
+        {abaBotao("bencao", "Bênçãos")}
+        {!q && aba === "bencao" && (
+          <select aria-label="Deusa da lista" value={deusa} onChange={(e) => setDeusa(e.target.value)} style={{ ...pequeno, width: "auto" }}>
+            {NOMES_DAS_DEUSAS.map((t) => <option key={t} value={t}>{t}</option>)}
           </select>
         )}
         <Botao cor={C.ossoSuave} onClick={onFechar}>Fechar</Botao>
@@ -521,7 +531,7 @@ function Habilidades({ f, muda, rolarNoChat, falarNoChat, gm, vantagem, onResult
           <Botao cheio={catalogo} cor={C.espectro} onClick={() => { setCatalogo((v) => !v); setCatalogoHab(false); }} title="Escolher do compêndio do livro ou criar do zero"><Plus size={13} /> Magia <BookOpen size={12} /></Botao>
         </span>
       </div>
-      {catalogoHab && <SeletorDeHabilidades classeInicial={f.classe} trilhaInicial={f.trilha} legadoInicial={f.legado} jaTem={jaTem} onFechar={() => setCatalogoHab(false)} onCriarDoZero={() => { setCatalogoHab(false); nova("habilidade"); }} onEscolher={(h) => muda({ habilidades: [...lista, h.legado ? legadoParaFicha(h, novoId) : h.trilha ? trilhaParaFicha(h, novoId) : habilidadeParaFicha(h, novoId)] })} />}
+      {catalogoHab && <SeletorDeHabilidades classeInicial={f.classe} trilhaInicial={f.trilha} legadoInicial={f.legado} deusaInicial={f.deusa} jaTem={jaTem} onFechar={() => setCatalogoHab(false)} onCriarDoZero={() => { setCatalogoHab(false); nova("habilidade"); }} onEscolher={(h) => muda({ habilidades: [...lista, h.deusa ? bencaoParaFicha(h, novoId) : h.legado ? legadoParaFicha(h, novoId) : h.trilha ? trilhaParaFicha(h, novoId) : habilidadeParaFicha(h, novoId)] })} />}
       {catalogo && <SeletorDeMagias jaTem={jaTem} onFechar={() => setCatalogo(false)} onCriarDoZero={() => { setCatalogo(false); nova("magia"); }} onEscolher={(m) => muda({ habilidades: [...lista, ...paraFicha(m, novoId)] })} />}
       {lista.length === 0 && <div style={{ fontFamily: fX, fontStyle: "italic", color: C.ossoSuave, fontSize: 13 }}>Nenhuma habilidade ou magia ainda.</div>}
       <div style={{ display: "grid", gap: 8, gridTemplateColumns: "repeat(auto-fit, minmax(min(340px, 100%), 1fr))", alignItems: "start" }}>
@@ -686,12 +696,38 @@ function Cabecalho({ f, muda }) {
           : <Linha f={f} muda={muda} k="heranca" rot="Herança" />}</Campo>
         <Campo rot="Antecedente"><Linha f={f} muda={muda} k="antecedente" rot="Antecedente" /></Campo>
         <Campo rot="Maldição">{select(f.maldicao, MALDICOES, (v) => muda({ maldicao: v }), "Maldição")}</Campo>
+        <Campo rot="Deusa">{select(f.deusa, NOMES_DAS_DEUSAS, (v) => muda({ deusa: v, bencaos: [] }), "Deusa")}</Campo>
+        {f.deusa && <Bencaos f={f} muda={muda} />}
         <Campo rot="Tipo de criatura"><Linha f={f} muda={muda} k="tipoCriatura" rot="Tipo de criatura" /></Campo>
         <Campo rot="Tamanho"><Linha f={f} muda={muda} k="tamanho" rot="Tamanho" /></Campo>
         <Campo rot="Progressão / XP"><Linha f={f} muda={muda} k="xp" rot="Progressão" /></Campo>
         <Campo rot="Retrato (link)"><Linha f={f} muda={muda} k="retrato" rot="Retrato" placeholder="https://…" /></Campo>
       </div>
     </section>
+  );
+}
+
+// As três bênçãos da Deusa da ficha: marcar põe sozinho em Habilidades & Magias.
+// Devoto: duas no 2º nível (Devoção Exemplar), a terceira no 7º.
+function Bencaos({ f, muda }) {
+  const tem = Array.isArray(f.bencaos) ? f.bencaos : [];
+  const n = nivelDaFicha(f);
+  const dica = f.trilha === "Devoto" ? (n >= 7 ? "Devoto: as três" : n >= 2 ? "Devoto: duas (a 3ª no 7º)" : "Devoto: a partir do 2º nível") : "outras fontes: marque as que recebeu";
+  return (
+    <div style={{ minWidth: 0, gridColumn: "span 2" }}>
+      <span style={rotulo}>{`Bênçãos · ${dica}`}</span>
+      <div role="group" aria-label="Bênçãos" data-bencaos style={{ display: "flex", flexWrap: "wrap", gap: 4 }}>
+        {bencaosDaDeusa(f.deusa).map((b) => {
+          const on = tem.includes(b);
+          return (
+            <button key={b} type="button" aria-pressed={on} onClick={() => muda({ bencaos: on ? tem.filter((x) => x !== b) : [...tem, b] })}
+              style={{ padding: "4px 8px", borderRadius: 6, cursor: "pointer", fontFamily: fM, fontSize: 11, border: `1px solid ${on ? C.espectro : C.linha}`, background: on ? `${C.espectro}33` : "transparent", color: on ? C.espectro : C.ossoSuave }}>
+              {on ? "✓ " : ""}{b}
+            </button>
+          );
+        })}
+      </div>
+    </div>
   );
 }
 
@@ -962,7 +998,7 @@ function FolhaOrigem({ f, muda }) {
 // O que a classe e a trilha puseram sozinhas na ficha, com botão para refazer.
 function HabilidadesAutomaticas({ f, muda }) {
   const r = resumoAutomatico(f);
-  const nomes = [...r.legado, ...r.classe, ...r.inicial, ...r.avancada];
+  const nomes = [...r.legado, ...r.bencao, ...r.classe, ...r.inicial, ...r.avancada];
   const naFicha = new Set((f.habilidades || []).map((h) => h.nome));
   const faltam = nomes.filter((x) => !naFicha.has(x));
   const refazer = () => {
@@ -970,9 +1006,9 @@ function HabilidadesAutomaticas({ f, muda }) {
     const habilidades = sincronizarHabilidades(semRecusa, novoId);
     muda({ autoRemovidas: [], ...(habilidades ? { habilidades } : {}) });
   };
-  if (!f.classe && !f.trilha && !f.legado && !f.maldicao) return null;
+  if (!f.classe && !f.trilha && !f.legado && !f.maldicao && !f.deusa) return null;
   return (
-    <Bloco titulo="Habilidades automáticas" extra="legado, herança e maldição · classe até o nível · trilha no 2º e no 7º">
+    <Bloco titulo="Habilidades automáticas" extra="legado, herança, maldição e bênçãos · classe até o nível · trilha no 2º e no 7º">
       <div data-habilidades-auto style={{ display: "grid", gap: 6 }}>
         <div style={{ fontFamily: fX, fontSize: 13.5, color: C.osso, lineHeight: 1.5 }}>
           {nomes.length ? nomes.map((x) => <span key={x} style={{ display: "inline-block", margin: "0 6px 4px 0", padding: "1px 7px", borderRadius: 6, border: `1px solid ${naFicha.has(x) ? C.vela : C.linha}`, color: naFicha.has(x) ? C.osso : C.ossoSuave }}>{naFicha.has(x) ? "✓ " : ""}{x}</span>)
@@ -1165,7 +1201,7 @@ export function Ficha({ f, salvar, rolarNoChat, falarNoChat, onVoltar, gm, rotul
   // Trocar classe, trilha ou nível põe (ou tira) as habilidades fixas sozinho.
   const muda = (p) => {
     const nova = { ...f, ...p };
-    if (["classe", "trilha", "nivel", "legado", "heranca", "maldicao"].some((k) => k in p && p[k] !== f[k])) {
+    if (["classe", "trilha", "nivel", "legado", "heranca", "maldicao", "deusa", "bencaos"].some((k) => k in p && p[k] !== f[k])) {
       const habilidades = sincronizarHabilidades(nova, novoId);
       if (habilidades) nova.habilidades = habilidades;
     }

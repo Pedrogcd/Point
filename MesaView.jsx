@@ -2200,26 +2200,33 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
         <svg width="100%" height="100%" viewBox={viewBox} style={{ display: "block" }}>
           <defs>
             {/* 08/12: a grade fica por cima do mapa e precisa aparecer em foto:
-                traço duplo (claro por baixo, escuro por cima), mais forte quando
-                há mapa. Cada quadrado desenha as quatro bordas (metade de cada
-                linha), pra linha grossa não sair cortada. */}
-            <pattern id="mesa-grade" width={config.tamanhoGrade} height={config.tamanhoGrade} patternUnits="userSpaceOnUse">
-              {(() => {
-                const g = config.tamanhoGrade;
-                const d = `M 0 0 H ${g} M 0 ${g} H ${g} M 0 0 V ${g} M ${g} 0 V ${g}`;
-                const comMapa = mapas.length > 0;
-                return (
-                  <>
-                    {comMapa && <path d={d} fill="none" stroke="#FFF6E0" strokeOpacity={0.45} strokeWidth={3.2} />}
-                    <path d={d} fill="none" stroke="#1E160C" strokeOpacity={comMapa ? 0.6 : 0.22} strokeWidth={comMapa ? 1.6 : 1.4} />
-                  </>
-                );
-              })()}
-            </pattern>
+                em cima das imagens da camada Mapa usa traço duplo (claro +
+                escuro); no resto da Mesa continua discreta. Cada quadrado
+                desenha as quatro bordas (metade de cada linha), pra linha
+                grossa não sair cortada. */}
+            {(() => {
+              const g = config.tamanhoGrade;
+              const d = `M 0 0 H ${g} M 0 ${g} H ${g} M 0 0 V ${g} M ${g} 0 V ${g}`;
+              return (
+                <>
+                  <pattern id="mesa-grade" width={g} height={g} patternUnits="userSpaceOnUse">
+                    <path d={d} fill="none" stroke="#1E160C" strokeOpacity={0.22} strokeWidth={1.4} />
+                  </pattern>
+                  <pattern id="mesa-grade-forte" width={g} height={g} patternUnits="userSpaceOnUse">
+                    <path d={d} fill="none" stroke="#FFF6E0" strokeOpacity={0.45} strokeWidth={3.2} />
+                    <path d={d} fill="none" stroke="#1E160C" strokeOpacity={0.6} strokeWidth={1.6} />
+                  </pattern>
+                  <clipPath id="mesa-grade-mapas">
+                    {mapas.map((m) => <rect key={m.id} x={m.x} y={m.y} width={m.w} height={m.h} />)}
+                  </clipPath>
+                </>
+              );
+            })()}
           </defs>
           <rect x={0} y={0} width={config.largura} height={config.altura} fill={MESA_FUNDO} />
           {mapas.map(desenharImagem)}
           {config.grade && <rect x={0} y={0} width={config.largura} height={config.altura} fill="url(#mesa-grade)" pointerEvents="none" />}
+          {config.grade && mapas.length > 0 && <rect x={0} y={0} width={config.largura} height={config.altura} fill="url(#mesa-grade-forte)" clipPath="url(#mesa-grade-mapas)" pointerEvents="none" data-grade-forte />}
           <rect x={0} y={0} width={config.largura} height={config.altura} fill="none" stroke="#2B211655" strokeWidth={3} pointerEvents="none" />
           {tracos.map((t) => (
             <path

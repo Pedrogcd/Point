@@ -7,6 +7,8 @@
 //   - PE máximos: 3 por nível (todas as classes);
 //   - teste: 1d20 + atributo + proficiência (proficiente) ou 2× (expert);
 //   - catarse até 5; sombra começa com 5.
+import { efeitosDaFicha, somaDeEfeitos, FISICAS, MENTAIS } from "./efeitos.js";
+
 export const ATRIBUTOS = [
   { id: "for", sigla: "FOR", nome: "Força" },
   { id: "des", sigla: "DES", nome: "Destreza" },
@@ -48,7 +50,39 @@ export function bonusDeProficiencia(nivel) {
 export function valorDoAtributo(f, id) { return limitar(f?.atributos?.[id] ?? 0, ATRIBUTO_MIN, ATRIBUTO_MAX); }
 export function protecao(f, id) {
   const prof = (f?.protecoes || []).includes(id) ? bonusDeProficiencia(nivelDaFicha(f)) : 0;
-  return 10 + valorDoAtributo(f, id) + prof;
+  return 10 + valorDoAtributo(f, id) + prof + bonusDeProtecao(f, id);
+}
+// Contexto para os efeitos de habilidades (dod/efeitos.js).
+function ctxDosEfeitos(f) {
+  const n = nivelDaFicha(f);
+  return { n, prof: bonusDeProficiencia(n), attr: (id) => valorDoAtributo(f, id) };
+}
+// Bônus de habilidades na Proteção (Pele de Casca, Mente Tranquila...).
+export function bonusDeProtecao(f, id) {
+  const ctx = ctxDosEfeitos(f);
+  return (FISICAS.includes(id) ? somaDeEfeitos(f, "protFisicas", ctx) : 0) + (MENTAIS.includes(id) ? somaDeEfeitos(f, "protMentais", ctx) : 0)
+    + efeitosDaFicha(f).filter((e) => e.ativo && e.prot?.[id]).reduce((a, e) => a + e.prot[id], 0);
+}
+// Redução de dano: o valor anotado na ficha + habilidades.
+export function bonusDeReducao(f) { return somaDeEfeitos(f, "reducao", ctxDosEfeitos(f)); }
+export function reducaoTotal(f) { return (Math.round(Number(f?.reducaoDano)) || 0) + bonusDeReducao(f); }
+// Deslocamento: o texto da ficha ("9 m") é a base; habilidades somam metros.
+export function bonusDeDeslocamento(f) { return somaDeEfeitos(f, "desloc", ctxDosEfeitos(f)); }
+export function deslocamentoTotal(f) {
+  const bonus = bonusDeDeslocamento(f);
+  const m = /(\d+(?:[.,]\d+)?)/.exec(String(f?.deslocamento ?? ""));
+  const base = m ? Number(m[1].replace(",", ".")) : null;
+  const total = base != null ? base + bonus : null;
+  const fmt = (x) => String(Math.round(x * 10) / 10).replace(".", ",");
+  return { base, bonus, total, texto: total != null ? `${fmt(total)} m (${fmt(total / 1.5)} q)` : bonus ? `+${fmt(bonus)} m` : "" };
+}
+// Iniciativa: atributo (DES, ou SAB com Guarda do Rebanho), bônus e dados extras.
+export function iniciativaDaFicha(f) {
+  const ativos = efeitosDaFicha(f).filter((e) => e.ativo);
+  const atributo = ativos.find((e) => e.iniciativaAtributo)?.iniciativaAtributo || "des";
+  const outro = Number(f?.iniciativaOutro) || 0;
+  const dados = ativos.filter((e) => e.iniciativaDados).map((e) => e.iniciativaDados);
+  return { atributo, bonus: outro, valor: valorDoAtributo(f, atributo) + outro, dados, fontes: ativos.filter((e) => e.iniciativaDados || e.iniciativaAtributo).map((e) => e.nome) };
 }
 export function classeDaFicha(f) { return CLASSES.find((c) => c.id === f?.classe) || null; }
 // PV máximo: o valor anotado na ficha (pvMaximoManual) vale sobre o
@@ -64,8 +98,9 @@ export function pvCalculado(f) {
   const con = valorDoAtributo(f, "con");
   const n = nivelDaFicha(f);
   // Bênção "Corpo São e Mente Sã" (A Vida, p. 214): +1 PV por nível.
+  const efeitos = somaDeEfeitos(f, "pv", { n, prof: bonusDeProficiencia(n), attr: (id) => valorDoAtributo(f, id) });
   const corpoSao = f?.deusa === "A Vida" && Array.isArray(f?.bencaos) && f.bencaos.includes("Corpo São e Mente Sã") ? n : 0;
-  return Math.max(1, c.pv1 + con + (n - 1) * (c.pvNivel + con)) + corpoSao;
+  return Math.max(1, c.pv1 + con + (n - 1) * (c.pvNivel + con)) + corpoSao + efeitos;
 }
 export function peMaximo(f) { return 3 * nivelDaFicha(f); }
 
@@ -168,7 +203,7 @@ function atributoDoAtaque(f, atk) {
 }
 export function bonusDeAtaque(f, atk) {
   const prof = atk?.proficiente ? bonusDeProficiencia(nivelDaFicha(f)) : 0;
-  return valorDoAtributo(f, atributoDoAtaque(f, atk)) + prof;
+  return valorDoAtributo(f, atributoDoAtaque(f, atk)) + prof + somaDeEfeitos(f, "acerto", ctxDosEfeitos(f));
 }
 export function expressaoDoAtaque(f, atk, vantagem = "") {
   const d = vantagem === "vantagem" ? "2d20kh1" : vantagem === "desvantagem" ? "2d20kl1" : "1d20";
@@ -254,6 +289,12 @@ export function extrasDoAtaque(f, { arma = false, vantagem = "", total = 0 } = {
     if (total >= p.ampliar) extras.push({ dados: `${n}${p.dado}`, rotulo: `Ataque Poderoso (Ampliar ${p.ampliar}+)` });
   }
   if (vantagem === "vantagem" && temHabilidade(f, "ataqueEspecializado")) extras.push({ dados: dadoEspecializado(nivelDaFicha(f)), rotulo: "Ataque Especializado (1×/turno)" });
+  // Legados, trilhas, classes e bênçãos (dod/efeitos.js): fixos e situacionais ligados.
+  for (const e of efeitosDaFicha(f)) {
+    if (!e.ativo) continue;
+    const d = e.danoAtaque || (arma ? e.danoArma : null);
+    if (d) extras.push({ dados: String(d), rotulo: `${e.nome}${e.rotulo ? ` (${e.rotulo})` : ""}` });
+  }
   return extras;
 }
 // Camada que a ficha alcança: campo "Camada máxima" ou, no Ocultista, o nível.

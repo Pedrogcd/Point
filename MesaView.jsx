@@ -25,7 +25,7 @@ import {
   CAMADAS_IMAGEM, camadaDaImagem, imagensDaCamada, tracoTocaRetangulo,
   idDoJogador, jogadoresDaMesa, fichasDoJogador, tokenDePersonagem, podeMoverImagem,
   mensagemVisivel, destinosDeSussurro, parseSussurro, rotuloDoDestino, dadosDaFicha, escolhaDaFicha, guardarEscolhaDaFicha,
-  CENA_PRINCIPAL, cenasDaMesa, objetosDaCena, idDaCena, idDaConfig, comCena, estadoDaMesa, normalizarGiro, tokenNoPonto, moverPorSeta, moverPelaRegua,
+  CENA_PRINCIPAL, cenasDaMesa, objetosDaCena, idDaCena, idDaConfig, comCena, estadoDaMesa, normalizarGiro, tokenNoPonto, moverPorSeta, moverPelaRegua, barrasDoToken,
   cenaDoJogador, jogadoresNaCena, moverJogadorDeCena, levarTodosParaCena, apagarCena,
   reordenarCenas, duplicarCena, idDaCamera, cameraDaCena, camParaTela,
   centroDoQuadrado, medirDistancia, textoDistancia, iniciativaDaCena, adicionarNaIniciativa, valorNaIniciativa,
@@ -1307,7 +1307,8 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
   const [cursorMundo, setCursorMundo] = useState(null);
   // 09/11: régua — arraste mostra a distância (só na sua tela).
   const [regua, setRegua] = useState(null); // { inicio, fim, tokenId?, pronta? }
-  const [areaSelId, setAreaSelId] = useState(null); // 08/12: área selecionada (Delete apaga)
+  const [areaSelId, setAreaSelId] = useState(null);
+  const [previaId, setPreviaId] = useState(null); // 08/12: token com o mouse em cima // 08/12: área selecionada (Delete apaga)
   const pontoDaRegua = (ev) => (config.grade ? centroDoQuadrado(paraMundo(ev), config.tamanhoGrade) : paraMundo(ev));
   // 07/11: borracha por área — retângulo arrastado com a borracha.
   const [areaApagar, setAreaApagar] = useState(null); // { inicio, fim }
@@ -1991,9 +1992,11 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
       const borda = camadaDaImagem(o) === "gm" ? PURPLE : o.npcId ? BRASS : o.dono ? "#2F8577" : PANEL;
       return (
         <g key={o.id} opacity={camadaDaImagem(o) === "gm" ? 0.85 : 1}
-          pointerEvents={ferramenta === "mover" ? "visiblePainted" : "none"}
-          style={{ cursor: mexe ? "move" : "pointer" }}
+          pointerEvents="visiblePainted"
+          style={{ cursor: ferramenta !== "mover" ? "inherit" : mexe ? "move" : "pointer" }}
           onPointerDown={(ev) => aoApertarImagem(ev, o)}
+          onPointerEnter={(ev) => { if (ev.pointerType === "mouse") setPreviaId(o.id); }}
+          onPointerLeave={() => setPreviaId((id) => (id === o.id ? null : id))}
           data-token-id={o.id}
         >
           <defs><clipPath id={clipId}><circle cx={cx} cy={cy} r={r} /></clipPath></defs>
@@ -2022,44 +2025,47 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
               </g>
             );
           })}
-          {/* 07/12 (DoD): barra de PV do token (estilo Roll20), sem ficha. */}
-          {d20 && (() => {
-            const daFicha = o.fichaId ? (personagens || []).find((p) => p.id === o.fichaId)?.pvMesa : null;
-            const pv = o.pv || daFicha;
-            if (fracaoDePv(pv) === null || !(gm || o.pvVisivel || daFicha)) return null;
-            return { pv };
-          })() && (() => {
-            const daFicha = o.fichaId ? (personagens || []).find((p) => p.id === o.fichaId)?.pvMesa : null;
-            const pvTok = o.pv || daFicha;
-            const f = fracaoDePv(pvTok);
-            const larg = r * 1.8;
-            const alt = Math.max(6, r * 0.16);
+          {/* 08/12: barras de recurso em cima do token (DoD: PV, PE, Catarse;
+              Point: HP, MP, SP). Ficha do DoD: todos veem; ficha do Point: o
+              Mestre e o dono; token sem ficha: o Mestre, ou todos se marcado. */}
+          {(() => {
+            const ficha = o.fichaId ? (personagens || []).find((p) => p.id === o.fichaId) : null;
+            const ve = ficha ? (d20 || podeVerVida(o, { gm, minhas })) : (gm || o.pvVisivel);
+            if (!ve) return null;
+            const barras = barrasDoToken(o, ficha);
+            if (!barras.length) return null;
+            const larg = r * 2;
+            const alt = Math.max(5, r * 0.17);
+            const vao = Math.max(2, r * 0.05);
             const x0 = cx - larg / 2;
-            const y0 = cy - r - alt - Math.max(4, r * 0.1);
-            const corPv = f > 0.5 ? "#3F8F4E" : f > 0.25 ? "#D9A441" : EMBER;
+            const base = cy - r - Math.max(4, r * 0.1);
+            const coresPontos = { inteiro: "#3F8F4E", quebrado: "#D9A441", perdido: "#FFFFFF2E" };
             return (
-              <g pointerEvents="none" data-pv={`${pvTok.atual}/${pvTok.max}`}>
-                <rect x={x0 - 2} y={y0 - 2} width={larg + 4} height={alt + 4} rx={3} fill="#2B2116AA" />
-                <rect x={x0} y={y0} width={larg * f} height={alt} rx={1.5} fill={corPv} />
-              </g>
-            );
-          })()}
-          {podeVerVida(o, { gm, minhas }) && (() => {
-            const ficha = (personagens || []).find((p) => p.id === o.fichaId);
-            const pts = pontosDeVida(ficha?.hp);
-            if (!pts.length) return null;
-            const larg = r * 1.8;
-            const alt = Math.max(6, r * 0.16);
-            const gap = Math.min(2, larg / pts.length / 5);
-            const seg = (larg - gap * (pts.length - 1)) / pts.length;
-            const x0 = cx - larg / 2;
-            const y0 = cy - r - alt - Math.max(4, r * 0.1);
-            const cores = { inteiro: "#3F8F4E", quebrado: "#D9A441", perdido: "#2B211633" };
-            const vivos = pts.filter((x) => x !== "perdido").length;
-            return (
-              <g pointerEvents="none" aria-label={`Vida ${vivos} de ${pts.length}`} data-vida={`${vivos}/${pts.length}`}>
-                <rect x={x0 - 2} y={y0 - 2} width={larg + 4} height={alt + 4} rx={3} fill="#2B2116AA" />
-                {pts.map((t, i) => <rect key={i} x={x0 + i * (seg + gap)} y={y0} width={seg} height={alt} rx={1.5} fill={cores[t]} />)}
+              <g pointerEvents="none" data-barras={barras.map((x) => `${x.id}:${x.atual}/${x.max}`).join(" ")}>
+                <rect x={x0 - 2} y={base - barras.length * (alt + vao) - 2 + vao} width={larg + 4} height={barras.length * (alt + vao) - vao + 4} rx={3} fill="#2B2116AA" />
+                {barras.map((bx, i) => {
+                  const y0 = base - (barras.length - i) * (alt + vao) + vao;
+                  const segs = bx.pontos || (bx.max <= 12 ? Array.from({ length: bx.max }, (_, k) => (k < bx.atual ? "cheio" : "vazio")) : null);
+                  if (segs) {
+                    const gap = Math.min(1.5, larg / segs.length / 5);
+                    const seg = (larg - gap * (segs.length - 1)) / segs.length;
+                    return (
+                      <g key={bx.id} data-barra={bx.id}>
+                        <title>{`${bx.rotulo} ${bx.atual}/${bx.max}`}</title>
+                        {segs.map((t, k) => <rect key={k} x={x0 + k * (seg + gap)} y={y0} width={seg} height={alt} rx={1} fill={t === "cheio" ? bx.cor : t === "vazio" ? "#FFFFFF2E" : coresPontos[t]} />)}
+                      </g>
+                    );
+                  }
+                  const f = bx.max ? bx.atual / bx.max : 0;
+                  const cor = bx.id === "pv" ? (f > 0.5 ? "#3F8F4E" : f > 0.25 ? "#D9A441" : EMBER) : bx.cor;
+                  return (
+                    <g key={bx.id} data-barra={bx.id}>
+                      <title>{`${bx.rotulo} ${bx.atual}/${bx.max}`}</title>
+                      <rect x={x0} y={y0} width={larg} height={alt} rx={1} fill="#FFFFFF2E" />
+                      <rect x={x0} y={y0} width={larg * f} height={alt} rx={1} fill={cor} />
+                    </g>
+                  );
+                })}
               </g>
             );
           })()}
@@ -2617,6 +2623,27 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
             </div>
           </div>
         )}
+
+        {/* 08/12: prévia do retrato do token com o mouse em cima (canto de baixo, à esquerda). */}
+        {(() => {
+          const o = previaId ? objetos.find((x) => x.id === previaId) : null;
+          if (!o || gestoRef.current) return null;
+          const ficha = o.fichaId ? (personagens || []).find((p) => p.id === o.fichaId) : null;
+          const npc = o.npcId ? (npcs || []).find((n) => n.id === o.npcId) : null;
+          const verFicha = !!ficha && (gm || ficha.visivelJogador || (minhas || []).includes(ficha.id));
+          const img = (verFicha && ficha.imageUrl ? resolverImagem(ficha.imageUrl) : null) || (npc?.img ? resolverImagem(npc.img) : null) || o.url;
+          if (!img) return null;
+          const nome = (verFicha && ficha.name) || npc?.nome || o.nome || "";
+          return (
+            <div data-previa-token={o.id} aria-hidden="true"
+              style={{ position: "absolute", left: 92, bottom: 14, width: 160, height: 240, zIndex: 3, pointerEvents: "none", borderRadius: 12, overflow: "hidden", border: `2px solid ${PANEL}`, boxShadow: "0 10px 30px #0006", background: PANEL_2, animation: "mesaEntrada 0.15s ease-out" }}>
+              <img src={img} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
+              {nome && (
+                <div style={{ position: "absolute", left: 0, right: 0, bottom: 0, padding: "18px 8px 6px", background: "linear-gradient(transparent, #000B)", color: "#fff", fontFamily: "'Cinzel', serif", fontSize: 12.5, fontWeight: 700, textAlign: "center" }}>{nome}</div>
+              )}
+            </div>
+          );
+        })()}
 
         {dadosNaTela.length > 0 && (
           <div aria-hidden="true" style={{ position: "absolute", top: 70, left: "50%", transform: "translateX(-50%)", zIndex: 4, pointerEvents: "none", display: "flex", flexDirection: "column", alignItems: "center", gap: 8 }}>

@@ -13,7 +13,7 @@ import { senhaGmConfere, gmLiberadoNoNavegador, liberarGmNoNavegador, bloquearGm
 import FichasDod, { useFichasDod, Ficha as FichaDod } from "./dod/FichasDod.jsx";
 import CompendioDod from "./dod/CompendioDod.jsx";
 import { C, aplicarTema, lerTemaDod, salvarTemaDod } from "./dod/tema.js";
-import { ATRIBUTOS as ATR_SKY, valorDoAtributo, protecao, pvAtual, pvMaximo, peAtual, peMaximo, CLASSES as CLASSES_SKY } from "./dod/skyfall.js";
+import { ATRIBUTOS as ATR_SKY, valorDoAtributo, protecao, pvAtual, pvMaximo, peAtual, peMaximo, CLASSES as CLASSES_SKY, CATARSE_MAX } from "./dod/skyfall.js";
 
 // Paleta: noite, osso, vela e sangue — "fantasia trágica".
 const DOD = C; // paleta do tema ativo (dod/tema.js)
@@ -230,6 +230,12 @@ export default function DodApp({ onTrocarSite }) {
   const personagensMesa = dadosFichas.fichas.map((f) => ({
     id: f.id, name: f.nome || "Ficha", imageUrl: f.retrato || "", visivelJogador: true, grupo: "dod",
     pvMesa: pvMaximo(f) ? { atual: pvAtual(f), max: pvMaximo(f) } : null, original: f,
+    // 08/12: barras no token — PV, PE e Catarse.
+    barrasMesa: [
+      { id: "pv", rotulo: "PV", atual: pvAtual(f), max: pvMaximo(f) },
+      { id: "pe", rotulo: "PE", atual: peAtual(f), max: peMaximo(f) },
+      { id: "catarse", rotulo: "Catarse", atual: f.catarse, max: CATARSE_MAX },
+    ],
   }));
   const [modo, setModoState] = useState(lerModoDod);
   const [fichaPopupId, setFichaPopupId] = useState(null);

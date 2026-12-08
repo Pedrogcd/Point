@@ -1401,3 +1401,30 @@ export function moverPelaRegua(o, inicio, fim) {
   if (!o || !inicio || !fim) return o;
   return { ...o, x: o.x + (fim[0] - inicio[0]), y: o.y + (fim[1] - inicio[1]) };
 }
+
+// 08/12: barras de recurso em cima do token. A ficha pode trazer as
+// barras prontas (`barrasMesa`, o DoD manda PV, PE e Catarse); senão usa
+// HP/MP/SP da ficha do Point. Token sem ficha: só o PV do próprio token.
+// Cada barra: { id, rotulo, atual, max, cor, pontos? } — `pontos` (Point,
+// HP) traz o estado de cada ponto (inteiro/quebrado/perdido).
+export const CORES_BARRAS = { hp: "#B5443A", pv: "#3F8F4E", mp: "#4A6B96", pe: "#4A6B96", sp: "#2F8577", catarse: "#C98A2B" };
+function barra(id, rotulo, atual, max, extra = {}) {
+  const m = Math.max(0, Math.round(Number(max) || 0));
+  if (!m) return null;
+  const a = Math.max(0, Math.min(m, Math.round(Number(atual ?? m))));
+  return { id, rotulo, atual: a, max: m, cor: CORES_BARRAS[id], ...extra };
+}
+export function barrasDoToken(o, ficha) {
+  if (ficha && Array.isArray(ficha.barrasMesa)) {
+    return ficha.barrasMesa.map((b) => barra(b.id, b.rotulo, b.atual, b.max)).filter(Boolean);
+  }
+  if (ficha && (ficha.hp || ficha.mp || ficha.sp)) {
+    return [
+      barra("hp", "HP", ficha.hp?.current, ficha.hp?.max, { pontos: pontosDeVida(ficha.hp) }),
+      barra("mp", "MP", ficha.mp?.current, ficha.mp?.max),
+      barra("sp", "SP", ficha.sp?.current, ficha.sp?.max),
+    ].filter(Boolean);
+  }
+  if (o?.pv) return [barra("pv", "PV", o.pv.atual, o.pv.max)].filter(Boolean);
+  return [];
+}

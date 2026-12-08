@@ -22,9 +22,9 @@ export const PERICIAS = [
 export const LEGADOS = ["Anuro", "Draco", "Elfe", "Gnomo", "Humani", "Kishin", "Sanguir", "Tatsunoko", "Tôra", "Urodelo", "Walshie"];
 export const MALDICOES = ["Aetherídeo", "Górgon", "Retornado", "Sombrio"];
 export const CLASSES = [
-  { id: "combatente", nome: "Combatente", pv1: 10, pvNivel: 6 },
-  { id: "especialista", nome: "Especialista", pv1: 8, pvNivel: 5 },
-  { id: "ocultista", nome: "Ocultista", pv1: 6, pvNivel: 4 },
+  { id: "combatente", nome: "Combatente", pv1: 10, pvNivel: 6, dado: "d10" },
+  { id: "especialista", nome: "Especialista", pv1: 8, pvNivel: 5, dado: "d8" },
+  { id: "ocultista", nome: "Ocultista", pv1: 6, pvNivel: 4, dado: "d6" },
 ];
 export const TRILHAS = [
   "Alquimista", "Artesão de Guilda", "Assassino", "Cavaleiro Tóptero", "Comandante", "Devoto", "Elementalista", "Guerreiro Koi",
@@ -51,7 +51,14 @@ export function protecao(f, id) {
   return 10 + valorDoAtributo(f, id) + prof;
 }
 export function classeDaFicha(f) { return CLASSES.find((c) => c.id === f?.classe) || null; }
+// PV máximo: o valor anotado na ficha (pvMaximoManual) vale sobre o
+// calculado pela média da classe — fichas vindas do Roll20 ou do papel.
 export function pvMaximo(f) {
+  const m = Number(f?.pvMaximoManual);
+  if (f?.pvMaximoManual != null && f.pvMaximoManual !== "" && Number.isFinite(m) && m > 0) return Math.round(m);
+  return pvCalculado(f);
+}
+export function pvCalculado(f) {
   const c = classeDaFicha(f);
   if (!c) return null; // sem classe, sem PV calculado
   const con = valorDoAtributo(f, "con");
@@ -65,14 +72,33 @@ export function grauNaPericia(f, pericia) {
   const g = f?.pericias?.[pericia];
   return g === "prof" || g === "expert" ? g : "";
 }
-export function bonusDaPericia(f, pericia) {
-  const g = grauNaPericia(f, pericia);
+export function bonusDoGrau(f, g) {
   const b = bonusDeProficiencia(nivelDaFicha(f));
   return g === "expert" ? 2 * b : g === "prof" ? b : 0;
 }
+// Bônus "outro" da coluna OUTRO da ficha (itens, legado, etc.).
+export function outroDaPericia(f, pericia) { return Math.round(Number(f?.periciaOutros?.[pericia]) || 0); }
+export function bonusDaPericia(f, pericia) {
+  return bonusDoGrau(f, grauNaPericia(f, pericia)) + outroDaPericia(f, pericia);
+}
+// Aptidões (até 4 linhas na ficha), cada uma com grau e bônus próprios.
+export const APTIDOES_NA_FICHA = 4;
+export function aptidoesDaFicha(f) {
+  const l = Array.isArray(f?.aptidoesLista) ? f.aptidoesLista : [];
+  return Array.from({ length: APTIDOES_NA_FICHA }, (_, i) => {
+    const a = l[i] || {};
+    return { nome: String(a.nome || ""), grau: a.grau === "prof" || a.grau === "expert" ? a.grau : "", outro: Math.round(Number(a.outro) || 0) };
+  });
+}
+export function bonusDaAptidao(f, i) { const a = aptidoesDaFicha(f)[i]; return a ? bonusDoGrau(f, a.grau) + a.outro : 0; }
+export function dadoDeVida(f) { return f?.dadoVida || classeDaFicha(f)?.dado || "d8"; }
+// Tabela de progressão (folha 3): bônus de proficiência e PE por nível.
+export function progressao() {
+  return Array.from({ length: NIVEL_MAX }, (_, i) => ({ nivel: i + 1, prof: bonusDeProficiencia(i + 1), pe: 3 * (i + 1) }));
+}
 // Expressão do teste (para o motor de dados da Mesa): "1d20+5", "2d20kh1+3".
-export function expressaoDoTeste(f, { atributo, pericia = null, vantagem = "" } = {}) {
-  const mod = valorDoAtributo(f, atributo) + (pericia ? bonusDaPericia(f, pericia) : 0);
+export function expressaoDoTeste(f, { atributo, pericia = null, vantagem = "", bonus = null } = {}) {
+  const mod = valorDoAtributo(f, atributo) + (bonus != null ? bonus : pericia ? bonusDaPericia(f, pericia) : 0);
   const d = vantagem === "vantagem" ? "2d20kh1" : vantagem === "desvantagem" ? "2d20kl1" : "1d20";
   return `${d}${mod > 0 ? `+${mod}` : mod < 0 ? `${mod}` : ""}`;
 }

@@ -8,10 +8,11 @@ import {
   ATRIBUTOS, PERICIAS, LEGADOS, MALDICOES, CLASSES, TRILHAS, NIVEL_MIN, NIVEL_MAX, ATRIBUTO_MIN, ATRIBUTO_MAX, CATARSE_MAX,
   bonusDeProficiencia, protecao, pvMaximo, peMaximo, pvAtual, peAtual, grauNaPericia, bonusDaPericia, expressaoDoTeste,
   rotuloDoTeste, fichaNova, normalizarFicha, nivelDaFicha, valorDoAtributo, PROTECOES_DA_CLASSE,
+  pvCalculado, classeDaFicha, aptidoesDaFicha, bonusDaAptidao, dadoDeVida, progressao,
   TIPOS_DE_DANO, CAMADAS, TIPOS_DE_MODIFICACAO, ATRIBUTOS_DE_CONJURACAO, dadosValidos, bonusDeAtaque, expressaoDoAtaque, expressaoDoDano,
   resultadoNatural, custoTotal, motivoParaNaoUsar, textoDoUso,
 } from "./skyfall.js";
-import { criarConexaoMesa, ESPACO_DOD, novoId, juntarObjeto, tirarObjeto, rolarExpressao, mensagemDeRolagem, mensagemDeFala } from "../mesa.js";
+import { CONDICOES_SKYFALL, criarConexaoMesa, ESPACO_DOD, novoId, juntarObjeto, tirarObjeto, rolarExpressao, mensagemDeRolagem, mensagemDeFala } from "../mesa.js";
 
 const C = {
   noite: "#15121C", noite2: "#1E1A28", painel: "#241F31", linha: "#3A3348", osso: "#ECE4D3", ossoSuave: "#B9AF9C",
@@ -139,31 +140,6 @@ function Lista({ fichas, gm, onAbrir, onNova, onApagar }) {
   );
 }
 
-function Pontos({ total, cheios, cor, onMudar, rotuloAria }) {
-  return (
-    <div role="group" aria-label={rotuloAria} style={{ display: "flex", gap: 5 }}>
-      {Array.from({ length: total }, (_, i) => (
-        <button key={i} type="button" aria-label={`${rotuloAria} ${i + 1}`} aria-pressed={i < cheios} onClick={() => onMudar(i < cheios ? i : i + 1)}
-          style={{ width: 18, height: 18, borderRadius: "50%", cursor: "pointer", border: `2px solid ${cor}`, background: i < cheios ? cor : "transparent" }} />
-      ))}
-    </div>
-  );
-}
-
-function Recurso({ titulo, atual, max, cor, icon: Icon, onMudar }) {
-  return (
-    <div style={{ background: C.noite2, border: `1px solid ${C.linha}`, borderRadius: 10, padding: "10px 12px" }}>
-      <div style={{ ...rotulo, color: cor, display: "flex", alignItems: "center", gap: 5 }}><Icon size={12} /> {titulo}</div>
-      <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-        <button type="button" aria-label={`${titulo} −1`} onClick={() => onMudar(atual - 1)} style={{ width: 28, height: 28, borderRadius: 6, border: `1px solid ${C.linha}`, background: "transparent", color: C.osso, cursor: "pointer" }}>−</button>
-        <span data-recurso={titulo} style={{ fontFamily: fT, fontSize: 22, color: C.osso, minWidth: 70, textAlign: "center" }}>{atual ?? "—"}<span style={{ fontSize: 14, color: C.ossoSuave }}> / {max ?? "—"}</span></span>
-        <button type="button" aria-label={`${titulo} +1`} onClick={() => onMudar(atual + 1)} style={{ width: 28, height: 28, borderRadius: 6, border: `1px solid ${C.linha}`, background: "transparent", color: C.osso, cursor: "pointer" }}>+</button>
-      </div>
-      {max ? <div style={{ height: 5, borderRadius: 3, background: C.linha, marginTop: 6 }}><div style={{ width: `${Math.max(0, Math.min(1, (atual ?? 0) / max)) * 100}%`, height: "100%", borderRadius: 3, background: cor }} /></div> : null}
-    </div>
-  );
-}
-
 // ---- Ataques (07/12) -----------------------------------------------
 const OPCOES_ATRIBUTO_ATAQUE = [...ATRIBUTOS.map((a) => ({ id: a.id, nome: a.sigla })), { id: "chave", nome: "Conjuração" }];
 const pequeno = { ...campo, padding: "5px 7px", fontSize: 13 };
@@ -188,37 +164,42 @@ function Ataques({ f, muda, rolarNoChat, gm, vantagem, onResultado }) {
   const lista = f.ataques || [];
   const mudaAtk = (id, p) => muda({ ataques: lista.map((a) => (a.id === id ? { ...a, ...p } : a)) });
   return (
-    <section aria-label="Ataques" style={{ background: C.painel, border: `1px solid ${C.linha}`, borderRadius: 14, padding: 16, display: "grid", gap: 8 }}>
+    <section aria-label="Ataques" style={{ background: C.painel, border: `1px solid ${C.linha}`, borderRadius: 10, padding: 12, display: "grid", gap: 8, minWidth: 0 }}>
       <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
         <h3 style={{ margin: 0, fontFamily: fT, fontSize: 14, letterSpacing: 1.2, color: "#E0707C", display: "flex", alignItems: "center", gap: 6 }}><Swords size={15} /> Ataques</h3>
-        <span style={{ fontFamily: fM, fontSize: 11, color: C.ossoSuave }}>acerto contra a Proteção do alvo · 20 natural dobra os dados</span>
         <Botao onClick={() => muda({ ataques: [...lista, { id: novoId("atk"), nome: "Novo ataque", atributo: "for", proficiente: true, dano: "1d8", tipoDano: "Cortante", alcance: "1,5 m" }] })} style={{ marginLeft: "auto" }}><Plus size={13} /> Ataque</Botao>
       </div>
       {lista.length === 0 && <div style={{ fontFamily: fX, fontStyle: "italic", color: C.ossoSuave, fontSize: 13 }}>Nenhum ataque ainda.</div>}
       {lista.map((a) => {
         const valido = dadosValidos(a.dano);
         return (
-          <div key={a.id} data-ataque={a.nome} style={{ display: "grid", gridTemplateColumns: "minmax(120px, 2fr) 100px 70px 90px minmax(90px, 1fr) 80px auto auto", gap: 6, alignItems: "center", background: C.noite2, borderRadius: 8, padding: 6 }}>
-            <input aria-label="Nome do ataque" value={a.nome} onChange={(e) => mudaAtk(a.id, { nome: e.target.value })} style={pequeno} />
-            <select aria-label="Atributo do ataque" value={a.atributo} onChange={(e) => mudaAtk(a.id, { atributo: e.target.value })} style={pequeno}>
-              {OPCOES_ATRIBUTO_ATAQUE.map((o) => <option key={o.id} value={o.id}>{o.nome}</option>)}
-            </select>
-            <label title="Proficiente com a arma" style={{ fontFamily: fM, fontSize: 11, color: C.ossoSuave, display: "flex", alignItems: "center", gap: 3 }}>
-              <input type="checkbox" checked={!!a.proficiente} onChange={(e) => mudaAtk(a.id, { proficiente: e.target.checked })} aria-label="Proficiente" /> prof
-            </label>
-            <input aria-label="Dados de dano" value={a.dano} onChange={(e) => mudaAtk(a.id, { dano: e.target.value })} placeholder="1d8" style={{ ...pequeno, borderColor: valido ? C.linha : "#E0707C", fontFamily: fM }} />
-            <select aria-label="Tipo de dano" value={a.tipoDano || ""} onChange={(e) => mudaAtk(a.id, { tipoDano: e.target.value })} style={pequeno}>
-              <option value="">—</option>{TIPOS_DE_DANO.map((t) => <option key={t} value={t}>{t}</option>)}
-            </select>
-            <input aria-label="Alcance" value={a.alcance || ""} onChange={(e) => mudaAtk(a.id, { alcance: e.target.value })} placeholder="alcance" style={pequeno} />
-            <Botao cheio cor="#E0707C" title={`${expressaoDoAtaque(f, a, vantagem)} / dano ${expressaoDoDano(f, a) || "—"}`}
-              onClick={async () => onResultado({ nome: a.nome, ...(await rolarAtaqueCompleto({ f, atk: a, nome: a.nome, vantagem, rolarNoChat, gm })) })}>
-              <Dices size={13} /> {sinal(bonusDeAtaque(f, a))}
-            </Botao>
-            <button type="button" aria-label={`Remover ${a.nome}`} onClick={() => muda({ ataques: lista.filter((x) => x.id !== a.id) })} style={{ border: "none", background: "transparent", color: C.ossoSuave, cursor: "pointer" }}><Trash2 size={13} /></button>
+          <div key={a.id} data-ataque={a.nome} style={{ display: "grid", gap: 5, background: C.noite2, borderRadius: 8, padding: 7 }}>
+            <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+              <input aria-label="Nome do ataque" value={a.nome} onChange={(e) => mudaAtk(a.id, { nome: e.target.value })} style={{ ...pequeno, flex: 1, minWidth: 0, fontFamily: fT }} />
+              <Botao cheio cor="#E0707C" title={`${expressaoDoAtaque(f, a, vantagem)} / dano ${expressaoDoDano(f, a) || "—"}`}
+                onClick={async () => onResultado({ nome: a.nome, ...(await rolarAtaqueCompleto({ f, atk: a, nome: a.nome, vantagem, rolarNoChat, gm })) })}>
+                <Dices size={13} /> {sinal(bonusDeAtaque(f, a))}
+              </Botao>
+              <button type="button" aria-label={`Remover ${a.nome}`} onClick={() => muda({ ataques: lista.filter((x) => x.id !== a.id) })} style={{ border: "none", background: "transparent", color: C.ossoSuave, cursor: "pointer" }}><Trash2 size={13} /></button>
+            </div>
+            <div style={{ display: "grid", gap: 5, gridTemplateColumns: "repeat(auto-fit, minmax(min(64px, 100%), 1fr))", alignItems: "center" }}>
+              <select aria-label="Atributo do ataque" value={a.atributo} onChange={(e) => mudaAtk(a.id, { atributo: e.target.value })} style={pequeno}>
+                {OPCOES_ATRIBUTO_ATAQUE.map((o) => <option key={o.id} value={o.id}>{o.nome}</option>)}
+              </select>
+              <label title="Proficiente com a arma" style={{ fontFamily: fM, fontSize: 11, color: C.ossoSuave, display: "flex", alignItems: "center", gap: 3 }}>
+                <input type="checkbox" checked={!!a.proficiente} onChange={(e) => mudaAtk(a.id, { proficiente: e.target.checked })} aria-label="Proficiente" /> prof
+              </label>
+              <input aria-label="Dados de dano" value={a.dano} onChange={(e) => mudaAtk(a.id, { dano: e.target.value })} placeholder="1d8" style={{ ...pequeno, borderColor: valido ? C.linha : "#E0707C", fontFamily: fM }} />
+              <select aria-label="Tipo de dano" value={a.tipoDano || ""} onChange={(e) => mudaAtk(a.id, { tipoDano: e.target.value })} style={pequeno}>
+                <option value="">—</option>{TIPOS_DE_DANO.map((t) => <option key={t} value={t}>{t}</option>)}
+              </select>
+              <input aria-label="Alcance" value={a.alcance || ""} onChange={(e) => mudaAtk(a.id, { alcance: e.target.value })} placeholder="alcance" style={pequeno} />
+            </div>
+            <input aria-label={`Descritores de ${a.nome}`} value={a.descritores || ""} onChange={(e) => mudaAtk(a.id, { descritores: e.target.value })} placeholder="descritores" style={{ ...pequeno, fontSize: 12, padding: "3px 7px", color: C.ossoSuave }} />
           </div>
         );
       })}
+      <div style={{ fontFamily: fM, fontSize: 9.5, color: C.ossoSuave }}>Corpo a corpo: prof. + FOR · à distância: prof. + DES · ataque vs Proteção de DES do alvo · 20 natural dobra os dados</div>
     </section>
   );
 }
@@ -244,6 +225,24 @@ function EditarHabilidade({ h, onSalvar, onCancelar }) {
           PE <input aria-label="Custo em PE" type="number" min={0} value={d.custo ?? 0} onChange={(e) => set({ custo: Math.max(0, Number(e.target.value) || 0) })} style={{ ...pequeno, width: 56 }} />
         </label>
       </div>
+      <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
+        <div role="group" aria-label="Execução" style={{ display: "flex", gap: 3 }}>
+          {EXECUCOES.map(([id, nome]) => <button key={id} type="button" title={nome} aria-pressed={d.execucao === id} onClick={() => set({ execucao: d.execucao === id ? "" : id })}
+            style={{ width: 26, height: 24, borderRadius: 5, cursor: "pointer", fontFamily: fM, fontSize: 11, border: `1px solid ${d.execucao === id ? C.vela : C.linha}`, background: d.execucao === id ? C.vela : "transparent", color: d.execucao === id ? C.noite : C.ossoSuave }}>{id}</button>)}
+        </div>
+        <div role="group" aria-label="Origem" style={{ display: "flex", gap: 3 }}>
+          {ORIGENS_HAB.map((id) => <button key={id} type="button" aria-pressed={d.origem === id} onClick={() => set({ origem: d.origem === id ? "" : id })}
+            style={{ padding: "0 6px", height: 24, borderRadius: 5, cursor: "pointer", fontFamily: fM, fontSize: 10.5, border: `1px solid ${d.origem === id ? C.espectro : C.linha}`, background: d.origem === id ? `${C.espectro}33` : "transparent", color: d.origem === id ? C.espectro : C.ossoSuave }}>{id}</button>)}
+        </div>
+        <input aria-label="Descritores da habilidade" value={d.descritores || ""} onChange={(e) => set({ descritores: e.target.value })} placeholder="descritores (ATAQUE, VOZ…)" style={{ ...pequeno, flex: 1, minWidth: 140 }} />
+      </div>
+      <div style={{ display: "grid", gap: 6, gridTemplateColumns: "repeat(auto-fit, minmax(min(150px, 100%), 1fr))" }}>
+        {[["alcance", "Alcance"], ["alvo", "Alvo"], ["duracao", "Duração"], ["ataqueTexto", "Ataque (atr. vs prot.)"], ["gatilho", "Gatilho (reação)"], ["pagina", "Página"]].map(([k, t]) => (
+          <input key={k} aria-label={t} value={d[k] || ""} onChange={(e) => set({ [k]: e.target.value })} placeholder={t} style={pequeno} />
+        ))}
+      </div>
+      <input aria-label="Acerto" value={d.acerto || ""} onChange={(e) => set({ acerto: e.target.value })} placeholder="Acerto" style={pequeno} />
+      <input aria-label="Erro" value={d.erro || ""} onChange={(e) => set({ erro: e.target.value })} placeholder="Erro" style={pequeno} />
       <textarea aria-label="Efeito" value={d.efeito || ""} onChange={(e) => set({ efeito: e.target.value })} rows={3} placeholder="Efeito (o que a habilidade faz)" style={{ ...pequeno, resize: "vertical" }} />
       <label style={{ fontFamily: fM, fontSize: 11.5, color: C.ossoSuave, display: "flex", alignItems: "center", gap: 5 }}>
         <input type="checkbox" checked={!!atk} onChange={(e) => set({ ataque: e.target.checked ? { atributo: d.tipo === "magia" ? "chave" : "for", proficiente: true, dano: "1d6", tipoDano: "", metadeNoErro: d.tipo === "magia" } : null })} /> Faz ataque com dano
@@ -312,7 +311,22 @@ function CartaoHabilidade({ f, h, muda, rolarNoChat, falarNoChat, gm, vantagem, 
               <button type="button" aria-label={`Remover ${h.nome}`} onClick={() => { if (window.confirm(`Remover ${h.nome}?`)) muda({ habilidades: lista.filter((x) => x.id !== h.id) }); }} style={{ border: "none", background: "transparent", color: C.ossoSuave, cursor: "pointer" }}><Trash2 size={13} /></button>
             </span>
           </div>
-          {h.efeito && <div style={{ fontFamily: fX, fontSize: 13.5, color: C.ossoSuave, marginTop: 4, whiteSpace: "pre-wrap" }}>{h.efeito}</div>}
+          {(h.execucao || h.origem || h.descritores) && (
+            <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 4, fontFamily: fM, fontSize: 10.5 }}>
+              {h.execucao && <span title={EXECUCOES.find((e) => e[0] === h.execucao)?.[1]} style={{ background: C.vela, color: C.noite, borderRadius: 4, padding: "1px 6px", fontWeight: 700 }}>{h.execucao}</span>}
+              {h.origem && <span style={{ border: `1px solid ${C.espectro}`, color: C.espectro, borderRadius: 4, padding: "0 5px" }}>{h.origem}</span>}
+              {h.descritores && <span style={{ color: C.ossoSuave, letterSpacing: 1 }}>{h.descritores.toUpperCase()}</span>}
+            </div>
+          )}
+          {[["alcance", "Alcance"], ["alvo", "Alvo"], ["duracao", "Duração"], ["ataqueTexto", "Ataque"], ["gatilho", "Gatilho"], ["acerto", "Acerto"], ["erro", "Erro"]].some(([k]) => h[k]) && (
+            <div style={{ display: "grid", gap: "2px 12px", gridTemplateColumns: "repeat(auto-fit, minmax(min(180px, 100%), 1fr))", marginTop: 4, fontFamily: fX, fontSize: 13, color: C.osso }}>
+              {[["alcance", "Alcance"], ["alvo", "Alvo"], ["duracao", "Duração"], ["ataqueTexto", "Ataque"], ["gatilho", "Gatilho"], ["acerto", "Acerto"], ["erro", "Erro"]].filter(([k]) => h[k]).map(([k, t]) => (
+                <div key={k}><strong style={{ fontFamily: fM, fontSize: 10.5, color: C.ossoSuave, letterSpacing: 0.5 }}>{t.toUpperCase()}:</strong> {h[k]}</div>
+              ))}
+            </div>
+          )}
+          {h.efeito && <div style={{ fontFamily: fX, fontSize: 13.5, color: C.ossoSuave, marginTop: 4, whiteSpace: "pre-wrap" }}><strong style={{ fontFamily: fM, fontSize: 10.5, letterSpacing: 0.5 }}>EFEITO:</strong> {h.efeito}</div>}
+          {h.pagina && <div style={{ fontFamily: fM, fontSize: 10, color: C.ossoSuave, textAlign: "right" }}>pág. {h.pagina}</div>}
           {(h.modificacoes || []).length > 0 && (
             <div role="group" aria-label={`Modificações de ${h.nome}`} style={{ display: "grid", gap: 3, marginTop: 6 }}>
               {h.modificacoes.map((m) => (
@@ -337,177 +351,636 @@ function Habilidades({ f, muda, rolarNoChat, falarNoChat, gm, vantagem, onResult
   const lista = f.habilidades || [];
   const nova = (tipo) => muda({ habilidades: [...lista, { id: novoId("hab"), nome: "", tipo, camada: tipo === "magia" ? "Superficial" : "", custo: tipo === "magia" ? 2 : 1, efeito: "", modificacoes: [], ataque: null, _nova: true }] });
   return (
-    <section aria-label="Habilidades e magias" style={{ background: C.painel, border: `1px solid ${C.linha}`, borderRadius: 14, padding: 16, display: "grid", gap: 8 }}>
+    <section aria-label="Habilidades e magias" style={{ background: C.painel, border: `1px solid ${C.linha}`, borderRadius: 10, padding: 12, display: "grid", gap: 8 }}>
       <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
         <h3 style={{ margin: 0, fontFamily: fT, fontSize: 14, letterSpacing: 1.2, color: C.espectro, display: "flex", alignItems: "center", gap: 6 }}><Wand2 size={15} /> Habilidades e magias</h3>
         <span style={{ fontFamily: fM, fontSize: 11, color: C.ossoSuave }}>PE {peAtual(f)}/{peMaximo(f)} · modificações até +{bonusDeProficiencia(nivelDaFicha(f))} PE</span>
-        <label style={{ fontFamily: fM, fontSize: 11, color: C.ossoSuave, display: "flex", alignItems: "center", gap: 5 }}>
-          Atributo de conjuração
-          <select aria-label="Atributo de conjuração" value={f.atributoConjuracao || ""} onChange={(e) => muda({ atributoConjuracao: e.target.value })} style={{ ...pequeno, width: "auto" }}>
-            <option value="">—</option>{ATRIBUTOS_DE_CONJURACAO.map((id) => <option key={id} value={id}>{ATRIBUTOS.find((a) => a.id === id).sigla}</option>)}
-          </select>
-        </label>
         <span style={{ marginLeft: "auto", display: "flex", gap: 6 }}>
           <Botao onClick={() => nova("habilidade")}><Plus size={13} /> Habilidade</Botao>
           <Botao cor={C.espectro} onClick={() => nova("magia")}><Plus size={13} /> Magia</Botao>
         </span>
       </div>
       {lista.length === 0 && <div style={{ fontFamily: fX, fontStyle: "italic", color: C.ossoSuave, fontSize: 13 }}>Nenhuma habilidade ou magia ainda.</div>}
+      <div style={{ display: "grid", gap: 8, gridTemplateColumns: "repeat(auto-fit, minmax(min(340px, 100%), 1fr))", alignItems: "start" }}>
       {lista.map((h) => <CartaoHabilidade key={h.id} f={f} h={h} muda={muda} rolarNoChat={rolarNoChat} falarNoChat={falarNoChat} gm={gm} vantagem={vantagem} onResultado={onResultado} />)}
+      </div>
     </section>
   );
 }
 
-function Ficha({ f, salvar, rolarNoChat, falarNoChat, onVoltar, gm }) {
-  const [teste, setTeste] = useState({ atributo: "des", vantagem: "" });
-  const [ultimo, setUltimo] = useState(null);
-  const muda = (p) => salvar({ ...f, ...p });
-  const prof = bonusDeProficiencia(nivelDaFicha(f));
-  const pvMax = pvMaximo(f);
-  async function rolar(pericia = null, atributo = teste.atributo) {
-    const expr = expressaoDoTeste(f, { atributo, pericia, vantagem: teste.vantagem });
-    const rot = rotuloDoTeste({ atributo, pericia, vantagem: teste.vantagem });
-    const r = await rolarNoChat(f, expr, rot, { gm });
-    if (r) setUltimo({ rot, total: r.total, expr, natural: r.natural });
-  }
+// ---- Ficha no formato da folha em PDF (08/12) --------------------------
+// Seis folhas da "Ficha Skyfall — E se... a Terceira Grande Queda?":
+// Face (folha 1), Origem (2), Classe & Trilha (3), Habilidades & Magias
+// (4 e 5) e Inventário & Crônica (6).
+const FOLHAS = [
+  { id: "face", nome: "Face" },
+  { id: "origem", nome: "Origem" },
+  { id: "classe", nome: "Classe & Trilha" },
+  { id: "habilidades", nome: "Habilidades & Magias" },
+  { id: "inventario", nome: "Inventário & Crônica" },
+];
+const EXECUCOES = [["A", "ação"], ["B", "ação bônus"], ["R", "reação"], ["L", "livre"], ["N", "mais de uma ação"]];
+const ORIGENS_HAB = ["LEG", "CLS", "TRI", "MAG", "ITEM"];
+
+function Faixa({ titulo, extra, cor = C.vela }) {
+  return (
+    <div style={{ display: "flex", alignItems: "baseline", gap: 8, flexWrap: "wrap", background: C.noite, borderBottom: `1px solid ${C.linha}`, margin: "-12px -12px 10px", padding: "7px 12px", borderRadius: "10px 10px 0 0" }}>
+      <span style={{ fontFamily: fT, fontSize: 12.5, letterSpacing: 2.5, color: cor, textTransform: "uppercase" }}>{titulo}</span>
+      {extra && <span style={{ fontFamily: fM, fontSize: 10.5, color: C.ossoSuave, marginLeft: "auto" }}>{extra}</span>}
+    </div>
+  );
+}
+function Bloco({ titulo, extra, cor, children, style }) {
+  return (
+    <section aria-label={titulo} style={{ background: C.painel, border: `1px solid ${C.linha}`, borderRadius: 10, padding: 12, minWidth: 0, ...style }}>
+      {titulo && <Faixa titulo={titulo} extra={extra} cor={cor} />}
+      {children}
+    </section>
+  );
+}
+function Campo({ rot, children, style }) {
+  return <label style={{ display: "block", minWidth: 0, ...style }}><span style={rotulo}>{rot}</span>{children}</label>;
+}
+function Texto({ f, muda, k, rot, linhas = 3, placeholder }) {
+  return <textarea aria-label={rot} value={f[k] || ""} rows={linhas} placeholder={placeholder} onChange={(e) => muda({ [k]: e.target.value })} style={{ ...campo, resize: "vertical", lineHeight: 1.5 }} />;
+}
+function Linha({ f, muda, k, rot, ...rest }) {
+  return <input aria-label={rot} value={f[k] ?? ""} onChange={(e) => muda({ [k]: e.target.value })} style={campo} {...rest} />;
+}
+// Número com − e +; vazio vira null (usa o calculado).
+function Contador({ valor, onMudar, rot, min = -99, max = 999, grande = false }) {
+  const v = Number(valor) || 0;
+  const b = { width: 26, height: 26, borderRadius: 6, border: `1px solid ${C.linha}`, background: "transparent", color: C.osso, cursor: "pointer" };
+  return (
+    <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
+      <button type="button" aria-label={`${rot} −1`} onClick={() => onMudar(Math.max(min, v - 1))} style={b}>−</button>
+      <span data-recurso={rot} style={{ fontFamily: fT, fontSize: grande ? 26 : 18, color: C.osso, minWidth: grande ? 46 : 30, textAlign: "center" }}>{valor ?? "—"}</span>
+      <button type="button" aria-label={`${rot} +1`} onClick={() => onMudar(Math.min(max, v + 1))} style={b}>+</button>
+    </div>
+  );
+}
+function Caixinhas({ total, marcadas, onMudar, rot, cor }) {
+  return (
+    <div role="group" aria-label={rot} style={{ display: "flex", gap: 5 }}>
+      {Array.from({ length: total }, (_, i) => (
+        <button key={i} type="button" aria-label={`${rot} ${i + 1}`} aria-pressed={i < marcadas} onClick={() => onMudar(i < marcadas ? i : i + 1)}
+          style={{ width: 20, height: 20, borderRadius: 4, cursor: "pointer", border: `2px solid ${cor}`, background: i < marcadas ? cor : "transparent" }} />
+      ))}
+    </div>
+  );
+}
+// Tabela editável simples (talentos, itens, sigilos, recursos).
+function TabelaEditavel({ linhas, colunas, onMudar, novo, rot }) {
+  const l = Array.isArray(linhas) ? linhas : [];
+  const muda = (id, p) => onMudar(l.map((x) => (x.id === id ? { ...x, ...p } : x)));
+  return (
+    <div style={{ display: "grid", gap: 4 }}>
+      <div style={{ overflowX: "auto" }}>
+        <table style={{ width: "100%", borderCollapse: "collapse", minWidth: colunas.length > 3 ? 460 : 0 }}>
+          <thead><tr>{colunas.map((c) => <th key={c.k} style={{ ...rotulo, display: "table-cell", textAlign: "left", padding: "0 4px 3px", width: c.largura }}>{c.rotulo}</th>)}<th style={{ width: 24 }} /></tr></thead>
+          <tbody>
+            {l.map((x) => (
+              <tr key={x.id}>
+                {colunas.map((c) => (
+                  <td key={c.k} style={{ padding: 2 }}>
+                    <input aria-label={`${rot}: ${c.rotulo}`} value={x[c.k] ?? ""} onChange={(e) => muda(x.id, { [c.k]: e.target.value })} style={{ ...pequeno, padding: "4px 6px" }} />
+                  </td>
+                ))}
+                <td><button type="button" aria-label={`Remover linha de ${rot}`} onClick={() => onMudar(l.filter((y) => y.id !== x.id))} style={{ border: "none", background: "transparent", color: C.ossoSuave, cursor: "pointer" }}><Trash2 size={12} /></button></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <div><Botao cor={C.ossoSuave} onClick={() => onMudar([...l, { id: novoId("l"), ...novo }])}><Plus size={12} /> Linha</Botao></div>
+    </div>
+  );
+}
+const grade = (min) => ({ display: "grid", gap: 10, gridTemplateColumns: `repeat(auto-fit, minmax(min(${min}px, 100%), 1fr))`, alignItems: "start" });
+
+function Cabecalho({ f, muda }) {
   const select = (valor, opcoes, onChange, aria) => (
-    <select aria-label={aria} value={valor} onChange={(e) => onChange(e.target.value)} style={campo}>
+    <select aria-label={aria} value={valor || ""} onChange={(e) => onChange(e.target.value)} style={campo}>
       <option value="">—</option>
       {opcoes.map((o) => (typeof o === "string" ? <option key={o} value={o}>{o}</option> : <option key={o.id} value={o.id}>{o.nome}</option>))}
     </select>
   );
   return (
-    <div data-ficha-aberta={f.nome} style={{ display: "grid", gap: 14 }}>
-      <div><Botao onClick={onVoltar} cor={C.ossoSuave}><ArrowLeft size={14} /> Todas as fichas</Botao></div>
-
-      {/* Identidade */}
-      <section style={{ background: C.painel, border: `1px solid ${C.linha}`, borderRadius: 14, padding: 18, display: "grid", gap: 14, gridTemplateColumns: "auto minmax(0, 1fr)" }}>
-        <div style={{ width: 110, height: 110, borderRadius: "50%", background: f.retrato ? `center/cover url("${f.retrato}")` : C.noite2, border: `3px solid ${C.vela}`, display: "flex", alignItems: "center", justifyContent: "center", fontFamily: fT, fontSize: 36, color: C.vela }}>
+    <section aria-label="Identidade" style={{ background: C.painel, border: `1px solid ${C.linha}`, borderRadius: 12, padding: 14, display: "grid", gap: 14, gridTemplateColumns: "auto minmax(0, 1fr)" }}>
+      <div style={{ display: "grid", gap: 6, justifyItems: "center", alignContent: "start" }}>
+        <div style={{ width: 96, height: 96, borderRadius: "50%", background: f.retrato ? `center/cover url("${f.retrato}")` : C.noite2, border: `3px solid ${C.vela}`, display: "flex", alignItems: "center", justifyContent: "center", fontFamily: fT, fontSize: 32, color: C.vela }}>
           {!f.retrato && (f.nome || "?").slice(0, 1)}
         </div>
-        <div style={{ display: "grid", gap: 10, gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", alignContent: "start" }}>
-          <label style={{ gridColumn: "1 / -1" }}><span style={rotulo}>Nome</span>
-            <input aria-label="Nome" value={f.nome} onChange={(e) => muda({ nome: e.target.value })} style={{ ...campo, fontFamily: fT, fontSize: 20, letterSpacing: 1 }} /></label>
-          <label><span style={rotulo}>Jogador</span><input aria-label="Jogador" value={f.jogador} onChange={(e) => muda({ jogador: e.target.value })} style={campo} /></label>
-          <label><span style={rotulo}>Nível</span><input aria-label="Nível" type="number" min={NIVEL_MIN} max={NIVEL_MAX} value={f.nivel} onChange={(e) => muda({ nivel: e.target.value })} style={campo} /></label>
-          <label><span style={rotulo}>Legado</span>{select(f.legado, LEGADOS, (v) => muda({ legado: v }), "Legado")}</label>
-          <label><span style={rotulo}>Maldição</span>{select(f.maldicao, MALDICOES, (v) => muda({ maldicao: v }), "Maldição")}</label>
-          <label><span style={rotulo}>Classe</span>{select(f.classe, CLASSES, (v) => muda({ classe: v }), "Classe")}</label>
-          <label><span style={rotulo}>Trilha</span>{select(f.trilha, TRILHAS, (v) => muda({ trilha: v }), "Trilha")}</label>
-          <label><span style={rotulo}>Antecedente</span><input aria-label="Antecedente" value={f.antecedente} onChange={(e) => muda({ antecedente: e.target.value })} style={campo} /></label>
-          <label><span style={rotulo}>Retrato (link)</span><input aria-label="Retrato" value={f.retrato} onChange={(e) => muda({ retrato: e.target.value })} placeholder="https://…" style={campo} /></label>
-          <div style={{ gridColumn: "1 / -1", fontFamily: fM, fontSize: 11.5, color: C.ossoSuave }}>
-            Bônus de proficiência <strong style={{ color: C.vela }}>{sinal(prof)}</strong>
-            {f.classe && <> · Proteções da classe: {PROTECOES_DA_CLASSE[f.classe]}</>}
-          </div>
-        </div>
-      </section>
+        <div style={{ fontFamily: fT, fontSize: 11, letterSpacing: 3, color: C.ossoSuave }}>SKYFALL</div>
+      </div>
+      <div style={{ display: "grid", gap: 8, gridTemplateColumns: "repeat(auto-fit, minmax(min(130px, 100%), 1fr))", alignContent: "start" }}>
+        <Campo rot="Nome da personagem" style={{ gridColumn: "span 2" }}><input aria-label="Nome" value={f.nome} onChange={(e) => muda({ nome: e.target.value })} style={{ ...campo, fontFamily: fT, fontSize: 18, letterSpacing: 1 }} /></Campo>
+        <Campo rot="Jogador(a)"><Linha f={f} muda={muda} k="jogador" rot="Jogador" /></Campo>
+        <Campo rot="Pronomes"><Linha f={f} muda={muda} k="pronomes" rot="Pronomes" /></Campo>
+        <Campo rot="Classe">{select(f.classe, CLASSES, (v) => muda({ classe: v }), "Classe")}</Campo>
+        <Campo rot="Nível"><input aria-label="Nível" type="number" min={NIVEL_MIN} max={NIVEL_MAX} value={f.nivel} onChange={(e) => muda({ nivel: e.target.value })} style={campo} /></Campo>
+        <Campo rot="Trilha">{select(f.trilha, TRILHAS, (v) => muda({ trilha: v }), "Trilha")}</Campo>
+        <Campo rot="Legado">{select(f.legado, LEGADOS, (v) => muda({ legado: v }), "Legado")}</Campo>
+        <Campo rot="Herança"><Linha f={f} muda={muda} k="heranca" rot="Herança" /></Campo>
+        <Campo rot="Antecedente"><Linha f={f} muda={muda} k="antecedente" rot="Antecedente" /></Campo>
+        <Campo rot="Maldição">{select(f.maldicao, MALDICOES, (v) => muda({ maldicao: v }), "Maldição")}</Campo>
+        <Campo rot="Tipo de criatura"><Linha f={f} muda={muda} k="tipoCriatura" rot="Tipo de criatura" /></Campo>
+        <Campo rot="Tamanho"><Linha f={f} muda={muda} k="tamanho" rot="Tamanho" /></Campo>
+        <Campo rot="Progressão / XP"><Linha f={f} muda={muda} k="xp" rot="Progressão" /></Campo>
+        <Campo rot="Retrato (link)"><Linha f={f} muda={muda} k="retrato" rot="Retrato" placeholder="https://…" /></Campo>
+      </div>
+    </section>
+  );
+}
 
-      {/* Atributos e Proteções */}
-      <section aria-label="Atributos" style={{ display: "grid", gap: 10, gridTemplateColumns: "repeat(auto-fit, minmax(130px, 1fr))" }}>
-        {ATRIBUTOS.map((a) => {
-          const v = valorDoAtributo(f, a.id);
-          const temProt = (f.protecoes || []).includes(a.id);
-          return (
-            <div key={a.id} data-atributo={a.id} style={{ background: C.painel, border: `1px solid ${C.linha}`, borderRadius: 12, padding: "12px 10px", textAlign: "center" }}>
-              <div style={{ fontFamily: fM, fontSize: 11, letterSpacing: 2, color: C.espectro }}>{a.sigla}</div>
-              <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 6 }}>
-                <button type="button" aria-label={`${a.nome} −1`} disabled={v <= ATRIBUTO_MIN} onClick={() => muda({ atributos: { ...f.atributos, [a.id]: v - 1 } })} style={{ border: "none", background: "transparent", color: C.ossoSuave, cursor: "pointer", fontSize: 18 }}>−</button>
-                <span style={{ fontFamily: fT, fontSize: 30, color: C.osso, minWidth: 44 }}>{sinal(v)}</span>
-                <button type="button" aria-label={`${a.nome} +1`} disabled={v >= ATRIBUTO_MAX} onClick={() => muda({ atributos: { ...f.atributos, [a.id]: v + 1 } })} style={{ border: "none", background: "transparent", color: C.ossoSuave, cursor: "pointer", fontSize: 18 }}>+</button>
-              </div>
-              <div style={{ fontFamily: fX, fontSize: 12, color: C.ossoSuave }}>{a.nome}</div>
-              <label style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 4, fontFamily: fM, fontSize: 11, color: temProt ? C.vela : C.ossoSuave, marginTop: 6 }}>
-                <input type="checkbox" checked={temProt} aria-label={`Proficiente na Proteção de ${a.nome}`}
-                  onChange={() => muda({ protecoes: temProt ? f.protecoes.filter((x) => x !== a.id) : [...(f.protecoes || []), a.id] })} />
-                Proteção <strong data-protecao={a.id}>{protecao(f, a.id)}</strong>
-              </label>
-              <button type="button" onClick={() => rolar(null, a.id)} title={`Teste de ${a.nome}`} style={{ marginTop: 6, border: `1px solid ${C.linha}`, background: "transparent", color: C.vela, borderRadius: 6, padding: "2px 8px", cursor: "pointer", fontFamily: fM, fontSize: 11 }}>
-                <Dices size={11} style={{ verticalAlign: -1 }} /> testar
-              </button>
+function Atributos({ f, muda, rolar }) {
+  const prof = bonusDeProficiencia(nivelDaFicha(f));
+  return (
+    <section aria-label="Atributos" style={{ display: "grid", gap: 8, gridTemplateColumns: "repeat(auto-fit, minmax(min(112px, 100%), 1fr))" }}>
+      <div style={{ background: C.noite, border: `1px solid ${C.vela}`, borderRadius: 10, padding: 10, textAlign: "center", display: "grid", alignContent: "center", gap: 4 }}>
+        <div style={{ fontFamily: fT, fontSize: 10.5, letterSpacing: 1.5, color: C.vela }}>BÔNUS DE PROFICIÊNCIA</div>
+        <div data-proficiencia={prof} style={{ fontFamily: fT, fontSize: 30, color: C.osso }}>{sinal(prof)}</div>
+        <div style={{ fontFamily: fM, fontSize: 9.5, color: C.ossoSuave }}>Proteção = 10 + atributo + prof. (se ●)</div>
+      </div>
+      {ATRIBUTOS.map((a) => {
+        const v = valorDoAtributo(f, a.id);
+        const temProt = (f.protecoes || []).includes(a.id);
+        return (
+          <div key={a.id} data-atributo={a.id} style={{ background: C.painel, border: `1px solid ${C.linha}`, borderRadius: 10, padding: "8px 6px", textAlign: "center" }}>
+            <div style={{ fontFamily: fT, fontSize: 16, letterSpacing: 2, color: C.osso }}>{a.sigla}</div>
+            <div style={{ fontFamily: fM, fontSize: 9.5, color: C.ossoSuave, letterSpacing: 1 }}>{a.nome.toUpperCase()}</div>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 2 }}>
+              <button type="button" aria-label={`${a.nome} −1`} disabled={v <= ATRIBUTO_MIN} onClick={() => muda({ atributos: { ...f.atributos, [a.id]: v - 1 } })} style={{ border: "none", background: "transparent", color: C.ossoSuave, cursor: "pointer", fontSize: 18 }}>−</button>
+              <button type="button" title={`Teste de ${a.nome}`} onClick={() => rolar({ atributo: a.id })} style={{ border: "none", background: "transparent", cursor: "pointer", fontFamily: fT, fontSize: 28, color: C.osso, minWidth: 44 }}>{sinal(v)}</button>
+              <button type="button" aria-label={`${a.nome} +1`} disabled={v >= ATRIBUTO_MAX} onClick={() => muda({ atributos: { ...f.atributos, [a.id]: v + 1 } })} style={{ border: "none", background: "transparent", color: C.ossoSuave, cursor: "pointer", fontSize: 18 }}>+</button>
             </div>
-          );
-        })}
-      </section>
+            <button type="button" aria-label={`Proficiente na Proteção de ${a.nome}`} aria-pressed={temProt}
+              onClick={() => muda({ protecoes: temProt ? f.protecoes.filter((x) => x !== a.id) : [...(f.protecoes || []), a.id] })}
+              style={{ display: "inline-flex", alignItems: "center", gap: 5, border: `1px solid ${temProt ? C.vela : C.linha}`, borderRadius: 999, background: "transparent", padding: "2px 8px", cursor: "pointer", color: temProt ? C.vela : C.ossoSuave, fontFamily: fM, fontSize: 10.5 }}>
+              <span style={{ width: 9, height: 9, borderRadius: "50%", border: `1.5px solid currentColor`, background: temProt ? C.vela : "transparent" }} />
+              PROTEÇÃO <strong data-protecao={a.id} style={{ fontFamily: fT, fontSize: 14, color: C.osso }}>{protecao(f, a.id)}</strong>
+            </button>
+          </div>
+        );
+      })}
+    </section>
+  );
+}
 
-      {/* Recursos */}
-      <section style={{ display: "grid", gap: 10, gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))" }}>
-        <Recurso titulo="Pontos de vida" icon={Heart} cor="#E0707C" atual={pvAtual(f)} max={pvMax} onMudar={(v) => muda({ pv: Math.min(v, pvMax ?? v) })} />
-        <Recurso titulo="Pontos de ênfase" icon={Sparkles} cor={C.espectro} atual={peAtual(f)} max={peMaximo(f)} onMudar={(v) => muda({ pe: Math.max(0, Math.min(v, peMaximo(f))) })} />
-        <div style={{ background: C.noite2, border: `1px solid ${C.linha}`, borderRadius: 10, padding: "10px 12px", display: "grid", gap: 6 }}>
-          <span style={{ ...rotulo, color: C.vela, display: "flex", alignItems: "center", gap: 5 }}><Flame size={12} /> Catarse ({f.catarse}/{CATARSE_MAX})</span>
-          <Pontos total={CATARSE_MAX} cheios={f.catarse} cor={C.vela} rotuloAria="Catarse" onMudar={(n) => muda({ catarse: n })} />
-          <Botao disabled={f.catarse <= 0} onClick={async () => { const r = await rolarNoChat(f, "1d6", "dado de catarse (soma ou tira)", { gm }); if (r) { muda({ catarse: f.catarse - 1 }); setUltimo({ rot: "Catarse", total: r.total, expr: "1d6" }); } }}>
-            Usar catarse (1d6)
-          </Botao>
+function BotaoGrau({ g, onClick, rot }) {
+  return (
+    <button type="button" aria-label={`${rot}: ${g || "sem proficiência"}`} title="Clique: sem → proficiente → expert" onClick={onClick}
+      style={{ width: 18, height: 18, flexShrink: 0, borderRadius: "50%", cursor: "pointer", border: `2px solid ${g ? C.vela : C.linha}`, background: g === "expert" ? C.vela : g === "prof" ? `${C.vela}55` : "transparent", color: C.noite, fontFamily: fM, fontSize: 9, fontWeight: 700, padding: 0, lineHeight: "14px" }}>
+      {g === "expert" ? "E" : ""}
+    </button>
+  );
+}
+const proximoGrau = (g) => (g === "" ? "prof" : g === "prof" ? "expert" : "");
+
+function Pericias({ f, muda, rolar, atributoTeste }) {
+  const aptidoes = aptidoesDaFicha(f);
+  const mudaApt = (i, p) => muda({ aptidoesLista: aptidoes.map((a, j) => (j === i ? { ...a, ...p } : a)) });
+  const total = (b) => sinal(valorDoAtributo(f, atributoTeste) + b);
+  const numero = { ...pequeno, width: 44, padding: "3px 4px", textAlign: "center" };
+  const linha = { display: "flex", alignItems: "center", gap: 6, padding: "3px 0", borderBottom: `1px solid ${C.linha}55` };
+  const linhas = [];
+  PERICIAS.forEach((p) => {
+    if (p === "Aptidão") {
+      aptidoes.forEach((a, i) => linhas.push(
+        <div key={`apt${i}`} data-pericia={`Aptidão ${i + 1}`} style={linha}>
+          <BotaoGrau g={a.grau} rot={`Aptidão ${i + 1}`} onClick={() => mudaApt(i, { grau: proximoGrau(a.grau) })} />
+          <span style={{ fontFamily: fX, fontSize: 13, color: a.grau ? C.osso : C.ossoSuave }}>Aptidão</span>
+          <input aria-label={`Aptidão ${i + 1}: qual`} value={a.nome} placeholder="____" onChange={(e) => mudaApt(i, { nome: e.target.value })} style={{ ...pequeno, flex: 1, minWidth: 0, padding: "3px 6px" }} />
+          <input aria-label={`Aptidão ${i + 1}: outro`} type="number" value={a.outro || ""} onChange={(e) => mudaApt(i, { outro: e.target.value })} style={numero} />
+          <span style={{ fontFamily: fM, fontSize: 12, color: C.osso, width: 30, textAlign: "right" }}>{total(bonusDaAptidao(f, i))}</span>
+          <button type="button" aria-label={`Testar Aptidão ${a.nome || i + 1}`} onClick={() => rolar({ atributo: atributoTeste, pericia: `Aptidão${a.nome ? ` com ${a.nome}` : ""}`, bonus: bonusDaAptidao(f, i) })} style={{ border: "none", background: "transparent", color: C.vela, cursor: "pointer", padding: 0 }}><Dices size={14} /></button>
+        </div>));
+      return;
+    }
+    const g = grauNaPericia(f, p);
+    linhas.push(
+      <div key={p} data-pericia={p} style={linha}>
+        <BotaoGrau g={g} rot={p} onClick={() => muda({ pericias: { ...f.pericias, [p]: proximoGrau(g) || undefined } })} />
+        <span style={{ flex: 1, fontFamily: fX, fontSize: 13.5, color: g ? C.osso : C.ossoSuave, textTransform: "uppercase", letterSpacing: 0.5 }}>{p}</span>
+        <input aria-label={`${p}: outro`} type="number" value={f.periciaOutros?.[p] || ""} onChange={(e) => muda({ periciaOutros: { ...(f.periciaOutros || {}), [p]: e.target.value } })} style={numero} />
+        <span style={{ fontFamily: fM, fontSize: 12, color: C.osso, width: 30, textAlign: "right" }}>{total(bonusDaPericia(f, p))}</span>
+        <button type="button" aria-label={`Testar ${p}`} onClick={() => rolar({ atributo: atributoTeste, pericia: p })} style={{ border: "none", background: "transparent", color: C.vela, cursor: "pointer", padding: 0 }}><Dices size={14} /></button>
+      </div>);
+  });
+  return (
+    <Bloco titulo="Perícias" extra={`OUTRO · TOTAL (${ATRIBUTOS.find((a) => a.id === atributoTeste)?.sigla})`}>
+      <div>{linhas}</div>
+      <div style={{ fontFamily: fM, fontSize: 10, color: C.ossoSuave, marginTop: 6 }}>○ sem · ◐ proficiente · ● expert (2× o bônus)</div>
+    </Bloco>
+  );
+}
+
+function Combate({ f, muda, rolar }) {
+  const pvMax = pvMaximo(f);
+  const calc = pvCalculado(f);
+  const dv = f.dadosVida || {};
+  const testes = f.testesMorte || {};
+  const condicoes = f.condicoes || [];
+  const caixa = { background: C.noite2, border: `1px solid ${C.linha}`, borderRadius: 8, padding: 8, textAlign: "center" };
+  const iniciativa = valorDoAtributo(f, "des") + (Number(f.iniciativaOutro) || 0);
+  return (
+    <div style={{ display: "grid", gap: 10 }}>
+      <div style={{ display: "grid", gap: 8, gridTemplateColumns: "repeat(3, minmax(0, 1fr))" }}>
+        <div style={caixa}>
+          <div style={rotulo}>Iniciativa</div>
+          <button type="button" onClick={() => rolar({ atributo: "des", bonus: Number(f.iniciativaOutro) || 0, rotuloExtra: "Iniciativa" })} title="Rolar iniciativa (DES)" style={{ border: "none", background: "transparent", cursor: "pointer", fontFamily: fT, fontSize: 22, color: C.osso }}>{sinal(iniciativa)}</button>
+          <input aria-label="Iniciativa: outro bônus" type="number" value={f.iniciativaOutro || ""} placeholder="outro" onChange={(e) => muda({ iniciativaOutro: e.target.value })} style={{ ...pequeno, padding: "2px 4px", textAlign: "center" }} />
         </div>
-        <div style={{ background: C.noite2, border: `1px solid ${C.linha}`, borderRadius: 10, padding: "10px 12px", display: "grid", gap: 6 }}>
-          <span style={{ ...rotulo, color: "#A99BC9", display: "flex", alignItems: "center", gap: 5 }}><Moon size={12} /> Sombra</span>
-          <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-            <button type="button" aria-label="Sombra −1" onClick={() => muda({ sombra: f.sombra - 1 })} style={{ width: 28, height: 28, borderRadius: 6, border: `1px solid ${C.linha}`, background: "transparent", color: C.osso, cursor: "pointer" }}>−</button>
-            <span data-recurso="Sombra" style={{ fontFamily: fT, fontSize: 22, color: C.osso, minWidth: 30, textAlign: "center" }}>{f.sombra}</span>
-            <button type="button" aria-label="Sombra +1" onClick={() => muda({ sombra: f.sombra + 1 })} style={{ width: 28, height: 28, borderRadius: 6, border: `1px solid ${C.linha}`, background: "transparent", color: C.osso, cursor: "pointer" }}>+</button>
+        <div style={caixa}><div style={rotulo}>Desloc. m·q</div><Linha f={f} muda={muda} k="deslocamento" rot="Deslocamento" /></div>
+        <div style={caixa}><div style={rotulo}>Red. dano</div><input aria-label="Redução de dano" type="number" value={f.reducaoDano ?? ""} onChange={(e) => muda({ reducaoDano: e.target.value })} style={{ ...campo, textAlign: "center", fontFamily: fT, fontSize: 18 }} /></div>
+      </div>
+
+      <Bloco titulo="Pontos de vida" cor="#E0707C">
+        <div style={{ display: "grid", gap: 8, gridTemplateColumns: "1fr auto" }}>
+          <div style={{ ...caixa, display: "grid", justifyItems: "center", gap: 4 }}>
+            <div style={rotulo}>Atuais</div>
+            <Contador rot="PV atuais" grande valor={pvAtual(f)} min={-(pvMax || 99)} max={pvMax ?? 999} onMudar={(v) => muda({ pv: v })} />
+            {pvMax ? <div style={{ width: "100%", height: 5, borderRadius: 3, background: C.linha }}><div style={{ width: `${Math.max(0, Math.min(1, (pvAtual(f) ?? 0) / pvMax)) * 100}%`, height: "100%", borderRadius: 3, background: "#E0707C" }} /></div> : null}
+          </div>
+          <div style={{ display: "grid", gap: 6 }}>
+            <Campo rot="Máximo"><input aria-label="PV máximo" type="number" value={f.pvMaximoManual ?? ""} placeholder={calc != null ? String(calc) : "—"} onChange={(e) => muda({ pvMaximoManual: e.target.value === "" ? null : e.target.value })} style={{ ...campo, width: 80, textAlign: "center" }} /></Campo>
+            <Campo rot="Temporário"><input aria-label="PV temporários" type="number" value={f.pvTemp ?? ""} onChange={(e) => muda({ pvTemp: e.target.value })} style={{ ...campo, width: 80, textAlign: "center" }} /></Campo>
           </div>
         </div>
-      </section>
+        <div style={{ fontFamily: fM, fontSize: 10, color: C.ossoSuave, marginTop: 6 }}>
+          Máximo vazio = calculado pela classe ({calc ?? "—"}). PV negativos: morre ao chegar a −{pvMax ?? "PV máx."}.
+        </div>
+      </Bloco>
 
-      {/* Testes e perícias */}
-      <section style={{ background: C.painel, border: `1px solid ${C.linha}`, borderRadius: 14, padding: 16, display: "grid", gap: 10 }}>
+      <Bloco titulo="Dados de vida" cor="#E0707C">
+        <div style={{ display: "grid", gap: 8, gridTemplateColumns: "repeat(3, minmax(0, 1fr))" }}>
+          <Campo rot="Tipo (d)"><input aria-label="Tipo do dado de vida" value={dadoDeVida(f)} onChange={(e) => muda({ dadoVida: e.target.value })} style={{ ...campo, textAlign: "center" }} /></Campo>
+          <Campo rot="Total"><input aria-label="Dados de vida totais" type="number" value={dv.total ?? nivelDaFicha(f)} onChange={(e) => muda({ dadosVida: { ...dv, total: e.target.value } })} style={{ ...campo, textAlign: "center" }} /></Campo>
+          <Campo rot="Usados"><input aria-label="Dados de vida usados" type="number" value={dv.usados ?? 0} onChange={(e) => muda({ dadosVida: { ...dv, usados: e.target.value } })} style={{ ...campo, textAlign: "center" }} /></Campo>
+        </div>
+      </Bloco>
+
+      <Bloco titulo="Pontos de ênfase" cor={C.espectro} extra="modificações até o bônus de prof.">
+        <div style={{ display: "grid", gap: 8, gridTemplateColumns: "auto 1fr auto", alignItems: "center" }}>
+          <div style={{ ...caixa }}><div style={rotulo}>Máximo</div><div style={{ fontFamily: fT, fontSize: 20, color: C.osso }}>{peMaximo(f)}</div></div>
+          <div style={{ ...caixa, display: "grid", justifyItems: "center" }}><div style={rotulo}>Atuais</div><Contador rot="PE atuais" grande valor={peAtual(f)} min={0} max={peMaximo(f)} onMudar={(v) => muda({ pe: v })} /></div>
+          <div style={{ ...caixa }}><div style={rotulo}>Temp.</div><input aria-label="PE temporários" type="number" value={f.peTemp ?? ""} onChange={(e) => muda({ peTemp: e.target.value })} style={{ ...campo, width: 56, textAlign: "center" }} /></div>
+        </div>
+        <div style={{ fontFamily: fM, fontSize: 10, color: C.ossoSuave, marginTop: 6 }}>Recupera em Cena de Descanso.</div>
+      </Bloco>
+
+      <Bloco titulo="Catarse" cor={C.vela} extra="1d6 · soma ou subtrai">
         <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-          <h3 style={{ margin: 0, fontFamily: fT, fontSize: 14, letterSpacing: 1.2, color: C.vela, display: "flex", alignItems: "center", gap: 6 }}><ScrollText size={15} /> Perícias e testes</h3>
-          <label style={{ display: "flex", alignItems: "center", gap: 6, fontFamily: fM, fontSize: 11.5, color: C.ossoSuave, marginLeft: "auto" }}>
-            Atributo do teste
-            <select aria-label="Atributo do teste" value={teste.atributo} onChange={(e) => setTeste({ ...teste, atributo: e.target.value })} style={{ ...campo, width: "auto", padding: "4px 6px" }}>
-              {ATRIBUTOS.map((a) => <option key={a.id} value={a.id}>{a.sigla} {sinal(valorDoAtributo(f, a.id))}</option>)}
-            </select>
-          </label>
-          <div role="group" aria-label="Vantagem" style={{ display: "flex", gap: 4 }}>
-            {[["", "Normal"], ["vantagem", "Vantagem"], ["desvantagem", "Desvantagem"]].map(([id, nome]) => (
-              <button key={id || "normal"} type="button" aria-pressed={teste.vantagem === id} onClick={() => setTeste({ ...teste, vantagem: id })}
-                style={{ padding: "4px 9px", borderRadius: 6, cursor: "pointer", fontFamily: fM, fontSize: 11, border: `1px solid ${teste.vantagem === id ? C.vela : C.linha}`, background: teste.vantagem === id ? `${C.vela}22` : "transparent", color: teste.vantagem === id ? C.vela : C.ossoSuave }}>{nome}</button>
+          <div role="group" aria-label="Catarse" style={{ display: "flex", gap: 6 }}>
+            {Array.from({ length: CATARSE_MAX }, (_, i) => (
+              <button key={i} type="button" aria-label={`Catarse ${i + 1}`} aria-pressed={i < f.catarse} onClick={() => muda({ catarse: i < f.catarse ? i : i + 1 })}
+                style={{ width: 18, height: 18, transform: "rotate(45deg)", cursor: "pointer", border: `2px solid ${C.vela}`, background: i < f.catarse ? C.vela : "transparent" }} />
             ))}
           </div>
+          <Botao disabled={f.catarse <= 0} onClick={() => rolar({ expressao: "1d6", rotuloExtra: "Dado de catarse (soma ou tira)", depois: () => muda({ catarse: f.catarse - 1 }) })} style={{ marginLeft: "auto" }}>Usar (1d6)</Botao>
         </div>
-        {ultimo && (
-          <div data-ultimo-teste={ultimo.total} style={{ fontFamily: fX, fontSize: 14, color: C.osso, background: C.noite2, borderRadius: 8, padding: "8px 12px", border: `1px solid ${ultimo.natural === 20 ? C.espectro : ultimo.natural === 1 ? C.sangue : C.linha}` }}>
-            {ultimo.rot}: <strong style={{ fontFamily: fT, fontSize: 20, color: C.vela }}>{ultimo.total}</strong> <span style={{ fontFamily: fM, fontSize: 11, color: C.ossoSuave }}>({ultimo.expr}) · enviado ao chat da Mesa</span>
+        <div style={{ fontFamily: fM, fontSize: 10, color: C.ossoSuave, marginTop: 6 }}>máx. 5 · ao ganhar com 5, entregue a um aliado envolvido</div>
+      </Bloco>
+
+      <div style={{ display: "grid", gap: 10, gridTemplateColumns: "repeat(auto-fit, minmax(min(150px, 100%), 1fr))" }}>
+        <Bloco titulo="Pontos de sombra" cor="#A99BC9" extra="não se recuperam">
+          <Contador rot="Sombra" valor={f.sombra} min={0} onMudar={(v) => muda({ sombra: v })} />
+        </Bloco>
+        <Bloco titulo="Testes de morte" cor={C.sangue}>
+          <div style={{ display: "grid", gap: 6 }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 8 }}><span style={{ ...rotulo, margin: 0, width: 62 }}>Sucessos</span><Caixinhas total={3} marcadas={Number(testes.sucessos) || 0} cor={C.espectro} rot="Sucessos nos testes de morte" onMudar={(n) => muda({ testesMorte: { ...testes, sucessos: n } })} /></div>
+            <div style={{ display: "flex", alignItems: "center", gap: 8 }}><span style={{ ...rotulo, margin: 0, width: 62 }}>Falhas</span><Caixinhas total={3} marcadas={Number(testes.falhas) || 0} cor={C.sangue} rot="Falhas nos testes de morte" onMudar={(n) => muda({ testesMorte: { ...testes, falhas: n } })} /></div>
           </div>
-        )}
-        <div style={{ display: "grid", gap: 6, gridTemplateColumns: "repeat(auto-fill, minmax(230px, 1fr))" }}>
-          {PERICIAS.map((p) => {
-            const g = grauNaPericia(f, p);
-            const prox = g === "" ? "prof" : g === "prof" ? "expert" : "";
+          <div style={{ fontFamily: fM, fontSize: 9.5, color: C.ossoSuave, marginTop: 4 }}>falhas são permanentes</div>
+        </Bloco>
+      </div>
+
+      <Bloco titulo="Condições">
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 4 }}>
+          {CONDICOES_SKYFALL.map(({ id, nome, cor }) => {
+            const on = condicoes.includes(id);
             return (
-              <div key={p} data-pericia={p} style={{ display: "flex", alignItems: "center", gap: 6, padding: "5px 8px", borderRadius: 8, background: C.noite2, border: `1px solid ${g ? `${C.vela}66` : C.linha}` }}>
-                <button type="button" aria-label={`${p}: ${g || "sem proficiência"}`} title="Clique: sem → proficiente → expert" onClick={() => muda({ pericias: { ...f.pericias, [p]: prox || undefined } })}
-                  style={{ width: 26, height: 22, borderRadius: 5, cursor: "pointer", border: `1px solid ${g ? C.vela : C.linha}`, background: g === "expert" ? C.vela : g === "prof" ? `${C.vela}33` : "transparent", color: g === "expert" ? C.noite : C.vela, fontFamily: fM, fontSize: 10, fontWeight: 700 }}>
-                  {g === "expert" ? "E" : g === "prof" ? "P" : "–"}
-                </button>
-                <span style={{ flex: 1, fontFamily: fX, fontSize: 13.5, color: g ? C.osso : C.ossoSuave }}>{p}</span>
-                <span style={{ fontFamily: fM, fontSize: 11, color: C.ossoSuave }}>{sinal(valorDoAtributo(f, teste.atributo) + bonusDaPericia(f, p))}</span>
-                <button type="button" aria-label={`Testar ${p}`} onClick={() => rolar(p)} style={{ border: "none", background: "transparent", color: C.vela, cursor: "pointer" }}><Dices size={14} /></button>
-              </div>
+              <button key={id} type="button" aria-pressed={on} onClick={() => muda({ condicoes: on ? condicoes.filter((x) => x !== id) : [...condicoes, id] })}
+                style={{ padding: "2px 7px", borderRadius: 999, cursor: "pointer", fontFamily: fM, fontSize: 10.5, border: `1px solid ${on ? cor : C.linha}`, background: on ? cor : "transparent", color: on ? "#fff" : C.ossoSuave }}>{nome}</button>
             );
           })}
         </div>
-      </section>
+      </Bloco>
+    </div>
+  );
+}
 
-      {/* 07/12: ataques e habilidades/magias */}
-      <Ataques f={f} muda={muda} rolarNoChat={rolarNoChat} gm={gm} vantagem={teste.vantagem}
-        onResultado={(r) => setUltimo({ rot: r.nome, total: r.acerto, expr: r.nat === "critico" ? "crítico!" : r.nat === "erro" ? "erro crítico" : `dano ${r.dano ?? "—"}`, natural: r.nat === "critico" ? 20 : r.nat === "erro" ? 1 : null })} />
-      <Habilidades f={f} muda={muda} rolarNoChat={rolarNoChat} falarNoChat={falarNoChat} gm={gm} vantagem={teste.vantagem}
-        onResultado={(r) => setUltimo({ rot: r.nome, total: r.acerto ?? "usado", expr: r.acerto == null ? "enviado ao chat" : r.nat === "critico" ? "crítico!" : r.nat === "erro" ? "erro crítico" : `dano ${r.dano ?? "—"}`, natural: r.nat === "critico" ? 20 : r.nat === "erro" ? 1 : null })} />
+function IndiceHabilidades({ f, irPara }) {
+  const lista = f.habilidades || [];
+  return (
+    <Bloco titulo="Índice de habilidades" extra="detalhes na folha Habilidades & Magias">
+      {lista.length === 0 ? <div style={{ fontFamily: fX, fontStyle: "italic", color: C.ossoSuave, fontSize: 13 }}>Nenhuma ainda.</div> : (
+        <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
+          <thead><tr>{["Exec.", "Habilidade / magia", "PE"].map((t) => <th key={t} style={{ ...rotulo, display: "table-cell", textAlign: "left", padding: "0 4px 3px" }}>{t}</th>)}</tr></thead>
+          <tbody>
+            {lista.map((h) => (
+              <tr key={h.id} style={{ borderTop: `1px solid ${C.linha}55` }}>
+                <td style={{ padding: 4, fontFamily: fM, color: C.vela }}>{h.execucao || "—"}</td>
+                <td style={{ padding: 4 }}><button type="button" onClick={irPara} style={{ border: "none", background: "transparent", color: C.osso, cursor: "pointer", padding: 0, fontFamily: fX, fontSize: 13.5, textAlign: "left" }}>{h.nome}</button></td>
+                <td style={{ padding: 4, fontFamily: fM, color: C.espectro }}>{h.custo || 0}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      <div style={{ fontFamily: fM, fontSize: 9.5, color: C.ossoSuave, marginTop: 6 }}>A ação · B ação bônus · R reação · L livre · N mais de uma ação</div>
+    </Bloco>
+  );
+}
 
-      {/* Anotações */}
-      <section style={{ display: "grid", gap: 10, gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))" }}>
-        {[["aptidoes", "Aptidões", Feather], ["idiomas", "Idiomas", Feather], ["deslocamento", "Deslocamento", Shield], ["equipamento", "Equipamento e riqueza", Shield], ["notas", "Notas", ScrollText]].map(([k, t, Icon]) => (
-          <label key={k} style={{ gridColumn: k === "notas" ? "1 / -1" : undefined, background: C.painel, border: `1px solid ${C.linha}`, borderRadius: 12, padding: 12 }}>
-            <span style={{ ...rotulo, display: "flex", alignItems: "center", gap: 5 }}><Icon size={11} /> {t}</span>
-            {k === "deslocamento" ? <input aria-label={t} value={f[k]} onChange={(e) => muda({ [k]: e.target.value })} style={campo} />
-              : <textarea aria-label={t} value={f[k]} rows={k === "notas" ? 6 : 3} onChange={(e) => muda({ [k]: e.target.value })} style={{ ...campo, resize: "vertical", lineHeight: 1.5 }} />}
-          </label>
-        ))}
-      </section>
+function FolhaFace({ f, muda, rolar, ataques, irPara, atributoTeste }) {
+  return (
+    <div style={grade(300)}>
+      <div style={{ display: "grid", gap: 10 }}>
+        <Pericias f={f} muda={muda} rolar={rolar} atributoTeste={atributoTeste} />
+        <Bloco titulo="Idiomas"><Texto f={f} muda={muda} k="idiomas" rot="Idiomas" linhas={2} /></Bloco>
+        <Bloco titulo="Proficiências">
+          <div style={{ display: "grid", gap: 6 }}>
+            <Campo rot="Armas"><Linha f={f} muda={muda} k="profArmas" rot="Proficiência: armas" /></Campo>
+            <Campo rot="Armaduras"><Linha f={f} muda={muda} k="profArmaduras" rot="Proficiência: armaduras" /></Campo>
+            <Campo rot="Escudos"><Linha f={f} muda={muda} k="profEscudos" rot="Proficiência: escudos" /></Campo>
+            <Campo rot="Proteções"><div style={{ ...campo, color: C.ossoSuave }}>{(f.protecoes || []).map((p) => ATRIBUTOS.find((a) => a.id === p)?.sigla).join(", ") || "—"}</div></Campo>
+            <Campo rot="Outras"><Texto f={f} muda={muda} k="profOutras" rot="Outras proficiências" linhas={2} /></Campo>
+          </div>
+        </Bloco>
+      </div>
+      <Combate f={f} muda={muda} rolar={rolar} />
+      <div style={{ display: "grid", gap: 10 }}>
+        {ataques}
+        <IndiceHabilidades f={f} irPara={irPara} />
+        <Bloco titulo="Anotações de cena"><Texto f={f} muda={muda} k="notasCena" rot="Anotações de cena" linhas={6} /></Bloco>
+      </div>
+    </div>
+  );
+}
+
+function FolhaOrigem({ f, muda }) {
+  return (
+    <div style={grade(320)}>
+      <div style={{ display: "grid", gap: 10 }}>
+        <Bloco titulo="Legado" extra="características e habilidades do legado">
+          <div style={{ display: "grid", gap: 8, gridTemplateColumns: "repeat(auto-fit, minmax(min(110px, 100%), 1fr))", marginBottom: 8 }}>
+            <Campo rot="Nome / escolha"><div style={{ ...campo }}>{f.legado || "—"}</div></Campo>
+            <Campo rot="Tipo de criatura"><Linha f={f} muda={muda} k="tipoCriatura" rot="Tipo de criatura (origem)" /></Campo>
+            <Campo rot="Tamanho"><Linha f={f} muda={muda} k="tamanho" rot="Tamanho (origem)" /></Campo>
+            <Campo rot="Desloc."><Linha f={f} muda={muda} k="deslocamento" rot="Deslocamento (origem)" /></Campo>
+          </div>
+          <Texto f={f} muda={muda} k="legadoDetalhe" rot="Características do legado" linhas={6} />
+        </Bloco>
+        <Bloco titulo="Herança" extra="detalhes de criação, benefícios e habilidades">
+          <Campo rot="Nome / escolha" style={{ marginBottom: 8 }}><Linha f={f} muda={muda} k="heranca" rot="Herança (origem)" /></Campo>
+          <Texto f={f} muda={muda} k="herancaDetalhe" rot="Detalhes da herança" linhas={4} />
+        </Bloco>
+        <Bloco titulo="Melancolia" cor="#A99BC9" extra="como ela pesa em você desde a Queda"><Texto f={f} muda={muda} k="melancolia" rot="Melancolia" linhas={4} /></Bloco>
+      </div>
+      <div style={{ display: "grid", gap: 10 }}>
+        <Bloco titulo="Antecedente" extra="proficiências, habilidades, idiomas e equipamento">
+          <Campo rot="Nome / escolha" style={{ marginBottom: 8 }}><Linha f={f} muda={muda} k="antecedente" rot="Antecedente (origem)" /></Campo>
+          <Texto f={f} muda={muda} k="antecedenteDetalhe" rot="Detalhes do antecedente" linhas={5} />
+        </Bloco>
+        <Bloco titulo="Evento marcante" cor={C.vela} extra="do antecedente · é assim que você ganha catarse"><Texto f={f} muda={muda} k="eventoMarcante" rot="Evento marcante" linhas={3} /></Bloco>
+        <Bloco titulo="Maldição" cor={C.sangue} extra="Aetherídeo, Górgon, Retornado, Sombrio… (se houver)">
+          <Campo rot="Maldição" style={{ marginBottom: 8 }}>
+            <select aria-label="Maldição (origem)" value={f.maldicao || ""} onChange={(e) => muda({ maldicao: e.target.value })} style={campo}>
+              <option value="">—</option>{MALDICOES.map((m) => <option key={m} value={m}>{m}</option>)}
+            </select>
+          </Campo>
+          <Texto f={f} muda={muda} k="maldicaoDetalhe" rot="Detalhes da maldição" linhas={4} />
+        </Bloco>
+      </div>
+    </div>
+  );
+}
+
+function FolhaClasse({ f, muda }) {
+  const classe = classeDaFicha(f);
+  const n = nivelDaFicha(f);
+  const recursos = Array.isArray(f.recursosClasse) ? f.recursosClasse : [];
+  const prog = f.progressaoTexto || {};
+  return (
+    <div style={{ display: "grid", gap: 10 }}>
+      <Bloco titulo="Classe">
+        <div style={{ display: "grid", gap: 8, gridTemplateColumns: "repeat(auto-fit, minmax(min(120px, 100%), 1fr))" }}>
+          <Campo rot="Classe"><div style={campo}>{classe?.nome || "—"}</div></Campo>
+          <Campo rot="Dado de vida"><div style={campo}>{dadoDeVida(f)}</div></Campo>
+          <Campo rot="PV no 1º nível"><div style={campo}>{classe ? `${classe.pv1} + CON` : "—"}</div></Campo>
+          <Campo rot="PV por nível"><div style={campo}>{classe ? `${classe.dado} (ou ${classe.pvNivel}) + CON` : "—"}</div></Campo>
+          <Campo rot="PE por nível"><div style={campo}>3</div></Campo>
+          <Campo rot="Multiclasse"><Linha f={f} muda={muda} k="multiclasse" rot="Multiclasse" /></Campo>
+        </div>
+      </Bloco>
+      <Bloco titulo="Recursos de classe" extra="ex.: Ataque Especializado · Artimanhas · Façanhas · Truques conhecidos">
+        <TabelaEditavel rot="Recursos de classe" linhas={recursos} onMudar={(l) => muda({ recursosClasse: l })} novo={{ nome: "", valor: "", usos: "" }}
+          colunas={[{ k: "nome", rotulo: "Recurso" }, { k: "valor", rotulo: "Valor", largura: 90 }, { k: "usos", rotulo: "Usos", largura: 80 }]} />
+      </Bloco>
+      <div style={grade(320)}>
+        <Bloco titulo="Progressão" extra="2º nível — Trilha · 7º nível — Trilha Avançada">
+          <div style={{ overflowX: "auto" }}>
+            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
+              <thead><tr>{["Nv", "Prof", "PE", "Característica ganha"].map((t) => <th key={t} style={{ ...rotulo, display: "table-cell", textAlign: "left", padding: "0 4px 3px" }}>{t}</th>)}</tr></thead>
+              <tbody>
+                {progressao().map((p) => (
+                  <tr key={p.nivel} style={{ background: p.nivel === n ? `${C.vela}22` : "transparent", borderTop: `1px solid ${C.linha}55` }}>
+                    <td style={{ padding: "2px 4px", fontFamily: fM, color: p.nivel <= n ? C.vela : C.ossoSuave }}>{p.nivel}º</td>
+                    <td style={{ padding: "2px 4px", fontFamily: fM, color: C.ossoSuave }}>{sinal(p.prof)}</td>
+                    <td style={{ padding: "2px 4px", fontFamily: fM, color: C.ossoSuave }}>{p.pe}</td>
+                    <td style={{ padding: 2 }}><input aria-label={`Característica do ${p.nivel}º nível`} value={prog[p.nivel] || ""} onChange={(e) => muda({ progressaoTexto: { ...prog, [p.nivel]: e.target.value } })} style={{ ...pequeno, padding: "3px 6px" }} /></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Bloco>
+        <Bloco titulo="Características de classe" extra="estilo, tradição, especialidade…"><Texto f={f} muda={muda} k="caracteristicasClasse" rot="Características de classe" linhas={16} /></Bloco>
+      </div>
+      <div style={grade(320)}>
+        <Bloco titulo="Trilha" extra="a partir do 2º nível">
+          <Campo rot="Nome da trilha" style={{ marginBottom: 8 }}>
+            <select aria-label="Trilha (folha de classe)" value={f.trilha || ""} onChange={(e) => muda({ trilha: e.target.value })} style={campo}>
+              <option value="">—</option>{TRILHAS.map((t) => <option key={t} value={t}>{t}</option>)}
+            </select>
+          </Campo>
+          <Texto f={f} muda={muda} k="trilhaDetalhe" rot="Características da trilha" linhas={6} />
+          <div style={{ ...rotulo, marginTop: 10 }}>Trilha avançada (7º nível)</div>
+          <Texto f={f} muda={muda} k="trilhaAvancada" rot="Trilha avançada" linhas={3} />
+        </Bloco>
+        <Bloco titulo="Talentos adquiridos" extra="4º, 6º, 8º, 10º, 12º + especializados">
+          <TabelaEditavel rot="Talentos" linhas={f.talentos} onMudar={(l) => muda({ talentos: l })} novo={{ nivel: "", nome: "", efeito: "" }}
+            colunas={[{ k: "nivel", rotulo: "Nv", largura: 50 }, { k: "nome", rotulo: "Talento" }, { k: "efeito", rotulo: "Efeito resumido" }]} />
+        </Bloco>
+      </div>
+    </div>
+  );
+}
+
+function FolhaHabilidades({ f, muda, habilidades }) {
+  const chave = f.atributoConjuracao || "";
+  const prof = bonusDeProficiencia(nivelDaFicha(f));
+  return (
+    <div style={{ display: "grid", gap: 10 }}>
+      <Bloco titulo="Conjuração" cor={C.espectro} extra="para Ocultistas e quem conjura por legado, trilha ou bênção">
+        <div style={{ display: "grid", gap: 8, gridTemplateColumns: "repeat(auto-fit, minmax(min(130px, 100%), 1fr))", alignItems: "end" }}>
+          <Campo rot="Atributo-chave">
+            <div role="group" aria-label="Atributo de conjuração" style={{ display: "flex", gap: 4 }}>
+              {ATRIBUTOS_DE_CONJURACAO.map((id) => {
+                const on = chave === id;
+                return <button key={id} type="button" aria-pressed={on} onClick={() => muda({ atributoConjuracao: on ? "" : id })}
+                  style={{ flex: 1, padding: "6px 0", borderRadius: 6, cursor: "pointer", fontFamily: fM, fontSize: 12, border: `1px solid ${on ? C.espectro : C.linha}`, background: on ? `${C.espectro}33` : "transparent", color: on ? C.espectro : C.ossoSuave }}>{ATRIBUTOS.find((a) => a.id === id).sigla}</button>;
+              })}
+            </div>
+          </Campo>
+          <Campo rot="Ataque mágico"><div style={{ ...campo, fontFamily: fT, fontSize: 16 }}>{chave ? sinal(valorDoAtributo(f, chave) + prof) : "—"}</div></Campo>
+          <Campo rot="Tradição"><Linha f={f} muda={muda} k="tradicao" rot="Tradição" /></Campo>
+          <Campo rot="Camada máxima">
+            <select aria-label="Camada máxima" value={f.camadaMaxima || ""} onChange={(e) => muda({ camadaMaxima: e.target.value })} style={campo}>
+              <option value="">—</option>{CAMADAS.filter((c) => c !== "Truque").map((c) => <option key={c} value={c}>{c}</option>)}
+            </select>
+          </Campo>
+          <Campo rot="Truques"><Linha f={f} muda={muda} k="truquesConhecidos" rot="Truques conhecidos" /></Campo>
+          <Campo rot="Magias"><Linha f={f} muda={muda} k="magiasConhecidas" rot="Magias conhecidas" /></Campo>
+        </div>
+      </Bloco>
+      {habilidades}
+    </div>
+  );
+}
+
+function FolhaInventario({ f, muda }) {
+  const moedas = f.moedas || {};
+  const car = valorDoAtributo(f, "car");
+  const prof = bonusDeProficiencia(nivelDaFicha(f));
+  const limiteVol = Number(f.volumeLimite) || 0;
+  return (
+    <div style={{ display: "grid", gap: 10 }}>
+      <div style={grade(240)}>
+        <Bloco titulo="Moedas">
+          <div style={{ display: "grid", gap: 8, gridTemplateColumns: "repeat(3, minmax(0, 1fr))" }}>
+            {[["t", "T$ trocados"], ["p", "P$ pilares"], ["k", "K$"]].map(([k, t]) => (
+              <Campo key={k} rot={t}><input aria-label={t} type="number" value={moedas[k] ?? ""} onChange={(e) => muda({ moedas: { ...moedas, [k]: e.target.value } })} style={{ ...campo, textAlign: "center" }} /></Campo>
+            ))}
+          </div>
+        </Bloco>
+        <Bloco titulo="Volume" extra="limite pela FOR (tab. 3-1)">
+          <div style={{ display: "grid", gap: 8, gridTemplateColumns: "repeat(3, minmax(0, 1fr))" }}>
+            <Campo rot="Atual"><input aria-label="Volume atual" type="number" value={f.volumeAtual ?? ""} onChange={(e) => muda({ volumeAtual: e.target.value })} style={{ ...campo, textAlign: "center" }} /></Campo>
+            <Campo rot="Limite"><input aria-label="Limite de volume" type="number" value={f.volumeLimite ?? ""} onChange={(e) => muda({ volumeLimite: e.target.value })} style={{ ...campo, textAlign: "center" }} /></Campo>
+            <Campo rot="Máx. (2×)"><div style={{ ...campo, textAlign: "center" }}>{limiteVol ? limiteVol * 2 : "—"}</div></Campo>
+          </div>
+          <div style={{ fontFamily: fM, fontSize: 9.5, color: C.ossoSuave, marginTop: 6 }}>acima do limite: desloc. ½, desvantagem em testes físicos, Desprotegido (físico)</div>
+        </Bloco>
+        <Bloco titulo="Fragmentação" extra="CAR + (prof. × 2)">
+          <div style={{ display: "grid", gap: 8, gridTemplateColumns: "repeat(2, minmax(0, 1fr))" }}>
+            <Campo rot="Sintonizados"><input aria-label="Sintonizados" type="number" value={f.sintonizados ?? ""} onChange={(e) => muda({ sintonizados: e.target.value })} style={{ ...campo, textAlign: "center" }} /></Campo>
+            <Campo rot="Limite"><div style={{ ...campo, textAlign: "center" }}>{car + prof * 2}</div></Campo>
+          </div>
+        </Bloco>
+      </div>
+      <Bloco titulo="Armadura & escudo">
+        <div style={{ display: "grid", gap: 8, gridTemplateColumns: "repeat(auto-fit, minmax(min(140px, 100%), 1fr))" }}>
+          <Campo rot="Armadura"><Linha f={f} muda={muda} k="armadura" rot="Armadura" /></Campo>
+          <Campo rot="RD"><Linha f={f} muda={muda} k="armaduraRd" rot="RD da armadura" /></Campo>
+          <Campo rot="Descritores"><Linha f={f} muda={muda} k="armaduraDescritores" rot="Descritores da armadura" /></Campo>
+          <Campo rot="Escudo"><Linha f={f} muda={muda} k="escudo" rot="Escudo" /></Campo>
+          <Campo rot="Bônus"><Linha f={f} muda={muda} k="escudoBonus" rot="Bônus do escudo" /></Campo>
+        </div>
+      </Bloco>
+      <Bloco titulo="Equipamento">
+        <TabelaEditavel rot="Equipamento" linhas={f.itens} onMudar={(l) => muda({ itens: l })} novo={{ nome: "", qtd: "1", vol: "", frag: "", descritores: "" }}
+          colunas={[{ k: "nome", rotulo: "Item" }, { k: "qtd", rotulo: "Qtd", largura: 50 }, { k: "vol", rotulo: "Vol", largura: 50 }, { k: "frag", rotulo: "Frag", largura: 50 }, { k: "descritores", rotulo: "Descritores" }]} />
+        {f.equipamento ? <div style={{ marginTop: 8 }}><span style={rotulo}>Notas de equipamento</span><Texto f={f} muda={muda} k="equipamento" rot="Notas de equipamento" linhas={3} /></div> : null}
+      </Bloco>
+      <Bloco titulo="Sigilos & itens encantados" extra="até 2 prefixos + 2 sufixos por item">
+        <TabelaEditavel rot="Sigilos" linhas={f.sigilos} onMudar={(l) => muda({ sigilos: l })} novo={{ item: "", efeito: "", cargas: "", frag: "" }}
+          colunas={[{ k: "item", rotulo: "Item" }, { k: "efeito", rotulo: "Sigilo(s) e efeito" }, { k: "cargas", rotulo: "Cargas", largura: 60 }, { k: "frag", rotulo: "Frag", largura: 50 }]} />
+      </Bloco>
+      <div style={grade(300)}>
+        <div style={{ display: "grid", gap: 10 }}>
+          <Bloco titulo="Apresentação" extra="quem é, o que perdeu, de onde vem"><Texto f={f} muda={muda} k="notas" rot="Apresentação" linhas={7} /></Bloco>
+          <div style={grade(180)}>
+            <Bloco titulo="Motivação"><Texto f={f} muda={muda} k="motivacao" rot="Motivação" linhas={3} /></Bloco>
+            <Bloco titulo="Medos"><Texto f={f} muda={muda} k="medos" rot="Medos" linhas={3} /></Bloco>
+          </div>
+          <Bloco titulo="Aliados, laços & guilda"><Texto f={f} muda={muda} k="aliados" rot="Aliados, laços e guilda" linhas={4} /></Bloco>
+        </div>
+        <Bloco titulo="Corredor da morte" cor={C.sangue} extra="revelados nas falhas em testes de morte">
+          <Campo rot="Nome verdadeiro (abissal)" style={{ marginBottom: 8 }}><Linha f={f} muda={muda} k="nomeVerdadeiro" rot="Nome verdadeiro" /></Campo>
+          <span style={rotulo}>Grilhões — um por linha</span>
+          <Texto f={f} muda={muda} k="grilhoes" rot="Grilhões" linhas={6} />
+        </Bloco>
+      </div>
+    </div>
+  );
+}
+
+function Ficha({ f, salvar, rolarNoChat, falarNoChat, onVoltar, gm }) {
+  const [folha, setFolha] = useState("face");
+  const [teste, setTeste] = useState({ atributo: "des", vantagem: "" });
+  const [ultimo, setUltimo] = useState(null);
+  const muda = (p) => salvar({ ...f, ...p });
+  // Rola no chat da Mesa: teste (atributo + perícia), iniciativa ou expressão pronta.
+  async function rolar({ atributo, pericia = null, bonus = null, expressao = null, rotuloExtra = null, depois = null }) {
+    const expr = expressao || expressaoDoTeste(f, { atributo, pericia, vantagem: teste.vantagem, bonus });
+    const rot = rotuloExtra && !atributo ? rotuloExtra : `${rotuloExtra ? `${rotuloExtra}: ` : ""}${rotuloDoTeste({ atributo, pericia, vantagem: teste.vantagem })}`;
+    const r = await rolarNoChat(f, expr, rot, { gm });
+    if (r) { setUltimo({ rot, total: r.total, expr, natural: r.natural }); if (depois) depois(); }
+  }
+  const resultado = (r) => setUltimo({ rot: r.nome, total: r.acerto ?? "usado", expr: r.acerto == null ? "enviado ao chat" : r.nat === "critico" ? "crítico!" : r.nat === "erro" ? "erro crítico" : `dano ${r.dano ?? "—"}`, natural: r.nat === "critico" ? 20 : r.nat === "erro" ? 1 : null });
+  const ataques = <Ataques f={f} muda={muda} rolarNoChat={rolarNoChat} gm={gm} vantagem={teste.vantagem} onResultado={resultado} />;
+  const habilidades = <Habilidades f={f} muda={muda} rolarNoChat={rolarNoChat} falarNoChat={falarNoChat} gm={gm} vantagem={teste.vantagem} onResultado={resultado} />;
+  const classe = classeDaFicha(f);
+  return (
+    <div data-ficha-aberta={f.nome} style={{ display: "grid", gap: 12 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+        <Botao onClick={onVoltar} cor={C.ossoSuave}><ArrowLeft size={14} /> Todas as fichas</Botao>
+        <span style={{ fontFamily: fM, fontSize: 11, color: C.ossoSuave }}>{[classe?.nome, `nível ${nivelDaFicha(f)}`, f.jogador].filter(Boolean).join(" · ")}</span>
+      </div>
+      <Cabecalho f={f} muda={muda} />
+      <nav aria-label="Folhas da ficha" style={{ display: "flex", flexWrap: "wrap", gap: 4, borderBottom: `1px solid ${C.linha}` }}>
+        {FOLHAS.map((x) => {
+          const on = x.id === folha;
+          return (
+            <button key={x.id} type="button" aria-pressed={on} onClick={() => setFolha(x.id)}
+              style={{ padding: "7px 14px", cursor: "pointer", fontFamily: fT, fontSize: 13, letterSpacing: 1, borderRadius: "8px 8px 0 0", border: `1px solid ${on ? C.vela : C.linha}`, borderBottom: "none", background: on ? C.vela : C.painel, color: on ? C.noite : C.osso }}>
+              {x.nome}
+            </button>
+          );
+        })}
+      </nav>
+      {/* Barra de rolagem: atributo do teste, vantagem e último resultado */}
+      <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", background: C.noite2, border: `1px solid ${C.linha}`, borderRadius: 10, padding: "6px 10px" }}>
+        <label style={{ display: "flex", alignItems: "center", gap: 6, fontFamily: fM, fontSize: 11, color: C.ossoSuave }}>
+          Atributo do teste
+          <select aria-label="Atributo do teste" value={teste.atributo} onChange={(e) => setTeste({ ...teste, atributo: e.target.value })} style={{ ...campo, width: "auto", padding: "3px 6px" }}>
+            {ATRIBUTOS.map((a) => <option key={a.id} value={a.id}>{a.sigla} {sinal(valorDoAtributo(f, a.id))}</option>)}
+          </select>
+        </label>
+        <div role="group" aria-label="Vantagem" style={{ display: "flex", gap: 4 }}>
+          {[["", "Normal"], ["vantagem", "Vantagem"], ["desvantagem", "Desvantagem"]].map(([id, nome]) => (
+            <button key={id || "normal"} type="button" aria-pressed={teste.vantagem === id} onClick={() => setTeste({ ...teste, vantagem: id })}
+              style={{ padding: "3px 8px", borderRadius: 6, cursor: "pointer", fontFamily: fM, fontSize: 11, border: `1px solid ${teste.vantagem === id ? C.vela : C.linha}`, background: teste.vantagem === id ? `${C.vela}22` : "transparent", color: teste.vantagem === id ? C.vela : C.ossoSuave }}>{nome}</button>
+          ))}
+        </div>
+        {ultimo && (
+          <span data-ultimo-teste={ultimo.total} style={{ marginLeft: "auto", fontFamily: fX, fontSize: 13.5, color: C.osso }}>
+            {ultimo.rot}: <strong style={{ fontFamily: fT, fontSize: 18, color: ultimo.natural === 20 ? C.espectro : ultimo.natural === 1 ? "#E0707C" : C.vela }}>{ultimo.total}</strong> <span style={{ fontFamily: fM, fontSize: 10.5, color: C.ossoSuave }}>({ultimo.expr}) · no chat da Mesa</span>
+          </span>
+        )}
+      </div>
+      {folha === "face" && (
+        <>
+          <Atributos f={f} muda={muda} rolar={rolar} />
+          <FolhaFace f={f} muda={muda} rolar={rolar} ataques={ataques} irPara={() => setFolha("habilidades")} atributoTeste={teste.atributo} />
+        </>
+      )}
+      {folha === "origem" && <FolhaOrigem f={f} muda={muda} />}
+      {folha === "classe" && <FolhaClasse f={f} muda={muda} />}
+      {folha === "habilidades" && <FolhaHabilidades f={f} muda={muda} habilidades={habilidades} />}
+      {folha === "inventario" && <FolhaInventario f={f} muda={muda} />}
     </div>
   );
 }

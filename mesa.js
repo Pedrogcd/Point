@@ -1371,3 +1371,33 @@ export function normalizarGiro(g) {
   const n = Math.round(Number(g) || 0) % 360;
   return n < 0 ? n + 360 : n + 0; // "+ 0" tira o -0
 }
+
+// 08/12: token debaixo de um ponto do mundo (o de cima, se houver vários).
+// Só tokens redondos; `pode(o)` filtra quem a pessoa pode mexer.
+export function tokenNoPonto(objetos, [x, y], pode = () => true) {
+  const candidatos = (objetos || []).filter((o) => o?.tipo === "imagem" && o.redondo && pode(o));
+  for (let i = candidatos.length - 1; i >= 0; i--) {
+    const o = candidatos[i];
+    const r = Math.min(o.w, o.h) / 2;
+    if (Math.hypot(x - (o.x + o.w / 2), y - (o.y + o.h / 2)) <= r) return o;
+  }
+  return null;
+}
+
+// 08/12: setas do teclado movem a imagem/token selecionado. Um quadrado da
+// grade por toque (ou `passo` px sem grade). Devolve {x, y} ou null se a
+// tecla não for seta.
+const SETAS = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
+export function moverPorSeta(o, tecla, passo) {
+  const d = SETAS[tecla];
+  if (!d || !o) return null;
+  return { x: (Number(o.x) || 0) + d[0] * passo, y: (Number(o.y) || 0) + d[1] * passo };
+}
+
+// 08/12: régua que move — o token anda o mesmo tanto que a régua mediu
+// (início e fim já vêm no centro do quadrado quando há grade, então o token
+// continua encaixado).
+export function moverPelaRegua(o, inicio, fim) {
+  if (!o || !inicio || !fim) return o;
+  return { ...o, x: o.x + (fim[0] - inicio[0]), y: o.y + (fim[1] - inicio[1]) };
+}

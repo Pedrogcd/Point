@@ -25,7 +25,7 @@ import {
   CAMADAS_IMAGEM, camadaDaImagem, imagensDaCamada, tracoTocaRetangulo,
   idDoJogador, jogadoresDaMesa, fichasDoJogador, tokenDePersonagem, podeMoverImagem,
   mensagemVisivel, destinosDeSussurro, parseSussurro, rotuloDoDestino, dadosDaFicha, escolhaDaFicha, guardarEscolhaDaFicha,
-  CENA_PRINCIPAL, cenasDaMesa, objetosDaCena, idDaCena, idDaConfig, comCena, estadoDaMesa, normalizarGiro,
+  CENA_PRINCIPAL, cenasDaMesa, objetosDaCena, idDaCena, idDaConfig, comCena, estadoDaMesa, normalizarGiro, tokenNoPonto, moverPorSeta, moverPelaRegua,
   cenaDoJogador, jogadoresNaCena, moverJogadorDeCena, levarTodosParaCena, apagarCena,
   reordenarCenas, duplicarCena, idDaCamera, cameraDaCena, camParaTela,
   centroDoQuadrado, medirDistancia, textoDistancia, iniciativaDaCena, adicionarNaIniciativa, valorNaIniciativa,
@@ -84,12 +84,13 @@ function Avatar({ autor, tamanho = 34 }) {
   return <div style={base}>{iniciais(autor?.nome)}</div>;
 }
 
+// 08/12: HUD maior (botões 46 px, ícones 22 px).
 function BotaoFerramenta({ ativo, titulo, onClick, children, perigo }) {
   return (
     <button
-      type="button" title={titulo} aria-label={titulo} aria-pressed={!!ativo} onClick={onClick}
+      type="button" title={titulo} aria-label={titulo} aria-pressed={!!ativo} onClick={onClick} className="mesa-botao"
       style={{
-        width: 38, height: 38, flexShrink: 0, borderRadius: 8, display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer",
+        width: 46, height: 46, flexShrink: 0, borderRadius: 8, display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer",
         border: `1px solid ${ativo ? PURPLE : "transparent"}`, background: ativo ? PURPLE : "transparent",
         color: ativo ? PANEL : perigo ? EMBER : PARCHMENT, transition: "background 0.12s",
       }}
@@ -103,7 +104,7 @@ function girarToken(o) { return normalizarGiro(o?.rot); }
 
 const barraFlutuante = {
   position: "absolute", background: `${PANEL}F2`, border: `1px solid ${LINE}`, borderRadius: 10,
-  boxShadow: "0 4px 14px #00000026", padding: 4, display: "flex", gap: 2, zIndex: 2,
+  boxShadow: "0 4px 14px #00000026", padding: 6, display: "flex", gap: 3, zIndex: 2,
 };
 
 function hora(iso) {
@@ -168,6 +169,79 @@ function CartaoRolagem({ r, animar = false, onRerrolar }) {
         </span>
         <span style={{ fontSize: 10.5, color: MUTED, fontFamily: "'IBM Plex Mono', monospace" }}>{(r.faces || []).length}d10 · {r.alvo}+</span>
       </div>
+    </div>
+  );
+}
+
+// 08/12: animação da rolagem por cima da Mesa — os dados entram girando,
+// mostram faces aleatórias, pousam no resultado e o total aparece. Todos
+// que veem a rolagem no chat veem a animação; some sozinha em ~3 s.
+function formaDoDado(lados, r) {
+  const pol = (n, gira = -90) => Array.from({ length: n }, (_, i) => {
+    const a = ((gira + (360 / n) * i) * Math.PI) / 180;
+    return `${r + Math.cos(a) * r},${r + Math.sin(a) * r}`;
+  }).join(" ");
+  if (lados === 4) return pol(3);
+  if (lados === 6) return `${r * 0.15},${r * 0.15} ${r * 1.85},${r * 0.15} ${r * 1.85},${r * 1.85} ${r * 0.15},${r * 1.85}`;
+  if (lados === 8) return pol(4);
+  if (lados === 10 || lados === 100) return `${r},0 ${r * 1.95},${r * 0.85} ${r},${r * 2} ${r * 0.05},${r * 0.85}`;
+  if (lados === 12) return pol(5);
+  return pol(6, -90); // d20 e o resto
+}
+export function dadosDaRolagem(rol) {
+  if (!rol) return [];
+  if (rol.tipo === "soma") {
+    const lista = [];
+    (rol.grupos || []).forEach((g) => (g.faces || []).forEach((v, i) => lista.push({
+      lados: g.lados, valor: v, apagado: !(g.mantidos || []).includes(i), max: v >= g.lados, um: v === 1,
+    })));
+    return lista;
+  }
+  return (rol.faces || []).map((v) => ({ lados: 10, valor: v, apagado: false, max: v === 10, um: v === 1, sucesso: v === 10 || v >= rol.alvo }));
+}
+function RolagemNaMesa({ m }) {
+  const dados = dadosDaRolagem(m.rolagem).slice(0, 12);
+  const pouso = 900 + dados.length * 80;
+  const [rolando, setRolando] = useState(true);
+  const [faces, setFaces] = useState(() => dados.map((d) => 1 + Math.floor(Math.random() * d.lados)));
+  useEffect(() => {
+    const giro = setInterval(() => setFaces(dados.map((d) => 1 + Math.floor(Math.random() * d.lados))), 70);
+    const fim = setTimeout(() => { clearInterval(giro); setRolando(false); }, pouso);
+    return () => { clearInterval(giro); clearTimeout(fim); };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const rol = m.rolagem;
+  const total = rol.tipo === "soma" ? rol.total : `${rol.sucessos} ${rol.sucessos === 1 ? "sucesso" : "sucessos"}`;
+  const corTotal = rol.critico ? "#2F8577" : rol.falhaCritica ? EMBER : rol.tipo === "soma" || rol.sucessos ? BRASS : MUTED;
+  const R = 36;
+  return (
+    <div data-rolagem-na-mesa={m.id} data-rolando={rolando ? "sim" : "nao"}
+      style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 8, padding: "12px 18px", borderRadius: 14, background: `${PANEL}E6`, border: `1px solid ${LINE}`, boxShadow: "0 10px 30px #0004", animation: "mesaRolaSai 0.5s ease-in 2.6s forwards" }}>
+      <div style={{ fontFamily: "'Cinzel', serif", fontSize: 15, color: PURPLE, fontWeight: 700 }}>{m.autor?.nome || "Alguém"}{m.texto ? <span style={{ color: MUTED, fontWeight: 400 }}> · {m.texto}</span> : null}</div>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 10, justifyContent: "center", maxWidth: 520 }}>
+        {dados.map((d, i) => {
+          const cor = rolando ? PARCHMENT : d.max ? PURPLE : d.um ? EMBER : d.sucesso ? BRASS : PARCHMENT;
+          return (
+            <span key={i} data-dado-descartado={d.apagado ? "sim" : undefined} style={{ display: "inline-flex", opacity: d.apagado && !rolando ? 0.35 : 1, transition: "opacity 0.3s" }}>
+            <svg width={R * 2} height={R * 2} viewBox={`-2 -2 ${R * 2 + 4} ${R * 2 + 4}`} aria-hidden="true"
+              style={{ animation: `mesaRolaEntra 0.9s ${i * 0.08}s cubic-bezier(.2,.7,.3,1) both`, overflow: "visible" }}>
+              <polygon points={formaDoDado(d.lados, R)} fill={rolando ? "#fff" : d.max || d.um || d.sucesso ? cor : "#fff"} stroke={cor} strokeWidth={2.5} strokeLinejoin="round" />
+              {d.lados === 20 && (
+                <polygon points={`${R},${R * 0.38} ${R * 1.55},${R * 1.32} ${R * 0.45},${R * 1.32}`} fill="none" stroke={cor} strokeWidth={1.2} opacity={0.22} strokeLinejoin="round" />
+              )}
+              <text x={R} y={d.lados === 4 ? R * 1.2 : R} textAnchor="middle" dominantBaseline="central" fontFamily="'IBM Plex Mono', monospace" fontWeight={700}
+                fontSize={R * 0.72} fill={!rolando && (d.max || d.um || d.sucesso) ? "#fff" : cor} textDecoration={d.apagado && !rolando ? "line-through" : undefined}>
+                {rolando ? faces[i] : d.valor}
+              </text>
+            </svg>
+            </span>
+          );
+        })}
+      </div>
+      {!rolando && (
+        <div data-rolagem-total={String(total)} style={{ fontFamily: "'Cinzel', serif", fontSize: 40, fontWeight: 700, color: corTotal, animation: "mesaRolaTotal 0.35s ease-out both" }}>
+          {total}{rol.critico ? " · 20 natural!" : rol.falhaCritica ? " · 1 natural" : ""}
+        </div>
+      )}
     </div>
   );
 }
@@ -1066,6 +1140,25 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
   const cameraMestre = cameraDaCena(objetos, cenaAtual);
   const camAplicadaRef = useRef(null);
   const abertaEmRef = useRef(Date.now());
+  // 08/12: rolagens novas também aparecem animadas por cima da Mesa (até 3
+  // de uma vez; cada uma some em ~3 s).
+  const [dadosNaTela, setDadosNaTela] = useState([]);
+  const dadosVistosRef = useRef(new Set());
+  const ultimaMsgId = mensagensVisiveis.length ? mensagensVisiveis[mensagensVisiveis.length - 1].id : "";
+  useEffect(() => {
+    const vistos = dadosVistosRef.current;
+    const novos = mensagensVisiveis.filter((m) => m.rolagem && !vistos.has(m.id));
+    novos.forEach((m) => vistos.add(m.id));
+    if (semMovimento()) return undefined;
+    const animar = novos.filter((m) => deveAnimarRolagem(m, { abertaEm: abertaEmRef.current }));
+    if (!animar.length) return undefined;
+    setDadosNaTela((l) => [...l, ...animar].slice(-3));
+    const ids = new Set(animar.map((m) => m.id));
+    // Sem limpar na volta do efeito: outra rolagem chegando não pode
+    // cancelar o sumiço desta.
+    setTimeout(() => setDadosNaTela((l) => l.filter((m) => !ids.has(m.id))), 3300);
+    return undefined;
+  }, [mensagensVisiveis.length, ultimaMsgId]); // eslint-disable-line react-hooks/exhaustive-deps
   const montadaEmRef = useRef(Date.now());
   const [avisoCamera, setAvisoCamera] = useState(false);
   useEffect(() => {
@@ -1191,7 +1284,8 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
   const [poligonoAtual, setPoligonoAtual] = useState(null); // { modo, pontos }
   const [cursorMundo, setCursorMundo] = useState(null);
   // 09/11: régua — arraste mostra a distância (só na sua tela).
-  const [regua, setRegua] = useState(null); // { inicio, fim }
+  const [regua, setRegua] = useState(null); // { inicio, fim, tokenId?, pronta? }
+  const [areaSelId, setAreaSelId] = useState(null); // 08/12: área selecionada (Delete apaga)
   const pontoDaRegua = (ev) => (config.grade ? centroDoQuadrado(paraMundo(ev), config.tamanhoGrade) : paraMundo(ev));
   // 07/11: borracha por área — retângulo arrastado com a borracha.
   const [areaApagar, setAreaApagar] = useState(null); // { inicio, fim }
@@ -1327,7 +1421,7 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
     if (ligar) fichas.add(fichaId); else fichas.delete(fichaId);
     salvar({ ...jogador, fichas: [...fichas] });
   }
-  useEffect(() => { setSelecionadoId(null); }, [camadaAtiva, cenaAtual]);
+  useEffect(() => { setSelecionadoId(null); setAreaSelId(null); setRegua(null); }, [camadaAtiva, cenaAtual]);
 
   function salvar(objCru) {
     const obj = comCena(objCru, cenaAtual);
@@ -1440,6 +1534,16 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
     if (ferramenta === "regua") {
       if (ev.button !== 0) return;
       ev.currentTarget.setPointerCapture(ev.pointerId);
+      // 08/12: régua que começa num token (que eu posso mexer) mede a
+      // partir do centro dele; soltando, Enter leva o token até a ponta.
+      const tok = tokenNoPonto(imagens, paraMundo(ev), podeMexer);
+      if (tok) {
+        const c = [tok.x + tok.w / 2, tok.y + tok.h / 2];
+        const ini = config.grade ? centroDoQuadrado(c, config.tamanhoGrade) : c;
+        setRegua({ inicio: ini, fim: ini, tokenId: tok.id });
+        gestoRef.current = { tipo: "regua" };
+        return;
+      }
       const p = pontoDaRegua(ev);
       setRegua({ inicio: p, fim: p });
       gestoRef.current = { tipo: "regua" };
@@ -1453,6 +1557,7 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
     }
     if (ferramenta === "mover") {
       setSelecionadoId(null);
+      setAreaSelId(null);
       gestoRef.current = { tipo: "pan", inicio: [ev.clientX, ev.clientY], cam };
       ev.currentTarget.setPointerCapture(ev.pointerId);
     }
@@ -1478,6 +1583,7 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
     }
     if (!podeMexer(o)) return;
     setSelecionadoId(o.id);
+    setAreaSelId(null);
     const [x, y] = paraMundo(ev);
     gestoRef.current = { tipo: "arrastar", id: o.id, dx: x - o.x, dy: y - o.y, original: o };
     areaRef.current.setPointerCapture?.(ev.pointerId);
@@ -1543,7 +1649,11 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
       if (o && (o.x !== g.original.x || o.y !== g.original.y)) salvar(o);
       return;
     }
-    if (g.tipo === "regua") { setRegua(null); return; }
+    if (g.tipo === "regua") {
+      // Régua do token fica parada esperando Enter (ou o botão "Mover").
+      setRegua((r) => (r && r.tokenId && (r.fim[0] !== r.inicio[0] || r.fim[1] !== r.inicio[1]) ? { ...r, pronta: true } : null));
+      return;
+    }
     if (g.tipo === "apagarArea") {
       const area = areaApagar ? retanguloDeArraste(areaApagar.inicio, areaApagar.fim, 4 / cam.zoom, config) : null;
       setAreaApagar(null);
@@ -1688,17 +1798,47 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
     salvar({ id: idDaConfig(cenaAtual), tipo: "config", ordem: -9999, ...config, ...mudanca });
   }
 
-  // Delete/Backspace apaga a imagem selecionada.
+  // Delete/Backspace apaga a imagem (ou, 08/12, a área) selecionada; setas
+  // andam com ela um quadrado; Enter/Esc confirmam ou cancelam a régua do token.
   useEffect(() => {
     function tecla(ev) {
-      if (!selecionado || !podeMexer(selecionado)) return;
       const alvoTag = ev.target?.tagName;
-      if (alvoTag === "INPUT" || alvoTag === "TEXTAREA" || alvoTag === "SELECT") return;
-      if (ev.key === "Delete" || ev.key === "Backspace") { ev.preventDefault(); apagar(selecionado.id); }
+      if (alvoTag === "INPUT" || alvoTag === "TEXTAREA" || alvoTag === "SELECT" || ev.target?.isContentEditable) return;
+      if (regua?.pronta && ev.key === "Enter") { ev.preventDefault(); moverTokenPelaRegua(); return; }
+      if (regua && ev.key === "Escape") { setRegua(null); return; }
+      const area = areaSelId ? areasDoPlano.find((a) => a.id === areaSelId) : null;
+      if (area && ferramenta === "mover") {
+        if (ev.key === "Delete" || ev.key === "Backspace") { ev.preventDefault(); apagar(area.id); setAreaSelId(null); return; }
+        const p = moverPorSeta(area, ev.key, config.grade ? config.tamanhoGrade : 10);
+        if (p) { ev.preventDefault(); const dx = p.x - area.x; const dy = p.y - area.y; salvarDepois({ ...area, x: p.x, y: p.y, x2: area.x2 + dx, y2: area.y2 + dy }); }
+        return;
+      }
+      if (!selecionado || !podeMexer(selecionado)) return;
+      if (ev.key === "Delete" || ev.key === "Backspace") { ev.preventDefault(); apagar(selecionado.id); return; }
+      const p = moverPorSeta(selecionado, ev.key, config.grade ? config.tamanhoGrade : 10);
+      if (p) { ev.preventDefault(); salvarDepois({ ...selecionado, ...p }); }
     }
     window.addEventListener("keydown", tecla);
     return () => window.removeEventListener("keydown", tecla);
   }); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // 08/12: muda na tela na hora e grava no banco 300 ms depois do último
+  // toque (setas seguidas viram uma gravação só).
+  const depoisRef = useRef({});
+  function salvarDepois(objCru) {
+    const obj = comCena(objCru, cenaAtual);
+    setObjetos((l) => juntarObjeto(l, obj));
+    const t = depoisRef.current;
+    clearTimeout(t[obj.id]?.timer);
+    t[obj.id] = { obj, timer: setTimeout(() => { const ult = t[obj.id]?.obj; delete t[obj.id]; if (ult) tentar(conexao.salvarObjeto(ult)); }, 300) };
+  }
+  function moverTokenPelaRegua() {
+    const r = regua;
+    const o = r?.tokenId ? objetos.find((x) => x.id === r.tokenId) : null;
+    setRegua(null);
+    if (!o || !podeMexer(o)) return;
+    salvar(moverPelaRegua(o, r.inicio, r.fim));
+  }
 
   // 08/12: rodinha do mouse em cima do token selecionado gira o token
   // (15° por "clique" da rodinha; touchpad acumula até dar um passo).
@@ -1950,6 +2090,12 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
         @keyframes mesaDado { 0% { transform: rotate(0deg) translateY(0); } 30% { transform: rotate(-14deg) translateY(-3px); } 70% { transform: rotate(12deg) translateY(1px); } 100% { transform: rotate(0deg) translateY(0); } }
         .mesa-dado:hover { transform: translateY(-1px); box-shadow: 0 2px 6px #2B211633; }
         @keyframes mesaDadoPouso { from { transform: scale(1.25); } to { transform: scale(1); } }
+        .mesa-botao svg { width: 22px; height: 22px; }
+        .mesa-hud span, .mesa-hud label, .mesa-hud input, .mesa-hud select, .mesa-hud button:not(.mesa-botao) { font-size: 13px !important; }
+        .mesa-hud input { min-height: 26px; }
+        @keyframes mesaRolaEntra { 0% { transform: translate(-160px, -60px) rotate(-620deg) scale(0.5); opacity: 0; } 55% { opacity: 1; } 75% { transform: translate(8px, 4px) rotate(18deg) scale(1.08); } 100% { transform: translate(0, 0) rotate(0deg) scale(1); opacity: 1; } }
+        @keyframes mesaRolaTotal { 0% { transform: scale(0.4); opacity: 0; } 70% { transform: scale(1.15); opacity: 1; } 100% { transform: scale(1); opacity: 1; } }
+        @keyframes mesaRolaSai { from { opacity: 1; } to { opacity: 0; } }
         @keyframes mesaVez { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
         @media (max-width: 900px) { .mesa-layout { grid-template-columns: 1fr !important; height: auto !important; } .mesa-tabuleiro { height: 62vh; flex: none !important; } .mesa-chat { height: 70vh; } }
       `}</style>
@@ -1996,6 +2142,13 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
             const larg = texto.length * fs * 0.56 + 14 / cam.zoom;
             return (
               <g pointerEvents="none" aria-label={`Distância: ${texto}`}>
+                {regua.tokenId && (() => {
+                  const o = objetos.find((x) => x.id === regua.tokenId);
+                  if (!o) return null;
+                  const rr = Math.min(o.w, o.h) / 2;
+                  const d0 = [o.x + o.w / 2 - a[0], o.y + o.h / 2 - a[1]];
+                  return <circle data-regua-destino cx={b[0] + d0[0]} cy={b[1] + d0[1]} r={rr} fill={`${PURPLE}22`} stroke={PURPLE} strokeWidth={2 / cam.zoom} strokeDasharray={`${6 / cam.zoom} ${4 / cam.zoom}`} />;
+                })()}
                 <line x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} stroke={PURPLE} strokeWidth={3 / cam.zoom} strokeDasharray={`${8 / cam.zoom} ${5 / cam.zoom}`} strokeLinecap="round" />
                 <circle cx={a[0]} cy={a[1]} r={5 / cam.zoom} fill={PURPLE} />
                 <circle cx={b[0]} cy={b[1]} r={5 / cam.zoom} fill={PANEL} stroke={PURPLE} strokeWidth={2 / cam.zoom} />
@@ -2022,14 +2175,16 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
             const r = medirDistanciaArea([a.x, a.y], [a.x2, a.y2], { tamanhoGrade: config.tamanhoGrade, metrosPorQuadrado: config.metrosPorQuadrado });
             const apaga = ferramenta === "borracha";
             return (
-              <g key={a.id} data-area={a.forma}>
-                <path d={caminhoDaArea(a, config.tamanhoGrade)} fill={`${a.cor}33`} stroke={a.cor} strokeWidth={2 / cam.zoom}
+              <g key={a.id} data-area={a.forma} data-area-selecionada={a.id === areaSelId ? "sim" : undefined}>
+                <path d={caminhoDaArea(a, config.tamanhoGrade)} fill={`${a.cor}33`} stroke={a.cor} strokeWidth={(a.id === areaSelId ? 4 : 2) / cam.zoom}
+                  strokeDasharray={a.id === areaSelId ? `${10 / cam.zoom} ${6 / cam.zoom}` : undefined}
                   style={{ cursor: apaga ? "pointer" : ferramenta === "mover" ? "move" : "inherit" }}
                   pointerEvents={apaga || ferramenta === "mover" ? "all" : "none"}
                   onPointerDown={(ev) => {
                     if (apaga) { ev.stopPropagation(); apagar(a.id); return; }
                     if (ferramenta !== "mover" || ev.button !== 0) return;
                     ev.stopPropagation();
+                    setAreaSelId(a.id); setSelecionadoId(null);
                     gestoRef.current = { tipo: "moverArea", inicio: paraMundo(ev), original: a };
                     areaRef.current.setPointerCapture?.(ev.pointerId);
                   }} />
@@ -2129,7 +2284,7 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
         {/* Ferramentas (vertical, à esquerda) */}
         {/* 02/12: em tela baixa a barra não passa do tabuleiro — fica acima
             do aviso "Ao vivo" e rola (todos os botões continuam alcançáveis). */}
-        <div className="mesa-barra-ferramentas" style={{ ...barraFlutuante, top: 10, left: 10, flexDirection: "column", maxHeight: "calc(100% - 64px)", overflowY: "auto", overflowX: "hidden", scrollbarWidth: "thin", overscrollBehavior: "contain" }} onPointerDown={(e) => e.stopPropagation()}>
+        <div className="mesa-barra-ferramentas mesa-hud" style={{ ...barraFlutuante, top: 10, left: 10, flexDirection: "column", maxHeight: "calc(100% - 64px)", overflowY: "auto", overflowX: "hidden", scrollbarWidth: "thin", overscrollBehavior: "contain" }} onPointerDown={(e) => e.stopPropagation()}>
           <BotaoFerramenta titulo="Selecionar e mover (arraste o fundo pra mover a tela)" ativo={ferramenta === "mover"} onClick={() => setFerramenta("mover")}><MousePointer2 size={18} /></BotaoFerramenta>
           <BotaoFerramenta titulo="Mover a tela" ativo={ferramenta === "mao"} onClick={() => setFerramenta("mao")}><Hand size={18} /></BotaoFerramenta>
           <BotaoFerramenta titulo="Régua: arraste para medir a distância" ativo={ferramenta === "regua"} onClick={() => setFerramenta("regua")}><Ruler size={18} /></BotaoFerramenta>
@@ -2216,7 +2371,7 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
         {/* Camada ativa (Mestre) — como no Roll20: as imagens novas entram
             nela e só as dela podem ser movidas. */}
         {gm && (
-          <div style={{ ...barraFlutuante, top: 10, right: 10, alignItems: "center", padding: 4, gap: 2 }} onPointerDown={(e) => e.stopPropagation()} role="group" aria-label="Camada ativa">
+          <div className="mesa-hud" style={{ ...barraFlutuante, top: 10, right: 10, alignItems: "center" }} onPointerDown={(e) => e.stopPropagation()} role="group" aria-label="Camada ativa">
             <span style={{ display: "flex", alignItems: "center", gap: 4, fontSize: 10.5, color: MUTED, padding: "0 6px" }}><Layers size={14} /> Camada</span>
             {CAMADAS_IMAGEM.map((c) => {
               const ativa = camadaAtiva === c.id;
@@ -2238,15 +2393,27 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
           </div>
         )}
 
+        {/* 08/12: régua do token pronta — Enter (ou Mover) leva o token até a ponta. */}
+        {regua?.pronta && (() => {
+          const o = objetos.find((x) => x.id === regua.tokenId);
+          return (
+            <div className="mesa-hud" data-regua-pronta style={{ ...barraFlutuante, bottom: 76, left: "50%", transform: "translateX(-50%)", alignItems: "center", padding: "6px 10px", gap: 8, maxWidth: "calc(100% - 24px)", flexWrap: "wrap", justifyContent: "center" }} onPointerDown={(e) => e.stopPropagation()}>
+              <span style={{ color: PARCHMENT }}>{textoDistancia(medirDistancia(regua.inicio, regua.fim, config))} · <strong>Enter</strong> leva {o?.nome || "o token"} até a ponta · <strong>Esc</strong> cancela</span>
+              <button type="button" onClick={moverTokenPelaRegua} style={{ padding: "6px 12px", borderRadius: 8, border: "none", background: PURPLE, color: PANEL, cursor: "pointer" }}>Mover</button>
+              <button type="button" onClick={() => setRegua(null)} style={{ padding: "6px 12px", borderRadius: 8, border: `1px solid ${LINE}`, background: "#fff", color: PARCHMENT, cursor: "pointer" }}>Cancelar</button>
+            </div>
+          );
+        })()}
+
         {/* Imagem selecionada (mapas e imagens soltas; token redondo usa o pop-up) */}
         {selecionado && !selecionado.redondo && ferramenta === "mover" && podeMexer(selecionado) && (
-          <div style={{ ...barraFlutuante, bottom: 60, left: "50%", transform: "translateX(-50%)", alignItems: "center" }} onPointerDown={(e) => e.stopPropagation()}>
+          <div className="mesa-hud" style={{ ...barraFlutuante, bottom: 76, left: "50%", transform: "translateX(-50%)", alignItems: "center" }} onPointerDown={(e) => e.stopPropagation()}>
             {botoesDaImagem(selecionado)}
           </div>
         )}
 
         {/* Zoom e grade */}
-        <div className="mesa-barra-zoom" style={{ ...barraFlutuante, bottom: 10, right: 10, alignItems: "center", flexWrap: "wrap", justifyContent: "flex-end", maxWidth: "calc(100% - 250px)", minWidth: 180 }} onPointerDown={(e) => e.stopPropagation()}>
+        <div className="mesa-barra-zoom mesa-hud" style={{ ...barraFlutuante, bottom: 10, right: 10, alignItems: "center", flexWrap: "wrap", justifyContent: "flex-end", maxWidth: "calc(100% - 250px)", minWidth: 180 }} onPointerDown={(e) => e.stopPropagation()}>
           {gm && config.grade && (
             <>
               <BotaoFerramenta titulo="Grade menor" onClick={() => mudarConfig({ tamanhoGrade: Math.max(30, config.tamanhoGrade - 10) })}><Minus size={14} /></BotaoFerramenta>
@@ -2426,6 +2593,12 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
               <button type="button" onClick={() => { const id = idDoJogador(nomeDigitado); if (id && !objetos.some((o) => o.id === id)) salvar({ id, tipo: "jogador", ordem: -5000, nome: nomeDigitado.trim(), fichas: [] }); setNomeDigitado(""); }}
                 style={{ padding: "5px 10px", borderRadius: 7, border: "none", background: PURPLE, color: PANEL, cursor: "pointer", fontSize: 12 }}>Adicionar</button>
             </div>
+          </div>
+        )}
+
+        {dadosNaTela.length > 0 && (
+          <div aria-hidden="true" style={{ position: "absolute", top: 70, left: "50%", transform: "translateX(-50%)", zIndex: 4, pointerEvents: "none", display: "flex", flexDirection: "column", alignItems: "center", gap: 8 }}>
+            {dadosNaTela.map((m) => <RolagemNaMesa key={m.id} m={m} />)}
           </div>
         )}
 

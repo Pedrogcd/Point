@@ -635,3 +635,28 @@ describe("normalizarGiro (08/12: rodinha gira o token)", async () => {
     assert.equal(normalizarGiro(null), 0);
   });
 });
+
+describe("token: setas e régua que move (08/12)", async () => {
+  const { tokenNoPonto, moverPorSeta, moverPelaRegua } = await import("./mesa.js");
+  const a = { id: "a", tipo: "imagem", redondo: true, x: 0, y: 0, w: 70, h: 70 };
+  const b = { id: "b", tipo: "imagem", redondo: true, x: 35, y: 0, w: 70, h: 70 };
+  const mapa = { id: "m", tipo: "imagem", x: -500, y: -500, w: 2000, h: 2000 };
+  it("acha o token de cima debaixo do ponto e respeita quem pode mexer", () => {
+    assert.equal(tokenNoPonto([mapa, a, b], [50, 35]).id, "b");
+    assert.equal(tokenNoPonto([mapa, a, b], [10, 35]).id, "a");
+    assert.equal(tokenNoPonto([mapa, a, b], [50, 35], (o) => o.id === "a").id, "a");
+    assert.equal(tokenNoPonto([mapa, a, b], [300, 300]), null);
+    assert.equal(tokenNoPonto([mapa, a, b], [2, 2]), null); // canto fora do círculo
+  });
+  it("setas andam um passo; outra tecla não faz nada", () => {
+    assert.deepEqual(moverPorSeta(a, "ArrowRight", 70), { x: 70, y: 0 });
+    assert.deepEqual(moverPorSeta(a, "ArrowUp", 70), { x: 0, y: -70 });
+    assert.deepEqual(moverPorSeta(a, "ArrowLeft", 10), { x: -10, y: 0 });
+    assert.deepEqual(moverPorSeta(a, "ArrowDown", 70), { x: 0, y: 70 });
+    assert.equal(moverPorSeta(a, "Enter", 70), null);
+  });
+  it("régua leva o token o mesmo tanto que mediu", () => {
+    const m = moverPelaRegua(a, [35, 35], [245, 105]);
+    assert.equal(m.x, 210); assert.equal(m.y, 70); assert.equal(m.id, "a");
+  });
+});

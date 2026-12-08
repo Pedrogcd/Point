@@ -617,3 +617,21 @@ describe("Mesa 02/12: tamanho, borracha parcial e descritores", async () => {
     assert.equal(m.comCena(d, "c2").cena, "c2");
   });
 });
+
+describe("normalizarGiro (08/12: rodinha gira o token)", async () => {
+  const { normalizarGiro } = await import("./mesa.js");
+  it("mantém entre 0 e 359 e arredonda", () => {
+    assert.equal(normalizarGiro(0), 0);
+    assert.equal(normalizarGiro(15), 15);
+    assert.equal(normalizarGiro(360), 0);
+    assert.equal(normalizarGiro(375), 15);
+    assert.equal(normalizarGiro(-15), 345);
+    assert.equal(normalizarGiro(-720), 0);
+    assert.equal(normalizarGiro(14.6), 15);
+  });
+  it("valor inválido vira 0", () => {
+    assert.equal(normalizarGiro(undefined), 0);
+    assert.equal(normalizarGiro("x"), 0);
+    assert.equal(normalizarGiro(null), 0);
+  });
+});

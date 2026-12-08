@@ -1365,3 +1365,9 @@ export function tokenPersonalizado({ id, modelo, x, y, tamanhoGrade, camada = "t
     ...(max > 0 ? { pv: { atual: max, max }, pvVisivel: !!modelo?.pvVisivel } : {}),
   };
 }
+
+// 08/12: giro do token em graus (rodinha do mouse), sempre inteiro de 0 a 359.
+export function normalizarGiro(g) {
+  const n = Math.round(Number(g) || 0) % 360;
+  return n < 0 ? n + 360 : n + 0; // "+ 0" tira o -0
+}

@@ -1428,3 +1428,15 @@ export function barrasDoToken(o, ficha) {
   if (o?.pv) return [barra("pv", "PV", o.pv.atual, o.pv.max)].filter(Boolean);
   return [];
 }
+
+// 08/12: campo de número que aceita conta (estilo Roll20). "27-8" → 19;
+// começando com sinal, mexe no valor atual: "-8" → atual − 8, "+5" →
+// atual + 5. Só + e −, números inteiros. Texto inválido → null (o campo
+// volta ao valor de antes).
+export function avaliarValor(texto, atual = 0) {
+  const t = String(texto ?? "").replace(/\s+/g, "").replace(/−/g, "-");
+  if (!t || !/^[+-]?\d+([+-]\d+)*$/.test(t)) return null;
+  const relativo = /^[+-]/.test(t);
+  const soma = (t.match(/[+-]?\d+/g) || []).reduce((s, n) => s + Number(n), 0);
+  return relativo ? (Number(atual) || 0) + soma : soma;
+}

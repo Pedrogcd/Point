@@ -678,3 +678,24 @@ describe("barrasDoToken (08/12)", async () => {
     assert.deepEqual(barrasDoToken({}, null), []);
   });
 });
+
+describe("avaliarValor (08/12: conta no campo de PV/PE)", async () => {
+  const { avaliarValor } = await import("./mesa.js");
+  it("conta absoluta", () => {
+    assert.equal(avaliarValor("27-8", 27), 19);
+    assert.equal(avaliarValor("27 - 8 + 2", 0), 21);
+    assert.equal(avaliarValor("12", 27), 12);
+  });
+  it("começando com sinal mexe no valor atual", () => {
+    assert.equal(avaliarValor("-8", 27), 19);
+    assert.equal(avaliarValor("+5", 20), 25);
+    assert.equal(avaliarValor("−3", 10), 7); // sinal tipográfico
+    assert.equal(avaliarValor("-5-3", 20), 12);
+  });
+  it("texto inválido não muda nada", () => {
+    assert.equal(avaliarValor("", 5), null);
+    assert.equal(avaliarValor("abc", 5), null);
+    assert.equal(avaliarValor("2*3", 5), null);
+    assert.equal(avaliarValor("10-", 5), null);
+  });
+});

@@ -25,7 +25,7 @@ import {
   CAMADAS_IMAGEM, camadaDaImagem, imagensDaCamada, tracoTocaRetangulo,
   idDoJogador, jogadoresDaMesa, fichasDoJogador, tokenDePersonagem, podeMoverImagem,
   mensagemVisivel, destinosDeSussurro, parseSussurro, rotuloDoDestino, dadosDaFicha, escolhaDaFicha, guardarEscolhaDaFicha,
-  CENA_PRINCIPAL, cenasDaMesa, objetosDaCena, idDaCena, idDaConfig, comCena, estadoDaMesa, normalizarGiro, tokenNoPonto, moverPorSeta, moverPelaRegua, barrasDoToken,
+  CENA_PRINCIPAL, cenasDaMesa, objetosDaCena, idDaCena, idDaConfig, comCena, estadoDaMesa, normalizarGiro, tokenNoPonto, moverPorSeta, moverPelaRegua, barrasDoToken, avaliarValor,
   cenaDoJogador, jogadoresNaCena, moverJogadorDeCena, levarTodosParaCena, apagarCena,
   reordenarCenas, duplicarCena, idDaCamera, cameraDaCena, camParaTela,
   centroDoQuadrado, medirDistancia, textoDistancia, iniciativaDaCena, adicionarNaIniciativa, valorNaIniciativa,
@@ -82,6 +82,34 @@ function Avatar({ autor, tamanho = 34 }) {
     return <div style={base}><img src={autor.img} alt="" onError={() => setFalhou(true)} style={{ width: "100%", height: "100%", objectFit: "cover" }} /></div>;
   }
   return <div style={base}>{iniciais(autor?.nome)}</div>;
+}
+
+// 08/12: campo de número que aceita conta — "27-8" vira 19; "-8" tira 8 do
+// valor atual, "+5" soma 5. Vale ao apertar Enter ou sair do campo; Esc
+// desiste. Texto que não é conta volta ao valor de antes.
+export function CampoConta({ valor, onConfirmar, style, ...resto }) {
+  const [rascunho, setRascunho] = useState(null);
+  const desistiuRef = useRef(false);
+  const confirmar = () => {
+    if (desistiuRef.current) { desistiuRef.current = false; setRascunho(null); return; }
+    if (rascunho == null) return;
+    const r = avaliarValor(rascunho, valor);
+    setRascunho(null);
+    if (r != null && r !== valor) onConfirmar(r);
+  };
+  return (
+    <input type="text" inputMode="text" autoComplete="off" spellCheck={false} {...resto}
+      value={rascunho ?? (valor ?? "")}
+      title={resto.title || "Aceita conta: 27-8, ou -8 / +5 para tirar ou somar"}
+      onFocus={(e) => e.target.select()}
+      onChange={(e) => setRascunho(e.target.value)}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") { e.preventDefault(); confirmar(); e.currentTarget.blur(); }
+        else if (e.key === "Escape") { e.stopPropagation(); desistiuRef.current = true; setRascunho(null); e.currentTarget.blur(); }
+      }}
+      onBlur={confirmar}
+      style={style} />
+  );
 }
 
 // 08/12: HUD maior (botões 46 px, ícones 22 px).
@@ -1946,8 +1974,8 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
                 <div aria-label="Pontos de vida do token" style={{ display: "flex", alignItems: "center", gap: 4, flexWrap: "wrap", fontSize: 11.5, color: MUTED }}>
                   <span style={{ padding: "0 4px" }}>PV</span>
                   <button type="button" aria-label="Tirar 1 PV" onClick={() => salvar({ ...t, pv: { atual: (Number(t.pv?.atual) || 0) - 1, max: Number(t.pv?.max) || 0 } })} style={bt}>−1</button>
-                  <input type="number" aria-label="PV atual" value={t.pv?.atual ?? ""} placeholder="atual"
-                    onChange={(e) => salvar({ ...t, pv: { atual: Number(e.target.value) || 0, max: Number(t.pv?.max) || 0 } })}
+                  <CampoConta aria-label="PV atual" valor={t.pv?.atual ?? null} placeholder="atual"
+                    onConfirmar={(v) => salvar({ ...t, pv: { atual: v, max: Number(t.pv?.max) || 0 } })}
                     style={{ width: 54, padding: "3px 4px", borderRadius: 6, border: `1px solid ${LINE}`, fontSize: 12 }} />
                   /
                   <input type="number" aria-label="PV máximo" value={t.pv?.max ?? ""} placeholder="máx"

@@ -324,7 +324,12 @@ export function PlayerSeguidorArquivos({ estado, motor, cor, onDesativar }) {
 
   useEffect(() => {
     const tirar = motor.on("playing", () => setBloqueado(false));
-    const ciclo = setInterval(sincronizar, 3000);
+    const ciclo = setInterval(() => {
+      sincronizar();
+      // O GM está tocando e aqui não sai som: pede um toque.
+      const e = estadoRef.current;
+      if (e.tocando && !motor.carregando && motor.faixaId && (!motor.tocando() || motor.semSom())) setBloqueado(true);
+    }, 3000);
     return () => { tirar(); clearInterval(ciclo); motor.parar(); };
   }, [motor]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { sincronizar(); }, [estado]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -350,10 +355,11 @@ export function PlayerSeguidorArquivos({ estado, motor, cor, onDesativar }) {
           Toque aqui para liberar o som
         </button>
       )}
-      <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12, color: cor.suave }}>
+      {!motor.volumeAjustavel() && <div style={{ fontSize: 11.5, color: cor.suave }}>No iPhone, o volume é pelos botões do aparelho.</div>}
+      {motor.volumeAjustavel() && <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12, color: cor.suave }}>
         <Volume2 size={14} /> Meu volume
         <input type="range" min={0} max={100} value={meuVolume} onChange={(e) => mudarVolume(Number(e.target.value))} aria-label="Volume" style={{ flex: 1, accentColor: cor.destaque }} />
-      </label>
+      </label>}
     </div>
   );
 }

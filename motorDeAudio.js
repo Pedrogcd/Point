@@ -61,6 +61,16 @@ export async function urlTocavel(url) {
   return { src: url, local: false };
 }
 
+// iPhone/iPad: o som que passa pelo Web Audio obedece à chave de
+// silencioso (e o AudioContext costuma ficar suspenso). Lá o <audio> toca
+// direto, e o volume fica nos botões do aparelho.
+export function ehIOS() {
+  try {
+    const ua = navigator.userAgent || "";
+    return /iPad|iPhone|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  } catch (e) { return false; }
+}
+
 export class MotorDeAudio {
   constructor() {
     this.audio = new Audio();
@@ -77,19 +87,27 @@ export class MotorDeAudio {
     this.destravado = false;
   }
 
-  // Chamar DENTRO do toque/clique: libera som no iPhone e no Chrome.
+  // Chamar DENTRO do toque/clique: libera o som.
   destravar() {
-    try {
-      const AC = window.AudioContext || window.webkitAudioContext;
-      if (AC && !this.ctx) {
-        this.ctx = new AC();
-        const fonte = this.ctx.createMediaElementSource(this.audio);
-        this.ganho = this.ctx.createGain();
-        fonte.connect(this.ganho).connect(this.ctx.destination);
-        this.aplicarVolume();
-      }
-      this.ctx?.resume?.();
-    } catch (e) { this.ctx = null; this.ganho = null; }
+    try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch (e) { /* ok */ }
+    // Fora do iPhone, o volume passa por um GainNode, mas só depois que o
+    // navegador confirma que o áudio está rodando (senão ficaria mudo).
+    if (!ehIOS()) {
+      try {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC && !this.ctx) this.ctx = new AC();
+        const ctx = this.ctx;
+        const ligar = () => {
+          if (this.ganho || !ctx || ctx.state !== "running") return;
+          const fonte = ctx.createMediaElementSource(this.audio);
+          this.ganho = ctx.createGain();
+          fonte.connect(this.ganho).connect(ctx.destination);
+          this.aplicarVolume();
+        };
+        const r = ctx?.resume?.();
+        if (r?.then) r.then(ligar).catch(() => {}); else ligar();
+      } catch (e) { /* sem Web Audio: o <audio> toca direto */ }
+    }
     if (!this.destravado && !this.faixaId) {
       try {
         this.audio.src = silencioWav();
@@ -134,6 +152,11 @@ export class MotorDeAudio {
       if (meu === this.token) this.carregando = false;
     }
   }
+
+  // Volume ajustável pelo app? (no iPhone, só pelos botões do aparelho)
+  volumeAjustavel() { return !ehIOS(); }
+  // Tocando "de mentira": o <audio> anda mas o áudio do app está suspenso.
+  semSom() { return Boolean(this.ganho && this.ctx && this.ctx.state !== "running"); }
 
   async tocar() {
     this.ctx?.resume?.();

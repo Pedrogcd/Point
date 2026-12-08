@@ -1,3 +1,5 @@
+import { normalizarFaixas } from "./audioTrilha.js";
+
 // Trilha sonora (08/12, pedido do Pedro): o GM cola o link de uma playlist
 // de plataforma de áudio e o app mostra o player oficial da plataforma
 // (iframe). Aqui fica só a parte pura: reconhecer o link e montar a URL de
@@ -74,14 +76,17 @@ export function embedDaPlaylist(entrada) {
   return null;
 }
 
-// Lista guardada no banco: [{ id, nome, link }]. Normaliza o que vier.
+// Lista guardada no banco: [{ id, nome, link }] ou, para as playlists "do
+// site" (arquivos enviados pelo GM), { id, nome, tipo: "arquivos", faixas }.
 export function normalizarPlaylists(bruto) {
   let lista = bruto;
   if (typeof bruto === "string") { try { lista = JSON.parse(bruto); } catch (e) { lista = []; } }
   if (!Array.isArray(lista)) return [];
   return lista
-    .filter((p) => p && typeof p.link === "string" && embedDaPlaylist(p.link))
-    .map((p, i) => ({ id: String(p.id || `pl-${i}`), nome: String(p.nome || "").trim() || "Playlist", link: p.link.trim() }));
+    .filter((p) => p && (p.tipo === "arquivos" || (typeof p.link === "string" && embedDaPlaylist(p.link))))
+    .map((p, i) => (p.tipo === "arquivos"
+      ? { id: String(p.id || `pl-${i}`), nome: String(p.nome || "").trim() || "Playlist", tipo: "arquivos", faixas: normalizarFaixas(p.faixas) }
+      : { id: String(p.id || `pl-${i}`), nome: String(p.nome || "").trim() || "Playlist", link: p.link.trim() }));
 }
 
 export function chaveDasPlaylists(site) {

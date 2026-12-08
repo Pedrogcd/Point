@@ -1,0 +1,154 @@
+// Motor de áudio da trilha com arquivos (08/12). Um <audio> por aba,
+// passando por um GainNode (Web Audio) para o volume funcionar também no
+// iPhone, onde audio.volume é ignorado. Os arquivos ficam guardados no
+// aparelho (Cache Storage): cada música é baixada uma vez só.
+const CACHE = "point-trilhas-v1";
+
+function temCache() {
+  try { return typeof caches !== "undefined" && window.isSecureContext; } catch (e) { return false; }
+}
+
+// Silêncio curto (WAV) para "destravar" o <audio> dentro do toque.
+function silencioWav() {
+  const n = 400;
+  const buf = new ArrayBuffer(44 + n * 2);
+  const v = new DataView(buf);
+  const txt = (o, s) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+  txt(0, "RIFF"); v.setUint32(4, 36 + n * 2, true); txt(8, "WAVE"); txt(12, "fmt ");
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, 8000, true); v.setUint32(28, 16000, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+  txt(36, "data"); v.setUint32(40, n * 2, true);
+  let bin = "";
+  new Uint8Array(buf).forEach((b) => { bin += String.fromCharCode(b); });
+  return `data:audio/wav;base64,${btoa(bin)}`;
+}
+
+export async function estaNoAparelho(url) {
+  if (!temCache()) return false;
+  try { return Boolean(await (await caches.open(CACHE)).match(url)); } catch (e) { return false; }
+}
+
+// Garante a música no aparelho (baixa uma vez). Devolve o Response guardado.
+const baixando = new Map();
+export async function guardarNoAparelho(url) {
+  if (!temCache()) return null;
+  const cache = await caches.open(CACHE);
+  const ja = await cache.match(url);
+  if (ja) return ja;
+  if (!baixando.has(url)) {
+    baixando.set(url, (async () => {
+      const r = await fetch(url, { mode: "cors" });
+      if (!r.ok) throw new Error(`Download falhou (${r.status})`);
+      await cache.put(url, r.clone());
+      return r;
+    })().finally(() => baixando.delete(url)));
+  }
+  await baixando.get(url);
+  return cache.match(url);
+}
+
+export async function apagarDoAparelho(url) {
+  if (!temCache()) return;
+  try { await (await caches.open(CACHE)).delete(url); } catch (e) { /* ok */ }
+}
+
+// URL que o <audio> toca: do aparelho (blob:) quando dá; senão a direta.
+export async function urlTocavel(url) {
+  try {
+    const r = await guardarNoAparelho(url);
+    if (r) return { src: URL.createObjectURL(await r.blob()), local: true };
+  } catch (e) { /* sem cache ou sem rede: tenta direto */ }
+  return { src: url, local: false };
+}
+
+export class MotorDeAudio {
+  constructor() {
+    this.audio = new Audio();
+    this.audio.preload = "auto";
+    this.audio.crossOrigin = "anonymous";
+    this.audio.setAttribute("playsinline", "");
+    this.ctx = null;
+    this.ganho = null;
+    this.vol = { gm: 1, meu: 1 };
+    this.faixaId = null;
+    this.carregando = false;
+    this.blobAtual = null;
+    this.token = 0;
+    this.destravado = false;
+  }
+
+  // Chamar DENTRO do toque/clique: libera som no iPhone e no Chrome.
+  destravar() {
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC && !this.ctx) {
+        this.ctx = new AC();
+        const fonte = this.ctx.createMediaElementSource(this.audio);
+        this.ganho = this.ctx.createGain();
+        fonte.connect(this.ganho).connect(this.ctx.destination);
+        this.aplicarVolume();
+      }
+      this.ctx?.resume?.();
+    } catch (e) { this.ctx = null; this.ganho = null; }
+    if (!this.destravado && !this.faixaId) {
+      try {
+        this.audio.src = silencioWav();
+        const p = this.audio.play();
+        p?.catch?.(() => {});
+      } catch (e) { /* ok */ }
+    }
+    this.destravado = true;
+  }
+
+  aplicarVolume() {
+    const v = Math.max(0, Math.min(1, this.vol.gm * this.vol.meu));
+    if (this.ganho) { this.ganho.gain.value = v; this.audio.volume = 1; } else this.audio.volume = v;
+  }
+  setVolume(parcial) { this.vol = { ...this.vol, ...parcial }; this.aplicarVolume(); }
+
+  // Carrega a faixa e vai para a posição (número ou função chamada depois
+  // do download, para quem entra no meio não ficar atrasado).
+  async carregar(faixa, posicao = 0, tocar = true) {
+    const meu = ++this.token;
+    this.faixaId = faixa.id;
+    this.carregando = true;
+    try {
+      const { src, local } = await urlTocavel(faixa.url);
+      if (meu !== this.token) { if (local) URL.revokeObjectURL(src); return false; }
+      if (this.blobAtual) URL.revokeObjectURL(this.blobAtual);
+      this.blobAtual = local ? src : null;
+      this.audio.src = src;
+      await new Promise((resolve) => {
+        if (this.audio.readyState >= 1) return resolve();
+        const pronto = () => { this.audio.removeEventListener("loadedmetadata", pronto); this.audio.removeEventListener("error", pronto); resolve(); };
+        this.audio.addEventListener("loadedmetadata", pronto);
+        this.audio.addEventListener("error", pronto);
+      });
+      if (meu !== this.token) return false;
+      const alvo = typeof posicao === "function" ? posicao() : posicao;
+      const dur = this.audio.duration;
+      this.audio.currentTime = Number.isFinite(dur) && dur > 1 ? Math.min(Math.max(0, alvo), dur - 0.3) : Math.max(0, alvo);
+      if (tocar) await this.tocar(); else this.audio.pause();
+      return true;
+    } finally {
+      if (meu === this.token) this.carregando = false;
+    }
+  }
+
+  async tocar() {
+    this.ctx?.resume?.();
+    try { await this.audio.play(); return true; } catch (e) { this.bloqueado = true; return false; }
+  }
+  pausar() { this.audio.pause(); }
+  buscar(s) { try { this.audio.currentTime = Math.max(0, s); } catch (e) { /* ok */ } }
+  tempo() { return this.audio.currentTime || 0; }
+  duracao() { const d = this.audio.duration; return Number.isFinite(d) ? d : 0; }
+  tocando() { return !this.audio.paused && !this.audio.ended && this.faixaId != null; }
+  on(evento, fn) { this.audio.addEventListener(evento, fn); return () => this.audio.removeEventListener(evento, fn); }
+  parar() {
+    this.token++;
+    this.audio.pause();
+    this.faixaId = null;
+    this.carregando = false;
+  }
+}

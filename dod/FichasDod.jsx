@@ -3,7 +3,7 @@
 // com tempo real e já visíveis no "Falar como" da Mesa. Os testes rolam no
 // chat da Mesa do DoD, falando como a ficha. Cálculos em dod/skyfall.js.
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Plus, Trash2, Dices, ArrowLeft, Heart, Flame, Moon, Sparkles, Shield, ScrollText, Feather, Swords, Wand2, Pencil, Check } from "lucide-react";
+import { Plus, Trash2, Dices, ArrowLeft, Heart, Flame, Moon, Sparkles, Shield, ScrollText, Feather, Swords, Wand2, Pencil, Check, Camera } from "lucide-react";
 import {
   ATRIBUTOS, PERICIAS, LEGADOS, MALDICOES, CLASSES, TRILHAS, NIVEL_MIN, NIVEL_MAX, ATRIBUTO_MIN, ATRIBUTO_MAX, CATARSE_MAX,
   bonusDeProficiencia, protecao, pvMaximo, peMaximo, pvAtual, peAtual, grauNaPericia, bonusDaPericia, expressaoDoTeste,
@@ -12,6 +12,7 @@ import {
   TIPOS_DE_DANO, CAMADAS, TIPOS_DE_MODIFICACAO, ATRIBUTOS_DE_CONJURACAO, dadosValidos, bonusDeAtaque, expressaoDoAtaque, expressaoDoDano,
   resultadoNatural, custoTotal, motivoParaNaoUsar, textoDoUso,
 } from "./skyfall.js";
+import { uploadPortrait } from "../imageUpload.js";
 import { CONDICOES_SKYFALL, criarConexaoMesa, ESPACO_DOD, novoId, juntarObjeto, tirarObjeto, rolarExpressao, mensagemDeRolagem, mensagemDeFala } from "../mesa.js";
 
 const C = {
@@ -458,6 +459,42 @@ function TabelaEditavel({ linhas, colunas, onMudar, novo, rot }) {
 }
 const grade = (min) => ({ display: "grid", gap: 10, gridTemplateColumns: `repeat(auto-fit, minmax(min(${min}px, 100%), 1fr))`, alignItems: "start" });
 
+// 08/12: clicar no retrato abre o seletor de arquivo; a imagem é reduzida
+// (até 512 px) e sobe pro bucket público "retratos", como no Point.
+function RetratoComUpload({ f, muda }) {
+  const entrada = useRef(null);
+  const [estado, setEstado] = useState({ enviando: false, erro: null });
+  async function escolher(e) {
+    const arquivo = e.target.files?.[0];
+    e.target.value = "";
+    if (!arquivo) return;
+    if (!arquivo.type.startsWith("image/")) { setEstado({ enviando: false, erro: "Escolha um arquivo de imagem." }); return; }
+    setEstado({ enviando: true, erro: null });
+    try {
+      const url = await uploadPortrait(arquivo, `dod-${String(f.id).replace(/^ficha:/, "")}`);
+      muda({ retrato: url });
+      setEstado({ enviando: false, erro: null });
+    } catch (err) {
+      setEstado({ enviando: false, erro: err?.message || "Não deu pra enviar a imagem." });
+    }
+  }
+  return (
+    <>
+      <button type="button" onClick={() => entrada.current?.click()} disabled={estado.enviando} aria-label="Trocar retrato (enviar imagem do computador)" title="Clique para enviar uma imagem do computador"
+        style={{ position: "relative", width: 96, height: 96, padding: 0, borderRadius: "50%", cursor: estado.enviando ? "wait" : "pointer", background: f.retrato ? `center/cover url("${f.retrato}")` : C.noite2, border: `3px solid ${C.vela}`, display: "flex", alignItems: "center", justifyContent: "center", fontFamily: fT, fontSize: 32, color: C.vela, overflow: "hidden" }}>
+        {!f.retrato && !estado.enviando && (f.nome || "?").slice(0, 1)}
+        <span style={{ position: "absolute", left: 0, right: 0, bottom: 0, padding: "3px 0 5px", background: "#15121CCC", color: C.osso, fontFamily: fM, fontSize: 9.5, letterSpacing: 0.5, display: "flex", alignItems: "center", justifyContent: "center", gap: 3 }}>
+          <Camera size={11} /> {estado.enviando ? "enviando…" : "trocar"}
+        </span>
+      </button>
+      <input ref={entrada} type="file" accept="image/*" onChange={escolher} aria-label="Arquivo do retrato" style={{ display: "none" }} />
+      {estado.erro
+        ? <div role="alert" style={{ maxWidth: 120, textAlign: "center", fontFamily: fX, fontSize: 11.5, color: "#E0707C" }}>{estado.erro}</div>
+        : <div style={{ fontFamily: fT, fontSize: 11, letterSpacing: 3, color: C.ossoSuave }}>SKYFALL</div>}
+    </>
+  );
+}
+
 function Cabecalho({ f, muda }) {
   const select = (valor, opcoes, onChange, aria) => (
     <select aria-label={aria} value={valor || ""} onChange={(e) => onChange(e.target.value)} style={campo}>
@@ -468,10 +505,7 @@ function Cabecalho({ f, muda }) {
   return (
     <section aria-label="Identidade" style={{ background: C.painel, border: `1px solid ${C.linha}`, borderRadius: 12, padding: 14, display: "grid", gap: 14, gridTemplateColumns: "auto minmax(0, 1fr)" }}>
       <div style={{ display: "grid", gap: 6, justifyItems: "center", alignContent: "start" }}>
-        <div style={{ width: 96, height: 96, borderRadius: "50%", background: f.retrato ? `center/cover url("${f.retrato}")` : C.noite2, border: `3px solid ${C.vela}`, display: "flex", alignItems: "center", justifyContent: "center", fontFamily: fT, fontSize: 32, color: C.vela }}>
-          {!f.retrato && (f.nome || "?").slice(0, 1)}
-        </div>
-        <div style={{ fontFamily: fT, fontSize: 11, letterSpacing: 3, color: C.ossoSuave }}>SKYFALL</div>
+        <RetratoComUpload f={f} muda={muda} />
       </div>
       <div style={{ display: "grid", gap: 8, gridTemplateColumns: "repeat(auto-fit, minmax(min(130px, 100%), 1fr))", alignContent: "start" }}>
         <Campo rot="Nome da personagem" style={{ gridColumn: "span 2" }}><input aria-label="Nome" value={f.nome} onChange={(e) => muda({ nome: e.target.value })} style={{ ...campo, fontFamily: fT, fontSize: 18, letterSpacing: 1 }} /></Campo>

@@ -76,7 +76,7 @@ import { storage, checkSeedOpportunity, commitSeedFromLocal } from "./storage.js
 import { supabase } from "./supabaseClient.js";
 import MesaView from "./MesaView.jsx";
 import JogadoresView from "./JogadoresView.jsx";
-import { linkDaFicha, fichaDoHash, fichaVisivelPara } from "./linkFicha.js";
+import { fichaDoHash, fichaVisivelPara } from "./linkFicha.js";
 import { criarConexaoMesa, fichasDoJogador } from "./mesa.js";
 import {
   carregarPersonagensRemotos, enviarPatchPersonagem, apagarPersonagemRemoto, assinarMudancas,
@@ -14145,6 +14145,32 @@ function RulesView() {
 /* ---------------------------------------------------------------
    APP PRINCIPAL
 ----------------------------------------------------------------*/
+// 08/12: ficha completa em pop-up por cima da Mesa (duplo clique no token >
+// "Abrir ficha completa"), em vez de abrir outra aba. Esc, o X, a seta de
+// voltar ou clicar fora fecham.
+function PopupFichaMesa({ onFechar, children, nome }) {
+  useEffect(() => {
+    const tecla = (e) => { if (e.key === "Escape") onFechar(); };
+    window.addEventListener("keydown", tecla);
+    const antes = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => { window.removeEventListener("keydown", tecla); document.body.style.overflow = antes; };
+  }, [onFechar]);
+  return (
+    <div role="dialog" aria-modal="true" aria-label={`Ficha de ${nome || "personagem"}`} data-ficha-popup onClick={onFechar}
+      style={{ position: "fixed", inset: 0, zIndex: 60, background: "#2B211699", display: "flex", alignItems: "flex-start", justifyContent: "center", padding: "28px 18px", overflowY: "auto", boxSizing: "border-box" }}>
+      <div onClick={(e) => e.stopPropagation()}
+        style={{ position: "relative", width: "min(1180px, 100%)", background: PANEL, borderRadius: 14, boxShadow: "0 20px 60px #0007", padding: "16px 14px 22px", boxSizing: "border-box" }}>
+        <button type="button" onClick={onFechar} aria-label="Fechar ficha" title="Fechar (Esc)"
+          style={{ position: "absolute", top: -12, right: -12, zIndex: 2, border: `1px solid ${LINE}`, background: PANEL, color: PURPLE, borderRadius: 999, padding: 6, cursor: "pointer", display: "flex", boxShadow: "0 2px 8px #0004" }}>
+          <X size={18} />
+        </button>
+        {children}
+      </div>
+    </div>
+  );
+}
+
 export default function App({ onTrocarSite = null } = {}) {
   const [characters, setCharacters] = useState(SEED_CHARACTERS);
   const [kingdoms, setKingdoms] = useState(SEED_KINGDOMS);
@@ -14192,6 +14218,8 @@ export default function App({ onTrocarSite = null } = {}) {
   }, []);
   const [subView, setSubView] = useState("list");
   const [selectedId, setSelectedId] = useState(null);
+  const [fichaMesaId, setFichaMesaId] = useState(null); // 08/12: ficha em pop-up na Mesa
+  useEffect(() => { if (tab !== "mesa") setFichaMesaId(null); }, [tab]);
   // 08/11: endereço direto pra ficha (#ficha=<id>, ver linkFicha.js) — a
   // Mesa abre "Abrir ficha completa" numa nova aba com esse link.
   useEffect(() => {
@@ -14238,7 +14266,7 @@ export default function App({ onTrocarSite = null } = {}) {
   // navegador, ver MesaView/mesa.js). As fichas dadas são lidas da mesa
   // quando o jogador tenta abrir uma ficha "só GM".
   const [fichasDoJogadorMesa, setFichasDoJogadorMesa] = useState({ ids: [], carregado: false, chave: "" });
-  const fichaAbertaId = tab === "characters" && subView === "detail" ? selectedId : null;
+  const fichaAbertaId = fichaMesaId || (tab === "characters" && subView === "detail" ? selectedId : null);
   const fichaAberta = fichaAbertaId ? characters.find((c) => c.id === fichaAbertaId) : null;
   const precisaConferir = !gm && !!fichaAberta && !fichaAberta.visivelJogador;
   useEffect(() => {
@@ -15169,11 +15197,35 @@ export default function App({ onTrocarSite = null } = {}) {
           <MesaView
             gm={gm} personagens={characters} supabase={supabase} resolverImagem={assetUrl}
             npcs={npcsDaMesa}
-            onAbrirFicha={(characterId) => { window.open(linkDaFicha(window.location.href, characterId), "_blank", "noopener"); }}
+            onAbrirFicha={(characterId) => setFichaMesaId(characterId)}
             onAtualizarFicha={updateCharacterFields}
             Descritor={Descritor} TextoComDescritores={TextoComDescritores} PainelAtaque={PainelAtaqueRapido}
           />
         )}
+        {tab === "mesa" && fichaMesaId && (() => {
+          const c = characters.find((x) => x.id === fichaMesaId);
+          if (!c) return null;
+          const fechar = () => setFichaMesaId(null);
+          const visivel = fichaVisivelPara(c, { gm, minhas: fichasDoJogadorMesa.ids });
+          const conferido = fichasDoJogadorMesa.carregado && fichasDoJogadorMesa.chave === c.id;
+          return (
+            <PopupFichaMesa onFechar={fechar} nome={c.name}>
+              {visivel ? (
+                <CharacterSheet
+                  character={c}
+                  onBack={fechar}
+                  onEdit={(x) => { fechar(); setSelectedId(x.id); setEditingChar(x); setTab("characters"); setSubView("form"); }}
+                  onRestoreAttacks={handleRestoreDefaultAttacks}
+                  onUpdateCharacter={updateCharacterFields}
+                />
+              ) : (
+                <div style={{ padding: 24, textAlign: "center", fontFamily: "'Cinzel', serif", color: PURPLE }}>
+                  {conferido ? "Ficha guardada pelo Mestre" : "Conferindo acesso…"}
+                </div>
+              )}
+            </PopupFichaMesa>
+          );
+        })()}
         {tab === "jogadores" && gm && <JogadoresView supabase={supabase} personagens={characters} />}
         {tab === "abilities" && <AbilitiesCatalogView gm={gm} edicoes={edicoesHabilidades} onMudarEdicoes={setEdicoesHabilidades} />}
         {tab === "rules" && <RulesView />}

@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { createRoot } from "react-dom/client";
 import App from "./point-amaranth-app.jsx";
 import DodApp from "./DodApp.jsx";
+import PlayerPlaylist from "./PlayerPlaylist.jsx";
 import Portal, { salvarModoDoSite } from "./Portal.jsx";
 import { lerSiteAtivo, salvarSiteAtivo, urlComSite, siteDaUrl } from "./siteAtivo.js";
 
@@ -27,7 +28,12 @@ function Raiz() {
   if (noPortal) {
     return <Portal ultimo={site} onEntrar={(novo, modo) => { salvarModoDoSite(novo, modo); trocar(novo); setNoPortal(false); }} />;
   }
-  return site === "dod" ? <DodApp onTrocarSite={trocar} /> : <App onTrocarSite={trocar} />;
+  return (
+    <>
+      {site === "dod" ? <DodApp onTrocarSite={trocar} /> : <App onTrocarSite={trocar} />}
+      <PlayerPlaylist key={site} site={site} />
+    </>
+  );
 }
 
 createRoot(document.getElementById("root")).render(

@@ -184,10 +184,18 @@ export function resultadoNatural(natural) {
   return natural === 20 ? "critico" : natural === 1 ? "erro" : null;
 }
 
+// modIds pode repetir o mesmo id (modificação aplicada mais de uma vez).
+// Modificação de catarse (PC) não conta no limite de PE.
+function modsEscolhidas(hab, modIds = []) {
+  const porId = new Map((hab?.modificacoes || []).map((m) => [m.id, m]));
+  return modIds.map((id) => porId.get(id)).filter(Boolean);
+}
 export function custoTotal(hab, modIds = []) {
-  const mods = (hab?.modificacoes || []).filter((m) => modIds.includes(m.id));
-  const extra = mods.reduce((a, m) => a + (Number(m.custo) || 0), 0);
-  return { base: Math.max(0, Number(hab?.custo) || 0), extra, total: Math.max(0, Number(hab?.custo) || 0) + extra };
+  const mods = modsEscolhidas(hab, modIds);
+  const extra = mods.reduce((a, m) => a + (m.catarse ? 0 : Number(m.custo) || 0), 0);
+  const catarse = mods.reduce((a, m) => a + (Number(m.catarse) || 0), 0);
+  const base = Math.max(0, Number(hab?.custo) || 0);
+  return { base, extra, total: base + extra, catarse };
 }
 // Por que não dá pra usar (null = dá).
 export function motivoParaNaoUsar(f, hab, modIds = []) {
@@ -195,11 +203,43 @@ export function motivoParaNaoUsar(f, hab, modIds = []) {
   const limite = bonusDeProficiencia(nivelDaFicha(f));
   if (c.extra > limite) return `Modificações passam do limite (${c.extra} PE; máximo ${limite}).`;
   if (peAtual(f) < c.total) return `PE insuficiente (${peAtual(f)} de ${c.total}).`;
+  if (c.catarse > (f?.catarse ?? 0)) return `Catarse insuficiente (${f?.catarse ?? 0} de ${c.catarse}).`;
   return null;
+}
+// Ataque com as modificações escolhidas: a última que troca o dano
+// (danoBase) vale, as que somam dados entram no fim.
+export function ataqueComMods(hab, modIds = []) {
+  if (!hab?.ataque) return null;
+  const mods = modsEscolhidas(hab, modIds);
+  const troca = [...mods].reverse().find((m) => m.danoBase);
+  const extras = mods.filter((m) => m.dano).map((m) => m.dano);
+  const base = troca ? troca.danoBase : hab.ataque.dano;
+  const dano = [base, ...extras].filter(Boolean).join("+");
+  return { ...hab.ataque, dano, ...(troca?.tipoDano ? { tipoDano: troca.tipoDano } : {}), ...(troca && "somaAtributo" in troca ? { somaAtributo: troca.somaAtributo } : {}) };
+}
+// Rolagem sem ataque (cura, dano automático, cargas): expressão e quantas vezes.
+export function rolagemComMods(f, hab, modIds = []) {
+  const r = hab?.rolagem;
+  if (!r) return null;
+  const mods = modsEscolhidas(hab, modIds);
+  let dados = [r.dados, ...mods.filter((m) => m.dano).map((m) => m.dano)].join("+");
+  if (r.somaAtributo) {
+    const v = valorDoAtributo(f, f?.atributoConjuracao || "int");
+    if (v) dados += v > 0 ? `+${v}` : `${v}`;
+  }
+  const vezes = (r.vezes || 1) + mods.reduce((a, m) => a + (Number(m.dardos) || 0), 0);
+  return { expressao: dados, vezes, rotulo: r.rotulo || "" };
+}
+// Modificações "Ampliar n+" ativas para um resultado de ataque.
+export function ampliacoesAtivas(hab, total, modIds = []) {
+  const escolhidas = new Set(modIds);
+  return (hab?.modificacoes || []).filter((m) => m.ampliar && total >= m.ampliar && (!m.catarse || escolhidas.has(m.id)));
 }
 export function textoDoUso(hab, modIds = []) {
   const c = custoTotal(hab, modIds);
-  const mods = (hab?.modificacoes || []).filter((m) => modIds.includes(m.id)).map((m) => `${m.nome}${m.tipo ? ` [${m.tipo}]` : ""}`);
+  const vezes = {};
+  modsEscolhidas(hab, modIds).forEach((m) => { vezes[m.id] = (vezes[m.id] || 0) + 1; });
+  const mods = (hab?.modificacoes || []).filter((m) => vezes[m.id]).map((m) => `${m.nome}${m.tipo && !m.nome.includes(m.tipo) ? ` [${m.tipo}]` : ""}${vezes[m.id] > 1 ? ` ×${vezes[m.id]}` : ""}`);
   const camada = hab?.tipo === "magia" && hab.camada ? ` (${hab.camada})` : "";
-  return `usa ${hab?.nome || "habilidade"}${camada} — ${c.total} PE${mods.length ? ` · ${mods.join(", ")}` : ""}${hab?.efeito ? `: ${hab.efeito}` : ""}`;
+  return `usa ${hab?.nome || "habilidade"}${camada} — ${c.total} PE${c.catarse ? ` + ${c.catarse} catarse` : ""}${mods.length ? ` · ${mods.join(", ")}` : ""}${hab?.efeito ? `: ${hab.efeito}` : ""}`;
 }

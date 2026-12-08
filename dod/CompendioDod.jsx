@@ -1,11 +1,13 @@
 // Aba Compêndio do site do DoD: o Livro Básico do Skyfall organizado por
 // seção, com busca e a página do livro em cada item. Dados em compendio.js.
 import React, { useState } from "react";
-import { Search } from "lucide-react";
+import { Search, Plus, Check } from "lucide-react";
 import {
   SECOES, REGRAS, CRIACAO, LEGADOS, MALDICOES, NOTA_LEGADOS, ANTECEDENTES, NOTA_ANTECEDENTES, CLASSES, NOTA_CLASSES,
   TRILHAS, DEUSAS, PERICIAS, CONDICOES, ARMAS, ARMADURAS, DESCRITORES_DE_EQUIPAMENTO, OUTROS_EQUIPAMENTOS, MAGIA, MUNDO, buscarNoCompendio,
 } from "./compendio.js";
+import { magiasPrincipais, magiaPorNome, paraFicha, CAMADAS_DE_MAGIA, TIPOS_DE_MAGIA } from "./magias.js";
+import { novoId } from "../mesa.js";
 
 import { C } from "./tema.js";
 const fTitulo = "'Cinzel', serif";
@@ -57,7 +59,61 @@ function Tabela({ colunas, linhas }) {
 }
 const Nota = ({ children }) => <p style={{ margin: "0 0 12px", fontFamily: fTexto, fontStyle: "italic", fontSize: 13.5, color: C.ossoSuave }}>{children}</p>;
 
-function Secao({ id }) {
+// ---- Magias com "pôr na ficha" (08/12) ----------------------------------
+const EXEC = { A: "ação", B: "ação bônus", R: "reação", L: "livre", N: "mais tempo" };
+function PorNaFicha({ fichas, alvoId, setAlvoId }) {
+  if (!fichas.length) return <Nota>Crie uma ficha na aba Fichas para poder pôr magias nela daqui.</Nota>;
+  return (
+    <label style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", fontFamily: fMono, fontSize: 12, color: C.ossoSuave }}>
+      Pôr magias na ficha de
+      <select aria-label="Ficha que recebe as magias" value={alvoId} onChange={(e) => setAlvoId(e.target.value)}
+        style={{ padding: "5px 8px", borderRadius: 8, border: `1px solid ${C.linha}`, background: C.noite2, color: C.osso, fontFamily: fTexto, fontSize: 14 }}>
+        <option value="">— escolha —</option>
+        {fichas.map((f) => <option key={f.id} value={f.id}>{f.nome}</option>)}
+      </select>
+    </label>
+  );
+}
+function Linha({ t, v }) {
+  return v ? <div><strong style={{ fontFamily: fMono, fontSize: 10.5, color: C.ossoSuave, letterSpacing: 0.5 }}>{t.toUpperCase()}:</strong> {v}</div> : null;
+}
+function CartaoMagia({ m, ficha, salvar }) {
+  const tem = !!ficha && (ficha.habilidades || []).some((h) => h.catalogo === m.id);
+  const subs = (m.subs || []).map(magiaPorNome).filter(Boolean);
+  return (
+    <details data-magia={m.id} style={{ background: C.noite2, border: `1px solid ${C.linha}`, borderLeft: `3px solid ${C.espectro}`, borderRadius: 8, padding: "6px 10px" }}>
+      <summary style={{ cursor: "pointer", display: "flex", gap: 8, alignItems: "baseline", flexWrap: "wrap", listStyle: "revert" }}>
+        <span style={{ fontFamily: fTitulo, fontSize: 13.5, color: C.osso }}>{m.nome}</span>
+        <span style={{ fontFamily: fMono, fontSize: 10.5, color: C.espectro }}>{m.custo} PE · {EXEC[m.execucao]}{m.ataque?.dano ? ` · ${m.ataque.dano}${m.ataque.tipoDano ? ` ${m.ataque.tipoDano.toLowerCase()}` : ""}` : ""}</span>
+        <span style={{ marginLeft: "auto" }}><Pag n={m.pagina} /></span>
+      </summary>
+      <div style={{ display: "grid", gap: 3, marginTop: 6, fontSize: 13.5 }}>
+        <div style={{ fontFamily: fMono, fontSize: 10.5, color: C.ossoSuave, letterSpacing: 1 }}>{m.descritores}</div>
+        <div style={{ display: "grid", gap: "2px 12px", gridTemplateColumns: "repeat(auto-fit, minmax(min(200px, 100%), 1fr))" }}>
+          <Linha t="Execução" v={m.execucaoTexto || EXEC[m.execucao]} /><Linha t="Alcance" v={m.alcance} /><Linha t="Alvo" v={m.alvo} />
+          <Linha t="Duração" v={m.duracao} /><Linha t="Componentes" v={m.componentes} /><Linha t="Ataque" v={m.ataqueTexto} /><Linha t="Gatilho" v={m.gatilho} />
+        </div>
+        <Linha t="Acerto" v={m.acerto} /><Linha t="Erro" v={m.erro} /><Linha t="Efeito" v={m.efeito} /><Linha t="Especial" v={m.especial} />
+        {m.modificacoes.length > 0 && (
+          <ul style={{ margin: "2px 0 0", paddingLeft: 18 }}>
+            {m.modificacoes.map((x) => <li key={x.id}><strong style={{ fontFamily: fMono, fontSize: 11.5, color: C.espectro }}>{x.nome}{x.tipo && !x.nome.includes(x.tipo) ? ` [${x.tipo}]` : ""}</strong> {x.efeito}{x.repetivel ? " (repetível)" : ""}</li>)}
+          </ul>
+        )}
+        {subs.map((x) => <div key={x.id} style={{ marginTop: 4, paddingLeft: 10, borderLeft: `2px solid ${C.linha}` }}><strong style={{ fontFamily: fTitulo, fontSize: 12.5 }}>{x.nome}</strong> <span style={{ fontFamily: fMono, fontSize: 10.5, color: C.espectro }}>{EXEC[x.execucao]}{x.ataqueTexto ? ` · ${x.ataqueTexto}` : ""}</span> {x.acerto || x.efeito}</div>)}
+        {ficha && (
+          <div style={{ marginTop: 4 }}>
+            <button type="button" disabled={tem} onClick={() => salvar({ ...ficha, habilidades: [...(ficha.habilidades || []), ...paraFicha(m, novoId)] })}
+              style={{ display: "inline-flex", alignItems: "center", gap: 5, padding: "5px 10px", borderRadius: 8, cursor: tem ? "default" : "pointer", border: `1px solid ${C.espectro}`, background: tem ? "transparent" : C.espectro, color: tem ? C.espectro : C.noite, fontFamily: fTitulo, fontSize: 12 }}>
+              {tem ? <><Check size={12} /> Na ficha de {ficha.nome}</> : <><Plus size={12} /> Pôr na ficha de {ficha.nome}</>}
+            </button>
+          </div>
+        )}
+      </div>
+    </details>
+  );
+}
+
+function Secao({ id, fichas = [], salvar, alvoId, setAlvoId }) {
   if (id === "regras") return (
     <div style={grade(300)}>{REGRAS.map((r) => <Bloco key={r.titulo} titulo={r.titulo} pagina={r.pagina}>{r.texto}</Bloco>)}</div>
   );
@@ -126,16 +182,17 @@ function Secao({ id }) {
   if (id === "magia") return (
     <div style={{ display: "grid", gap: 12 }}>
       <div style={grade(280)}>{MAGIA.regras.map((r) => <Bloco key={r.titulo} titulo={r.titulo} pagina={r.pagina} cor={C.espectro}>{r.texto}</Bloco>)}</div>
-      {MAGIA.listas.map((l) => (
-        <Bloco key={l.camada} titulo={l.camada} pagina={l.pagina}>
-          <div style={grade(200)}>
-            {Object.entries(l.tipos).map(([tipo, nomes]) => (
-              <div key={tipo}>
-                <div style={{ fontFamily: fMono, fontSize: 11, letterSpacing: 2, color: C.ossoSuave, marginBottom: 4 }}>{tipo.toUpperCase()}</div>
-                <ul style={{ margin: 0, paddingLeft: 18 }}>{nomes.map((n) => <li key={n}>{n}</li>)}</ul>
+      <PorNaFicha fichas={fichas} alvoId={alvoId} setAlvoId={setAlvoId} />
+      {CAMADAS_DE_MAGIA.map((camada) => (
+        <Bloco key={camada} titulo={camada === "Truque" ? "Truques" : `Camada ${camada}`} pagina={magiasPrincipais().find((m) => m.camada === camada)?.pagina}>
+          {TIPOS_DE_MAGIA.map((tipo) => (
+            <div key={tipo} style={{ marginBottom: 10 }}>
+              <div style={{ fontFamily: fMono, fontSize: 11, letterSpacing: 2, color: C.ossoSuave, marginBottom: 4 }}>{tipo.toUpperCase()}</div>
+              <div style={{ display: "grid", gap: 6 }}>
+                {magiasPrincipais().filter((m) => m.camada === camada && m.tipoMagia === tipo).map((m) => <CartaoMagia key={m.id} m={m} ficha={fichas.find((f) => f.id === alvoId)} salvar={salvar} />)}
               </div>
-            ))}
-          </div>
+            </div>
+          ))}
         </Bloco>
       ))}
     </div>
@@ -149,8 +206,9 @@ function Secao({ id }) {
   return null;
 }
 
-export default function CompendioDod() {
+export default function CompendioDod({ fichas = [], salvar }) {
   const [secao, setSecao] = useState("regras");
+  const [alvoId, setAlvoId] = useState("");
   const [busca, setBusca] = useState("");
   const resultados = buscarNoCompendio(busca);
   const nomeDaSecao = (id) => SECOES.find((s) => s.id === id)?.nome || id;
@@ -193,7 +251,7 @@ export default function CompendioDod() {
               );
             })}
           </nav>
-          <Secao id={secao} />
+          <Secao id={secao} fichas={salvar ? fichas : []} salvar={salvar} alvoId={alvoId} setAlvoId={setAlvoId} />
         </>
       )}
       <div style={{ fontFamily: fTexto, fontSize: 12, color: C.ossoSuave, fontStyle: "italic" }}>

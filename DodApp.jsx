@@ -310,7 +310,7 @@ export default function DodApp({ onTrocarSite }) {
         {aba === "inicio" && <Inicio irPara={setAba} />}
         {aba === "fichas" && <FichasDod dados={dadosFichas} gm={modo === "gm"} />}
         {aba === "sistema" && <Sistema />}
-        {aba === "compendio" && <CompendioDod />}
+        {aba === "compendio" && <CompendioDod fichas={dadosFichas.fichas} salvar={dadosFichas.salvar} />}
         {aba === "plano" && <Plano />}
       </main>
     </div>

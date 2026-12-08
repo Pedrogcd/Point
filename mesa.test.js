@@ -660,3 +660,21 @@ describe("token: setas e régua que move (08/12)", async () => {
     assert.equal(m.x, 210); assert.equal(m.y, 70); assert.equal(m.id, "a");
   });
 });
+
+describe("barrasDoToken (08/12)", async () => {
+  const { barrasDoToken } = await import("./mesa.js");
+  it("DoD: usa as barras que a ficha manda", () => {
+    const b = barrasDoToken({}, { barrasMesa: [{ id: "pv", rotulo: "PV", atual: 20, max: 27 }, { id: "pe", rotulo: "PE", atual: 8, max: 9 }, { id: "catarse", rotulo: "Catarse", atual: 0, max: 5 }] });
+    assert.deepEqual(b.map((x) => [x.id, x.atual, x.max]), [["pv", 20, 27], ["pe", 8, 9], ["catarse", 0, 5]]);
+  });
+  it("Point: HP (com pontos), MP e SP da ficha; corta fora do limite", () => {
+    const b = barrasDoToken({}, { hp: { current: 2, max: 3, superficiais: 1 }, mp: { current: 9, max: 3 }, sp: { current: 1, max: 3 } });
+    assert.deepEqual(b.map((x) => [x.id, x.atual, x.max]), [["hp", 2, 3], ["mp", 3, 3], ["sp", 1, 3]]);
+    assert.deepEqual(b[0].pontos, ["inteiro", "quebrado", "perdido"]);
+  });
+  it("sem máximo não tem barra; token sem ficha usa o PV dele", () => {
+    assert.deepEqual(barrasDoToken({}, { hp: { current: 0, max: 0 } }), []);
+    assert.deepEqual(barrasDoToken({ pv: { atual: 5, max: 10 } }, null).map((x) => [x.id, x.atual]), [["pv", 5]]);
+    assert.deepEqual(barrasDoToken({}, null), []);
+  });
+});

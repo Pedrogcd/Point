@@ -71,7 +71,7 @@ describe("Ataques, habilidades e magias (DoD)", () => {
   });
   it("custo em PE com modificações até o bônus de proficiência", () => {
     const h = { nome: "Raio", tipo: "magia", camada: "Superficial", custo: 2, efeito: "fogo", modificacoes: [{ id: "a", nome: "Ampliar", custo: 2, tipo: "ADICIONA" }, { id: "b", nome: "Duplo", custo: 2 }] };
-    assert.deepEqual(custoTotal(h, ["a"]), { base: 2, extra: 2, total: 4 });
+    assert.deepEqual(custoTotal(h, ["a"]), { base: 2, extra: 2, total: 4, catarse: 0 });
     assert.equal(motivoParaNaoUsar(f, h, ["a"]), null);
     assert.match(motivoParaNaoUsar(f, h, ["a", "b"]), /limite/);
     assert.match(motivoParaNaoUsar({ ...f, pe: 1 }, h, []), /PE insuficiente/);

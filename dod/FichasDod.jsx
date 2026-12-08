@@ -3,15 +3,16 @@
 // com tempo real e já visíveis no "Falar como" da Mesa. Os testes rolam no
 // chat da Mesa do DoD, falando como a ficha. Cálculos em dod/skyfall.js.
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Plus, Trash2, Dices, ArrowLeft, Heart, Flame, Moon, Sparkles, Shield, ScrollText, Feather, Swords, Wand2, Pencil, Check, Camera } from "lucide-react";
+import { Plus, Trash2, Dices, ArrowLeft, Heart, Flame, Moon, Sparkles, Shield, ScrollText, Feather, Swords, Wand2, Pencil, Check, Camera, BookOpen, Minus, Search } from "lucide-react";
 import {
   ATRIBUTOS, PERICIAS, LEGADOS, MALDICOES, CLASSES, TRILHAS, NIVEL_MIN, NIVEL_MAX, ATRIBUTO_MIN, ATRIBUTO_MAX, CATARSE_MAX,
   bonusDeProficiencia, protecao, pvMaximo, peMaximo, pvAtual, peAtual, grauNaPericia, bonusDaPericia, expressaoDoTeste,
   rotuloDoTeste, fichaNova, normalizarFicha, nivelDaFicha, valorDoAtributo, PROTECOES_DA_CLASSE,
   pvCalculado, classeDaFicha, aptidoesDaFicha, bonusDaAptidao, dadoDeVida, progressao,
   TIPOS_DE_DANO, CAMADAS, TIPOS_DE_MODIFICACAO, ATRIBUTOS_DE_CONJURACAO, dadosValidos, bonusDeAtaque, expressaoDoAtaque, expressaoDoDano,
-  resultadoNatural, custoTotal, motivoParaNaoUsar, textoDoUso,
+  resultadoNatural, custoTotal, motivoParaNaoUsar, textoDoUso, ataqueComMods, rolagemComMods, ampliacoesAtivas,
 } from "./skyfall.js";
+import { magiasPrincipais, paraFicha, CAMADAS_DE_MAGIA } from "./magias.js";
 import { uploadPortrait } from "../imageUpload.js";
 import { CONDICOES_SKYFALL, criarConexaoMesa, ESPACO_DOD, novoId, juntarObjeto, tirarObjeto, rolarExpressao, mensagemDeRolagem, mensagemDeFala } from "../mesa.js";
 
@@ -290,11 +291,23 @@ function CartaoHabilidade({ f, h, muda, rolarNoChat, falarNoChat, gm, vantagem, 
   const cor = h.tipo === "magia" ? C.espectro : C.vela;
   async function usar() {
     if (motivo) return;
-    muda({ pe: peAtual(f) - c.total });
+    muda({ pe: peAtual(f) - c.total, ...(c.catarse ? { catarse: Math.max(0, (f.catarse || 0) - c.catarse) } : {}) });
     await falarNoChat(f, textoDoUso(h, mods), { gm });
     let res = null;
-    if (h.ataque) res = await rolarAtaqueCompleto({ f, atk: h.ataque, nome: h.nome, vantagem, rolarNoChat, gm, metadeNoErro: !!h.ataque.metadeNoErro });
-    onResultado({ nome: `${h.nome} (−${c.total} PE)`, ...(res || {}) });
+    const atk = ataqueComMods(h, mods);
+    if (atk) {
+      res = await rolarAtaqueCompleto({ f, atk, nome: h.nome, vantagem, rolarNoChat, gm, metadeNoErro: !!atk.metadeNoErro });
+      const amp = res && res.nat !== "erro" ? ampliacoesAtivas(h, res.acerto, mods) : [];
+      for (const m of amp) await falarNoChat(f, `${h.nome} — Ampliar ${m.ampliar}+ (${res.acerto}): ${m.efeito}`, { gm });
+    }
+    const rol = rolagemComMods(f, h, mods);
+    if (rol && dadosValidos(rol.expressao)) {
+      for (let i = 0; i < rol.vezes; i++) {
+        const r = await rolarNoChat(f, rol.expressao, `${h.nome}${rol.rotulo ? `: ${rol.rotulo}` : ""}${rol.vezes > 1 ? ` (${i + 1}/${rol.vezes})` : ""}`, { gm });
+        if (!res && r) res = { dano: r.total };
+      }
+    }
+    onResultado({ nome: `${h.nome} (−${c.total} PE${c.catarse ? `, −${c.catarse} catarse` : ""})`, ...(res || {}) });
     setMods([]);
   }
   return (
@@ -304,7 +317,8 @@ function CartaoHabilidade({ f, h, muda, rolarNoChat, falarNoChat, gm, vantagem, 
           <div style={{ display: "flex", alignItems: "baseline", gap: 8, flexWrap: "wrap" }}>
             <strong style={{ fontFamily: fT, fontSize: 15, color: C.osso }}>{h.nome}</strong>
             <span style={{ fontFamily: fM, fontSize: 11, color: cor }}>{h.tipo === "magia" ? `Magia${h.camada ? ` · ${h.camada}` : ""}` : "Habilidade"} · {h.custo || 0} PE</span>
-            {h.ataque && <span style={{ fontFamily: fM, fontSize: 11, color: C.vermelho }}>ataque {sinal(bonusDeAtaque(f, h.ataque))} · {expressaoDoDano(f, h.ataque) || "sem dano"}{h.ataque.tipoDano ? ` ${h.ataque.tipoDano.toLowerCase()}` : ""}</span>}
+            {h.ataque && <span style={{ fontFamily: fM, fontSize: 11, color: C.vermelho }}>ataque {sinal(bonusDeAtaque(f, h.ataque))} · {expressaoDoDano(f, ataqueComMods(h, mods)) || "sem dano"}{h.ataque.tipoDano ? ` ${h.ataque.tipoDano.toLowerCase()}` : ""}</span>}
+            {h.de && <span style={{ fontFamily: fM, fontSize: 10.5, color: C.ossoSuave }}>de {h.de}</span>}
             <span style={{ marginLeft: "auto", display: "flex", gap: 4 }}>
               <button type="button" aria-label={`Editar ${h.nome}`} onClick={() => setEditando(true)} style={{ border: "none", background: "transparent", color: C.ossoSuave, cursor: "pointer" }}><Pencil size={13} /></button>
               <button type="button" aria-label={`Remover ${h.nome}`} onClick={() => { if (window.confirm(`Remover ${h.nome}?`)) muda({ habilidades: lista.filter((x) => x.id !== h.id) }); }} style={{ border: "none", background: "transparent", color: C.ossoSuave, cursor: "pointer" }}><Trash2 size={13} /></button>
@@ -325,19 +339,38 @@ function CartaoHabilidade({ f, h, muda, rolarNoChat, falarNoChat, gm, vantagem, 
             </div>
           )}
           {h.efeito && <div style={{ fontFamily: fX, fontSize: 13.5, color: C.ossoSuave, marginTop: 4, whiteSpace: "pre-wrap" }}><strong style={{ fontFamily: fM, fontSize: 10.5, letterSpacing: 0.5 }}>EFEITO:</strong> {h.efeito}</div>}
+          {h.especial && <div style={{ fontFamily: fX, fontSize: 13, color: C.ossoSuave, marginTop: 2 }}><strong style={{ fontFamily: fM, fontSize: 10.5, letterSpacing: 0.5 }}>ESPECIAL:</strong> {h.especial}</div>}
           {h.pagina && <div style={{ fontFamily: fM, fontSize: 10, color: C.ossoSuave, textAlign: "right" }}>pág. {h.pagina}</div>}
           {(h.modificacoes || []).length > 0 && (
             <div role="group" aria-label={`Modificações de ${h.nome}`} style={{ display: "grid", gap: 3, marginTop: 6 }}>
-              {h.modificacoes.map((m) => (
-                <label key={m.id} style={{ fontFamily: fX, fontSize: 13, color: C.osso, display: "flex", gap: 6, alignItems: "baseline" }}>
-                  <input type="checkbox" checked={mods.includes(m.id)} onChange={(e) => setMods((l) => (e.target.checked ? [...l, m.id] : l.filter((x) => x !== m.id)))} />
-                  <span><strong>{m.nome}</strong> <span style={{ fontFamily: fM, fontSize: 10.5, color: cor }}>+{m.custo || 0} PE [{m.tipo || "ADICIONA"}]</span> {m.efeito}</span>
-                </label>
-              ))}
+              {h.modificacoes.map((m) => {
+                const n = mods.filter((x) => x === m.id).length;
+                const custo = m.camada ? `[${m.camada.toUpperCase()}] grátis com a camada` : m.ampliar && !m.catarse ? `Ampliar ${m.ampliar}+ · automático` : m.catarse ? `+${m.catarse} catarse` : `+${m.custo || 0} PE`;
+                const tipo = m.tipo && !m.camada && !(m.ampliar && !m.catarse) ? ` [${m.tipo}]` : "";
+                const nomeProprio = m.nome && !/^(\+|\[|Ampliar )/.test(m.nome) && m.nome !== "Modificação" ? m.nome : "";
+                const texto = <span>{nomeProprio && <><strong>{nomeProprio}</strong> </>}<strong style={{ fontFamily: fM, fontSize: 11, color: cor }}>{custo}{tipo}</strong> {m.efeito}</span>;
+                if (m.ampliar && !m.catarse) return <div key={m.id} data-mod={m.id} style={{ fontFamily: fX, fontSize: 13, color: C.osso, paddingLeft: 22 }}>{texto}</div>;
+                if (m.repetivel) return (
+                  <div key={m.id} data-mod={m.id} style={{ fontFamily: fX, fontSize: 13, color: C.osso, display: "flex", gap: 6, alignItems: "baseline" }}>
+                    <span style={{ display: "inline-flex", alignItems: "center", gap: 2, flexShrink: 0 }}>
+                      <button type="button" aria-label={`Menos ${m.nome}`} disabled={!n} onClick={() => setMods((l) => { const i = l.lastIndexOf(m.id); return i < 0 ? l : [...l.slice(0, i), ...l.slice(i + 1)]; })} style={{ width: 18, height: 18, padding: 0, border: `1px solid ${C.linha}`, borderRadius: 4, background: "transparent", color: C.osso, cursor: "pointer" }}><Minus size={11} /></button>
+                      <span style={{ fontFamily: fM, fontSize: 12, minWidth: 14, textAlign: "center" }}>{n}</span>
+                      <button type="button" aria-label={`Mais ${m.nome}`} disabled={m.max != null && n >= m.max} onClick={() => setMods((l) => [...l, m.id])} style={{ width: 18, height: 18, padding: 0, border: `1px solid ${C.linha}`, borderRadius: 4, background: "transparent", color: C.osso, cursor: "pointer" }}><Plus size={11} /></button>
+                    </span>
+                    {texto}
+                  </div>
+                );
+                return (
+                  <label key={m.id} data-mod={m.id} style={{ fontFamily: fX, fontSize: 13, color: C.osso, display: "flex", gap: 6, alignItems: "baseline" }}>
+                    <input type="checkbox" checked={n > 0} onChange={(e) => setMods((l) => (e.target.checked ? [...l, m.id] : l.filter((x) => x !== m.id)))} />
+                    {texto}
+                  </label>
+                );
+              })}
             </div>
           )}
           <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 8, flexWrap: "wrap" }}>
-            <Botao cheio cor={cor} disabled={!!motivo} title={motivo || ""} onClick={usar}>{h.tipo === "magia" ? <Wand2 size={13} /> : <Sparkles size={13} />} Usar ({c.total} PE)</Botao>
+            <Botao cheio cor={cor} disabled={!!motivo} title={motivo || ""} onClick={usar}>{h.tipo === "magia" ? <Wand2 size={13} /> : <Sparkles size={13} />} Usar ({c.total} PE{c.catarse ? ` + ${c.catarse} PC` : ""})</Botao>
             {motivo && <span style={{ fontFamily: fM, fontSize: 11, color: C.vermelho }}>{motivo}</span>}
           </div>
         </>
@@ -346,8 +379,45 @@ function CartaoHabilidade({ f, h, muda, rolarNoChat, falarNoChat, gm, vantagem, 
   );
 }
 
+// Escolher magias do catálogo (dod/magias.js) e pôr na ficha (08/12).
+export function SeletorDeMagias({ jaTem = [], onEscolher, onFechar }) {
+  const [busca, setBusca] = useState("");
+  const [camada, setCamada] = useState("");
+  const sem = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const q = sem(busca.trim());
+  const lista = magiasPrincipais().filter((m) => (!camada || m.camada === camada) && (!q || sem(`${m.nome} ${m.descritores} ${m.efeito || ""} ${m.acerto || ""}`).includes(q)));
+  return (
+    <div role="dialog" aria-label="Magias do compêndio" style={{ border: `1px solid ${C.espectro}`, borderRadius: 10, padding: 10, background: C.noite2, display: "grid", gap: 8 }}>
+      <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
+        <Search size={14} color={C.ossoSuave} />
+        <input aria-label="Buscar magia" autoFocus value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar (nome, dano, efeito…)" style={{ ...pequeno, flex: 1, minWidth: 150 }} />
+        {["", ...CAMADAS_DE_MAGIA].map((c) => (
+          <button key={c || "todas"} type="button" aria-pressed={camada === c} onClick={() => setCamada(c)} style={{ padding: "3px 8px", borderRadius: 6, cursor: "pointer", fontFamily: fM, fontSize: 11, border: `1px solid ${camada === c ? C.espectro : C.linha}`, background: camada === c ? `${C.espectro}33` : "transparent", color: camada === c ? C.espectro : C.ossoSuave }}>{c || "Todas"}</button>
+        ))}
+        <Botao cor={C.ossoSuave} onClick={onFechar}>Fechar</Botao>
+      </div>
+      <div style={{ display: "grid", gap: 4, maxHeight: 340, overflowY: "auto" }}>
+        {lista.map((m) => {
+          const tem = jaTem.includes(m.id);
+          return (
+            <div key={m.id} data-catalogo={m.id} style={{ display: "flex", gap: 8, alignItems: "center", padding: "5px 7px", borderRadius: 7, border: `1px solid ${C.linha}` }}>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ fontFamily: fT, fontSize: 13, color: C.osso }}>{m.nome} <span style={{ fontFamily: fM, fontSize: 10.5, color: C.espectro }}>{m.camada} · {m.custo} PE · {m.tipoMagia}{m.ataque?.dano ? ` · ${m.ataque.dano}${m.ataque.tipoDano ? ` ${m.ataque.tipoDano.toLowerCase()}` : ""}` : ""}</span></div>
+                <div style={{ fontFamily: fX, fontSize: 12.5, color: C.ossoSuave, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{m.acerto || m.efeito}</div>
+              </div>
+              <Botao cor={C.espectro} cheio={!tem} disabled={tem} onClick={() => onEscolher(m)} title={tem ? "Já está na ficha" : "Pôr na ficha"}>{tem ? <Check size={12} /> : <Plus size={12} />} {tem ? "Na ficha" : "Pôr"}</Botao>
+            </div>
+          );
+        })}
+        {lista.length === 0 && <div style={{ fontFamily: fX, fontStyle: "italic", color: C.ossoSuave, fontSize: 13 }}>Nenhuma magia com essa busca.</div>}
+      </div>
+    </div>
+  );
+}
+
 function Habilidades({ f, muda, rolarNoChat, falarNoChat, gm, vantagem, onResultado }) {
   const lista = f.habilidades || [];
+  const [catalogo, setCatalogo] = useState(false);
   const nova = (tipo) => muda({ habilidades: [...lista, { id: novoId("hab"), nome: "", tipo, camada: tipo === "magia" ? "Superficial" : "", custo: tipo === "magia" ? 2 : 1, efeito: "", modificacoes: [], ataque: null, _nova: true }] });
   return (
     <section aria-label="Habilidades e magias" style={{ background: C.painel, border: `1px solid ${C.linha}`, borderRadius: 10, padding: 12, display: "grid", gap: 8 }}>
@@ -357,8 +427,10 @@ function Habilidades({ f, muda, rolarNoChat, falarNoChat, gm, vantagem, onResult
         <span style={{ marginLeft: "auto", display: "flex", gap: 6 }}>
           <Botao onClick={() => nova("habilidade")}><Plus size={13} /> Habilidade</Botao>
           <Botao cor={C.espectro} onClick={() => nova("magia")}><Plus size={13} /> Magia</Botao>
+          <Botao cheio cor={C.espectro} onClick={() => setCatalogo((v) => !v)}><BookOpen size={13} /> Do compêndio</Botao>
         </span>
       </div>
+      {catalogo && <SeletorDeMagias jaTem={lista.map((h) => h.catalogo).filter(Boolean)} onFechar={() => setCatalogo(false)} onEscolher={(m) => muda({ habilidades: [...lista, ...paraFicha(m, novoId)] })} />}
       {lista.length === 0 && <div style={{ fontFamily: fX, fontStyle: "italic", color: C.ossoSuave, fontSize: 13 }}>Nenhuma habilidade ou magia ainda.</div>}
       <div style={{ display: "grid", gap: 8, gridTemplateColumns: "repeat(auto-fit, minmax(min(340px, 100%), 1fr))", alignItems: "start" }}>
       {lista.map((h) => <CartaoHabilidade key={h.id} f={f} h={h} muda={muda} rolarNoChat={rolarNoChat} falarNoChat={falarNoChat} gm={gm} vantagem={vantagem} onResultado={onResultado} />)}

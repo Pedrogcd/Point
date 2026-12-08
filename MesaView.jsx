@@ -90,7 +90,7 @@ function BotaoFerramenta({ ativo, titulo, onClick, children, perigo }) {
     <button
       type="button" title={titulo} aria-label={titulo} aria-pressed={!!ativo} onClick={onClick} className="mesa-botao"
       style={{
-        width: 46, height: 46, flexShrink: 0, borderRadius: 8, display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer",
+        width: "var(--mesa-botao, 46px)", height: "var(--mesa-botao, 46px)", flexShrink: 0, borderRadius: 8, display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer",
         border: `1px solid ${ativo ? PURPLE : "transparent"}`, background: ativo ? PURPLE : "transparent",
         color: ativo ? PANEL : perigo ? EMBER : PARCHMENT, transition: "background 0.12s",
       }}
@@ -1144,7 +1144,29 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
   // cabeçalho do Point e o do DoD têm alturas diferentes) e desconta só as
   // margens de baixo dos blocos em volta, pra não sobrar espaço nem rolar.
   const layoutRef = useRef(null);
+  // 08/12: a barra de ferramentas da esquerda encolhe os botões (46 → 30 px)
+  // até caber na altura da Mesa, sem rolar; se nem assim couber, vira duas
+  // colunas (38 → 26 px). A largura dela vai pra --mesa-barra-larg, que a
+  // paleta do lápis usa pra ficar ao lado.
+  const barraEsqRef = useRef(null);
+  function ajustarBarraEsq() {
+    const el = barraEsqRef.current;
+    if (!el) return;
+    const cabe = () => el.scrollHeight <= el.clientHeight + 1;
+    const por = (v) => { el.style.setProperty("--mesa-botao", `${v}px`); el.style.setProperty("--mesa-icone", `${Math.round(v * 0.48)}px`); };
+    el.removeAttribute("data-duas");
+    let t = 46;
+    por(t);
+    while (!cabe() && t > 30) { t -= 2; por(t); }
+    if (!cabe()) {
+      el.setAttribute("data-duas", "sim");
+      t = 38; por(t);
+      while (!cabe() && t > 26) { t -= 2; por(t); }
+    }
+    el.parentElement?.style.setProperty("--mesa-barra-larg", `${el.offsetWidth}px`);
+  }
   const [alturaMesa, setAlturaMesa] = useState(null);
+  useEffect(() => { ajustarBarraEsq(); }, [gm, tamanho.h, tamanho.w, alturaMesa]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     function medir() {
       const el = layoutRef.current;
@@ -2118,7 +2140,9 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
         @keyframes mesaDado { 0% { transform: rotate(0deg) translateY(0); } 30% { transform: rotate(-14deg) translateY(-3px); } 70% { transform: rotate(12deg) translateY(1px); } 100% { transform: rotate(0deg) translateY(0); } }
         .mesa-dado:hover { transform: translateY(-1px); box-shadow: 0 2px 6px #2B211633; }
         @keyframes mesaDadoPouso { from { transform: scale(1.25); } to { transform: scale(1); } }
-        .mesa-botao svg { width: 22px; height: 22px; }
+        .mesa-botao svg { width: var(--mesa-icone, 22px); height: var(--mesa-icone, 22px); }
+        .mesa-barra-ferramentas[data-duas="sim"] { display: grid !important; grid-template-columns: repeat(2, var(--mesa-botao, 46px)); align-content: start; }
+        .mesa-barra-ferramentas[data-duas="sim"] > div { grid-column: 1 / -1; }
         .mesa-hud span, .mesa-hud label, .mesa-hud input, .mesa-hud select, .mesa-hud button:not(.mesa-botao) { font-size: 13px !important; }
         .mesa-hud input { min-height: 26px; }
         @keyframes mesaRolaEntra { 0% { transform: translate(-160px, -60px) rotate(-620deg) scale(0.5); opacity: 0; } 55% { opacity: 1; } 75% { transform: translate(8px, 4px) rotate(18deg) scale(1.08); } 100% { transform: translate(0, 0) rotate(0deg) scale(1); opacity: 1; } }
@@ -2312,7 +2336,7 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
         {/* Ferramentas (vertical, à esquerda) */}
         {/* 02/12: em tela baixa a barra não passa do tabuleiro — fica acima
             do aviso "Ao vivo" e rola (todos os botões continuam alcançáveis). */}
-        <div className="mesa-barra-ferramentas mesa-hud" style={{ ...barraFlutuante, top: 10, left: 10, flexDirection: "column", maxHeight: "calc(100% - 64px)", overflowY: "auto", overflowX: "hidden", scrollbarWidth: "thin", overscrollBehavior: "contain" }} onPointerDown={(e) => e.stopPropagation()}>
+        <div ref={barraEsqRef} className="mesa-barra-ferramentas mesa-hud" style={{ ...barraFlutuante, top: 10, left: 10, flexDirection: "column", maxHeight: "calc(100% - 64px)", overflowY: "auto", overflowX: "hidden", scrollbarWidth: "thin", overscrollBehavior: "contain" }} onPointerDown={(e) => e.stopPropagation()}>
           <BotaoFerramenta titulo="Selecionar e mover (arraste o fundo pra mover a tela)" ativo={ferramenta === "mover"} onClick={() => setFerramenta("mover")}><MousePointer2 size={18} /></BotaoFerramenta>
           <BotaoFerramenta titulo="Mover a tela" ativo={ferramenta === "mao"} onClick={() => setFerramenta("mao")}><Hand size={18} /></BotaoFerramenta>
           <BotaoFerramenta titulo="Régua: arraste para medir a distância" ativo={ferramenta === "regua"} onClick={() => setFerramenta("regua")}><Ruler size={18} /></BotaoFerramenta>
@@ -2344,7 +2368,7 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
 
         {/* Paleta do lápis */}
         {(ferramenta === "lapis" || ferramenta === "texto" || ferramenta === "area") && (
-          <div style={{ ...barraFlutuante, top: 10, left: 62, alignItems: "center", padding: "6px 8px", gap: 6, flexWrap: "wrap", maxWidth: "calc(100% - 80px)" }} onPointerDown={(e) => e.stopPropagation()}>
+          <div style={{ ...barraFlutuante, top: 10, left: "calc(var(--mesa-barra-larg, 58px) + 18px)", alignItems: "center", padding: "6px 8px", gap: 6, flexWrap: "wrap", maxWidth: "calc(100% - var(--mesa-barra-larg, 58px) - 36px)" }} onPointerDown={(e) => e.stopPropagation()}>
             {ferramenta === "area" && (
               <>
                 {FORMAS_DE_AREA.map((f) => (
@@ -2372,7 +2396,7 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
 
         {/* Ações de névoa (Mestre) */}
         {gm && (ferramenta === "nevoa" || ferramenta === "revelar") && (
-          <div style={{ ...barraFlutuante, top: 10, left: 62, alignItems: "center", padding: "4px 6px", gap: 4 }} onPointerDown={(e) => e.stopPropagation()}>
+          <div style={{ ...barraFlutuante, top: 10, left: "calc(var(--mesa-barra-larg, 58px) + 18px)", alignItems: "center", padding: "4px 6px", gap: 4 }} onPointerDown={(e) => e.stopPropagation()}>
             <BotaoFerramenta titulo="Forma: retângulo (arraste)" ativo={formaNevoa === "retangulo"} onClick={() => setFormaNevoa("retangulo")}><Square size={17} /></BotaoFerramenta>
             <BotaoFerramenta titulo="Forma: círculo (arraste do centro pra fora)" ativo={formaNevoa === "circulo"} onClick={() => setFormaNevoa("circulo")}><Circle size={17} /></BotaoFerramenta>
             <BotaoFerramenta titulo="Forma: polígono (clique ponto a ponto; clique no primeiro ponto, duplo clique ou Enter fecha)" ativo={formaNevoa === "poligono"} onClick={() => setFormaNevoa("poligono")}><Pentagon size={17} /></BotaoFerramenta>
@@ -2482,7 +2506,7 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
 
         {/* Painel: descritor na mesa (02/12) */}
         {painel === "descritor" && gm && (
-          <div style={{ position: "absolute", top: 10, left: 62, zIndex: 20 }} onPointerDown={(e) => e.stopPropagation()}>
+          <div style={{ position: "absolute", top: 10, left: "calc(var(--mesa-barra-larg, 58px) + 18px)", zIndex: 20 }} onPointerDown={(e) => e.stopPropagation()}>
             <SeletorDeDescritor titulo="Descritor na mesa: escolha e clique no lugar" onFechar={() => setPainel(null)}
               onEscolher={(d, n) => { setDescritorPendente({ descritorId: d.id, n }); setFerramenta("descritor"); setPainel(null); }} />
           </div>
@@ -2496,7 +2520,7 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
 
         {/* Painel: colocar token */}
         {painel === "token" && (
-          <div style={{ ...barraFlutuante, top: 10, left: 62, flexDirection: "column", alignItems: "stretch", padding: 10, gap: 6, width: 280, maxHeight: "75%", overflowY: "auto" }} onPointerDown={(e) => e.stopPropagation()}>
+          <div style={{ ...barraFlutuante, top: 10, left: "calc(var(--mesa-barra-larg, 58px) + 18px)", flexDirection: "column", alignItems: "stretch", padding: 10, gap: 6, width: 280, maxHeight: "75%", overflowY: "auto" }} onPointerDown={(e) => e.stopPropagation()}>
             <div style={{ fontFamily: "'Cinzel', serif", fontSize: 12.5, color: PURPLE, fontWeight: 700 }}>{gm ? "Colocar token de personagem" : "Colocar meu token"}</div>
             {gm ? (
               <>
@@ -2584,7 +2608,7 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
 
         {/* Painel do Mestre: jogadores e fichas atribuídas */}
         {gm && painel === "jogadores" && (
-          <div style={{ ...barraFlutuante, top: 10, left: 62, flexDirection: "column", alignItems: "stretch", padding: 10, gap: 8, width: 320, maxHeight: "75%", overflowY: "auto" }} onPointerDown={(e) => e.stopPropagation()}>
+          <div style={{ ...barraFlutuante, top: 10, left: "calc(var(--mesa-barra-larg, 58px) + 18px)", flexDirection: "column", alignItems: "stretch", padding: 10, gap: 8, width: 320, maxHeight: "75%", overflowY: "auto" }} onPointerDown={(e) => e.stopPropagation()}>
             <div style={{ fontFamily: "'Cinzel', serif", fontSize: 12.5, color: PURPLE, fontWeight: 700 }}>Jogadores</div>
             <div style={{ fontSize: 11, color: MUTED }}>Cada jogador entra na Mesa com o nome. Dê a ele as fichas que ele controla: ele pode colocar o token, mover e abrir a ficha.</div>
             {jogadores.length === 0 && <div style={{ fontSize: 11.5, color: MUTED, fontStyle: "italic" }}>Ninguém entrou ainda.</div>}

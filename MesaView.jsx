@@ -1088,6 +1088,79 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
     el.addEventListener("wheel", roda, { passive: false });
     return () => el.removeEventListener("wheel", roda);
   }, []);
+  // 08/12: pinça no celular/tablet. Dois dedos aproximam/afastam (e
+  // arrastam) a câmera em volta do ponto entre os dedos. Escuta na fase de
+  // captura para pegar o segundo dedo mesmo em cima de um token, e não deixa
+  // esses toques chegarem às ferramentas (React) enquanto a pinça durar.
+  const camRef = useRef(cam);
+  camRef.current = cam;
+  const cancelarGestoRef = useRef(() => {});
+  cancelarGestoRef.current = () => {
+    const g = gestoRef.current;
+    gestoRef.current = null;
+    if (!g) return;
+    const original = g.original;
+    if (original && (g.tipo === "arrastar" || g.tipo === "redimensionar" || g.tipo === "moverArea")) {
+      setObjetos((l) => l.map((o) => (o.id === original.id ? original : o)));
+    }
+    setTracoAtual(null); setAreaAtual(null); setRegua(null); setAreaApagar(null); setRetanguloAtual(null);
+  };
+  useEffect(() => {
+    const el = areaRef.current;
+    if (!el) return undefined;
+    const toques = new Map();
+    let pinca = null; // { d0, m0, cam0 }
+    let bloqueando = false; // até todos os dedos saírem depois de uma pinça
+    const dois = () => [...toques.values()].slice(0, 2);
+    const distancia = ([a, b]) => Math.hypot(a.x - b.x, a.y - b.y) || 1;
+    const meio = ([a, b]) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+    function inicio(ev) {
+      if (ev.pointerType !== "touch") return;
+      toques.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+      if (toques.size >= 2) {
+        ev.stopPropagation();
+        if (!pinca) {
+          cancelarGestoRef.current();
+          bloqueando = true;
+          const ds = dois();
+          pinca = { d0: distancia(ds), m0: meio(ds), cam0: camRef.current };
+        }
+      } else if (bloqueando) ev.stopPropagation();
+    }
+    function mover(ev) {
+      if (ev.pointerType !== "touch" || !toques.has(ev.pointerId)) return;
+      toques.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+      if (!bloqueando) return;
+      ev.stopPropagation();
+      if (!pinca || toques.size < 2) return;
+      const c0 = pinca.cam0;
+      const ds = dois();
+      const r = el.getBoundingClientRect();
+      const zoom = Math.min(3, Math.max(0.05, c0.zoom * (distancia(ds) / pinca.d0)));
+      const m = meio(ds);
+      const wx = c0.x + (pinca.m0.x - r.left) / c0.zoom;
+      const wy = c0.y + (pinca.m0.y - r.top) / c0.zoom;
+      setCam({ zoom, x: wx - (m.x - r.left) / zoom, y: wy - (m.y - r.top) / zoom });
+    }
+    function fim(ev) {
+      if (ev.pointerType !== "touch") return;
+      toques.delete(ev.pointerId);
+      if (bloqueando) ev.stopPropagation();
+      if (toques.size < 2) pinca = null;
+      if (toques.size === 0) bloqueando = false;
+    }
+    const op = { capture: true };
+    el.addEventListener("pointerdown", inicio, op);
+    el.addEventListener("pointermove", mover, op);
+    el.addEventListener("pointerup", fim, op);
+    el.addEventListener("pointercancel", fim, op);
+    return () => {
+      el.removeEventListener("pointerdown", inicio, op);
+      el.removeEventListener("pointermove", mover, op);
+      el.removeEventListener("pointerup", fim, op);
+      el.removeEventListener("pointercancel", fim, op);
+    };
+  }, []);
 
   // ---- tabuleiro: ferramentas
   const config = configDaMesa(objetosCena);

@@ -4,12 +4,13 @@ import React, { useState } from "react";
 import { Search, Plus, Check } from "lucide-react";
 import {
   SECOES, REGRAS, CRIACAO, LEGADOS, MALDICOES, NOTA_LEGADOS, ANTECEDENTES, NOTA_ANTECEDENTES, CLASSES, NOTA_CLASSES,
-  TRILHAS, DEUSAS, PERICIAS, CONDICOES, ARMAS, ARMADURAS, DESCRITORES_DE_EQUIPAMENTO, OUTROS_EQUIPAMENTOS, MAGIA, MUNDO, buscarNoCompendio,
+  TRILHAS, PERICIAS, CONDICOES, ARMAS, ARMADURAS, DESCRITORES_DE_EQUIPAMENTO, OUTROS_EQUIPAMENTOS, MAGIA, MUNDO, buscarNoCompendio,
 } from "./compendio.js";
 import { magiasPrincipais, magiaPorNome, paraFicha, CAMADAS_DE_MAGIA, TIPOS_DE_MAGIA } from "./magias.js";
 import { novoId } from "../mesa.js";
 import { HABILIDADES_DE_CLASSE, CLASSES_DO_CATALOGO, gruposDaClasse, habilidadeParaFicha } from "./habilidades.js";
 import { HABILIDADES_DE_TRILHA, PAGINA_DA_TRILHA, gruposDaTrilha, trilhaParaFicha } from "./trilhas.js";
+import { HABILIDADES_DE_BENCAO, DEUSAS as DEUSAS_DO_CATALOGO, bencaoParaFicha } from "./bencaos.js";
 import { HABILIDADES_DE_LEGADO, PAGINA_DO_LEGADO, gruposDoLegado, legadoParaFicha } from "./legados.js";
 
 import { C } from "./tema.js";
@@ -177,7 +178,8 @@ function Secao({ id, fichas = [], salvar, alvoId, setAlvoId }) {
       <Bloco titulo={`Trilhas (${TRILHAS.length})`} pagina={156}><Lista itens={TRILHAS} /></Bloco>
       <PorNaFicha fichas={fichas} alvoId={alvoId} setAlvoId={setAlvoId} oque="habilidades" />
       <TrilhasDoCatalogo fichas={fichas} alvoId={alvoId} salvar={salvar} />
-      <Bloco titulo="Deusas e bênçãos" pagina={DEUSAS.pagina} cor={C.espectro}>{DEUSAS.texto}</Bloco>
+      <Nota>Deusas e bênçãos (p. 209–216): na ficha, escolha a Deusa no cabeçalho e marque as bênçãos; elas entram sozinhas em Habilidades & Magias (com a magia que ensinam). Com a trilha Devoto, entra também o Canalizar Divindade da Deusa.</Nota>
+      <BencaosDoCatalogo fichas={fichas} alvoId={alvoId} salvar={salvar} />
     </div>
   );
   if (id === "pericias") return (
@@ -243,6 +245,32 @@ function TrilhasDoCatalogo({ fichas, alvoId, salvar }) {
           <div style={{ fontFamily: fMono, fontSize: 11, letterSpacing: 2, color: C.ossoSuave, marginBottom: 4 }}>{g.toUpperCase()}{g === "Inicial" ? " · 2º NÍVEL" : g === "Avançada" ? " · 7º NÍVEL" : ""}</div>
           <div style={{ display: "grid", gap: 6 }}>
             {HABILIDADES_DE_TRILHA.filter((h) => h.trilha === trilha && h.grupo === g).map((h) => <CartaoMagia key={h.id} m={h} cor={C.vela} paraFichaFn={(x) => trilhaParaFicha(x, novoId)} ficha={fichas.find((f) => f.id === alvoId)} salvar={salvar} />)}
+          </div>
+        </div>
+      ))}
+    </Bloco>
+  );
+}
+
+function BencaosDoCatalogo({ fichas, alvoId, salvar }) {
+  const [deusa, setDeusa] = useState(DEUSAS_DO_CATALOGO[0].nome);
+  const d = DEUSAS_DO_CATALOGO.find((x) => x.nome === deusa);
+  return (
+    <Bloco titulo={`Bênçãos d${deusa.startsWith("O ") ? "o" : "a"} ${deusa.slice(2)}`} pagina={d.pagina} cor={C.espectro}>
+      <div role="group" aria-label="Deusa do compêndio" style={{ display: "flex", flexWrap: "wrap", gap: 4, marginBottom: 10 }}>
+        {DEUSAS_DO_CATALOGO.map(({ nome: t }) => (
+          <button key={t} type="button" aria-pressed={t === deusa} onClick={() => setDeusa(t)}
+            style={{ padding: "3px 8px", borderRadius: 6, cursor: "pointer", fontFamily: fMono, fontSize: 11, border: `1px solid ${t === deusa ? C.espectro : C.linha}`, background: t === deusa ? `${C.espectro}33` : "transparent", color: t === deusa ? C.espectro : C.ossoSuave }}>{t}</button>
+        ))}
+      </div>
+      <div style={{ fontFamily: fTexto, fontSize: 13.5, color: C.ossoSuave, marginBottom: 10 }}>
+        <b>Símbolo sagrado:</b> {d.simbolo}. <b>Expiação</b> (devolve as bênçãos perdidas; elas também voltam ao amanhecer): {d.expiacao}
+      </div>
+      {["Bênçãos", "Canalizar Divindade"].map((g) => (
+        <div key={g} style={{ marginBottom: 10 }}>
+          <div style={{ fontFamily: fMono, fontSize: 11, letterSpacing: 2, color: C.ossoSuave, marginBottom: 4 }}>{g.toUpperCase()}{g === "Canalizar Divindade" ? " · AURA DIVINA DO DEVOTO" : ""}</div>
+          <div style={{ display: "grid", gap: 6 }}>
+            {HABILIDADES_DE_BENCAO.filter((h) => h.deusa === deusa && h.grupo === g).map((h) => <CartaoMagia key={h.id} m={h} cor={C.espectro} paraFichaFn={(x) => bencaoParaFicha(x, novoId)} ficha={fichas.find((f) => f.id === alvoId)} salvar={salvar} />)}
           </div>
         </div>
       ))}

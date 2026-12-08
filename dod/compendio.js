@@ -5,6 +5,8 @@
 // a página do livro (p.) de cada item. O texto integral de cada seção pode
 // entrar depois em `texto`, seção a seção.
 
+import { DEUSAS as DEUSAS_DO_CATALOGO, HABILIDADES_DE_BENCAO } from "./bencaos.js";
+
 // Páginas do Livro Básico (numeração impressa do sumário).
 export const SECOES = [
   { id: "regras", nome: "Regras básicas" },
@@ -12,7 +14,7 @@ export const SECOES = [
   { id: "legados", nome: "Legados e maldições" },
   { id: "antecedentes", nome: "Antecedentes" },
   { id: "classes", nome: "Classes" },
-  { id: "trilhas", nome: "Trilhas" },
+  { id: "trilhas", nome: "Trilhas e bênçãos" },
   { id: "pericias", nome: "Perícias" },
   { id: "condicoes", nome: "Condições" },
   { id: "equipamento", nome: "Equipamento" },
@@ -264,6 +266,8 @@ export function indiceDoCompendio() {
   ANTECEDENTES.forEach((a) => add("antecedentes", a.nome, "Antecedente", a.pagina));
   CLASSES.forEach((c) => add("classes", c.nome, `PV ${c.pv1}; ${c.pvNivel} por nível; PE ${c.pe}; ${c.armaduras}; ${c.armas}`, c.pagina));
   TRILHAS.forEach((t) => add("trilhas", t.nome, "Trilha", t.pagina));
+  DEUSAS_DO_CATALOGO.forEach((d) => add("trilhas", d.nome, "Deusa", d.pagina));
+  HABILIDADES_DE_BENCAO.filter((h) => h.grupo === "Bênçãos").forEach((h) => add("trilhas", h.nome, `Bênção (${h.deusa}): ${h.efeito || ""}`, h.pagina));
   PERICIAS.forEach((p) => add("pericias", p.nome, p.texto, p.pagina));
   CONDICOES.forEach((c) => add("condicoes", c.nome, c.texto, c.pagina));
   ARMAS.forEach((g) => g.itens.forEach((a) => add("equipamento", a.nome, `${g.grupo}: ${a.dano}, ${a.descritores}, ${a.preco}`, g.pagina)));

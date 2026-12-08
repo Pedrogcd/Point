@@ -1,5 +1,5 @@
 // Progressão automática da ficha do DoD (08/12; legado, herança e maldição
-// também, fase 4): ao escolher classe, trilha
+// na fase 4; Deusa e bênçãos na fase 5): ao escolher classe, trilha
 // ou nível, a tabela "Progressão" mostra o que cada nível ganha (tabelas de
 // classe do livro, p. 131, 139 e 147) e as habilidades fixas entram sozinhas
 // na ficha: as de classe até o nível atual, as iniciais da trilha a partir do
@@ -11,6 +11,8 @@
 import { HABILIDADES_DE_CLASSE, habilidadeParaFicha } from "./habilidades.js";
 import { HABILIDADES_DE_TRILHA, trilhaParaFicha } from "./trilhas.js";
 import { HABILIDADES_DE_LEGADO, legadoParaFicha } from "./legados.js";
+import { HABILIDADES_DE_BENCAO, bencaoParaFicha } from "./bencaos.js";
+import { magiaPorNome, paraFicha as magiaParaFicha } from "./magias.js";
 import { nivelDaFicha } from "./skyfall.js";
 
 export const NIVEL_DA_TRILHA = 2;
@@ -65,7 +67,11 @@ export function habilidadesAutomaticas(f) {
   const mesma = (a, b) => String(a || "").trim().toLowerCase() === String(b || "").trim().toLowerCase();
   const doLegado = HABILIDADES_DE_LEGADO.filter((h) => (f?.legado && h.legado === f.legado && (h.grupo === "Legado" || (h.heranca && mesma(h.heranca, f.heranca))))
     || (f?.maldicao && h.legado === f.maldicao && h.grupo === "Maldição"));
-  return [...doLegado.map((h) => ({ h, paraFicha: legadoParaFicha })), ...daClasse.map((h) => ({ h, paraFicha: habilidadeParaFicha })), ...daTrilha.map((h) => ({ h, paraFicha: trilhaParaFicha }))];
+  const minhas = new Set(Array.isArray(f?.bencaos) ? f.bencaos : []);
+  const daDeusa = f?.deusa ? HABILIDADES_DE_BENCAO.filter((h) => h.deusa === f.deusa
+    && ((h.grupo === "Bênçãos" && minhas.has(h.bencao)) || (h.grupo === "Canalizar Divindade" && f.trilha === "Devoto" && n >= NIVEL_DA_TRILHA))) : [];
+  const magias = daDeusa.map((h) => h.magia && magiaPorNome(h.magia)).filter(Boolean).map((m) => ({ h: { ...m, deusa: f.deusa }, paraFicha: (x, id) => magiaParaFicha(m, id)[0] }));
+  return [...doLegado.map((h) => ({ h, paraFicha: legadoParaFicha })), ...daDeusa.map((h) => ({ h, paraFicha: bencaoParaFicha })), ...magias, ...daClasse.map((h) => ({ h, paraFicha: habilidadeParaFicha })), ...daTrilha.map((h) => ({ h, paraFicha: trilhaParaFicha }))];
 }
 
 // Devolve a lista de habilidades atualizada (ou null se nada mudou): tira o
@@ -91,5 +97,6 @@ export function resumoAutomatico(f) {
     inicial: alvo.filter((x) => x.h.trilha && x.h.grupo === "Inicial").map((x) => x.h.nome),
     avancada: alvo.filter((x) => x.h.trilha && x.h.grupo === "Avançada").map((x) => x.h.nome),
     legado: alvo.filter((x) => x.h.legado).map((x) => x.h.nome),
+    bencao: alvo.filter((x) => x.h.deusa).map((x) => x.h.nome),
   };
 }

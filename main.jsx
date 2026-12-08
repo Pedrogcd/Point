@@ -41,3 +41,32 @@ createRoot(document.getElementById("root")).render(
     <Raiz />
   </React.StrictMode>
 );
+
+// 10/12: versão nova do site. O service worker (autoUpdate) assume a página
+// sem recarregar, então quem abria o site via a versão antiga até o próximo
+// F5. Agora: se a versão nova chega logo ao abrir, recarrega sozinho; se
+// chega com o site já em uso, aparece um aviso com "Atualizar" (não recarrega
+// no meio de uma edição). Procura versão nova a cada 30 minutos.
+if ("serviceWorker" in navigator) {
+  const abertoEm = Date.now();
+  const tinhaControle = !!navigator.serviceWorker.controller;
+  let avisado = false;
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    if (!tinhaControle || avisado) return;
+    avisado = true;
+    if (Date.now() - abertoEm < 15000) { window.location.reload(); return; }
+    const aviso = document.createElement("div");
+    aviso.setAttribute("role", "status");
+    aviso.setAttribute("data-versao-nova", "");
+    aviso.style.cssText = "position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:99999;display:flex;gap:10px;align-items:center;padding:10px 14px;border-radius:10px;background:#2B2116;color:#F3E9D2;font:14px 'Spectral',serif;box-shadow:0 6px 20px #0006";
+    aviso.textContent = "Tem versão nova do site.";
+    const botao = document.createElement("button");
+    botao.type = "button";
+    botao.textContent = "Atualizar";
+    botao.style.cssText = "border:1px solid #C8A45A;background:#C8A45A;color:#2B2116;border-radius:8px;padding:5px 12px;cursor:pointer;font:600 13px 'Cinzel',serif";
+    botao.onclick = () => window.location.reload();
+    aviso.appendChild(botao);
+    document.body.appendChild(aviso);
+  });
+  navigator.serviceWorker.ready.then((reg) => setInterval(() => reg.update().catch(() => {}), 30 * 60 * 1000)).catch(() => {});
+}

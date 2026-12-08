@@ -380,7 +380,7 @@ function CartaoHabilidade({ f, h, muda, rolarNoChat, falarNoChat, gm, vantagem, 
 }
 
 // Escolher magias do catálogo (dod/magias.js) e pôr na ficha (08/12).
-export function SeletorDeMagias({ jaTem = [], onEscolher, onFechar }) {
+export function SeletorDeMagias({ jaTem = [], onEscolher, onFechar, onCriarDoZero }) {
   const [busca, setBusca] = useState("");
   const [camada, setCamada] = useState("");
   const sem = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
@@ -388,6 +388,11 @@ export function SeletorDeMagias({ jaTem = [], onEscolher, onFechar }) {
   const lista = magiasPrincipais().filter((m) => (!camada || m.camada === camada) && (!q || sem(`${m.nome} ${m.descritores} ${m.efeito || ""} ${m.acerto || ""}`).includes(q)));
   return (
     <div role="dialog" aria-label="Magias do compêndio" style={{ border: `1px solid ${C.espectro}`, borderRadius: 10, padding: 10, background: C.noite2, display: "grid", gap: 8 }}>
+      <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+        <strong style={{ fontFamily: fT, fontSize: 13, color: C.espectro, letterSpacing: 0.8 }}>Nova magia</strong>
+        <span style={{ fontFamily: fX, fontSize: 13, color: C.ossoSuave }}>escolha uma do livro abaixo ou</span>
+        {onCriarDoZero && <Botao cor={C.espectro} onClick={onCriarDoZero}><Pencil size={12} /> Criar do zero</Botao>}
+      </div>
       <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
         <Search size={14} color={C.ossoSuave} />
         <input aria-label="Buscar magia" autoFocus value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar (nome, dano, efeito…)" style={{ ...pequeno, flex: 1, minWidth: 150 }} />
@@ -396,7 +401,7 @@ export function SeletorDeMagias({ jaTem = [], onEscolher, onFechar }) {
         ))}
         <Botao cor={C.ossoSuave} onClick={onFechar}>Fechar</Botao>
       </div>
-      <div style={{ display: "grid", gap: 4, maxHeight: 340, overflowY: "auto" }}>
+      <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 4, maxHeight: 340, overflowY: "auto" }}>
         {lista.map((m) => {
           const tem = jaTem.includes(m.id);
           return (
@@ -426,11 +431,10 @@ function Habilidades({ f, muda, rolarNoChat, falarNoChat, gm, vantagem, onResult
         <span style={{ fontFamily: fM, fontSize: 11, color: C.ossoSuave }}>PE {peAtual(f)}/{peMaximo(f)} · modificações até +{bonusDeProficiencia(nivelDaFicha(f))} PE</span>
         <span style={{ marginLeft: "auto", display: "flex", gap: 6 }}>
           <Botao onClick={() => nova("habilidade")}><Plus size={13} /> Habilidade</Botao>
-          <Botao cor={C.espectro} onClick={() => nova("magia")}><Plus size={13} /> Magia</Botao>
-          <Botao cheio cor={C.espectro} onClick={() => setCatalogo((v) => !v)}><BookOpen size={13} /> Do compêndio</Botao>
+          <Botao cheio={catalogo} cor={C.espectro} onClick={() => setCatalogo((v) => !v)} title="Escolher do compêndio do livro ou criar do zero"><Plus size={13} /> Magia <BookOpen size={12} /></Botao>
         </span>
       </div>
-      {catalogo && <SeletorDeMagias jaTem={lista.map((h) => h.catalogo).filter(Boolean)} onFechar={() => setCatalogo(false)} onEscolher={(m) => muda({ habilidades: [...lista, ...paraFicha(m, novoId)] })} />}
+      {catalogo && <SeletorDeMagias jaTem={lista.map((h) => h.catalogo).filter(Boolean)} onFechar={() => setCatalogo(false)} onCriarDoZero={() => { setCatalogo(false); nova("magia"); }} onEscolher={(m) => muda({ habilidades: [...lista, ...paraFicha(m, novoId)] })} />}
       {lista.length === 0 && <div style={{ fontFamily: fX, fontStyle: "italic", color: C.ossoSuave, fontSize: 13 }}>Nenhuma habilidade ou magia ainda.</div>}
       <div style={{ display: "grid", gap: 8, gridTemplateColumns: "repeat(auto-fit, minmax(min(340px, 100%), 1fr))", alignItems: "start" }}>
       {lista.map((h) => <CartaoHabilidade key={h.id} f={f} h={h} muda={muda} rolarNoChat={rolarNoChat} falarNoChat={falarNoChat} gm={gm} vantagem={vantagem} onResultado={onResultado} />)}

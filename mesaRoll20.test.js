@@ -94,3 +94,25 @@ describe("Ferramentas de mesa", () => {
     assert.deepEqual(condicoesDoToken({ condicoes: ["caido", "provocado"] }, CONDICOES_SKYFALL).map((c) => c.nome), ["Caído", "Provocado"]);
   });
 });
+
+import { modelosDeToken, nomeNumerado, tokenPersonalizado, TIPOS_DO_TABULEIRO as TIPOS_TAB } from "./mesa.js";
+describe("Tokens personalizados de NPC e monstro (08/12)", () => {
+  it("numera tokens com o mesmo nome", () => {
+    assert.equal(nomeNumerado("Goblin", []), "Goblin");
+    assert.equal(nomeNumerado("Goblin", [{ tipo: "imagem", nome: "Goblin" }]), "Goblin 2");
+    assert.equal(nomeNumerado("Goblin", [{ tipo: "imagem", nome: "Goblin" }, { tipo: "imagem", nome: "Goblin 4" }, { tipo: "imagem", nome: "Goblin Rei" }]), "Goblin 5");
+    assert.equal(nomeNumerado("Ogro (chefe)", [{ tipo: "imagem", nome: "Ogro (chefe)" }]), "Ogro (chefe) 2");
+  });
+  it("cria o token com tamanho em quadrados e PV cheio", () => {
+    const t = tokenPersonalizado({ id: "i1", modelo: { id: "modelo:1", nome: "Ogro", url: "u", tamanho: 2, pvMax: 30, pvVisivel: true }, x: 0, y: 0, tamanhoGrade: 70, nome: "Ogro 2" });
+    assert.equal(t.w, 140); assert.equal(t.h, 140); assert.equal(t.redondo, true);
+    assert.deepEqual(t.pv, { atual: 30, max: 30 }); assert.equal(t.pvVisivel, true);
+    assert.equal(t.nome, "Ogro 2"); assert.equal(t.modeloId, "modelo:1");
+    const s = tokenPersonalizado({ id: "i2", modelo: { nome: "Rato", tamanho: 9 }, x: 0, y: 0, tamanhoGrade: 70 });
+    assert.equal(s.w, 280); assert.equal(s.pv, undefined);
+  });
+  it("biblioteca fica fora do tabuleiro e em ordem alfabética", () => {
+    assert.equal(TIPOS_TAB.includes("modelo-token"), false);
+    assert.deepEqual(modelosDeToken([{ tipo: "modelo-token", nome: "Zumbi" }, { tipo: "imagem", nome: "X" }, { tipo: "modelo-token", nome: "Árvore" }]).map((m) => m.nome), ["Árvore", "Zumbi"]);
+  });
+});

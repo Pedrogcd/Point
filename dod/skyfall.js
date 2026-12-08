@@ -276,13 +276,24 @@ export function rolagemComMods(f, hab, modIds = []) {
   const r = hab?.rolagem;
   if (!r) return null;
   const mods = modsEscolhidas(hab, modIds);
-  let dados = resolverDados(f, [r.dados, ...mods.filter((m) => m.dano).map((m) => m.dano)].join("+"));
+  const bonus = bonusDeBencao(f, hab);
+  let dados = resolverDados(f, [r.dados, ...mods.filter((m) => m.dano).map((m) => m.dano), ...bonus.map((b) => b.dados)].join("+"));
   if (r.somaAtributo) {
     const v = valorDoAtributo(f, f?.atributoConjuracao || "int");
     if (v) dados += v > 0 ? `+${v}` : `${v}`;
   }
   const vezes = (r.vezes || 1) + mods.reduce((a, m) => a + (Number(m.dardos) || 0), 0);
-  return { expressao: dados, vezes, rotulo: r.rotulo || "" };
+  const rotulo = [r.rotulo || "", ...bonus.map((b) => `+${b.dados} ${b.nome}`)].filter(Boolean).join(" · ");
+  return { expressao: dados, vezes, rotulo };
+}
+// Bênçãos que mudam a rolagem de uma habilidade da ficha (valem enquanto a
+// bênção estiver marcada no cabeçalho, venha a magia sozinha ou à mão).
+export function bonusDeBencao(f, hab) {
+  const tem = (deusa, b) => f?.deusa === deusa && Array.isArray(f?.bencaos) && f.bencaos.includes(b);
+  const out = [];
+  // Abraço d'A Vida (A Vida, p. 214): Curar Ferimentos cura +1d8.
+  if ((hab?.catalogo === "curar-ferimentos" || hab?.nome === "Curar Ferimentos") && tem("A Vida", "Abraço d'A Vida")) out.push({ dados: "1d8", nome: "Abraço d'A Vida" });
+  return out;
 }
 // Modificações "Ampliar n+" ativas para um resultado de ataque.
 export function ampliacoesAtivas(hab, total, modIds = []) {

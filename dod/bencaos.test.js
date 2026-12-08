@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { DEUSAS, NOMES_DAS_DEUSAS, HABILIDADES_DE_BENCAO, bencaosDaDeusa, bencaoParaFicha } from "./bencaos.js";
 import { sincronizarHabilidades, habilidadesAutomaticas, resumoAutomatico } from "./progressao.js";
-import { pvCalculado } from "./skyfall.js";
+import { pvCalculado, rolagemComMods } from "./skyfall.js";
 import { magiaPorNome } from "./magias.js";
 import { buscarNoCompendio } from "./compendio.js";
 
@@ -63,6 +63,18 @@ t("Corpo São e Mente Sã soma 1 PV por nível", () => {
 t("busca do compêndio acha Deusas e bênçãos", () => {
   assert.ok(buscarNoCompendio("O Prêmio").some((r) => r.secao === "trilhas"));
   assert.ok(buscarNoCompendio("Monitor").length > 0);
+});
+
+t("Abraço d'A Vida soma +1d8 na cura de Curar Ferimentos (automática ou à mão)", () => {
+  const f = { deusa: "A Vida", bencaos: ["Abraço d'A Vida"], classe: "ocultista", nivel: 1, atributos: { int: 2 }, atributoConjuracao: "int" };
+  const auto = sincronizarHabilidades({ ...f, habilidades: [] }, novoId).find((h) => h.nome === "Curar Ferimentos");
+  const r = rolagemComMods(f, auto, []);
+  assert.equal(r.expressao, "1d8+1d8+2");
+  assert.match(r.rotulo, /Abraço d'A Vida/);
+  const mao = { ...magiaPorNome("Curar Ferimentos"), catalogo: "curar-ferimentos" };
+  assert.equal(rolagemComMods(f, mao, [mao.modificacoes[0].id]).expressao, "1d8+1d8+1+1d8+2");
+  assert.equal(rolagemComMods({ ...f, bencaos: [] }, auto, []).expressao, "1d8+2");
+  assert.equal(rolagemComMods({ ...f, deusa: "A Morte" }, auto, []).expressao, "1d8+2");
 });
 
 console.log(`bencaos.test.js: ${n} ok`);

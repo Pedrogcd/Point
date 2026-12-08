@@ -48,3 +48,11 @@ test("normalizarPlaylists e chaves por site", () => {
   assert.equal(chaveDasPlaylists("dod"), "point-dod-playlists");
   assert.equal(chaveDasPlaylists("point"), "point-playlists");
 });
+
+test("playlists do site (arquivos) passam pela normalização", () => {
+  const url = "https://ucadqfozmsflcrudnfee.supabase.co/storage/v1/object/public/retratos/trilha-dod/a1-taverna.mp3";
+  const l = normalizarPlaylists([{ id: "x", nome: "Taverna", tipo: "arquivos", faixas: [{ id: "f1", nome: "T", url }, { url: "https://evil.com/a.mp3" }] }, { id: "y", tipo: "arquivos" }]);
+  assert.equal(l.length, 2);
+  assert.deepEqual(l[0].faixas, [{ id: "f1", nome: "T", url }]);
+  assert.deepEqual(l[1].faixas, []);
+});

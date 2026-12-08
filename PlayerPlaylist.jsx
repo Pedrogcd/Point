@@ -4,8 +4,10 @@
 // (navegador liberado com a senha) adiciona e remove playlists e escolhe a
 // que fica como padrão; todos podem escolher qual ouvir. A lista fica no
 // point_kv (chave por site), então vale em todos os aparelhos.
-import React, { useEffect, useMemo, useState } from "react";
-import { Music, X, Plus, Trash2, Star, ChevronDown, Radio } from "lucide-react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { Music, X, Plus, Trash2, Star, ChevronDown, Radio, FolderUp } from "lucide-react";
+import { GerenciadorDeArquivos, PlayerLocalArquivos, PlayerDoGmArquivos, PlayerSeguidorArquivos, apagarArquivoDoSite } from "./TrilhaArquivos.jsx";
+import { MotorDeAudio } from "./motorDeAudio.js";
 import { useTrilhaAoVivo, PlayerDoGm, PlayerSeguidor, idDestaAba, convitePendente } from "./TrilhaAoVivo.jsx";
 import { youtubeDoLink } from "./trilhaAoVivo.js";
 import { storage } from "./storage.js";
@@ -49,7 +51,11 @@ export default function PlayerPlaylist({ site = "point" }) {
     // Outro aparelho de GM assumiu a transmissão: este para de transmitir.
     if (gmTocando && estado.ativo && estado.dono && estado.dono !== dono) setGmTocando(null);
   }, [estado, gmTocando, dono]);
+  // Um motor de áudio por aba (trilha com arquivos), destravado no toque.
+  const motorRef = useRef(null);
+  const motor = () => { if (!motorRef.current) motorRef.current = new MotorDeAudio(); return motorRef.current; };
   function tocarParaTodos(item) {
+    if (item.tipo === "arquivos") motor().destravar();
     setLigado(false);
     setSeguindo(false);
     setGmTocando(item);
@@ -59,6 +65,7 @@ export default function PlayerPlaylist({ site = "point" }) {
     publicar({ ativo: false });
   }
   function ativarSom() {
+    if (estado.fonte === "arquivos") motor().destravar();
     setLigado(false);
     setSeguindo(true);
   }
@@ -95,9 +102,35 @@ export default function PlayerPlaylist({ site = "point" }) {
     escolher(id);
   }
   function remover(id) {
+    const alvo = dados.lista.find((p) => p.id === id);
+    if (alvo?.tipo === "arquivos" && alvo.faixas?.length && !window.confirm(`Apagar a playlist "${alvo.nome}" e as ${alvo.faixas.length} músicas dela do site?`)) return;
     const lista = dados.lista.filter((p) => p.id !== id);
     gravar({ lista, padrao: dados.padrao === id ? (lista[0]?.id || null) : dados.padrao });
+    if (alvo?.tipo === "arquivos") {
+      const emUso = new Set(lista.flatMap((p) => (p.faixas || []).map((f) => f.url)));
+      alvo.faixas.filter((f) => !emUso.has(f.url)).forEach((f) => apagarArquivoDoSite(f).catch(() => {}));
+    }
   }
+  // Altera uma playlist a partir do estado mais recente (uploads em série).
+  function atualizar(id, fn) {
+    setDados((d) => {
+      const novo = { ...d, lista: d.lista.map((p) => (p.id === id ? fn(p) : p)) };
+      storage.set(chave, JSON.stringify(novo));
+      return novo;
+    });
+  }
+  function urlEmUsoFora(url, playlistId, faixaId) {
+    return dados.lista.some((p) => (p.faixas || []).some((f) => f.url === url && !(p.id === playlistId && f.id === faixaId)));
+  }
+  function novaPlaylistDoSite() {
+    const id = `pl-${Date.now().toString(36)}`;
+    const nomeFinal = nome.trim() || `Músicas do site ${dados.lista.filter((p) => p.tipo === "arquivos").length + 1}`;
+    gravar({ lista: [...dados.lista, { id, nome: nomeFinal, tipo: "arquivos", faixas: [] }], padrao: dados.padrao || id });
+    setNome("");
+    setEscolhida(id);
+    try { localStorage.setItem(chaveLocal, id); } catch (e) { /* ok */ }
+  }
+  const gmPlaylistArquivos = gmTocando?.tipo === "arquivos" ? (dados.lista.find((p) => p.id === gmTocando.id) || gmTocando) : null;
 
   const entrada = { flex: 1, minWidth: 0, padding: "7px 9px", borderRadius: 8, border: `1px solid ${cor.borda}`, background: "#00000033", color: cor.texto, fontSize: 13, outline: "none" };
   const vazio = dados.lista.length === 0;
@@ -126,16 +159,18 @@ export default function PlayerPlaylist({ site = "point" }) {
         {!vazio && (
           <div role="list" style={{ display: "grid", gap: 4 }}>
             {dados.lista.map((p) => {
-              const e = embedDaPlaylist(p.link);
+              const arquivos = p.tipo === "arquivos";
+              const e = arquivos ? null : embedDaPlaylist(p.link);
+              const plat = arquivos ? { nome: `Do site · ${(p.faixas || []).length} faixa${(p.faixas || []).length === 1 ? "" : "s"}`, cor: cor.destaque } : PLATAFORMAS[e.plataforma];
               const ativo = atual?.id === p.id;
               return (
                 <div role="listitem" key={p.id} style={{ display: "flex", alignItems: "center", gap: 6, padding: "6px 8px", borderRadius: 8, background: ativo ? "#ffffff14" : "transparent", border: `1px solid ${ativo ? cor.destaque + "88" : "transparent"}` }}>
-                  <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: "50%", background: PLATAFORMAS[e.plataforma].cor, flex: "none" }} />
+                  <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: "50%", background: plat.cor, flex: "none" }} />
                   <button type="button" onClick={() => escolher(p.id)} title={`Tocar ${p.nome}`}
                     style={{ flex: 1, minWidth: 0, textAlign: "left", background: "none", border: "none", color: cor.texto, cursor: "pointer", fontSize: 13.5, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", padding: 0 }}>
-                    {p.nome} <span style={{ color: cor.suave, fontSize: 11 }}>· {PLATAFORMAS[e.plataforma].nome}</span>
+                    {p.nome} <span style={{ color: cor.suave, fontSize: 11 }}>· {plat.nome}</span>
                   </button>
-                  {gm && e.plataforma === "youtube" && youtubeDoLink(p.link) && (
+                  {gm && ((arquivos && p.faixas?.length) || (!arquivos && e.plataforma === "youtube" && youtubeDoLink(p.link))) && (
                     <button type="button" onClick={() => tocarParaTodos(p)} aria-label={`Tocar ${p.nome} para todos`} title="Tocar para todos (ao vivo)"
                       style={{ background: "none", border: "none", cursor: "pointer", padding: 2, color: gmTocando?.id === p.id ? "#FF5A5A" : cor.suave }}><Radio size={14} /></button>
                   )}
@@ -153,14 +188,19 @@ export default function PlayerPlaylist({ site = "point" }) {
           </div>
         )}
 
-        {gmTocando && <PlayerDoGm item={gmTocando} dono={dono} publicar={publicar} onParar={pararParaTodos} cor={cor} />}
-        {aoVivo && seguindo && <PlayerSeguidor estado={estado} cor={cor} onDesativar={() => setSeguindo(false)} />}
+        {gmTocando && !gmPlaylistArquivos && <PlayerDoGm item={gmTocando} dono={dono} publicar={publicar} onParar={pararParaTodos} cor={cor} />}
+        {gmPlaylistArquivos && <PlayerDoGmArquivos playlist={gmPlaylistArquivos} motor={motor()} dono={dono} publicar={publicar} onParar={pararParaTodos} cor={cor} />}
+        {aoVivo && seguindo && estado.fonte !== "arquivos" && <PlayerSeguidor estado={estado} cor={cor} onDesativar={() => setSeguindo(false)} />}
+        {aoVivo && seguindo && estado.fonte === "arquivos" && <PlayerSeguidorArquivos estado={estado} motor={motor()} cor={cor} onDesativar={() => setSeguindo(false)} />}
         {aoVivo && !seguindo && (
           <button type="button" onClick={ativarSom} data-ativar-som
             style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 8, padding: "11px 12px", borderRadius: 10, border: "none", background: "#E0393E", color: "#fff", fontWeight: 700, cursor: "pointer", fontSize: 13.5 }}>
             <Radio size={16} /> Ativar som: o GM está tocando {estado.nome}
           </button>
         )}
+
+        {atual?.tipo === "arquivos" && !gmTocando && !(aoVivo && seguindo) && <PlayerLocalArquivos key={atual.id} playlist={atual} cor={cor} />}
+        {gm && atual?.tipo === "arquivos" && <GerenciadorDeArquivos key={`g-${atual.id}`} site={site} playlist={atual} atualizar={atualizar} urlEmUsoFora={urlEmUsoFora} cor={cor} />}
 
         {embed && !gmTocando && !(aoVivo && seguindo) && (ligado ? (
           <iframe key={embed.url} title={`Player: ${atual.nome}`} src={embed.url} width="100%" height={embed.altura} loading="lazy"
@@ -182,6 +222,10 @@ export default function PlayerPlaylist({ site = "point" }) {
               <button type="submit" disabled={!link.trim()} aria-label="Adicionar playlist" style={{ padding: "0 12px", borderRadius: 8, border: "none", background: cor.destaque, color: cor.botaoTexto, cursor: "pointer" }}><Plus size={16} /></button>
             </div>
             {erro && <div role="alert" style={{ color: "#F2A0A8", fontSize: 12 }}>{erro}</div>}
+            <button type="button" onClick={novaPlaylistDoSite} aria-label="Nova playlist com músicas do site"
+              style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 6, padding: "8px 10px", borderRadius: 8, border: `1px dashed ${cor.destaque}`, background: "transparent", color: cor.destaque, cursor: "pointer", fontSize: 12.5 }}>
+              <FolderUp size={14} /> Nova playlist com músicas enviadas ao site
+            </button>
           </form>
         )}
       </section>

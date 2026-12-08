@@ -5,6 +5,8 @@
 // relógio. Aqui só a parte pura (testável); o player está em
 // PlayerPlaylist.jsx.
 
+import { normalizarFaixas, REPETIR } from "./audioTrilha.js";
+
 export const BATIDA_MS = 20000; // o GM republica o estado enquanto toca
 export const VELHO_MS = 75000; // sem batida por isso, o GM saiu
 export const TOLERANCIA_S = 2.5; // diferença aceitável antes de pular
@@ -50,9 +52,28 @@ export function normalizarTrilha(bruto) {
   let e = bruto;
   if (typeof e === "string") { try { e = JSON.parse(e); } catch (er) { e = null; } }
   if (!e || typeof e !== "object" || !e.ativo) return { ativo: false };
+  const num = (v, d = 0) => (Number.isFinite(Number(v)) ? Number(v) : d);
+  if (e.fonte === "arquivos") {
+    // Trilha com arquivos enviados ao site (audioTrilha.js).
+    const faixas = normalizarFaixas(e.faixas);
+    if (!faixas.length) return { ativo: false };
+    return {
+      ativo: true,
+      fonte: "arquivos",
+      dono: String(e.dono || ""),
+      nome: String(e.nome || "Trilha"),
+      playlistId: String(e.playlistId || ""),
+      faixas,
+      indice: Math.min(faixas.length - 1, Math.max(0, Math.floor(num(e.indice)))),
+      posicao: Math.max(0, num(e.posicao)),
+      tocando: Boolean(e.tocando),
+      t: num(e.t),
+      repetir: REPETIR.includes(e.repetir) ? e.repetir : "playlist",
+      volumeGm: Math.min(1, Math.max(0, num(e.volumeGm, 1))),
+    };
+  }
   const yt = youtubeDoLink(e.link);
   if (!yt) return { ativo: false };
-  const num = (v, d = 0) => (Number.isFinite(Number(v)) ? Number(v) : d);
   return {
     ativo: true,
     dono: String(e.dono || ""),

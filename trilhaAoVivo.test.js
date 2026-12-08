@@ -48,3 +48,10 @@ test("decidirSincronia", () => {
   // vídeo único: chave pelo id
   assert.equal(decidirSincronia({ ativo: true, list: null, videoId: "x", posicao: 0, tocando: false, t: 0 }, null, 0).chave, "|x");
 });
+
+test("normalizarTrilha com arquivos", () => {
+  const url = "https://ucadqfozmsflcrudnfee.supabase.co/storage/v1/object/public/retratos/trilha-point/a1-x.mp3";
+  const e = normalizarTrilha({ ativo: true, fonte: "arquivos", faixas: [{ id: "a", url }], indice: 9, tocando: true, t: 5, repetir: "faixa", volumeGm: 3 });
+  assert.equal(e.fonte, "arquivos"); assert.equal(e.indice, 0); assert.equal(e.repetir, "faixa"); assert.equal(e.volumeGm, 1);
+  assert.deepEqual(normalizarTrilha({ ativo: true, fonte: "arquivos", faixas: [{ url: "https://evil.com/x.mp3" }] }), { ativo: false });
+});

@@ -13,6 +13,8 @@ import {
   resultadoNatural, custoTotal, motivoParaNaoUsar, textoDoUso, ataqueComMods, rolagemComMods, ampliacoesAtivas, extrasDoAtaque, modsAutomaticas, valorFixo, camadaDaFicha, dobrarDados,
 } from "./skyfall.js";
 import { HABILIDADES_DE_CLASSE, CLASSES_DO_CATALOGO, gruposDaClasse, habilidadeParaFicha } from "./habilidades.js";
+import { HABILIDADES_DE_TRILHA, gruposDaTrilha, trilhaParaFicha } from "./trilhas.js";
+import { ganhoDoNivel, recursosDaClasse, resumoAutomatico, sincronizarHabilidades } from "./progressao.js";
 import { magiasPrincipais, paraFicha, CAMADAS_DE_MAGIA } from "./magias.js";
 import { uploadPortrait } from "../imageUpload.js";
 import { CONDICOES_SKYFALL, criarConexaoMesa, ESPACO_DOD, novoId, juntarObjeto, tirarObjeto, rolarExpressao, mensagemDeRolagem, mensagemDeFala } from "../mesa.js";
@@ -330,7 +332,7 @@ function CartaoHabilidade({ f, h, muda, rolarNoChat, falarNoChat, gm, vantagem, 
             {h.passiva && <span style={{ fontFamily: fM, fontSize: 10.5, color: C.ossoSuave, border: `1px solid ${C.linha}`, borderRadius: 4, padding: "0 5px" }}>passiva{h.auto ? " · automática" : ""}</span>}
             <span style={{ marginLeft: "auto", display: "flex", gap: 4 }}>
               <button type="button" aria-label={`Editar ${h.nome}`} onClick={() => setEditando(true)} style={{ border: "none", background: "transparent", color: C.ossoSuave, cursor: "pointer" }}><Pencil size={13} /></button>
-              <button type="button" aria-label={`Remover ${h.nome}`} onClick={() => { if (window.confirm(`Remover ${h.nome}?`)) muda({ habilidades: lista.filter((x) => x.id !== h.id) }); }} style={{ border: "none", background: "transparent", color: C.ossoSuave, cursor: "pointer" }}><Trash2 size={13} /></button>
+              <button type="button" aria-label={`Remover ${h.nome}`} onClick={() => { if (window.confirm(`Remover ${h.nome}?`)) muda({ habilidades: lista.filter((x) => x.id !== h.id), ...(h.automatica && h.catalogo ? { autoRemovidas: [...(f.autoRemovidas || []), h.catalogo] } : {}) }); }} style={{ border: "none", background: "transparent", color: C.ossoSuave, cursor: "pointer" }}><Trash2 size={13} /></button>
             </span>
           </div>
           {(h.execucao || h.origem || h.descritores) && (
@@ -432,14 +434,24 @@ export function SeletorDeMagias({ jaTem = [], onEscolher, onFechar, onCriarDoZer
   );
 }
 
-// Escolher habilidades de classe do catálogo (dod/habilidades.js), 10/12.
-export function SeletorDeHabilidades({ classeInicial = "", jaTem = [], onEscolher, onFechar, onCriarDoZero }) {
+// Escolher habilidades de classe (dod/habilidades.js, 10/12) e de trilha
+// (dod/trilhas.js, 08/12) do catálogo.
+export function SeletorDeHabilidades({ classeInicial = "", trilhaInicial = "", abaInicial = "", jaTem = [], onEscolher, onFechar, onCriarDoZero }) {
   const [busca, setBusca] = useState("");
-  const [classe, setClasse] = useState(CLASSES_DO_CATALOGO.some((c) => c.id === classeInicial) ? classeInicial : "combatente");
+  const [aba, setAba] = useState(abaInicial || (CLASSES_DO_CATALOGO.some((c) => c.id === classeInicial) ? classeInicial : trilhaInicial ? "trilha" : "combatente"));
+  const [trilha, setTrilha] = useState(TRILHAS.includes(trilhaInicial) ? trilhaInicial : TRILHAS[0]);
   const sem = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
   const q = sem(busca.trim());
-  const daClasse = HABILIDADES_DE_CLASSE.filter((h) => (q || h.classe === classe) && (!q || sem(`${h.nome} ${h.grupo} ${h.efeito || ""} ${h.acerto || ""}`).includes(q)));
-  const grupos = q ? [...new Set(daClasse.map((h) => h.grupo))] : gruposDaClasse(classe);
+  const todas = [...HABILIDADES_DE_CLASSE, ...HABILIDADES_DE_TRILHA];
+  const doGrupo = (h) => (q && h.trilha ? `${h.trilha} · ${h.grupo}` : h.grupo);
+  const lista = q
+    ? todas.filter((h) => sem(`${h.nome} ${h.grupo} ${h.trilha || ""} ${h.efeito || ""} ${h.acerto || ""}`).includes(q))
+    : aba === "trilha" ? HABILIDADES_DE_TRILHA.filter((h) => h.trilha === trilha) : HABILIDADES_DE_CLASSE.filter((h) => h.classe === aba);
+  const grupos = q ? [...new Set(lista.map(doGrupo))] : aba === "trilha" ? gruposDaTrilha(trilha) : gruposDaClasse(aba);
+  const abaBotao = (id, nome) => (
+    <button key={id} type="button" aria-pressed={!q && aba === id} onClick={() => { setAba(id); setBusca(""); }} style={{ padding: "3px 8px", borderRadius: 6, cursor: "pointer", fontFamily: fM, fontSize: 11, border: `1px solid ${!q && aba === id ? C.vela : C.linha}`, background: !q && aba === id ? `${C.vela}33` : "transparent", color: !q && aba === id ? C.vela : C.ossoSuave }}>{nome}</button>
+  );
+  const origem = (h) => (h.trilha ? h.trilha : CLASSES_DO_CATALOGO.find((c) => c.id === h.classe)?.nome);
   return (
     <div role="dialog" aria-label="Habilidades do compêndio" style={{ border: `1px solid ${C.vela}`, borderRadius: 10, padding: 10, background: C.noite2, display: "grid", gap: 8 }}>
       <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
@@ -449,22 +461,26 @@ export function SeletorDeHabilidades({ classeInicial = "", jaTem = [], onEscolhe
       </div>
       <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
         <Search size={14} color={C.ossoSuave} />
-        <input aria-label="Buscar habilidade" autoFocus value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar em todas as classes…" style={{ ...pequeno, flex: 1, minWidth: 150 }} />
-        {CLASSES_DO_CATALOGO.map((c) => (
-          <button key={c.id} type="button" aria-pressed={!q && classe === c.id} onClick={() => { setClasse(c.id); setBusca(""); }} style={{ padding: "3px 8px", borderRadius: 6, cursor: "pointer", fontFamily: fM, fontSize: 11, border: `1px solid ${!q && classe === c.id ? C.vela : C.linha}`, background: !q && classe === c.id ? `${C.vela}33` : "transparent", color: !q && classe === c.id ? C.vela : C.ossoSuave }}>{c.nome}</button>
-        ))}
+        <input aria-label="Buscar habilidade" autoFocus value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar em classes e trilhas…" style={{ ...pequeno, flex: 1, minWidth: 150 }} />
+        {CLASSES_DO_CATALOGO.map((c) => abaBotao(c.id, c.nome))}
+        {abaBotao("trilha", "Trilhas")}
+        {!q && aba === "trilha" && (
+          <select aria-label="Trilha da lista" value={trilha} onChange={(e) => setTrilha(e.target.value)} style={{ ...pequeno, width: "auto" }}>
+            {TRILHAS.map((t) => <option key={t} value={t}>{t}</option>)}
+          </select>
+        )}
         <Botao cor={C.ossoSuave} onClick={onFechar}>Fechar</Botao>
       </div>
       <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 4, maxHeight: 380, overflowY: "auto" }}>
         {grupos.map((g) => (
           <React.Fragment key={g}>
-            <div style={{ fontFamily: fM, fontSize: 10.5, letterSpacing: 1.5, color: C.ossoSuave, marginTop: 4 }}>{g.toUpperCase()}</div>
-            {daClasse.filter((h) => h.grupo === g).map((h) => {
+            <div style={{ fontFamily: fM, fontSize: 10.5, letterSpacing: 1.5, color: C.ossoSuave, marginTop: 4 }}>{g.toUpperCase()}{!q && aba === "trilha" && g === "Inicial" ? " · 2º NÍVEL" : !q && aba === "trilha" && g === "Avançada" ? " · 7º NÍVEL" : ""}</div>
+            {lista.filter((h) => doGrupo(h) === g).map((h) => {
               const tem = jaTem.includes(h.id);
               return (
                 <div key={h.id} data-catalogo={h.id} style={{ display: "flex", gap: 8, alignItems: "center", padding: "5px 7px", borderRadius: 7, border: `1px solid ${C.linha}` }}>
                   <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontFamily: fT, fontSize: 13, color: C.osso }}>{h.nome} <span style={{ fontFamily: fM, fontSize: 10.5, color: C.vela }}>{h.passiva ? "passiva" : `${h.custo} PE${h.execucao ? ` · ${(EXECUCOES.find((e) => e[0] === h.execucao) || [])[1]}` : ""}`}{q ? ` · ${CLASSES_DO_CATALOGO.find((c) => c.id === h.classe)?.nome}` : ""}</span></div>
+                    <div style={{ fontFamily: fT, fontSize: 13, color: C.osso }}>{h.nome} <span style={{ fontFamily: fM, fontSize: 10.5, color: C.vela }}>{h.passiva ? "passiva" : `${h.custo} PE${h.execucao ? ` · ${(EXECUCOES.find((e) => e[0] === h.execucao) || [])[1]}` : ""}`}{h.prereq ? ` · só ${CLASSES_DO_CATALOGO.find((c) => c.id === h.prereq)?.nome}` : ""}{q ? ` · ${origem(h)}` : ""}</span></div>
                     <div style={{ fontFamily: fX, fontSize: 12.5, color: C.ossoSuave, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{h.acerto || h.efeito}</div>
                   </div>
                   <Botao cheio={!tem} disabled={tem} onClick={() => onEscolher(h)} title={tem ? "Já está na ficha" : "Pôr na ficha"}>{tem ? <Check size={12} /> : <Plus size={12} />} {tem ? "Na ficha" : "Pôr"}</Botao>
@@ -473,7 +489,7 @@ export function SeletorDeHabilidades({ classeInicial = "", jaTem = [], onEscolhe
             })}
           </React.Fragment>
         ))}
-        {daClasse.length === 0 && <div style={{ fontFamily: fX, fontStyle: "italic", color: C.ossoSuave, fontSize: 13 }}>Nenhuma habilidade com essa busca.</div>}
+        {lista.length === 0 && <div style={{ fontFamily: fX, fontStyle: "italic", color: C.ossoSuave, fontSize: 13 }}>Nenhuma habilidade com essa busca.</div>}
       </div>
     </div>
   );
@@ -495,7 +511,7 @@ function Habilidades({ f, muda, rolarNoChat, falarNoChat, gm, vantagem, onResult
           <Botao cheio={catalogo} cor={C.espectro} onClick={() => { setCatalogo((v) => !v); setCatalogoHab(false); }} title="Escolher do compêndio do livro ou criar do zero"><Plus size={13} /> Magia <BookOpen size={12} /></Botao>
         </span>
       </div>
-      {catalogoHab && <SeletorDeHabilidades classeInicial={f.classe} jaTem={jaTem} onFechar={() => setCatalogoHab(false)} onCriarDoZero={() => { setCatalogoHab(false); nova("habilidade"); }} onEscolher={(h) => muda({ habilidades: [...lista, habilidadeParaFicha(h, novoId)] })} />}
+      {catalogoHab && <SeletorDeHabilidades classeInicial={f.classe} trilhaInicial={f.trilha} jaTem={jaTem} onFechar={() => setCatalogoHab(false)} onCriarDoZero={() => { setCatalogoHab(false); nova("habilidade"); }} onEscolher={(h) => muda({ habilidades: [...lista, h.trilha ? trilhaParaFicha(h, novoId) : habilidadeParaFicha(h, novoId)] })} />}
       {catalogo && <SeletorDeMagias jaTem={jaTem} onFechar={() => setCatalogo(false)} onCriarDoZero={() => { setCatalogo(false); nova("magia"); }} onEscolher={(m) => muda({ habilidades: [...lista, ...paraFicha(m, novoId)] })} />}
       {lista.length === 0 && <div style={{ fontFamily: fX, fontStyle: "italic", color: C.ossoSuave, fontSize: 13 }}>Nenhuma habilidade ou magia ainda.</div>}
       <div style={{ display: "grid", gap: 8, gridTemplateColumns: "repeat(auto-fit, minmax(min(340px, 100%), 1fr))", alignItems: "start" }}>
@@ -927,6 +943,36 @@ function FolhaOrigem({ f, muda }) {
   );
 }
 
+// O que a classe e a trilha puseram sozinhas na ficha, com botão para refazer.
+function HabilidadesAutomaticas({ f, muda }) {
+  const r = resumoAutomatico(f);
+  const nomes = [...r.classe, ...r.inicial, ...r.avancada];
+  const naFicha = new Set((f.habilidades || []).map((h) => h.nome));
+  const faltam = nomes.filter((x) => !naFicha.has(x));
+  const refazer = () => {
+    const semRecusa = { ...f, autoRemovidas: [] };
+    const habilidades = sincronizarHabilidades(semRecusa, novoId);
+    muda({ autoRemovidas: [], ...(habilidades ? { habilidades } : {}) });
+  };
+  if (!f.classe && !f.trilha) return null;
+  return (
+    <Bloco titulo="Habilidades automáticas" extra="classe até o nível atual · trilha no 2º e no 7º nível">
+      <div data-habilidades-auto style={{ display: "grid", gap: 6 }}>
+        <div style={{ fontFamily: fX, fontSize: 13.5, color: C.osso, lineHeight: 1.5 }}>
+          {nomes.length ? nomes.map((x) => <span key={x} style={{ display: "inline-block", margin: "0 6px 4px 0", padding: "1px 7px", borderRadius: 6, border: `1px solid ${naFicha.has(x) ? C.vela : C.linha}`, color: naFicha.has(x) ? C.osso : C.ossoSuave }}>{naFicha.has(x) ? "✓ " : ""}{x}</span>)
+            : <span style={{ fontStyle: "italic", color: C.ossoSuave }}>Escolha a classe para preencher as habilidades.</span>}
+        </div>
+        <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+          <span style={{ fontFamily: fX, fontSize: 12.5, fontStyle: "italic", color: C.ossoSuave }}>
+            Já estão em Habilidades & Magias. Estilo, façanhas, especialidade, tradição, talentos e as escolhas da trilha ficam no “+ Habilidade”.
+          </span>
+          {faltam.length > 0 && <Botao onClick={refazer} title="Põe de novo as que faltam na ficha"><Plus size={12} /> Pôr as que faltam ({faltam.length})</Botao>}
+        </div>
+      </div>
+    </Bloco>
+  );
+}
+
 function FolhaClasse({ f, muda }) {
   const classe = classeDaFicha(f);
   const n = nivelDaFicha(f);
@@ -945,9 +991,18 @@ function FolhaClasse({ f, muda }) {
         </div>
       </Bloco>
       <Bloco titulo="Recursos de classe" extra="ex.: Ataque Especializado · Artimanhas · Façanhas · Truques conhecidos">
+        {recursosDaClasse(f).length > 0 && (
+          <div data-recursos-auto style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 8 }}>
+            {recursosDaClasse(f).map(([nome, valor]) => (
+              <span key={nome} style={{ fontFamily: fM, fontSize: 11.5, padding: "3px 8px", borderRadius: 6, border: `1px solid ${C.vela}66`, color: C.osso }}>{nome}: <strong style={{ color: C.vela }}>{valor}</strong></span>
+            ))}
+            <span style={{ fontFamily: fX, fontSize: 12, fontStyle: "italic", color: C.ossoSuave, alignSelf: "center" }}>pela tabela da classe, nível {n}</span>
+          </div>
+        )}
         <TabelaEditavel rot="Recursos de classe" linhas={recursos} onMudar={(l) => muda({ recursosClasse: l })} novo={{ nome: "", valor: "", usos: "" }}
           colunas={[{ k: "nome", rotulo: "Recurso" }, { k: "valor", rotulo: "Valor", largura: 90 }, { k: "usos", rotulo: "Usos", largura: 80 }]} />
       </Bloco>
+      <HabilidadesAutomaticas f={f} muda={muda} />
       <div style={grade(320)}>
         <Bloco titulo="Progressão" extra="2º nível — Trilha · 7º nível — Trilha Avançada">
           <div style={{ overflowX: "auto" }}>
@@ -959,14 +1014,14 @@ function FolhaClasse({ f, muda }) {
                     <td style={{ padding: "2px 4px", fontFamily: fM, color: p.nivel <= n ? C.vela : C.ossoSuave }}>{p.nivel}º</td>
                     <td style={{ padding: "2px 4px", fontFamily: fM, color: C.ossoSuave }}>{sinal(p.prof)}</td>
                     <td style={{ padding: "2px 4px", fontFamily: fM, color: C.ossoSuave }}>{p.pe}</td>
-                    <td style={{ padding: 2 }}><input aria-label={`Característica do ${p.nivel}º nível`} value={prog[p.nivel] || ""} onChange={(e) => muda({ progressaoTexto: { ...prog, [p.nivel]: e.target.value } })} style={{ ...pequeno, padding: "3px 6px" }} /></td>
+                    <td style={{ padding: 2 }}><input aria-label={`Característica do ${p.nivel}º nível`} value={prog[p.nivel] || ganhoDoNivel(f, p.nivel)} onChange={(e) => muda({ progressaoTexto: { ...prog, [p.nivel]: e.target.value } })} style={{ ...pequeno, padding: "3px 6px", color: prog[p.nivel] ? C.osso : p.nivel <= n ? C.osso : C.ossoSuave }} /></td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
         </Bloco>
-        <Bloco titulo="Características de classe" extra="estilo, tradição, especialidade…"><Texto f={f} muda={muda} k="caracteristicasClasse" rot="Características de classe" linhas={16} /></Bloco>
+        <Bloco titulo="Características de classe" extra="estilo, tradição, especialidade…"><Texto f={f} muda={muda} k="caracteristicasClasse" rot="Características de classe" linhas={16} placeholder={resumoAutomatico(f).classe.join(", ")} /></Bloco>
       </div>
       <div style={grade(320)}>
         <Bloco titulo="Trilha" extra="a partir do 2º nível">
@@ -975,9 +1030,9 @@ function FolhaClasse({ f, muda }) {
               <option value="">—</option>{TRILHAS.map((t) => <option key={t} value={t}>{t}</option>)}
             </select>
           </Campo>
-          <Texto f={f} muda={muda} k="trilhaDetalhe" rot="Características da trilha" linhas={6} />
+          <Texto f={f} muda={muda} k="trilhaDetalhe" rot="Características da trilha" linhas={6} placeholder={resumoAutomatico(f).inicial.join(", ")} />
           <div style={{ ...rotulo, marginTop: 10 }}>Trilha avançada (7º nível)</div>
-          <Texto f={f} muda={muda} k="trilhaAvancada" rot="Trilha avançada" linhas={3} />
+          <Texto f={f} muda={muda} k="trilhaAvancada" rot="Trilha avançada" linhas={3} placeholder={resumoAutomatico(f).avancada.join(", ")} />
         </Bloco>
         <Bloco titulo="Talentos adquiridos" extra="4º, 6º, 8º, 10º, 12º + especializados">
           <TabelaEditavel rot="Talentos" linhas={f.talentos} onMudar={(l) => muda({ talentos: l })} novo={{ nivel: "", nome: "", efeito: "" }}
@@ -1091,7 +1146,15 @@ export function Ficha({ f, salvar, rolarNoChat, falarNoChat, onVoltar, gm, rotul
   const [folha, setFolha] = useState("face");
   const [teste, setTeste] = useState({ atributo: "des", vantagem: "" });
   const [ultimo, setUltimo] = useState(null);
-  const muda = (p) => salvar({ ...f, ...p });
+  // Trocar classe, trilha ou nível põe (ou tira) as habilidades fixas sozinho.
+  const muda = (p) => {
+    const nova = { ...f, ...p };
+    if (["classe", "trilha", "nivel"].some((k) => k in p && p[k] !== f[k])) {
+      const habilidades = sincronizarHabilidades(nova, novoId);
+      if (habilidades) nova.habilidades = habilidades;
+    }
+    salvar(nova);
+  };
   // Rola no chat da Mesa: teste (atributo + perícia), iniciativa ou expressão pronta.
   async function rolar({ atributo, pericia = null, bonus = null, expressao = null, rotuloExtra = null, depois = null }) {
     const expr = expressao || expressaoDoTeste(f, { atributo, pericia, vantagem: teste.vantagem, bonus });

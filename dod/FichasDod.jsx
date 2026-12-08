@@ -949,7 +949,7 @@ function FolhaInventario({ f, muda }) {
   );
 }
 
-function Ficha({ f, salvar, rolarNoChat, falarNoChat, onVoltar, gm }) {
+export function Ficha({ f, salvar, rolarNoChat, falarNoChat, onVoltar, gm, rotuloVoltar = "Todas as fichas" }) {
   const [folha, setFolha] = useState("face");
   const [teste, setTeste] = useState({ atributo: "des", vantagem: "" });
   const [ultimo, setUltimo] = useState(null);
@@ -968,7 +968,7 @@ function Ficha({ f, salvar, rolarNoChat, falarNoChat, onVoltar, gm }) {
   return (
     <div data-ficha-aberta={f.nome} style={{ display: "grid", gap: 12 }}>
       <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-        <Botao onClick={onVoltar} cor={C.ossoSuave}><ArrowLeft size={14} /> Todas as fichas</Botao>
+        <Botao onClick={onVoltar} cor={C.ossoSuave}><ArrowLeft size={14} /> {rotuloVoltar}</Botao>
         <span style={{ fontFamily: fM, fontSize: 11, color: C.ossoSuave }}>{[classe?.nome, `nível ${nivelDaFicha(f)}`, f.jogador].filter(Boolean).join(" · ")}</span>
       </div>
       <Cabecalho f={f} muda={muda} />

@@ -4,13 +4,13 @@
 // criada (aba Fichas mostra o esqueleto), a aba Sistema resume as regras com
 // as nossas palavras (o livro é comercial: nada de texto copiado dele aqui,
 // o site é público) e a aba Plano lista o que falta decidir e construir.
-import React, { useState } from "react";
-import { Sun, Moon, Skull, ScrollText, BookOpen, ListChecks, Swords, Heart, Sparkles, Flame, Shield, Users, Feather, ArrowLeftRight, Eye, EyeOff, Lock, Map as MapIcon } from "lucide-react";
+import React, { useEffect, useState } from "react";
+import { Sun, Moon, Skull, ScrollText, BookOpen, ListChecks, Swords, Heart, Sparkles, Flame, Shield, Users, Feather, ArrowLeftRight, Eye, EyeOff, Lock, Map as MapIcon, X as XIcon } from "lucide-react";
 import MesaView from "./MesaView.jsx";
 import { SISTEMA_DOD } from "./mesa.js";
 import { supabase } from "./supabaseClient.js";
 import { senhaGmConfere, gmLiberadoNoNavegador, liberarGmNoNavegador, bloquearGmNoNavegador } from "./gmSenha.js";
-import FichasDod, { useFichasDod } from "./dod/FichasDod.jsx";
+import FichasDod, { useFichasDod, Ficha as FichaDod } from "./dod/FichasDod.jsx";
 import CompendioDod from "./dod/CompendioDod.jsx";
 import { C, aplicarTema, lerTemaDod, salvarTemaDod } from "./dod/tema.js";
 import { ATRIBUTOS as ATR_SKY, valorDoAtributo, protecao, pvAtual, pvMaximo, peAtual, peMaximo, CLASSES as CLASSES_SKY } from "./dod/skyfall.js";
@@ -175,6 +175,31 @@ function GmDod({ modo, setModo }) {
 }
 
 // Resumo da ficha Skyfall no pop-up do token da Mesa.
+// 08/12: ficha completa em pop-up por cima da Mesa (duplo clique no token
+// > "Abrir ficha"). Esc, o X ou clicar fora fecham.
+function FichaPopup({ ficha, dados, gm, onFechar }) {
+  useEffect(() => {
+    const tecla = (e) => { if (e.key === "Escape") onFechar(); };
+    window.addEventListener("keydown", tecla);
+    const antes = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => { window.removeEventListener("keydown", tecla); document.body.style.overflow = antes; };
+  }, [onFechar]);
+  return (
+    <div role="dialog" aria-modal="true" aria-label={`Ficha de ${ficha.nome || "personagem"}`} data-ficha-popup onClick={onFechar}
+      style={{ position: "fixed", inset: 0, zIndex: 50, background: "#0008", display: "flex", alignItems: "flex-start", justifyContent: "center", padding: "24px 12px", overflowY: "auto", boxSizing: "border-box" }}>
+      <div onClick={(e) => e.stopPropagation()}
+        style={{ position: "relative", width: "min(1100px, 100%)", background: DOD.noite, color: DOD.osso, border: `1px solid ${DOD.linha}`, borderRadius: 14, boxShadow: "0 20px 60px #0009", padding: "18px 16px 22px", boxSizing: "border-box" }}>
+        <button type="button" onClick={onFechar} aria-label="Fechar ficha" title="Fechar (Esc)"
+          style={{ position: "absolute", top: 10, right: 10, border: `1px solid ${DOD.linha}`, background: DOD.painel || "transparent", color: DOD.osso, borderRadius: 8, padding: 6, cursor: "pointer", display: "flex", zIndex: 1 }}>
+          <XIcon size={18} />
+        </button>
+        <FichaDod f={ficha} gm={gm} salvar={dados.salvar} rolarNoChat={dados.rolarNoChat} falarNoChat={dados.falarNoChat} onVoltar={onFechar} rotuloVoltar="Voltar à mesa" />
+      </div>
+    </div>
+  );
+}
+
 function ResumoFichaDod({ ficha }) {
   const f = ficha?.original;
   if (!f) return null;
@@ -207,6 +232,8 @@ export default function DodApp({ onTrocarSite }) {
     pvMesa: pvMaximo(f) ? { atual: pvAtual(f), max: pvMaximo(f) } : null, original: f,
   }));
   const [modo, setModoState] = useState(lerModoDod);
+  const [fichaPopupId, setFichaPopupId] = useState(null);
+  const fichaPopup = fichaPopupId ? dadosFichas.fichas.find((f) => f.id === fichaPopupId) || null : null;
   const [tema, setTemaState] = useState(lerTemaDod);
   aplicarTema(tema); // antes de desenhar os filhos, que leem a paleta
   const trocarTema = () => { const t = tema === "claro" ? "escuro" : "claro"; salvarTemaDod(t); setTemaState(t); };
@@ -247,9 +274,10 @@ export default function DodApp({ onTrocarSite }) {
       {aba === "mesa" && (
         <main style={{ padding: "16px 16px 24px" }}>
           <MesaView gm={modo === "gm"} personagens={personagensMesa} npcs={[]} supabase={supabase} resolverImagem={(u) => u} sistema={SISTEMA_DOD}
-            ResumoFicha={ResumoFichaDod} onAbrirFicha={() => setAba("fichas")} />
+            ResumoFicha={ResumoFichaDod} onAbrirFicha={(id) => setFichaPopupId(id)} />
         </main>
       )}
+      {aba === "mesa" && fichaPopup && <FichaPopup ficha={fichaPopup} dados={dadosFichas} gm={modo === "gm"} onFechar={() => setFichaPopupId(null)} />}
       <main style={{ maxWidth: 1180, margin: "0 auto", padding: "22px 16px 40px", display: aba === "mesa" ? "none" : "block" }}>
         {aba === "inicio" && <Inicio irPara={setAba} />}
         {aba === "fichas" && <FichasDod dados={dadosFichas} gm={modo === "gm"} />}

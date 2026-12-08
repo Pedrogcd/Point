@@ -25,7 +25,7 @@ import {
   CAMADAS_IMAGEM, camadaDaImagem, imagensDaCamada, tracoTocaRetangulo,
   idDoJogador, jogadoresDaMesa, fichasDoJogador, tokenDePersonagem, podeMoverImagem,
   mensagemVisivel, destinosDeSussurro, parseSussurro, rotuloDoDestino, dadosDaFicha, escolhaDaFicha, guardarEscolhaDaFicha,
-  CENA_PRINCIPAL, cenasDaMesa, objetosDaCena, idDaCena, idDaConfig, comCena, estadoDaMesa,
+  CENA_PRINCIPAL, cenasDaMesa, objetosDaCena, idDaCena, idDaConfig, comCena, estadoDaMesa, normalizarGiro,
   cenaDoJogador, jogadoresNaCena, moverJogadorDeCena, levarTodosParaCena, apagarCena,
   reordenarCenas, duplicarCena, idDaCamera, cameraDaCena, camParaTela,
   centroDoQuadrado, medirDistancia, textoDistancia, iniciativaDaCena, adicionarNaIniciativa, valorNaIniciativa,
@@ -98,6 +98,8 @@ function BotaoFerramenta({ ativo, titulo, onClick, children, perigo }) {
     </button>
   );
 }
+
+function girarToken(o) { return normalizarGiro(o?.rot); }
 
 const barraFlutuante = {
   position: "absolute", background: `${PANEL}F2`, border: `1px solid ${LINE}`, borderRadius: 10,
@@ -477,7 +479,7 @@ function Mensagem({ m, rotuloPara, onResponder, animar, onRerrolar, ui }) {
 // ficha resumida (retrato, recursos, atributos e proficiências de combate,
 // com os bônus já aplicados) e um botão pra abrir a ficha completa. NPC:
 // só o que é público. Ficha "só GM" de outra pessoa: jogador vê só o nome.
-function PopupToken({ token, personagens, npcs, gm, minhas, resolverImagem, onAbrirFicha, onFechar, PainelAtaque, onPublicarAtaque, ResumoFicha = null }) {
+function PopupToken({ token, personagens, npcs, gm, minhas, resolverImagem, onAbrirFicha, onFechar, PainelAtaque, onPublicarAtaque, ResumoFicha = null, controles = null }) {
   const ficha = token.fichaId ? (personagens || []).find((p) => p.id === token.fichaId) : null;
   const npc = token.npcId ? (npcs || []).find((n) => n.id === token.npcId) : null;
   const podeVerFicha = !!ficha && (gm || ficha.visivelJogador || (minhas || []).includes(ficha.id));
@@ -523,7 +525,7 @@ function PopupToken({ token, personagens, npcs, gm, minhas, resolverImagem, onAb
           <div style={{ marginTop: 12 }}>
             <ResumoFicha ficha={ficha} />
             {onAbrirFicha && (
-              <button type="button" onClick={() => onAbrirFicha(ficha.id)}
+              <button type="button" onClick={() => { onFechar(); onAbrirFicha(ficha.id); }}
                 style={{ marginTop: 14, width: "100%", padding: "8px 12px", borderRadius: 8, border: "none", background: PURPLE, color: PANEL, cursor: "pointer", fontFamily: "'Cinzel', serif", display: "flex", alignItems: "center", justifyContent: "center", gap: 6 }}>
                 <ExternalLink size={15} /> Abrir ficha
               </button>
@@ -540,7 +542,7 @@ function PopupToken({ token, personagens, npcs, gm, minhas, resolverImagem, onAb
             <div style={{ fontSize: 10.5, color: PURPLE, fontWeight: 700, margin: "12px 0 4px", letterSpacing: 0.6 }}>PROFICIÊNCIAS DE COMBATE</div>
             {grade(PROFICIENCIAS_LIST.filter((p) => p.categoria === "combate"), efetivo?.proficiencias)}
             {onAbrirFicha && (
-              <button type="button" onClick={() => onAbrirFicha(ficha.id)}
+              <button type="button" onClick={() => { onFechar(); onAbrirFicha(ficha.id); }}
                 style={{ marginTop: 14, width: "100%", padding: "8px 12px", borderRadius: 8, border: "none", background: PURPLE, color: PANEL, cursor: "pointer", fontFamily: "'Cinzel', serif", display: "flex", alignItems: "center", justifyContent: "center", gap: 6 }}>
                 <ExternalLink size={15} /> Abrir ficha completa
               </button>
@@ -549,6 +551,14 @@ function PopupToken({ token, personagens, npcs, gm, minhas, resolverImagem, onAb
         )}
         {npc && !ficha && npc.texto && <p style={{ fontSize: 13, color: PARCHMENT, lineHeight: 1.5, marginTop: 12 }}>{npc.texto}</p>}
         {ficha && !podeVerFicha && <p style={{ fontSize: 12, color: MUTED, fontStyle: "italic", marginTop: 12 }}>Ficha guardada pelo Mestre.</p>}
+        {/* 08/12: os controles do token (vida, condições, tamanho, camada,
+            turno, excluir) moraram aqui: o clique simples não abre mais nada. */}
+        {controles && (
+          <div data-controles-token style={{ marginTop: 14, paddingTop: 10, borderTop: `1px solid ${LINE}`, display: "grid", gap: 8 }}>
+            <div style={{ fontSize: 10.5, color: PURPLE, fontWeight: 700, letterSpacing: 0.6 }}>TOKEN</div>
+            {controles}
+          </div>
+        )}
       </div>
       {/* 02/12: quadro de ataque ao lado (Mestre, ou o jogador dono da ficha). */}
       {podeAtacar && (
@@ -1070,6 +1080,7 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
     const t = setTimeout(() => setAvisoCamera(false), 2500);
     return () => clearTimeout(t);
   }, [gm, cenaAtual, cameraMestre?.t, tamanho.w, tamanho.h]); // eslint-disable-line react-hooks/exhaustive-deps
+  const rodaNoTokenRef = useRef(() => false);
   useEffect(() => {
     const el = areaRef.current;
     if (!el) return undefined;
@@ -1077,6 +1088,7 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
       // 02/12: a rodinha em cima da barra de ferramentas rola a barra.
       if (ev.target?.closest?.(".mesa-barra-ferramentas")) return;
       ev.preventDefault();
+      if (rodaNoTokenRef.current(ev)) return; // 08/12: girar token
       const r = el.getBoundingClientRect();
       setCam((c) => {
         const zoom = Math.min(3, Math.max(0.05, c.zoom * (ev.deltaY < 0 ? 1.12 : 1 / 1.12)));
@@ -1291,7 +1303,8 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
       setNovoToken((d) => (d ? { ...d, enviando: false } : d));
     }
   }
-  const [tokenAberto, setTokenAberto] = useState(null);
+  const [tokenAberto, setTokenAberto] = useState(null); // id do token
+  const tokenAbertoObj = tokenAberto ? objetos.find((o) => o.id === tokenAberto) || null : null;
   function centroDaTela() {
     return [cam.x + tamanho.w / 2 / cam.zoom, cam.y + tamanho.h / 2 / cam.zoom];
   }
@@ -1459,7 +1472,7 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
       if (ultimo && ultimo.id === o.id && agora - ultimo.t < 350) {
         ultimoToqueRef.current = null;
         gestoRef.current = null;
-        setTokenAberto(o);
+        setTokenAberto(o.id);
         return;
       }
     }
@@ -1687,6 +1700,120 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
     return () => window.removeEventListener("keydown", tecla);
   }); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // 08/12: rodinha do mouse em cima do token selecionado gira o token
+  // (15° por "clique" da rodinha; touchpad acumula até dar um passo).
+  // Gira na hora na tela e grava no banco 300 ms depois do último giro.
+  const giroRef = useRef({ acumulado: 0, timer: null, pendente: null });
+  rodaNoTokenRef.current = (ev) => {
+    const alvo = ev.target?.closest?.("[data-token-id]");
+    if (!alvo || ferramenta !== "mover") return false;
+    const o = objetos.find((x) => x.id === alvo.getAttribute("data-token-id"));
+    if (!o || o.id !== selecionadoId || !podeMexer(o)) return false;
+    const g = giroRef.current;
+    const delta = ev.deltaMode === 1 ? ev.deltaY * 33 : ev.deltaMode === 2 ? ev.deltaY * 400 : ev.deltaY;
+    // Rodinha de mouse (passo grande): 1 clique = 15°. Touchpad (passos
+    // pequenos): acumula; trocar de sentido zera o acumulado.
+    let passos = 0;
+    if (Math.abs(delta) >= 50) { passos = Math.sign(delta); g.acumulado = 0; }
+    else {
+      if (Math.sign(delta) !== Math.sign(g.acumulado)) g.acumulado = 0;
+      g.acumulado += delta;
+      if (Math.abs(g.acumulado) >= 90) { passos = Math.sign(g.acumulado); g.acumulado = 0; }
+    }
+    if (!passos) return true;
+    const base = g.pendente && g.pendente.id === o.id ? g.pendente : o;
+    const novo = comCena({ ...base, rot: normalizarGiro((Number(base.rot) || 0) + passos * 15) }, cenaAtual);
+    g.pendente = novo;
+    setObjetos((l) => juntarObjeto(l, novo));
+    clearTimeout(g.timer);
+    g.timer = setTimeout(() => { const ult = g.pendente; g.pendente = null; if (ult) tentar(conexao.salvarObjeto(ult)); }, 300);
+    return true;
+  };
+
+  // Vida e condições do token (Mestre), dentro do pop-up do duplo clique.
+  function painelVidaDoToken(t) {
+          const ficha = t.fichaId ? (personagens || []).find((p) => p.id === t.fichaId) : null;
+          const temVida = !!ficha && Number(ficha.hp?.max) > 0 && !!onAtualizarFicha;
+          const ativas = new Set(t.condicoes || []);
+          const bt = { padding: "4px 8px", borderRadius: 7, border: `1px solid ${LINE}`, background: "#fff", cursor: "pointer", fontSize: 11.5, color: PARCHMENT, fontFamily: "'Spectral', serif", whiteSpace: "nowrap" };
+          return (
+            <div aria-label="Vida e condições do token" style={{ display: "flex", flexDirection: "column", alignItems: "stretch", gap: 6 }}>
+              {temVida && (
+                <div style={{ display: "flex", alignItems: "center", gap: 4, flexWrap: "wrap" }}>
+                  <span style={{ fontSize: 10.5, color: MUTED, padding: "0 4px" }}>Vida {ficha.hp.current ?? ficha.hp.max}/{ficha.hp.max}{ficha.hp.superficiais ? ` · ${ficha.hp.superficiais} quebr.` : ""}:</span>
+                  <button type="button" onClick={() => ferirToken(t, "superficial")} style={{ ...bt, borderColor: "#D9A441" }}>+ Superficial</button>
+                  <button type="button" onClick={() => ferirToken(t, "agravante")} style={{ ...bt, borderColor: EMBER, color: EMBER }}>+ Agravante</button>
+                  <button type="button" onClick={() => ferirToken(t, "tirarQuebrado")} title="Desfaz 1 ponto quebrado (correção)" style={bt}>− Quebrado</button>
+                  <button type="button" onClick={() => ferirToken(t, "recuperarPonto")} title="Devolve 1 ponto de vida (correção)" style={bt}>+ Ponto</button>
+                </div>
+              )}
+              {!t.fichaId && (
+                <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 11.5, color: MUTED }}>
+                  <span style={{ padding: "0 4px" }}>Nome</span>
+                  <input value={t.nome || ""} onChange={(e) => salvar({ ...t, nome: e.target.value.slice(0, 40) })} aria-label="Nome do token"
+                    style={{ flex: 1, minWidth: 80, padding: "3px 6px", borderRadius: 6, border: `1px solid ${LINE}`, fontSize: 12 }} />
+                </label>
+              )}
+              {d20 && (
+                <div aria-label="Pontos de vida do token" style={{ display: "flex", alignItems: "center", gap: 4, flexWrap: "wrap", fontSize: 11.5, color: MUTED }}>
+                  <span style={{ padding: "0 4px" }}>PV</span>
+                  <button type="button" aria-label="Tirar 1 PV" onClick={() => salvar({ ...t, pv: { atual: (Number(t.pv?.atual) || 0) - 1, max: Number(t.pv?.max) || 0 } })} style={bt}>−1</button>
+                  <input type="number" aria-label="PV atual" value={t.pv?.atual ?? ""} placeholder="atual"
+                    onChange={(e) => salvar({ ...t, pv: { atual: Number(e.target.value) || 0, max: Number(t.pv?.max) || 0 } })}
+                    style={{ width: 54, padding: "3px 4px", borderRadius: 6, border: `1px solid ${LINE}`, fontSize: 12 }} />
+                  /
+                  <input type="number" aria-label="PV máximo" value={t.pv?.max ?? ""} placeholder="máx"
+                    onChange={(e) => { const max = Number(e.target.value) || 0; salvar({ ...t, pv: { atual: t.pv?.atual ?? max, max } }); }}
+                    style={{ width: 54, padding: "3px 4px", borderRadius: 6, border: `1px solid ${LINE}`, fontSize: 12 }} />
+                  <button type="button" aria-label="Somar 1 PV" onClick={() => salvar({ ...t, pv: { atual: (Number(t.pv?.atual) || 0) + 1, max: Number(t.pv?.max) || 0 } })} style={bt}>+1</button>
+                  <label style={{ display: "inline-flex", alignItems: "center", gap: 3 }}>
+                    <input type="checkbox" checked={!!t.pvVisivel} onChange={(e) => salvar({ ...t, pvVisivel: e.target.checked })} /> jogadores veem
+                  </label>
+                </div>
+              )}
+              <div role="group" aria-label="Condições" style={{ display: "flex", alignItems: "center", gap: 4, flexWrap: "wrap" }}>
+                <span style={{ fontSize: 10.5, color: MUTED, padding: "0 4px" }}>Condições:</span>
+                {CONDICOES_DA_MESA.map((c) => (
+                  <button key={c.id} type="button" aria-pressed={ativas.has(c.id)} onClick={() => alternarCondicaoDoToken(t, c.id)}
+                    style={{ ...bt, padding: "3px 7px", fontSize: 11, background: ativas.has(c.id) ? c.cor : "#fff", color: ativas.has(c.id) ? "#fff" : PARCHMENT, borderColor: c.cor }}>{c.nome}</button>
+                ))}
+              </div>
+            </div>
+          );
+          }
+  // Tamanho, camada, turno e excluir de uma imagem/token.
+  function botoesDaImagem(t) {
+    return (
+      <>
+            <BotaoFerramenta titulo="Diminuir" onClick={() => salvar({ ...t, w: Math.max(20, t.w - config.tamanhoGrade), h: Math.max(20, t.w - config.tamanhoGrade) * (t.h / t.w) })}><Minus size={16} /></BotaoFerramenta>
+            <BotaoFerramenta titulo="Aumentar" onClick={() => salvar({ ...t, w: t.w + config.tamanhoGrade, h: (t.w + config.tamanhoGrade) * (t.h / t.w) })}><Plus size={16} /></BotaoFerramenta>
+            {gm && (
+              <>
+                <div style={{ width: 1, alignSelf: "stretch", background: LINE, margin: "0 2px" }} />
+                <span style={{ fontSize: 10.5, color: MUTED, padding: "0 4px" }}>Mover pra:</span>
+                {CAMADAS_IMAGEM.filter((c) => c.id !== camadaDaImagem(t)).map((c) => (
+                  <button
+                    key={c.id} type="button" title={`Mover pra camada ${c.nome}`}
+                    onClick={() => {
+                      const id = t.id;
+                      salvar({ ...t, camada: c.id, ordem: c.id === "mapa" ? -1000 + mapas.length : proximaOrdem() });
+                      setCamadaAtiva(c.id);
+                      setTimeout(() => setSelecionadoId(id), 0);
+                    }}
+                    style={{ padding: "5px 9px", borderRadius: 7, border: `1px solid ${LINE}`, background: "#fff", cursor: "pointer", fontSize: 11.5, color: PARCHMENT, fontFamily: "'Spectral', serif" }}
+                  >{c.nome}</button>
+                ))}
+                <div style={{ width: 1, alignSelf: "stretch", background: LINE, margin: "0 2px" }} />
+              </>
+            )}
+            {gm && t.redondo && !iniciativa.entradas.some((e) => e.tokenId === t.id) && (
+              <BotaoFerramenta titulo="Pôr na ordem de turno" onClick={() => colocarNaIniciativa(t)}><Swords size={16} /></BotaoFerramenta>
+            )}
+            <BotaoFerramenta titulo="Excluir (Delete)" perigo onClick={() => apagar(t.id)}><Trash2 size={16} /></BotaoFerramenta>
+      </>
+    );
+  }
+
   const viewBox = `${cam.x} ${cam.y} ${Math.max(1, tamanho.w) / cam.zoom} ${Math.max(1, tamanho.h) / cam.zoom}`;
   const cursor = ferramenta === "texto" ? "text" : ferramenta === "area" || ferramenta === "ping" ? "crosshair" : ferramenta === "regua" || ferramenta === "lapis" || ferramenta === "nevoa" || ferramenta === "revelar" ? "crosshair" : ferramenta === "mao" ? (gestoRef.current ? "grabbing" : "grab") : ferramenta === "borracha" ? "crosshair" : "default";
   const online = status === "SUBSCRIBED";
@@ -1705,12 +1832,16 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
           pointerEvents={ferramenta === "mover" ? "visiblePainted" : "none"}
           style={{ cursor: mexe ? "move" : "pointer" }}
           onPointerDown={(ev) => aoApertarImagem(ev, o)}
+          data-token-id={o.id}
         >
           <defs><clipPath id={clipId}><circle cx={cx} cy={cy} r={r} /></clipPath></defs>
           <circle cx={cx} cy={cy} r={r} fill={PANEL_2} />
-          {o.url
-            ? <image href={o.url} x={cx - r} y={cy - r} width={r * 2} height={r * 2} preserveAspectRatio="xMidYMid slice" clipPath={`url(#${clipId})`} />
-            : <text x={cx} y={cy} textAnchor="middle" dominantBaseline="central" fontSize={r * 0.8} fontFamily="'Cinzel', serif" fontWeight={700} fill={MUTED}>{iniciais(o.nome)}</text>}
+          {/* 08/12: rotação (rodinha do mouse no token selecionado) gira só o retrato. */}
+          <g transform={girarToken(o) ? `rotate(${girarToken(o)} ${cx} ${cy})` : undefined} data-rot={girarToken(o)}>
+            {o.url
+              ? <image href={o.url} x={cx - r} y={cy - r} width={r * 2} height={r * 2} preserveAspectRatio="xMidYMid slice" clipPath={`url(#${clipId})`} />
+              : <text x={cx} y={cy} textAnchor="middle" dominantBaseline="central" fontSize={r * 0.8} fontFamily="'Cinzel', serif" fontWeight={700} fill={MUTED}>{iniciais(o.nome)}</text>}
+          </g>
           <circle cx={cx} cy={cy} r={r} fill="none" stroke={sel ? PURPLE : borda} strokeWidth={Math.max(3, r * 0.09)} />
           {entradaDaVez?.tokenId === o.id && (
             <circle cx={cx} cy={cy} r={r + Math.max(4, r * 0.14)} fill="none" stroke={BRASS} strokeWidth={Math.max(3, r * 0.1)}
@@ -2107,86 +2238,10 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
           </div>
         )}
 
-        {/* 09/11: vida e condições do token selecionado (Mestre) */}
-        {gm && selecionado && selecionado.redondo && ferramenta === "mover" && podeMexer(selecionado) && (() => {
-          const ficha = selecionado.fichaId ? (personagens || []).find((p) => p.id === selecionado.fichaId) : null;
-          const temVida = !!ficha && Number(ficha.hp?.max) > 0 && !!onAtualizarFicha;
-          const ativas = new Set(selecionado.condicoes || []);
-          const bt = { padding: "4px 8px", borderRadius: 7, border: `1px solid ${LINE}`, background: "#fff", cursor: "pointer", fontSize: 11.5, color: PARCHMENT, fontFamily: "'Spectral', serif", whiteSpace: "nowrap" };
-          return (
-            <div aria-label="Vida e condições do token" style={{ ...barraFlutuante, bottom: 112, left: "50%", transform: "translateX(-50%)", flexDirection: "column", alignItems: "stretch", gap: 6, padding: 8, maxWidth: "calc(100% - 24px)" }} onPointerDown={(e) => e.stopPropagation()}>
-              {temVida && (
-                <div style={{ display: "flex", alignItems: "center", gap: 4, flexWrap: "wrap" }}>
-                  <span style={{ fontSize: 10.5, color: MUTED, padding: "0 4px" }}>Vida {ficha.hp.current ?? ficha.hp.max}/{ficha.hp.max}{ficha.hp.superficiais ? ` · ${ficha.hp.superficiais} quebr.` : ""}:</span>
-                  <button type="button" onClick={() => ferirToken(selecionado, "superficial")} style={{ ...bt, borderColor: "#D9A441" }}>+ Superficial</button>
-                  <button type="button" onClick={() => ferirToken(selecionado, "agravante")} style={{ ...bt, borderColor: EMBER, color: EMBER }}>+ Agravante</button>
-                  <button type="button" onClick={() => ferirToken(selecionado, "tirarQuebrado")} title="Desfaz 1 ponto quebrado (correção)" style={bt}>− Quebrado</button>
-                  <button type="button" onClick={() => ferirToken(selecionado, "recuperarPonto")} title="Devolve 1 ponto de vida (correção)" style={bt}>+ Ponto</button>
-                </div>
-              )}
-              {!selecionado.fichaId && (
-                <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 11.5, color: MUTED }}>
-                  <span style={{ padding: "0 4px" }}>Nome</span>
-                  <input value={selecionado.nome || ""} onChange={(e) => salvar({ ...selecionado, nome: e.target.value.slice(0, 40) })} aria-label="Nome do token"
-                    style={{ flex: 1, minWidth: 80, padding: "3px 6px", borderRadius: 6, border: `1px solid ${LINE}`, fontSize: 12 }} />
-                </label>
-              )}
-              {d20 && (
-                <div aria-label="Pontos de vida do token" style={{ display: "flex", alignItems: "center", gap: 4, flexWrap: "wrap", fontSize: 11.5, color: MUTED }}>
-                  <span style={{ padding: "0 4px" }}>PV</span>
-                  <button type="button" aria-label="Tirar 1 PV" onClick={() => salvar({ ...selecionado, pv: { atual: (Number(selecionado.pv?.atual) || 0) - 1, max: Number(selecionado.pv?.max) || 0 } })} style={bt}>−1</button>
-                  <input type="number" aria-label="PV atual" value={selecionado.pv?.atual ?? ""} placeholder="atual"
-                    onChange={(e) => salvar({ ...selecionado, pv: { atual: Number(e.target.value) || 0, max: Number(selecionado.pv?.max) || 0 } })}
-                    style={{ width: 54, padding: "3px 4px", borderRadius: 6, border: `1px solid ${LINE}`, fontSize: 12 }} />
-                  /
-                  <input type="number" aria-label="PV máximo" value={selecionado.pv?.max ?? ""} placeholder="máx"
-                    onChange={(e) => { const max = Number(e.target.value) || 0; salvar({ ...selecionado, pv: { atual: selecionado.pv?.atual ?? max, max } }); }}
-                    style={{ width: 54, padding: "3px 4px", borderRadius: 6, border: `1px solid ${LINE}`, fontSize: 12 }} />
-                  <button type="button" aria-label="Somar 1 PV" onClick={() => salvar({ ...selecionado, pv: { atual: (Number(selecionado.pv?.atual) || 0) + 1, max: Number(selecionado.pv?.max) || 0 } })} style={bt}>+1</button>
-                  <label style={{ display: "inline-flex", alignItems: "center", gap: 3 }}>
-                    <input type="checkbox" checked={!!selecionado.pvVisivel} onChange={(e) => salvar({ ...selecionado, pvVisivel: e.target.checked })} /> jogadores veem
-                  </label>
-                </div>
-              )}
-              <div role="group" aria-label="Condições" style={{ display: "flex", alignItems: "center", gap: 4, flexWrap: "wrap" }}>
-                <span style={{ fontSize: 10.5, color: MUTED, padding: "0 4px" }}>Condições:</span>
-                {CONDICOES_DA_MESA.map((c) => (
-                  <button key={c.id} type="button" aria-pressed={ativas.has(c.id)} onClick={() => alternarCondicaoDoToken(selecionado, c.id)}
-                    style={{ ...bt, padding: "3px 7px", fontSize: 11, background: ativas.has(c.id) ? c.cor : "#fff", color: ativas.has(c.id) ? "#fff" : PARCHMENT, borderColor: c.cor }}>{c.nome}</button>
-                ))}
-              </div>
-            </div>
-          );
-        })()}
-
-        {/* Imagem selecionada */}
-        {selecionado && ferramenta === "mover" && podeMexer(selecionado) && (
+        {/* Imagem selecionada (mapas e imagens soltas; token redondo usa o pop-up) */}
+        {selecionado && !selecionado.redondo && ferramenta === "mover" && podeMexer(selecionado) && (
           <div style={{ ...barraFlutuante, bottom: 60, left: "50%", transform: "translateX(-50%)", alignItems: "center" }} onPointerDown={(e) => e.stopPropagation()}>
-            <BotaoFerramenta titulo="Diminuir" onClick={() => salvar({ ...selecionado, w: Math.max(20, selecionado.w - config.tamanhoGrade), h: Math.max(20, selecionado.w - config.tamanhoGrade) * (selecionado.h / selecionado.w) })}><Minus size={16} /></BotaoFerramenta>
-            <BotaoFerramenta titulo="Aumentar" onClick={() => salvar({ ...selecionado, w: selecionado.w + config.tamanhoGrade, h: (selecionado.w + config.tamanhoGrade) * (selecionado.h / selecionado.w) })}><Plus size={16} /></BotaoFerramenta>
-            {gm && (
-              <>
-                <div style={{ width: 1, alignSelf: "stretch", background: LINE, margin: "0 2px" }} />
-                <span style={{ fontSize: 10.5, color: MUTED, padding: "0 4px" }}>Mover pra:</span>
-                {CAMADAS_IMAGEM.filter((c) => c.id !== camadaDaImagem(selecionado)).map((c) => (
-                  <button
-                    key={c.id} type="button" title={`Mover pra camada ${c.nome}`}
-                    onClick={() => {
-                      const id = selecionado.id;
-                      salvar({ ...selecionado, camada: c.id, ordem: c.id === "mapa" ? -1000 + mapas.length : proximaOrdem() });
-                      setCamadaAtiva(c.id);
-                      setTimeout(() => setSelecionadoId(id), 0);
-                    }}
-                    style={{ padding: "5px 9px", borderRadius: 7, border: `1px solid ${LINE}`, background: "#fff", cursor: "pointer", fontSize: 11.5, color: PARCHMENT, fontFamily: "'Spectral', serif" }}
-                  >{c.nome}</button>
-                ))}
-                <div style={{ width: 1, alignSelf: "stretch", background: LINE, margin: "0 2px" }} />
-              </>
-            )}
-            {gm && selecionado.redondo && !iniciativa.entradas.some((e) => e.tokenId === selecionado.id) && (
-              <BotaoFerramenta titulo="Pôr na ordem de turno" onClick={() => colocarNaIniciativa(selecionado)}><Swords size={16} /></BotaoFerramenta>
-            )}
-            <BotaoFerramenta titulo="Excluir (Delete)" perigo onClick={() => apagar(selecionado.id)}><Trash2 size={16} /></BotaoFerramenta>
+            {botoesDaImagem(selecionado)}
           </div>
         )}
 
@@ -2374,11 +2429,17 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
           </div>
         )}
 
-        {tokenAberto && (
+        {tokenAbertoObj && (
           <PopupToken
-            token={tokenAberto} personagens={personagens} npcs={npcs} gm={gm} minhas={minhas} resolverImagem={resolverImagem}
+            token={tokenAbertoObj} personagens={personagens} npcs={npcs} gm={gm} minhas={minhas} resolverImagem={resolverImagem}
             onAbrirFicha={onAbrirFicha} onFechar={() => setTokenAberto(null)}
             PainelAtaque={PainelAtaque} onPublicarAtaque={publicarAtaque} ResumoFicha={ResumoFicha}
+            controles={podeMexer(tokenAbertoObj) ? (
+              <>
+                {gm && painelVidaDoToken(tokenAbertoObj)}
+                <div style={{ display: "flex", alignItems: "center", gap: 4, flexWrap: "wrap" }}>{botoesDaImagem(tokenAbertoObj)}</div>
+              </>
+            ) : null}
           />
         )}
 

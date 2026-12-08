@@ -33,8 +33,14 @@ export function embedDaPlaylist(entrada) {
   }
 
   if (["youtube.com", "m.youtube.com", "music.youtube.com", "youtu.be", "youtube-nocookie.com"].includes(host)) {
-    const lista = u.searchParams.get("list");
+    let lista = u.searchParams.get("list");
     const ok = (s) => /^[A-Za-z0-9_-]+$/.test(s || "");
+    // Mix do YouTube (list=RD...): não funciona incorporado; toca o vídeo.
+    if (/^RD/.test(lista || "") && !/^RDCLAK/.test(lista || "")) {
+      const v = u.searchParams.get("v") || (/^RD[A-Za-z0-9_-]{11}$/.test(lista) ? lista.slice(2) : null);
+      if (ok(v)) return { plataforma: "youtube", tipo: "video", mix: true, url: `https://www.youtube.com/embed/${v}?loop=1&playlist=${v}`, altura: 220 };
+      lista = null;
+    }
     if (ok(lista)) return { plataforma: "youtube", tipo: "playlist", url: `https://www.youtube.com/embed/videoseries?list=${lista}`, altura: 220 };
     let video = host === "youtu.be" ? partes[0] : u.searchParams.get("v");
     if (!video && partes[0] === "embed") video = partes[1];

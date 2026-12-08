@@ -11,6 +11,13 @@ test("youtubeDoLink", () => {
   assert.equal(chaveDaTrilha("dod"), "point-dod-trilha-ao-vivo");
 });
 
+test("Mix do YouTube vira o vídeo, em loop", () => {
+  assert.deepEqual(youtubeDoLink("https://www.youtube.com/watch?v=TTYhbNVw0Cs&list=RDTTYhbNVw0Cs&start_radio=1"), { mix: true, videoId: "TTYhbNVw0Cs" });
+  assert.deepEqual(youtubeDoLink("https://www.youtube.com/playlist?list=RDTTYhbNVw0Cs"), { mix: true, videoId: "TTYhbNVw0Cs" });
+  assert.deepEqual(youtubeDoLink("https://music.youtube.com/playlist?list=RDCLAK5uy_abc"), { list: "RDCLAK5uy_abc" });
+  assert.equal(youtubeDoLink("https://www.youtube.com/playlist?list=RDMMxyz"), null);
+});
+
 test("normalizarTrilha recusa lixo e link que não é do YouTube", () => {
   assert.deepEqual(normalizarTrilha(null), { ativo: false });
   assert.deepEqual(normalizarTrilha({ ativo: true, link: "https://evil.com" }), { ativo: false });

@@ -19,6 +19,12 @@ test("YouTube: playlist, vídeo, youtu.be e YouTube Music", () => {
   assert.equal(embedDaPlaylist("youtube.com/watch?v=dQw4w9WgXcQ").tipo, "video");
 });
 
+test("Mix do YouTube incorpora o vídeo", () => {
+  const m = embedDaPlaylist("https://www.youtube.com/watch?v=TTYhbNVw0Cs&list=RDTTYhbNVw0Cs&start_radio=1");
+  assert.equal(m.url, "https://www.youtube.com/embed/TTYhbNVw0Cs?loop=1&playlist=TTYhbNVw0Cs");
+  assert.equal(m.mix, true);
+});
+
 test("SoundCloud, Deezer e Apple Music", () => {
   const s = embedDaPlaylist("https://soundcloud.com/artista/sets/trilha-rpg");
   assert.equal(s.tipo, "playlist");

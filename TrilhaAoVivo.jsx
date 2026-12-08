@@ -73,7 +73,18 @@ export function useTrilhaAoVivo(site, chavesExtras = [], aoMudarChave) {
   return { estado, publicar };
 }
 
-const caixa = { width: "100%", aspectRatio: "16 / 9", borderRadius: 10, overflow: "hidden", background: "#000" };
+// O YouTube exige no mínimo 200x200 para o player tocar.
+const ERROS_YT = {
+  2: "Link do YouTube inválido.",
+  5: "O navegador não conseguiu tocar este vídeo.",
+  100: "Vídeo removido ou privado.",
+  101: "O dono do vídeo não permite tocar fora do YouTube.",
+  150: "O dono do vídeo não permite tocar fora do YouTube.",
+};
+export function mensagemDeErroYt(codigo) {
+  return ERROS_YT[codigo] || `O YouTube devolveu o erro ${codigo}.`;
+}
+const caixa = { width: "100%", minHeight: 200, aspectRatio: "16 / 9", borderRadius: 10, overflow: "hidden", background: "#000" };
 
 // Player do GM: o que ele fizer (play, pause, próxima faixa, pular) vira o
 // estado publicado para todos.
@@ -115,7 +126,16 @@ export function PlayerDoGm({ item, dono, publicar, onParar, cor }) {
         playerVars: { autoplay: 1, playsinline: 1, rel: 0, ...(yt.list ? { listType: "playlist", list: yt.list } : {}) },
         events: {
           onReady: () => { try { playerRef.current.playVideo(); } catch (e) { /* ok */ } enviar(); },
-          onStateChange: (ev) => { if ([0, 1, 2].includes(ev.data)) enviar(); },
+          onStateChange: (ev) => {
+            if (ev.data === 1) setErro("");
+            // Vídeo único (ou Mix): recomeça sozinho, como trilha de fundo.
+            if (ev.data === 0 && !yt.list) { try { playerRef.current.seekTo(0, true); playerRef.current.playVideo(); } catch (e) { /* ok */ } return; }
+            if ([0, 1, 2].includes(ev.data)) enviar();
+          },
+          onError: (ev) => {
+            setErro(mensagemDeErroYt(ev.data) + (yt.list && [100, 101, 150].includes(ev.data) ? " Pulando para a próxima." : ""));
+            if (yt.list && [100, 101, 150].includes(ev.data)) { try { playerRef.current.nextVideo(); } catch (e) { /* ok */ } }
+          },
         },
       });
       batida = setInterval(() => { if (playerRef.current?.getPlayerState?.() === 1) enviar(); }, BATIDA_MS);
@@ -140,6 +160,7 @@ export function PlayerDoGm({ item, dono, publicar, onParar, cor }) {
         </button>
       </div>
       <div ref={alvoRef} style={caixa} />
+      {youtubeDoLink(item.link)?.mix && <div style={{ fontSize: 11.5, color: cor.destaque }}>Este link é um Mix do YouTube, que não toca fora do site do YouTube. Estou tocando só o vídeo do link, em loop. Para várias músicas, salve as faixas numa playlist sua no YouTube e use o link dela.</div>}
       <div style={{ fontSize: 11.5, color: cor.suave }}>Play, pause, próxima faixa e pular no player valem para todos que ativaram o som.</div>
       {erro && <div role="alert" style={{ color: "#F2A0A8", fontSize: 12 }}>{erro}</div>}
     </div>
@@ -156,6 +177,7 @@ export function PlayerSeguidor({ estado, cor, onDesativar }) {
   estadoRef.current = estado;
   const [pronto, setPronto] = useState(false);
   const [bloqueado, setBloqueado] = useState(false);
+  const [erroYt, setErroYt] = useState("");
   const [volume, setVolume] = useState(() => { try { return Number(localStorage.getItem("point-trilha-volume")) || 80; } catch (e) { return 80; } });
 
   function sincronizar() {
@@ -202,7 +224,8 @@ export function PlayerSeguidor({ estado, cor, onDesativar }) {
         playerVars: { playsinline: 1, rel: 0, controls: 0, disablekb: 1 },
         events: {
           onReady: () => { setPronto(true); try { playerRef.current.setVolume(volume); } catch (e) { /* ok */ } sincronizar(); },
-          onStateChange: (ev) => { if (ev.data === 1) setBloqueado(false); },
+          onStateChange: (ev) => { if (ev.data === 1) { setBloqueado(false); setErroYt(""); } },
+          onError: (ev) => setErroYt(mensagemDeErroYt(ev.data)),
         },
       });
     }).catch(() => {});
@@ -244,6 +267,7 @@ export function PlayerSeguidor({ estado, cor, onDesativar }) {
           style={{ padding: "5px 9px", borderRadius: 8, border: `1px solid ${cor.borda}`, background: "transparent", color: cor.texto, cursor: "pointer", fontSize: 12 }}>Sair</button>
       </div>
       <div ref={alvoRef} style={caixa} />
+      {erroYt && <div role="alert" style={{ fontSize: 12, color: "#F2A0A8" }}>{erroYt}</div>}
       {bloqueado && <div role="status" style={{ fontSize: 12, color: cor.destaque }}>Toque no vídeo acima para liberar o som (exigência do navegador).</div>}
       <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12, color: cor.suave }}>
         <Volume2 size={14} />

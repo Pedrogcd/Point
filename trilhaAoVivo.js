@@ -15,6 +15,13 @@ export function chaveDaTrilha(site) {
 
 const ID_OK = /^[A-Za-z0-9_-]{1,64}$/;
 
+// "Mix" do YouTube (list=RD..., o "start_radio"): gerado na hora para cada
+// pessoa, não funciona no player incorporado (toca um pedaço e para). As
+// playlists de álbum do YouTube Music (RDCLAK...) são playlists de verdade.
+export function ehMix(list) {
+  return /^RD/.test(list || "") && !/^RDCLAK/.test(list || "");
+}
+
 // Link do YouTube -> { list, videoId } (um dos dois pode faltar).
 export function youtubeDoLink(link) {
   let texto = String(link || "").trim();
@@ -29,9 +36,14 @@ export function youtubeDoLink(link) {
   let videoId = host === "youtu.be" ? partes[0] : u.searchParams.get("v");
   if (!videoId && partes[0] === "embed" && partes[1] !== "videoseries") videoId = partes[1];
   const r = {};
-  if (ID_OK.test(list || "")) r.list = list;
+  if (ehMix(list)) {
+    // Mix: toca o vídeo do link (ou o que deu origem ao mix), em loop.
+    if (!videoId && /^RD[A-Za-z0-9_-]{11}$/.test(list)) videoId = list.slice(2);
+    r.mix = true;
+  } else if (ID_OK.test(list || "")) r.list = list;
   if (ID_OK.test(videoId || "")) r.videoId = videoId;
-  return r.list || r.videoId ? r : null;
+  if (!r.list && !r.videoId) return null;
+  return r;
 }
 
 export function normalizarTrilha(bruto) {

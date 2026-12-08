@@ -7,7 +7,7 @@
 //   - PE máximos: 3 por nível (todas as classes);
 //   - teste: 1d20 + atributo + proficiência (proficiente) ou 2× (expert);
 //   - catarse até 5; sombra começa com 5.
-import { efeitosDaFicha, somaDeEfeitos, FISICAS, MENTAIS } from "./efeitos.js";
+import { efeitosDaFicha, somaDeEfeitos, atributoDeEfeito, FISICAS, MENTAIS } from "./efeitos.js";
 
 export const ATRIBUTOS = [
   { id: "for", sigla: "FOR", nome: "Força" },
@@ -50,12 +50,14 @@ export function bonusDeProficiencia(nivel) {
 export function valorDoAtributo(f, id) { return limitar(f?.atributos?.[id] ?? 0, ATRIBUTO_MIN, ATRIBUTO_MAX); }
 export function protecao(f, id) {
   const prof = (f?.protecoes || []).includes(id) ? bonusDeProficiencia(nivelDaFicha(f)) : 0;
-  return 10 + valorDoAtributo(f, id) + prof + bonusDeProtecao(f, id);
+  // Empoderamento Ancestral: Proteções mentais vão contra o atributo-chave.
+  const attr = MENTAIS.includes(id) ? atributoDeEfeito(f, "protMentaisAtributo") || id : id;
+  return 10 + valorDoAtributo(f, attr) + prof + bonusDeProtecao(f, id);
 }
 // Contexto para os efeitos de habilidades (dod/efeitos.js).
 function ctxDosEfeitos(f) {
   const n = nivelDaFicha(f);
-  return { n, prof: bonusDeProficiencia(n), attr: (id) => valorDoAtributo(f, id) };
+  return { n, prof: bonusDeProficiencia(n), attr: (id) => valorDoAtributo(f, id), chave: f?.atributoConjuracao || "int" };
 }
 // Bônus de habilidades na Proteção (Pele de Casca, Mente Tranquila...).
 export function bonusDeProtecao(f, id) {
@@ -98,7 +100,7 @@ export function pvCalculado(f) {
   const con = valorDoAtributo(f, "con");
   const n = nivelDaFicha(f);
   // Bênção "Corpo São e Mente Sã" (A Vida, p. 214): +1 PV por nível.
-  const efeitos = somaDeEfeitos(f, "pv", { n, prof: bonusDeProficiencia(n), attr: (id) => valorDoAtributo(f, id) });
+  const efeitos = somaDeEfeitos(f, "pv", { n, prof: bonusDeProficiencia(n), attr: (id) => valorDoAtributo(f, id), chave: f?.atributoConjuracao || "int" });
   const corpoSao = f?.deusa === "A Vida" && Array.isArray(f?.bencaos) && f.bencaos.includes("Corpo São e Mente Sã") ? n : 0;
   return Math.max(1, c.pv1 + con + (n - 1) * (c.pvNivel + con)) + corpoSao + efeitos;
 }
@@ -135,7 +137,8 @@ export function progressao() {
 }
 // Expressão do teste (para o motor de dados da Mesa): "1d20+5", "2d20kh1+3".
 export function expressaoDoTeste(f, { atributo, pericia = null, vantagem = "", bonus = null } = {}) {
-  const mod = valorDoAtributo(f, atributo) + (bonus != null ? bonus : pericia ? bonusDaPericia(f, pericia) : 0);
+  // Empoderamento Ancestral: todo teste de atributo usa o atributo-chave.
+  const mod = valorDoAtributo(f, atributoDeEfeito(f, "atributoTestes") || atributo) + (bonus != null ? bonus : pericia ? bonusDaPericia(f, pericia) : 0);
   const d = vantagem === "vantagem" ? "2d20kh1" : vantagem === "desvantagem" ? "2d20kl1" : "1d20";
   return `${d}${mod > 0 ? `+${mod}` : mod < 0 ? `${mod}` : ""}`;
 }
@@ -199,7 +202,17 @@ function comMod(base, mod) {
   return `${base}${mod > 0 ? `+${mod}` : mod < 0 ? `${mod}` : ""}`;
 }
 function atributoDoAtaque(f, atk) {
-  return atk?.atributo === "chave" ? (f?.atributoConjuracao || "int") : (atk?.atributo || "for");
+  const base = atk?.atributo === "chave" ? (f?.atributoConjuracao || "int") : (atk?.atributo || "for");
+  // Efeitos de habilidade ligados (dod/efeitos.js): Empoderamento Ancestral
+  // vale em todo ATAQUE; Estado de Fluidez troca FOR/DES nos ataques com arma.
+  const todos = atributoDeEfeito(f, "atributoAtaques");
+  if (todos) return todos;
+  if (atk?.arma && (base === "for" || base === "des")) {
+    const chave = efeitosDaFicha(f).some((e) => e.ativo && e.atributoArma === "chave");
+    if (chave) return f?.atributoConjuracao || "int";
+    return atributoDeEfeito(f, "atributoArma") || base;
+  }
+  return base;
 }
 export function bonusDeAtaque(f, atk) {
   const prof = atk?.proficiente ? bonusDeProficiencia(nivelDaFicha(f)) : 0;
@@ -292,7 +305,8 @@ export function extrasDoAtaque(f, { arma = false, vantagem = "", total = 0 } = {
   // Legados, trilhas, classes e bênçãos (dod/efeitos.js): fixos e situacionais ligados.
   for (const e of efeitosDaFicha(f)) {
     if (!e.ativo) continue;
-    const d = e.danoAtaque || (arma ? e.danoArma : null);
+    const v = e.danoAtaque || (arma ? e.danoArma : null);
+    const d = typeof v === "function" ? v(ctxDosEfeitos(f)) : v;
     if (d) extras.push({ dados: String(d), rotulo: `${e.nome}${e.rotulo ? ` (${e.rotulo})` : ""}` });
   }
   return extras;

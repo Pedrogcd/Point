@@ -7,9 +7,7 @@ import {
   TRILHAS, DEUSAS, PERICIAS, CONDICOES, ARMAS, ARMADURAS, DESCRITORES_DE_EQUIPAMENTO, OUTROS_EQUIPAMENTOS, MAGIA, MUNDO, buscarNoCompendio,
 } from "./compendio.js";
 
-const C = {
-  painel: "#241F31", linha: "#3A3348", osso: "#ECE4D3", ossoSuave: "#B9AF9C", vela: "#D9A441", sangue: "#9E2F3C", espectro: "#7FB8AE", noite2: "#1E1A28",
-};
+import { C } from "./tema.js";
 const fTitulo = "'Cinzel', serif";
 const fTexto = "'Spectral', serif";
 const fMono = "'IBM Plex Mono', monospace";
@@ -189,7 +187,7 @@ export default function CompendioDod() {
               return (
                 <button key={s.id} type="button" onClick={() => setSecao(s.id)} aria-pressed={ativa}
                   style={{ cursor: "pointer", borderRadius: 999, padding: "6px 12px", fontFamily: fTitulo, fontSize: 12, letterSpacing: 0.8,
-                    background: ativa ? C.vela : "transparent", color: ativa ? "#15121C" : C.osso, border: `1px solid ${ativa ? C.vela : C.linha}` }}>
+                    background: ativa ? C.vela : "transparent", color: ativa ? C.noite : C.osso, border: `1px solid ${ativa ? C.vela : C.linha}` }}>
                   {s.nome}
                 </button>
               );

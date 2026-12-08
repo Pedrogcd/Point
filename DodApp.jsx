@@ -5,27 +5,18 @@
 // as nossas palavras (o livro é comercial: nada de texto copiado dele aqui,
 // o site é público) e a aba Plano lista o que falta decidir e construir.
 import React, { useState } from "react";
-import { Moon, Skull, ScrollText, BookOpen, ListChecks, Swords, Heart, Sparkles, Flame, Shield, Users, Feather, ArrowLeftRight, Eye, EyeOff, Lock, Map as MapIcon } from "lucide-react";
+import { Sun, Moon, Skull, ScrollText, BookOpen, ListChecks, Swords, Heart, Sparkles, Flame, Shield, Users, Feather, ArrowLeftRight, Eye, EyeOff, Lock, Map as MapIcon } from "lucide-react";
 import MesaView from "./MesaView.jsx";
 import { SISTEMA_DOD } from "./mesa.js";
 import { supabase } from "./supabaseClient.js";
 import { senhaGmConfere, gmLiberadoNoNavegador, liberarGmNoNavegador, bloquearGmNoNavegador } from "./gmSenha.js";
 import FichasDod, { useFichasDod } from "./dod/FichasDod.jsx";
 import CompendioDod from "./dod/CompendioDod.jsx";
+import { C, aplicarTema, lerTemaDod, salvarTemaDod } from "./dod/tema.js";
 import { ATRIBUTOS as ATR_SKY, valorDoAtributo, protecao, pvAtual, pvMaximo, peAtual, peMaximo, CLASSES as CLASSES_SKY } from "./dod/skyfall.js";
 
 // Paleta: noite, osso, vela e sangue — "fantasia trágica".
-const DOD = {
-  noite: "#15121C",
-  noite2: "#1E1A28",
-  painel: "#241F31",
-  linha: "#3A3348",
-  osso: "#ECE4D3",
-  ossoSuave: "#B9AF9C",
-  vela: "#D9A441",
-  sangue: "#9E2F3C",
-  espectro: "#7FB8AE",
-};
+const DOD = C; // paleta do tema ativo (dod/tema.js)
 const fonteTitulo = "'Cinzel', serif";
 const fonteTexto = "'Spectral', serif";
 const fonteMono = "'IBM Plex Mono', monospace";
@@ -70,7 +61,7 @@ function Lua() {
 function Inicio({ irPara }) {
   return (
     <div style={{ display: "grid", gap: 16 }}>
-      <div style={{ position: "relative", overflow: "hidden", borderRadius: 14, padding: "34px 28px", background: `radial-gradient(120% 140% at 85% 0%, #3B2E52 0%, ${DOD.noite2} 55%, ${DOD.noite} 100%)`, border: `1px solid ${DOD.linha}` }}>
+      <div style={{ position: "relative", overflow: "hidden", borderRadius: 14, padding: "34px 28px", background: `radial-gradient(120% 140% at 85% 0%, ${DOD.heroi} 0%, ${DOD.noite2} 55%, ${DOD.noite} 100%)`, border: `1px solid ${DOD.linha}` }}>
         <Lua />
         <div style={{ fontFamily: fonteMono, fontSize: 11, letterSpacing: 4, color: DOD.espectro }}>MESA · SKYFALL RPG</div>
         <h1 style={{ margin: "8px 0 6px", fontFamily: fonteTitulo, fontSize: "clamp(28px, 5vw, 46px)", letterSpacing: 6, color: DOD.osso }}>DANCE OF THE DEAD</h1>
@@ -171,7 +162,7 @@ function GmDod({ modo, setModo }) {
             <div style={{ fontFamily: fonteTitulo, color: DOD.vela, fontSize: 15, marginBottom: 8 }}>Área de GM</div>
             <input type="password" autoFocus aria-label="Senha de GM" value={senha} onChange={(e) => { setSenha(e.target.value); setErro(""); }} placeholder="Senha"
               style={{ width: "100%", boxSizing: "border-box", padding: "8px 10px", borderRadius: 8, border: `1px solid ${DOD.linha}`, background: DOD.noite2, color: DOD.osso, fontSize: 14 }} />
-            {erro && <div role="alert" style={{ color: "#E0707C", fontSize: 12, marginTop: 6 }}>{erro}</div>}
+            {erro && <div role="alert" style={{ color: DOD.vermelho, fontSize: 12, marginTop: 6 }}>{erro}</div>}
             <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", marginTop: 12 }}>
               <button type="button" onClick={() => setPedindo(false)} style={{ padding: "6px 12px", borderRadius: 8, border: `1px solid ${DOD.linha}`, background: "transparent", color: DOD.ossoSuave, cursor: "pointer" }}>Cancelar</button>
               <button type="submit" disabled={!senha} style={{ padding: "6px 12px", borderRadius: 8, border: "none", background: DOD.vela, color: DOD.noite, cursor: "pointer", fontWeight: 700 }}>Entrar</button>
@@ -216,11 +207,14 @@ export default function DodApp({ onTrocarSite }) {
     pvMesa: pvMaximo(f) ? { atual: pvAtual(f), max: pvMaximo(f) } : null, original: f,
   }));
   const [modo, setModoState] = useState(lerModoDod);
+  const [tema, setTemaState] = useState(lerTemaDod);
+  aplicarTema(tema); // antes de desenhar os filhos, que leem a paleta
+  const trocarTema = () => { const t = tema === "claro" ? "escuro" : "claro"; salvarTemaDod(t); setTemaState(t); };
   const setModo = (m) => { setModoState(m); try { localStorage.setItem(CHAVE_MODO_DOD, m); } catch (e) { /* ok */ } };
   return (
-    <div data-site="dod" style={{ minHeight: "100vh", background: `linear-gradient(180deg, ${DOD.noite} 0%, ${DOD.noite2} 100%)`, color: DOD.osso }}>
+    <div data-site="dod" data-tema={tema} style={{ minHeight: "100vh", background: `linear-gradient(180deg, ${DOD.noite} 0%, ${DOD.noite2} 100%)`, color: DOD.osso }}>
       <style>{`@import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Spectral:ital,wght@0,400;0,500;1,400&family=IBM+Plex+Mono:wght@400;500&display=swap'); body { margin: 0; background: ${DOD.noite}; }`}</style>
-      <header style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 12, padding: "16px 24px", borderBottom: `1px solid ${DOD.linha}`, background: "#0F0D15" }}>
+      <header style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 12, padding: "16px 24px", borderBottom: `1px solid ${DOD.linha}`, background: DOD.cabecalho }}>
         <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
           <div>
             <div style={{ fontFamily: fonteTitulo, fontSize: 20, letterSpacing: 3, color: DOD.osso, display: "flex", alignItems: "center", gap: 8 }}><Skull size={18} color={DOD.vela} /> DoD</div>
@@ -238,11 +232,15 @@ export default function DodApp({ onTrocarSite }) {
             const ativa = aba === a.id;
             return (
               <button key={a.id} type="button" onClick={() => setAba(a.id)} aria-pressed={ativa}
-                style={{ display: "flex", alignItems: "center", gap: 6, padding: "8px 14px", borderRadius: 8, cursor: "pointer", border: `1px solid ${ativa ? DOD.vela : "transparent"}`, background: ativa ? "#ffffff0d" : "transparent", color: ativa ? DOD.vela : DOD.ossoSuave, fontFamily: fonteTitulo, fontSize: 12, letterSpacing: 1 }}>
+                style={{ display: "flex", alignItems: "center", gap: 6, padding: "8px 14px", borderRadius: 8, cursor: "pointer", border: `1px solid ${ativa ? DOD.vela : "transparent"}`, background: ativa ? DOD.realce : "transparent", color: ativa ? DOD.vela : DOD.ossoSuave, fontFamily: fonteTitulo, fontSize: 12, letterSpacing: 1 }}>
                 <a.icon size={14} /> {a.label}
               </button>
             );
           })}
+          <button type="button" onClick={trocarTema} aria-label={tema === "claro" ? "Usar tema escuro" : "Usar tema claro"} title={tema === "claro" ? "Tema escuro" : "Tema claro"}
+            style={{ display: "flex", alignItems: "center", gap: 5, padding: "6px 10px", borderRadius: 8, cursor: "pointer", border: `1px solid ${DOD.linha}`, background: "transparent", color: DOD.ossoSuave, fontFamily: fonteTitulo, fontSize: 11, letterSpacing: 0.5 }}>
+            {tema === "claro" ? <Moon size={13} /> : <Sun size={13} />} {tema === "claro" ? "Escuro" : "Claro"}
+          </button>
           <GmDod modo={modo} setModo={setModo} />
         </nav>
       </header>

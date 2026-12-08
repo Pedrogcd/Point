@@ -1140,6 +1140,28 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
   const cameraMestre = cameraDaCena(objetos, cenaAtual);
   const camAplicadaRef = useRef(null);
   const abertaEmRef = useRef(Date.now());
+  // 08/12: a Mesa ocupa a tela até embaixo — mede onde ela começa (o
+  // cabeçalho do Point e o do DoD têm alturas diferentes) e desconta só as
+  // margens de baixo dos blocos em volta, pra não sobrar espaço nem rolar.
+  const layoutRef = useRef(null);
+  const [alturaMesa, setAlturaMesa] = useState(null);
+  useEffect(() => {
+    function medir() {
+      const el = layoutRef.current;
+      if (!el) return;
+      let abaixo = 0;
+      for (let p = el.parentElement; p && p !== document.documentElement; p = p.parentElement) {
+        const cs = getComputedStyle(p);
+        abaixo += (parseFloat(cs.paddingBottom) || 0) + (parseFloat(cs.borderBottomWidth) || 0) + (parseFloat(cs.marginBottom) || 0);
+      }
+      const topo = el.getBoundingClientRect().top + window.scrollY;
+      setAlturaMesa(Math.max(420, Math.floor(window.innerHeight - topo - abaixo - 2)));
+    }
+    medir();
+    const raf = requestAnimationFrame(medir);
+    window.addEventListener("resize", medir);
+    return () => { cancelAnimationFrame(raf); window.removeEventListener("resize", medir); };
+  }, []);
   // 08/12: rolagens novas também aparecem animadas por cima da Mesa (até 3
   // de uma vez; cada uma some em ~3 s).
   const [dadosNaTela, setDadosNaTela] = useState([]);
@@ -2084,7 +2106,7 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
   }
 
   return (
-    <div className="mesa-layout" style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) 340px", gap: 12, height: "calc(100vh - 210px)", minHeight: 420 }}>
+    <div ref={layoutRef} className="mesa-layout" style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) 340px", gap: 12, height: alturaMesa ? `${alturaMesa}px` : "calc(100vh - 210px)", minHeight: 420 }}>
       <style>{`
         @keyframes mesaEntrada { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
         @keyframes mesaDado { 0% { transform: rotate(0deg) translateY(0); } 30% { transform: rotate(-14deg) translateY(-3px); } 70% { transform: rotate(12deg) translateY(1px); } 100% { transform: rotate(0deg) translateY(0); } }

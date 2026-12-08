@@ -78,3 +78,30 @@ describe("Ataques, habilidades e magias (DoD)", () => {
     assert.equal(textoDoUso(h, ["a"]), "usa Raio (Superficial) — 4 PE · Ampliar [ADICIONA]: fogo");
   });
 });
+
+import { pvCalculado, aptidoesDaFicha, bonusDaAptidao, dadoDeVida, progressao, bonusDaPericia as bonusPericia2 } from "./skyfall.js";
+describe("Ficha no formato da folha em PDF (08/12)", () => {
+  const emrys = normalizarFicha({ ...fichaNova("ficha:e"), classe: "especialista", nivel: 3, atributos: { des: 3, con: 2 }, protecoes: ["des", "sab"],
+    pericias: { "Furtividade": "expert", "Cultura": "prof" }, periciaOutros: { "Cultura": 1 }, aptidoesLista: [{ nome: "Navegação", grau: "prof" }], pvMaximoManual: 27 });
+  it("PV máximo anotado vale sobre o calculado", () => {
+    assert.equal(pvCalculado(emrys), 24);
+    assert.equal(pvMaximo(emrys), 27);
+    assert.equal(pvMaximo({ ...emrys, pvMaximoManual: "" }), 24);
+    assert.equal(pvMaximo({ ...emrys, pvMaximoManual: null }), 24);
+  });
+  it("perícias com expert e coluna OUTRO; aptidões com grau próprio", () => {
+    assert.equal(bonusPericia2(emrys, "Furtividade"), 4);
+    assert.equal(bonusPericia2(emrys, "Cultura"), 3);
+    assert.equal(aptidoesDaFicha(emrys).length, 4);
+    assert.equal(bonusDaAptidao(emrys, 0), 2);
+    assert.equal(bonusDaAptidao(emrys, 3), 0);
+    assert.equal(expressaoDoTeste(emrys, { atributo: "des", bonus: bonusDaAptidao(emrys, 0) }), "1d20+5");
+  });
+  it("dado de vida pela classe e progressão de 12 níveis", () => {
+    assert.equal(dadoDeVida(emrys), "d8");
+    assert.equal(dadoDeVida({ ...emrys, classe: "combatente" }), "d10");
+    const p = progressao();
+    assert.equal(p.length, 12);
+    assert.deepEqual([p[0], p[4], p[11]], [{ nivel: 1, prof: 2, pe: 3 }, { nivel: 5, prof: 3, pe: 15 }, { nivel: 12, prof: 4, pe: 36 }]);
+  });
+});

@@ -15,15 +15,13 @@ import {
 import { uploadPortrait } from "../imageUpload.js";
 import { CONDICOES_SKYFALL, criarConexaoMesa, ESPACO_DOD, novoId, juntarObjeto, tirarObjeto, rolarExpressao, mensagemDeRolagem, mensagemDeFala } from "../mesa.js";
 
-const C = {
-  noite: "#15121C", noite2: "#1E1A28", painel: "#241F31", linha: "#3A3348", osso: "#ECE4D3", ossoSuave: "#B9AF9C",
-  vela: "#D9A441", sangue: "#9E2F3C", espectro: "#7FB8AE",
-};
+import { C } from "./tema.js";
 const fT = "'Cinzel', serif";
 const fX = "'Spectral', serif";
 const fM = "'IBM Plex Mono', monospace";
-const campo = { width: "100%", boxSizing: "border-box", padding: "7px 9px", borderRadius: 8, border: `1px solid ${C.linha}`, background: C.noite2, color: C.osso, fontFamily: fX, fontSize: 14 };
-const rotulo = { display: "block", fontFamily: fM, fontSize: 10.5, letterSpacing: 1, color: C.ossoSuave, marginBottom: 3, textTransform: "uppercase" };
+// Estilos com getters: leem a paleta na hora (o tema pode mudar).
+const campo = { width: "100%", boxSizing: "border-box", padding: "7px 9px", borderRadius: 8, get border() { return `1px solid ${C.linha}`; }, get background() { return C.noite2; }, get color() { return C.osso; }, fontFamily: fX, fontSize: 14 };
+const rotulo = { display: "block", fontFamily: fM, fontSize: 10.5, letterSpacing: 1, get color() { return C.ossoSuave; }, marginBottom: 3, textTransform: "uppercase" };
 const sinal = (v) => (v > 0 ? `+${v}` : `${v}`);
 
 // Espaço próprio (canal "dod-fichas") pra não dividir o canal com a Mesa.
@@ -124,7 +122,7 @@ function Lista({ fichas, gm, onAbrir, onNova, onApagar }) {
                     {[f.legado, classe?.nome, f.trilha].filter(Boolean).join(" · ") || "a definir"} · nível {nivelDaFicha(f)}
                   </div>
                   <div style={{ fontFamily: fM, fontSize: 11, color: C.ossoSuave, marginTop: 4 }}>
-                    <span style={{ color: "#E0707C" }}>PV {pvAtual(f) ?? "—"}/{pvMaximo(f) ?? "—"}</span> · <span style={{ color: C.espectro }}>PE {peAtual(f)}/{peMaximo(f)}</span>
+                    <span style={{ color: C.vermelho }}>PV {pvAtual(f) ?? "—"}/{pvMaximo(f) ?? "—"}</span> · <span style={{ color: C.espectro }}>PE {peAtual(f)}/{peMaximo(f)}</span>
                   </div>
                   {f.jogador && <div style={{ fontFamily: fX, fontSize: 11.5, color: C.ossoSuave, fontStyle: "italic" }}>{f.jogador}</div>}
                 </div>
@@ -143,7 +141,7 @@ function Lista({ fichas, gm, onAbrir, onNova, onApagar }) {
 
 // ---- Ataques (07/12) -----------------------------------------------
 const OPCOES_ATRIBUTO_ATAQUE = [...ATRIBUTOS.map((a) => ({ id: a.id, nome: a.sigla })), { id: "chave", nome: "Conjuração" }];
-const pequeno = { ...campo, padding: "5px 7px", fontSize: 13 };
+const pequeno = { width: "100%", boxSizing: "border-box", borderRadius: 8, get border() { return `1px solid ${C.linha}`; }, get background() { return C.noite2; }, get color() { return C.osso; }, fontFamily: fX, padding: "5px 7px", fontSize: 13 };
 
 // Rola acerto e dano no chat: 20 natural = crítico (dados dobrados), 1
 // natural = erro crítico (sem dano). Magia com "metade no erro" avisa no rótulo.
@@ -167,7 +165,7 @@ function Ataques({ f, muda, rolarNoChat, gm, vantagem, onResultado }) {
   return (
     <section aria-label="Ataques" style={{ background: C.painel, border: `1px solid ${C.linha}`, borderRadius: 10, padding: 12, display: "grid", gap: 8, minWidth: 0 }}>
       <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-        <h3 style={{ margin: 0, fontFamily: fT, fontSize: 14, letterSpacing: 1.2, color: "#E0707C", display: "flex", alignItems: "center", gap: 6 }}><Swords size={15} /> Ataques</h3>
+        <h3 style={{ margin: 0, fontFamily: fT, fontSize: 14, letterSpacing: 1.2, color: C.vermelho, display: "flex", alignItems: "center", gap: 6 }}><Swords size={15} /> Ataques</h3>
         <Botao onClick={() => muda({ ataques: [...lista, { id: novoId("atk"), nome: "Novo ataque", atributo: "for", proficiente: true, dano: "1d8", tipoDano: "Cortante", alcance: "1,5 m" }] })} style={{ marginLeft: "auto" }}><Plus size={13} /> Ataque</Botao>
       </div>
       {lista.length === 0 && <div style={{ fontFamily: fX, fontStyle: "italic", color: C.ossoSuave, fontSize: 13 }}>Nenhum ataque ainda.</div>}
@@ -177,7 +175,7 @@ function Ataques({ f, muda, rolarNoChat, gm, vantagem, onResultado }) {
           <div key={a.id} data-ataque={a.nome} style={{ display: "grid", gap: 5, background: C.noite2, borderRadius: 8, padding: 7 }}>
             <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
               <input aria-label="Nome do ataque" value={a.nome} onChange={(e) => mudaAtk(a.id, { nome: e.target.value })} style={{ ...pequeno, flex: 1, minWidth: 0, fontFamily: fT }} />
-              <Botao cheio cor="#E0707C" title={`${expressaoDoAtaque(f, a, vantagem)} / dano ${expressaoDoDano(f, a) || "—"}`}
+              <Botao cheio cor={C.vermelho} title={`${expressaoDoAtaque(f, a, vantagem)} / dano ${expressaoDoDano(f, a) || "—"}`}
                 onClick={async () => onResultado({ nome: a.nome, ...(await rolarAtaqueCompleto({ f, atk: a, nome: a.nome, vantagem, rolarNoChat, gm })) })}>
                 <Dices size={13} /> {sinal(bonusDeAtaque(f, a))}
               </Botao>
@@ -190,7 +188,7 @@ function Ataques({ f, muda, rolarNoChat, gm, vantagem, onResultado }) {
               <label title="Proficiente com a arma" style={{ fontFamily: fM, fontSize: 11, color: C.ossoSuave, display: "flex", alignItems: "center", gap: 3 }}>
                 <input type="checkbox" checked={!!a.proficiente} onChange={(e) => mudaAtk(a.id, { proficiente: e.target.checked })} aria-label="Proficiente" /> prof
               </label>
-              <input aria-label="Dados de dano" value={a.dano} onChange={(e) => mudaAtk(a.id, { dano: e.target.value })} placeholder="1d8" style={{ ...pequeno, borderColor: valido ? C.linha : "#E0707C", fontFamily: fM }} />
+              <input aria-label="Dados de dano" value={a.dano} onChange={(e) => mudaAtk(a.id, { dano: e.target.value })} placeholder="1d8" style={{ ...pequeno, borderColor: valido ? C.linha : C.vermelho, fontFamily: fM }} />
               <select aria-label="Tipo de dano" value={a.tipoDano || ""} onChange={(e) => mudaAtk(a.id, { tipoDano: e.target.value })} style={pequeno}>
                 <option value="">—</option>{TIPOS_DE_DANO.map((t) => <option key={t} value={t}>{t}</option>)}
               </select>
@@ -254,7 +252,7 @@ function EditarHabilidade({ h, onSalvar, onCancelar }) {
             {OPCOES_ATRIBUTO_ATAQUE.map((o) => <option key={o.id} value={o.id}>{o.nome}</option>)}
           </select>
           <label style={{ fontFamily: fM, fontSize: 11, color: C.ossoSuave }}><input type="checkbox" checked={!!atk.proficiente} onChange={(e) => set({ ataque: { ...atk, proficiente: e.target.checked } })} /> prof</label>
-          <input aria-label="Dano da habilidade" value={atk.dano || ""} onChange={(e) => set({ ataque: { ...atk, dano: e.target.value } })} style={{ ...pequeno, fontFamily: fM, borderColor: !atk.dano || dadosValidos(atk.dano) ? C.linha : "#E0707C" }} placeholder="2d6" />
+          <input aria-label="Dano da habilidade" value={atk.dano || ""} onChange={(e) => set({ ataque: { ...atk, dano: e.target.value } })} style={{ ...pequeno, fontFamily: fM, borderColor: !atk.dano || dadosValidos(atk.dano) ? C.linha : C.vermelho }} placeholder="2d6" />
           <select aria-label="Tipo de dano da habilidade" value={atk.tipoDano || ""} onChange={(e) => set({ ataque: { ...atk, tipoDano: e.target.value } })} style={pequeno}>
             <option value="">—</option>{TIPOS_DE_DANO.map((t) => <option key={t} value={t}>{t}</option>)}
           </select>
@@ -306,7 +304,7 @@ function CartaoHabilidade({ f, h, muda, rolarNoChat, falarNoChat, gm, vantagem, 
           <div style={{ display: "flex", alignItems: "baseline", gap: 8, flexWrap: "wrap" }}>
             <strong style={{ fontFamily: fT, fontSize: 15, color: C.osso }}>{h.nome}</strong>
             <span style={{ fontFamily: fM, fontSize: 11, color: cor }}>{h.tipo === "magia" ? `Magia${h.camada ? ` · ${h.camada}` : ""}` : "Habilidade"} · {h.custo || 0} PE</span>
-            {h.ataque && <span style={{ fontFamily: fM, fontSize: 11, color: "#E0707C" }}>ataque {sinal(bonusDeAtaque(f, h.ataque))} · {expressaoDoDano(f, h.ataque) || "sem dano"}{h.ataque.tipoDano ? ` ${h.ataque.tipoDano.toLowerCase()}` : ""}</span>}
+            {h.ataque && <span style={{ fontFamily: fM, fontSize: 11, color: C.vermelho }}>ataque {sinal(bonusDeAtaque(f, h.ataque))} · {expressaoDoDano(f, h.ataque) || "sem dano"}{h.ataque.tipoDano ? ` ${h.ataque.tipoDano.toLowerCase()}` : ""}</span>}
             <span style={{ marginLeft: "auto", display: "flex", gap: 4 }}>
               <button type="button" aria-label={`Editar ${h.nome}`} onClick={() => setEditando(true)} style={{ border: "none", background: "transparent", color: C.ossoSuave, cursor: "pointer" }}><Pencil size={13} /></button>
               <button type="button" aria-label={`Remover ${h.nome}`} onClick={() => { if (window.confirm(`Remover ${h.nome}?`)) muda({ habilidades: lista.filter((x) => x.id !== h.id) }); }} style={{ border: "none", background: "transparent", color: C.ossoSuave, cursor: "pointer" }}><Trash2 size={13} /></button>
@@ -340,7 +338,7 @@ function CartaoHabilidade({ f, h, muda, rolarNoChat, falarNoChat, gm, vantagem, 
           )}
           <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 8, flexWrap: "wrap" }}>
             <Botao cheio cor={cor} disabled={!!motivo} title={motivo || ""} onClick={usar}>{h.tipo === "magia" ? <Wand2 size={13} /> : <Sparkles size={13} />} Usar ({c.total} PE)</Botao>
-            {motivo && <span style={{ fontFamily: fM, fontSize: 11, color: "#E0707C" }}>{motivo}</span>}
+            {motivo && <span style={{ fontFamily: fM, fontSize: 11, color: C.vermelho }}>{motivo}</span>}
           </div>
         </>
       )}
@@ -483,13 +481,13 @@ function RetratoComUpload({ f, muda }) {
       <button type="button" onClick={() => entrada.current?.click()} disabled={estado.enviando} aria-label="Trocar retrato (enviar imagem do computador)" title="Clique para enviar uma imagem do computador"
         style={{ position: "relative", width: 96, height: 96, padding: 0, borderRadius: "50%", cursor: estado.enviando ? "wait" : "pointer", background: f.retrato ? `center/cover url("${f.retrato}")` : C.noite2, border: `3px solid ${C.vela}`, display: "flex", alignItems: "center", justifyContent: "center", fontFamily: fT, fontSize: 32, color: C.vela, overflow: "hidden" }}>
         {!f.retrato && !estado.enviando && (f.nome || "?").slice(0, 1)}
-        <span style={{ position: "absolute", left: 0, right: 0, bottom: 0, padding: "3px 0 5px", background: "#15121CCC", color: C.osso, fontFamily: fM, fontSize: 9.5, letterSpacing: 0.5, display: "flex", alignItems: "center", justifyContent: "center", gap: 3 }}>
+        <span style={{ position: "absolute", left: 0, right: 0, bottom: 0, padding: "3px 0 5px", background: C.veu, color: C.osso, fontFamily: fM, fontSize: 9.5, letterSpacing: 0.5, display: "flex", alignItems: "center", justifyContent: "center", gap: 3 }}>
           <Camera size={11} /> {estado.enviando ? "enviando…" : "trocar"}
         </span>
       </button>
       <input ref={entrada} type="file" accept="image/*" onChange={escolher} aria-label="Arquivo do retrato" style={{ display: "none" }} />
       {estado.erro
-        ? <div role="alert" style={{ maxWidth: 120, textAlign: "center", fontFamily: fX, fontSize: 11.5, color: "#E0707C" }}>{estado.erro}</div>
+        ? <div role="alert" style={{ maxWidth: 120, textAlign: "center", fontFamily: fX, fontSize: 11.5, color: C.vermelho }}>{estado.erro}</div>
         : <div style={{ fontFamily: fT, fontSize: 11, letterSpacing: 3, color: C.ossoSuave }}>SKYFALL</div>}
     </>
   );
@@ -629,12 +627,12 @@ function Combate({ f, muda, rolar }) {
         <div style={caixa}><div style={rotulo}>Red. dano</div><input aria-label="Redução de dano" type="number" value={f.reducaoDano ?? ""} onChange={(e) => muda({ reducaoDano: e.target.value })} style={{ ...campo, textAlign: "center", fontFamily: fT, fontSize: 18 }} /></div>
       </div>
 
-      <Bloco titulo="Pontos de vida" cor="#E0707C">
+      <Bloco titulo="Pontos de vida" cor={C.vermelho}>
         <div style={{ display: "grid", gap: 8, gridTemplateColumns: "1fr auto" }}>
           <div style={{ ...caixa, display: "grid", justifyItems: "center", gap: 4 }}>
             <div style={rotulo}>Atuais</div>
             <Contador rot="PV atuais" grande valor={pvAtual(f)} min={-(pvMax || 99)} max={pvMax ?? 999} onMudar={(v) => muda({ pv: v })} />
-            {pvMax ? <div style={{ width: "100%", height: 5, borderRadius: 3, background: C.linha }}><div style={{ width: `${Math.max(0, Math.min(1, (pvAtual(f) ?? 0) / pvMax)) * 100}%`, height: "100%", borderRadius: 3, background: "#E0707C" }} /></div> : null}
+            {pvMax ? <div style={{ width: "100%", height: 5, borderRadius: 3, background: C.linha }}><div style={{ width: `${Math.max(0, Math.min(1, (pvAtual(f) ?? 0) / pvMax)) * 100}%`, height: "100%", borderRadius: 3, background: C.vermelho }} /></div> : null}
           </div>
           <div style={{ display: "grid", gap: 6 }}>
             <Campo rot="Máximo"><input aria-label="PV máximo" type="number" value={f.pvMaximoManual ?? ""} placeholder={calc != null ? String(calc) : "—"} onChange={(e) => muda({ pvMaximoManual: e.target.value === "" ? null : e.target.value })} style={{ ...campo, width: 80, textAlign: "center" }} /></Campo>
@@ -646,7 +644,7 @@ function Combate({ f, muda, rolar }) {
         </div>
       </Bloco>
 
-      <Bloco titulo="Dados de vida" cor="#E0707C">
+      <Bloco titulo="Dados de vida" cor={C.vermelho}>
         <div style={{ display: "grid", gap: 8, gridTemplateColumns: "repeat(3, minmax(0, 1fr))" }}>
           <Campo rot="Tipo (d)"><input aria-label="Tipo do dado de vida" value={dadoDeVida(f)} onChange={(e) => muda({ dadoVida: e.target.value })} style={{ ...campo, textAlign: "center" }} /></Campo>
           <Campo rot="Total"><input aria-label="Dados de vida totais" type="number" value={dv.total ?? nivelDaFicha(f)} onChange={(e) => muda({ dadosVida: { ...dv, total: e.target.value } })} style={{ ...campo, textAlign: "center" }} /></Campo>
@@ -677,7 +675,7 @@ function Combate({ f, muda, rolar }) {
       </Bloco>
 
       <div style={{ display: "grid", gap: 10, gridTemplateColumns: "repeat(auto-fit, minmax(min(150px, 100%), 1fr))" }}>
-        <Bloco titulo="Pontos de sombra" cor="#A99BC9" extra="não se recuperam">
+        <Bloco titulo="Pontos de sombra" cor={C.lavanda} extra="não se recuperam">
           <Contador rot="Sombra" valor={f.sombra} min={0} onMudar={(v) => muda({ sombra: v })} />
         </Bloco>
         <Bloco titulo="Testes de morte" cor={C.sangue}>
@@ -770,7 +768,7 @@ function FolhaOrigem({ f, muda }) {
           <Campo rot="Nome / escolha" style={{ marginBottom: 8 }}><Linha f={f} muda={muda} k="heranca" rot="Herança (origem)" /></Campo>
           <Texto f={f} muda={muda} k="herancaDetalhe" rot="Detalhes da herança" linhas={4} />
         </Bloco>
-        <Bloco titulo="Melancolia" cor="#A99BC9" extra="como ela pesa em você desde a Queda"><Texto f={f} muda={muda} k="melancolia" rot="Melancolia" linhas={4} /></Bloco>
+        <Bloco titulo="Melancolia" cor={C.lavanda} extra="como ela pesa em você desde a Queda"><Texto f={f} muda={muda} k="melancolia" rot="Melancolia" linhas={4} /></Bloco>
       </div>
       <div style={{ display: "grid", gap: 10 }}>
         <Bloco titulo="Antecedente" extra="proficiências, habilidades, idiomas e equipamento">
@@ -1001,7 +999,7 @@ function Ficha({ f, salvar, rolarNoChat, falarNoChat, onVoltar, gm }) {
         </div>
         {ultimo && (
           <span data-ultimo-teste={ultimo.total} style={{ marginLeft: "auto", fontFamily: fX, fontSize: 13.5, color: C.osso }}>
-            {ultimo.rot}: <strong style={{ fontFamily: fT, fontSize: 18, color: ultimo.natural === 20 ? C.espectro : ultimo.natural === 1 ? "#E0707C" : C.vela }}>{ultimo.total}</strong> <span style={{ fontFamily: fM, fontSize: 10.5, color: C.ossoSuave }}>({ultimo.expr}) · no chat da Mesa</span>
+            {ultimo.rot}: <strong style={{ fontFamily: fT, fontSize: 18, color: ultimo.natural === 20 ? C.espectro : ultimo.natural === 1 ? C.vermelho : C.vela }}>{ultimo.total}</strong> <span style={{ fontFamily: fM, fontSize: 10.5, color: C.ossoSuave }}>({ultimo.expr}) · no chat da Mesa</span>
           </span>
         )}
       </div>
@@ -1025,7 +1023,7 @@ export default function FichasDod({ dados, gm }) {
   const aberta = fichas.find((f) => f.id === abertaId) || null;
   return (
     <div>
-      {erro && <div role="alert" style={{ marginBottom: 10, color: "#E0707C", fontFamily: fX }}>{erro}</div>}
+      {erro && <div role="alert" style={{ marginBottom: 10, color: C.vermelho, fontFamily: fX }}>{erro}</div>}
       {aberta
         ? <Ficha f={aberta} gm={gm} salvar={salvar} rolarNoChat={rolarNoChat} falarNoChat={falarNoChat} onVoltar={() => setAbertaId(null)} />
         : <Lista fichas={fichas} gm={gm} onAbrir={setAbertaId} onApagar={apagar}

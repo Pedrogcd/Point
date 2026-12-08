@@ -1327,3 +1327,41 @@ export function pingsVivos(pings, agora = Date.now()) {
 export const SISTEMA_POINT = { id: "point", dados: "sucesso", condicoes: CONDICOES, descritores: true, espaco: ESPACO_POINT, prefixo: "point-mesa" };
 export const SISTEMA_DOD = { id: "dod", dados: "d20", condicoes: CONDICOES_SKYFALL, descritores: false, espaco: ESPACO_DOD, prefixo: "dod-mesa" };
 
+
+// ---- Tokens personalizados (08/12) -----------------------------------
+// O Mestre cria tokens de NPC ou monstro (nome, imagem, tamanho, PV) e pode
+// guardá-los na biblioteca da Mesa (objetos tipo "modelo-token", fora do
+// tabuleiro) para pôr de novo depois, com numeração automática.
+export const TAMANHOS_DE_TOKEN = [
+  { id: 1, nome: "Pequeno/Médio (1×1)" },
+  { id: 2, nome: "Grande (2×2)" },
+  { id: 3, nome: "Enorme (3×3)" },
+  { id: 4, nome: "Colossal (4×4)" },
+];
+export function modelosDeToken(objetos) {
+  return (objetos || []).filter((o) => o?.tipo === "modelo-token").sort((a, b) => String(a.nome).localeCompare(String(b.nome), "pt"));
+}
+// "Goblin" com "Goblin" e "Goblin 2" já na mesa -> "Goblin 3".
+export function nomeNumerado(nome, objetos) {
+  const base = String(nome || "Token").trim() || "Token";
+  const esc = base.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const re = new RegExp(`^${esc}(?: (\\d+))?$`);
+  let maior = 0;
+  let algum = false;
+  for (const o of objetos || []) {
+    if (o?.tipo !== "imagem") continue;
+    const m = re.exec(String(o.nome || ""));
+    if (m) { algum = true; maior = Math.max(maior, m[1] ? Number(m[1]) : 1); }
+  }
+  return algum ? `${base} ${maior + 1}` : base;
+}
+export function tokenPersonalizado({ id, modelo, x, y, tamanhoGrade, camada = "token", ordem = 0, nome }) {
+  const n = Math.max(1, Math.min(4, Number(modelo?.tamanho) || 1));
+  const lado = tamanhoGrade * n;
+  const max = Math.max(0, Math.round(Number(modelo?.pvMax) || 0));
+  return {
+    id, tipo: "imagem", camada, ordem, x, y, w: lado, h: lado, redondo: true, dono: null,
+    nome: nome || modelo?.nome || "Token", url: modelo?.url || null, modeloId: modelo?.id || null,
+    ...(max > 0 ? { pv: { atual: max, max }, pvVisivel: !!modelo?.pvVisivel } : {}),
+  };
+}

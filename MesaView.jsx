@@ -35,6 +35,7 @@ import {
   macrosDaFicha, adicionarMacro, tirarMacro, podeEditarMacros, podeRerrolar, mensagemDeRerrolagem,
   partesDaMensagem, textoDoDescritorNoChat, marcadorDeDescritor,
   rolarExpressao, textoDaExpressao, rolagensNoTexto, parseComandoChat, SISTEMA_POINT,
+  TAMANHOS_DE_TOKEN, modelosDeToken, nomeNumerado, tokenPersonalizado,
   objetoDeTexto, objetoDeArea, caminhoDaArea, FORMAS_DE_AREA, handoutsVisiveis, itensDaTabelaDeTexto, sortearTabela,
   fracaoDePv, rolarIniciativaD20, textoDaIniciativaD20, pingsVivos, DURACAO_PING, medirDistancia as medirDistanciaArea,
 } from "./mesa.js";
@@ -1177,6 +1178,46 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
   const [areaAtual, setAreaAtual] = useState(null); // { x, y, x2, y2 }
   const [painelChat, setPainelChat] = useState(null); // null | "diario" | "tabelas"
   const [buscaToken, setBuscaToken] = useState("");
+  // 08/12: token personalizado (NPC/monstro) do Mestre.
+  const [novoToken, setNovoToken] = useState(null);
+  const arquivoTokenRef = useRef(null);
+  const modelos = modelosDeToken(objetos);
+  function colocarModelo(modelo, { escondido = false } = {}) {
+    const t = config.tamanhoGrade;
+    const lado = t * Math.max(1, Math.min(4, Number(modelo.tamanho) || 1));
+    const [cx, cy] = centroDaTela();
+    const camada = escondido ? "gm" : "token";
+    const obj = tokenPersonalizado({ id: novoId("i"), modelo, tamanhoGrade: t, camada, ordem: proximaOrdem(),
+      x: encaixarNaGrade(cx - lado / 2, t), y: encaixarNaGrade(cy - lado / 2, t), nome: nomeNumerado(modelo.nome, objetos) });
+    salvar(obj);
+    setCamadaAtiva(camada);
+    setFerramenta("mover");
+    setPainel(null);
+    setTimeout(() => setSelecionadoId(obj.id), 0);
+  }
+  async function criarTokenPersonalizado(ev) {
+    ev.preventDefault();
+    const d = novoToken;
+    if (!d || !d.nome.trim()) return;
+    const modelo = { id: `modelo:${novoId("m")}`, tipo: "modelo-token", ordem: -8000, nome: d.nome.trim().slice(0, 40), url: d.url || null,
+      tamanho: Number(d.tamanho) || 1, pvMax: Number(d.pvMax) || 0, pvVisivel: !!d.pvVisivel };
+    if (d.guardar) { setObjetos((l) => juntarObjeto(l, modelo)); tentar(conexao.salvarObjeto(modelo)); }
+    setNovoToken(null);
+    colocarModelo(modelo, { escondido: d.escondido });
+  }
+  async function escolherImagemDoToken(ev) {
+    const arquivo = ev.target.files?.[0];
+    ev.target.value = "";
+    if (!arquivo) return;
+    setNovoToken((d) => ({ ...d, enviando: true }));
+    try {
+      const { url } = await uploadImagemMesa(arquivo);
+      setNovoToken((d) => (d ? { ...d, url, enviando: false } : d));
+    } catch (e) {
+      setErro(e.message || "Falhou ao enviar a imagem.");
+      setNovoToken((d) => (d ? { ...d, enviando: false } : d));
+    }
+  }
   const [tokenAberto, setTokenAberto] = useState(null);
   function centroDaTela() {
     return [cam.x + tamanho.w / 2 / cam.zoom, cam.y + tamanho.h / 2 / cam.zoom];
@@ -2010,6 +2051,13 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
                   <button type="button" onClick={() => ferirToken(selecionado, "recuperarPonto")} title="Devolve 1 ponto de vida (correção)" style={bt}>+ Ponto</button>
                 </div>
               )}
+              {!selecionado.fichaId && (
+                <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 11.5, color: MUTED }}>
+                  <span style={{ padding: "0 4px" }}>Nome</span>
+                  <input value={selecionado.nome || ""} onChange={(e) => salvar({ ...selecionado, nome: e.target.value.slice(0, 40) })} aria-label="Nome do token"
+                    style={{ flex: 1, minWidth: 80, padding: "3px 6px", borderRadius: 6, border: `1px solid ${LINE}`, fontSize: 12 }} />
+                </label>
+              )}
               {d20 && (
                 <div aria-label="Pontos de vida do token" style={{ display: "flex", alignItems: "center", gap: 4, flexWrap: "wrap", fontSize: 11.5, color: MUTED }}>
                   <span style={{ padding: "0 4px" }}>PV</span>
@@ -2129,8 +2177,59 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
             <div style={{ fontFamily: "'Cinzel', serif", fontSize: 12.5, color: PURPLE, fontWeight: 700 }}>{gm ? "Colocar token de personagem" : "Colocar meu token"}</div>
             {gm ? (
               <>
-                <input value={buscaToken} onChange={(e) => setBuscaToken(e.target.value)} placeholder="Buscar ficha ou NPC…" aria-label="Buscar personagem"
+                <input value={buscaToken} onChange={(e) => setBuscaToken(e.target.value)} placeholder="Buscar ficha, NPC ou monstro…" aria-label="Buscar personagem"
                   style={{ padding: "6px 8px", borderRadius: 7, border: `1px solid ${LINE}`, background: "#fff", fontSize: 13 }} />
+                {/* 08/12: NPCs e monstros personalizados */}
+                {novoToken ? (
+                  <form onSubmit={criarTokenPersonalizado} aria-label="Novo token personalizado" style={{ display: "grid", gap: 6, border: `1px solid ${LINE}`, borderRadius: 8, padding: 8, background: "#fff" }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                      <button type="button" onClick={() => arquivoTokenRef.current?.click()} title="Imagem do computador" aria-label="Escolher imagem do token"
+                        style={{ width: 44, height: 44, flexShrink: 0, borderRadius: "50%", border: `2px dashed ${PURPLE}`, cursor: "pointer", background: novoToken.url ? `center/cover url("${novoToken.url}")` : PANEL_2, color: PURPLE, fontSize: 10 }}>
+                        {novoToken.enviando ? "…" : novoToken.url ? "" : <ImagePlus size={18} />}
+                      </button>
+                      <input autoFocus value={novoToken.nome} onChange={(e) => setNovoToken({ ...novoToken, nome: e.target.value })} placeholder="Nome (ex.: Goblin)" aria-label="Nome do token"
+                        style={{ flex: 1, minWidth: 0, padding: "6px 8px", borderRadius: 7, border: `1px solid ${LINE}`, fontSize: 13 }} />
+                    </div>
+                    <input ref={arquivoTokenRef} type="file" accept="image/*" onChange={escolherImagemDoToken} style={{ display: "none" }} aria-label="Arquivo da imagem do token" />
+                    <select value={novoToken.tamanho} onChange={(e) => setNovoToken({ ...novoToken, tamanho: e.target.value })} aria-label="Tamanho do token" style={{ padding: "5px 6px", borderRadius: 7, border: `1px solid ${LINE}`, fontSize: 12.5 }}>
+                      {TAMANHOS_DE_TOKEN.map((t) => <option key={t.id} value={t.id}>{t.nome}</option>)}
+                    </select>
+                    {d20 && (
+                      <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, color: MUTED }}>
+                        PV máx. <input type="number" min={0} value={novoToken.pvMax} onChange={(e) => setNovoToken({ ...novoToken, pvMax: e.target.value })} aria-label="PV máximo do token" style={{ width: 60, padding: "4px 6px", borderRadius: 6, border: `1px solid ${LINE}`, fontSize: 12 }} />
+                        <input type="checkbox" checked={novoToken.pvVisivel} onChange={(e) => setNovoToken({ ...novoToken, pvVisivel: e.target.checked })} /> jogadores veem
+                      </label>
+                    )}
+                    <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, color: MUTED }}>
+                      <input type="checkbox" checked={novoToken.escondido} onChange={(e) => setNovoToken({ ...novoToken, escondido: e.target.checked })} /> escondido (camada do Mestre)
+                    </label>
+                    <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, color: MUTED }}>
+                      <input type="checkbox" checked={novoToken.guardar} onChange={(e) => setNovoToken({ ...novoToken, guardar: e.target.checked })} /> guardar na biblioteca
+                    </label>
+                    <div style={{ display: "flex", gap: 6, justifyContent: "flex-end" }}>
+                      <button type="button" onClick={() => setNovoToken(null)} style={{ ...itemLista, width: "auto", justifyContent: "center" }}>Cancelar</button>
+                      <button type="submit" disabled={!novoToken.nome.trim() || novoToken.enviando} style={{ ...itemLista, width: "auto", justifyContent: "center", background: PURPLE, color: "#fff" }}>Pôr na mesa</button>
+                    </div>
+                  </form>
+                ) : (
+                  <button type="button" onClick={() => setNovoToken({ nome: "", url: "", tamanho: 1, pvMax: "", pvVisivel: false, escondido: false, guardar: true, enviando: false })}
+                    style={{ ...itemLista, justifyContent: "center", background: PANEL_2 }}><Plus size={15} /> Token personalizado (NPC, monstro)</button>
+                )}
+                {modelos.length > 0 && (
+                  <div>
+                    <div style={{ fontSize: 10, color: MUTED, margin: "4px 0 2px", letterSpacing: 0.5 }}>BIBLIOTECA</div>
+                    {modelos.filter((m) => m.nome.toLowerCase().includes(buscaToken.trim().toLowerCase())).map((m) => (
+                      <div key={m.id} style={{ display: "flex", alignItems: "center", gap: 4 }}>
+                        <button type="button" onClick={() => colocarModelo(m)} title="Pôr na mesa (número automático)" style={{ ...itemLista, flex: 1 }}>
+                          <Avatar autor={{ nome: m.nome, img: m.url }} tamanho={24} /> {m.nome}
+                          <span style={{ marginLeft: "auto", fontSize: 10.5, color: MUTED }}>{m.tamanho > 1 ? `${m.tamanho}×${m.tamanho}` : ""}{m.pvMax ? ` · ${m.pvMax} PV` : ""}</span>
+                        </button>
+                        <button type="button" onClick={() => colocarModelo(m, { escondido: true })} title="Pôr escondido (camada do Mestre)" aria-label={`Pôr ${m.nome} escondido`} style={{ border: "none", background: "transparent", cursor: "pointer", color: MUTED }}><EyeOff size={14} /></button>
+                        <button type="button" onClick={() => { if (window.confirm(`Tirar ${m.nome} da biblioteca? (os tokens na mesa ficam)`)) apagar(m.id); }} aria-label={`Tirar ${m.nome} da biblioteca`} style={{ border: "none", background: "transparent", cursor: "pointer", color: EMBER }}><Trash2 size={13} /></button>
+                      </div>
+                    ))}
+                  </div>
+                )}
                 {gruposDeIdentidades(identidades.filter((i) => i.tipo !== "mestre" && i.nome.toLowerCase().includes(buscaToken.trim().toLowerCase()))).map((g) => (
                   <div key={g.rotulo}>
                     <div style={{ fontSize: 10, color: MUTED, margin: "4px 0 2px", letterSpacing: 0.5 }}>{g.rotulo.toUpperCase()}</div>

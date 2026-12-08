@@ -7,7 +7,7 @@
 //   - PE máximos: 3 por nível (todas as classes);
 //   - teste: 1d20 + atributo + proficiência (proficiente) ou 2× (expert);
 //   - catarse até 5; sombra começa com 5.
-import { efeitosDaFicha, somaDeEfeitos, atributoDeEfeito, FISICAS, MENTAIS } from "./efeitos.js";
+import { efeitosDaFicha, somaDeEfeitos, atributoDeEfeito, danoCondicional, FISICAS, MENTAIS } from "./efeitos.js";
 
 export const ATRIBUTOS = [
   { id: "for", sigla: "FOR", nome: "Força" },
@@ -54,10 +54,15 @@ export function protecao(f, id) {
   const attr = MENTAIS.includes(id) ? atributoDeEfeito(f, "protMentaisAtributo") || id : id;
   return 10 + valorDoAtributo(f, attr) + prof + bonusDeProtecao(f, id);
 }
+// Tipo de dano da rolagem: Linhagem Celeste empoderada muda tudo para RADIANTE.
+export function tipoDoDano(f, atk) {
+  return efeitosDaFicha(f).find((e) => e.ativo && e.tipoDano)?.tipoDano || atk?.tipoDano || "";
+}
 // Contexto para os efeitos de habilidades (dod/efeitos.js).
 function ctxDosEfeitos(f) {
   const n = nivelDaFicha(f);
-  return { n, prof: bonusDeProficiencia(n), attr: (id) => valorDoAtributo(f, id), chave: f?.atributoConjuracao || "int" };
+  return { n, prof: bonusDeProficiencia(n), attr: (id) => valorDoAtributo(f, id), chave: f?.atributoConjuracao || "int",
+    comando: Math.round(Number(f?.comandoBonus)) || bonusDeProficiencia(n) };
 }
 // Bônus de habilidades na Proteção (Pele de Casca, Mente Tranquila...).
 export function bonusDeProtecao(f, id) {
@@ -294,7 +299,7 @@ export function valorFixo(expr) {
 }
 const temHabilidade = (f, auto) => (f?.habilidades || []).some((h) => h.auto === auto);
 // Dados extras automáticos de classe num ataque já rolado.
-export function extrasDoAtaque(f, { arma = false, vantagem = "", total = 0 } = {}) {
+export function extrasDoAtaque(f, { arma = false, vantagem = "", total = 0, atk = null } = {}) {
   const extras = [];
   if (arma && temHabilidade(f, "ataquePoderoso")) {
     const p = ataquePoderoso(nivelDaFicha(f));
@@ -306,7 +311,7 @@ export function extrasDoAtaque(f, { arma = false, vantagem = "", total = 0 } = {
   for (const e of efeitosDaFicha(f)) {
     if (!e.ativo) continue;
     const v = e.danoAtaque || (arma ? e.danoArma : null);
-    const d = typeof v === "function" ? v(ctxDosEfeitos(f)) : v;
+    const d = typeof v === "function" ? v(ctxDosEfeitos(f)) : v || danoCondicional(e, atk, ctxDosEfeitos(f));
     if (d) extras.push({ dados: String(d), rotulo: `${e.nome}${e.rotulo ? ` (${e.rotulo})` : ""}` });
   }
   return extras;

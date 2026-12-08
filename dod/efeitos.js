@@ -31,6 +31,12 @@
 //   escolha   opção que só aparece com o efeito-pai ligado (características
 //             da Forma Híbrida, modificações pagas da Fluidez)
 //   exclusivo grupo em que só uma opção fica ligada
+//   danoSe    { descritores, tipos, valor }: dano a mais só em ATAQUES com um
+//             desses descritores ou tipos de dano (Linhagem Demoníaca)
+//   tipoDano  muda o tipo do dano das rolagens (Linhagem Celeste)
+//   recebido  efeito que outra ficha dá (Comando Tático do Comandante): fica
+//             na ficha do alvo, com o bônus do comandante em f.comandoBonus;
+//             o valor é o id do talento do Comandante que permite a opção
 
 export const FISICAS = ["for", "des", "con"];
 export const MENTAIS = ["int", "sab", "car"];
@@ -84,6 +90,9 @@ export const EFEITOS = [
   // Empoderamento Ancestral (Herdeiro Ancestral, p. 180) e o que vale empoderado.
   { id: "tri-herdeiro-ancestral-empoderamento-ancestral", nome: "Empoderamento Ancestral", situacao: "empoderado (1 PE, até seu próximo turno)", atributoAtaques: "chave", atributoTestes: "chave", protMentaisAtributo: "chave" },
   { id: "tri-herdeiro-ancestral-linhagem-draconica:empoderado", de: "tri-herdeiro-ancestral-linhagem-draconica", nome: "Linhagem Dracônica empoderada", situacao: "empoderado", depende: "tri-herdeiro-ancestral-empoderamento-ancestral", protFisicas: 1, protMentais: 1 },
+  { id: "tri-herdeiro-ancestral-linhagem-demoniaca", nome: "Linhagem Demoníaca", situacao: "empoderado", depende: "tri-herdeiro-ancestral-empoderamento-ancestral",
+    danoSe: { descritores: ["ÁCIDO", "ÁCIDA", "NECRÓTICO", "NECRÓTICA", "CONTROLE"], tipos: ["Ácido", "Necrótico"], valor: ({ attr, chave }) => attr(chave) }, rotulo: "atributo-chave" },
+  { id: "tri-herdeiro-ancestral-linhagem-celeste", nome: "Linhagem Celeste: dano RADIANTE", nomeDe: "Linhagem Celeste", situacao: "empoderado, escolheu mudar o dano", escolha: "tri-herdeiro-ancestral-empoderamento-ancestral", tipoDano: "Radiante" },
   { id: "tri-herdeiro-ancestral-poder-desperto", nome: "Poder Desperto", situacao: "empoderado neste turno", depende: "tri-herdeiro-ancestral-empoderamento-ancestral", danoAtaque: ({ prof }) => `${prof - 1}d6` },
   { id: "tri-pugilista-maratonista", nome: "Maratonista", situacao: "sem armadura nem escudo", desloc: ({ prof }) => 3 + 1.5 * (prof - 2) },
   { id: "leg-gorgon-forca-dos-cardumes", nome: "Força dos Cardumes", situacao: "lutando em maior número", prot: { des: 1 }, acerto: 2 },
@@ -92,7 +101,12 @@ export const EFEITOS = [
   { id: "leg-tatsunoko-agir-para-nao-reagir", nome: "Agir para não Reagir", situacao: "seu primeiro turno de combate", danoAtaque: "1d6" },
   { id: "cls-audacioso", nome: "Audacioso", situacao: "usou deslocamento especial neste turno", danoAtaque: "1d6" },
   { id: "tri-mestre-das-armas-saque-aprimorado", nome: "Saque Aprimorado", situacao: "sacou a arma neste turno", danoArma: "1d6" },
+
+  // ---- recebidos de outra ficha (Comando Tático, Comandante p. 169–170) ----
+  { id: "comando-recebido:protecao", nome: "Comando recebido: Proteção Avançada", situacao: "até o próximo turno do comandante", recebido: "tri-comandante-aliados-protegidos", reducao: ({ comando }) => comando },
+  { id: "comando-recebido:acerto", nome: "Comando recebido: Acerto Avançado", situacao: "até o próximo turno do comandante", recebido: "tri-comandante-aliados-combativos", acerto: ({ comando }) => comando },
 ];
+export const EFEITOS_RECEBIDOS = EFEITOS.filter((e) => e.recebido);
 
 const sem = (t) => String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").trim().toLowerCase();
 
@@ -105,7 +119,7 @@ export function efeitosDaFicha(f) {
   const ligados = new Set(Array.isArray(f?.situacoes) ? f.situacoes : []);
   const nomeDoItem = (e) => e.nomeDe || (e.de ? EFEITOS.find((x) => x.id === e.de)?.nome : null) || e.nome;
   const tem = (e) => ids.has(e.de || e.id) || nomes.has(sem(nomeDoItem(e))) || nomes.has(sem(e.nome));
-  const presentes = EFEITOS.filter(tem);
+  const presentes = EFEITOS.filter((e) => (e.recebido ? ligados.has(e.id) : tem(e)));
   const porId = new Map(presentes.map((e) => [e.id, e]));
   const ativo = (e) => {
     if (!e.situacao) return true;
@@ -115,7 +129,7 @@ export function efeitosDaFicha(f) {
     return ligados.has(e.id);
   };
   const botao = (e) => {
-    if (!e.situacao) return false;
+    if (!e.situacao || e.recebido) return false;
     const pai = porId.get(e.depende || e.escolha);
     if (e.depende) return !pai;
     if (e.escolha) return !!pai && ativo(pai);
@@ -130,6 +144,22 @@ export function atributoDeEfeito(f, campo) {
   if (!e) return null;
   return e[campo] === "chave" ? (f?.atributoConjuracao || "int") : e[campo];
 }
+
+// Dano extra condicional (danoSe) que vale para este ataque.
+export function danoCondicional(e, atk, ctx) {
+  if (!e?.danoSe || !atk) return null;
+  const desc = String(atk.descritores || "").toUpperCase();
+  const casa = e.danoSe.descritores.some((d) => desc.includes(d)) || e.danoSe.tipos.includes(atk.tipoDano);
+  if (!casa) return null;
+  const v = typeof e.danoSe.valor === "function" ? e.danoSe.valor(ctx) : e.danoSe.valor;
+  return Number(v) > 0 || /d/.test(String(v)) ? String(v) : null;
+}
+
+// Fichas que podem dar um efeito recebido (têm o talento do Comandante).
+export function quemDa(efeito, fichas = []) {
+  return fichas.filter((x) => (x?.habilidades || []).some((h) => h.catalogo === efeito.recebido || sem(h.nome) === sem(nomeDoCatalogo(efeito.recebido))));
+}
+const nomeDoCatalogo = (id) => ({ "tri-comandante-aliados-protegidos": "Aliados Protegidos", "tri-comandante-aliados-combativos": "Aliados Combativos" })[id] || id;
 
 // Soma numérica de um campo nos efeitos ativos.
 export function somaDeEfeitos(f, campo, ctx) {

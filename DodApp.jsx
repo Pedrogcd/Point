@@ -272,7 +272,7 @@ export default function DodApp({ onTrocarSite }) {
         </nav>
       </header>
       {aba === "mesa" && (
-        <main style={{ padding: "16px 16px 24px" }}>
+        <main style={{ padding: "16px 16px 12px" }}>
           <MesaView gm={modo === "gm"} personagens={personagensMesa} npcs={[]} supabase={supabase} resolverImagem={(u) => u} sistema={SISTEMA_DOD}
             ResumoFicha={ResumoFichaDod} onAbrirFicha={(id) => setFichaPopupId(id)} />
         </main>

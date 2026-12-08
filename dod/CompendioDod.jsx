@@ -9,6 +9,7 @@ import {
 import { magiasPrincipais, magiaPorNome, paraFicha, CAMADAS_DE_MAGIA, TIPOS_DE_MAGIA } from "./magias.js";
 import { novoId } from "../mesa.js";
 import { HABILIDADES_DE_CLASSE, CLASSES_DO_CATALOGO, gruposDaClasse, habilidadeParaFicha } from "./habilidades.js";
+import { HABILIDADES_DE_TRILHA, PAGINA_DA_TRILHA, gruposDaTrilha, trilhaParaFicha } from "./trilhas.js";
 
 import { C } from "./tema.js";
 const fTitulo = "'Cinzel', serif";
@@ -95,6 +96,7 @@ function CartaoMagia({ m, ficha, salvar, cor = C.espectro, paraFichaFn = (x) => 
           <Linha t="Duração" v={m.duracao} /><Linha t="Componentes" v={m.componentes} /><Linha t="Ataque" v={m.ataqueTexto} /><Linha t="Gatilho" v={m.gatilho} />
         </div>
         <Linha t="Acerto" v={m.acerto} /><Linha t="Erro" v={m.erro} /><Linha t="Efeito" v={m.efeito} /><Linha t="Especial" v={m.especial} />
+        {m.prereq && <Linha t="Pré-requisito" v={m.prereq.charAt(0).toUpperCase() + m.prereq.slice(1)} />}
         {m.modificacoes.length > 0 && (
           <ul style={{ margin: "2px 0 0", paddingLeft: 18 }}>
             {m.modificacoes.map((x) => <li key={x.id}><strong style={{ fontFamily: fMono, fontSize: 11.5, color: cor }}>{x.nome}{x.tipo && !x.nome.includes(x.tipo) ? ` [${x.tipo}]` : ""}</strong> {x.efeito}{x.repetivel ? " (repetível)" : ""}</li>)}
@@ -167,8 +169,10 @@ function Secao({ id, fichas = [], salvar, alvoId, setAlvoId }) {
   );
   if (id === "trilhas") return (
     <div style={{ display: "grid", gap: 12 }}>
-      <Nota>Trilhas especializam a classe a partir do 1º nível; multitrilha na p. 153.</Nota>
+      <Nota>A trilha entra no 2º nível (características iniciais) e se aprofunda no 7º (Trilha Avançada); talentos de trilha nos níveis de Talento Adquirido. Multitrilha na p. 153. Na ficha, escolher a trilha já põe as iniciais e as avançadas sozinho.</Nota>
       <Bloco titulo={`Trilhas (${TRILHAS.length})`} pagina={156}><Lista itens={TRILHAS} /></Bloco>
+      <PorNaFicha fichas={fichas} alvoId={alvoId} setAlvoId={setAlvoId} oque="habilidades" />
+      <TrilhasDoCatalogo fichas={fichas} alvoId={alvoId} salvar={salvar} />
       <Bloco titulo="Deusas e bênçãos" pagina={DEUSAS.pagina} cor={C.espectro}>{DEUSAS.texto}</Bloco>
     </div>
   );
@@ -218,6 +222,28 @@ function Secao({ id, fichas = [], salvar, alvoId, setAlvoId }) {
     </div>
   );
   return null;
+}
+
+function TrilhasDoCatalogo({ fichas, alvoId, salvar }) {
+  const [trilha, setTrilha] = useState(TRILHAS[0].nome);
+  return (
+    <Bloco titulo={`Habilidades de ${trilha}`} pagina={PAGINA_DA_TRILHA[trilha]}>
+      <div role="group" aria-label="Trilha do compêndio" style={{ display: "flex", flexWrap: "wrap", gap: 4, marginBottom: 10 }}>
+        {TRILHAS.map((t) => (
+          <button key={t.nome} type="button" aria-pressed={t.nome === trilha} onClick={() => setTrilha(t.nome)}
+            style={{ padding: "3px 8px", borderRadius: 6, cursor: "pointer", fontFamily: fMono, fontSize: 11, border: `1px solid ${t.nome === trilha ? C.vela : C.linha}`, background: t.nome === trilha ? `${C.vela}33` : "transparent", color: t.nome === trilha ? C.vela : C.ossoSuave }}>{t.nome}</button>
+        ))}
+      </div>
+      {gruposDaTrilha(trilha).map((g) => (
+        <div key={g} style={{ marginBottom: 10 }}>
+          <div style={{ fontFamily: fMono, fontSize: 11, letterSpacing: 2, color: C.ossoSuave, marginBottom: 4 }}>{g.toUpperCase()}{g === "Inicial" ? " · 2º NÍVEL" : g === "Avançada" ? " · 7º NÍVEL" : ""}</div>
+          <div style={{ display: "grid", gap: 6 }}>
+            {HABILIDADES_DE_TRILHA.filter((h) => h.trilha === trilha && h.grupo === g).map((h) => <CartaoMagia key={h.id} m={h} cor={C.vela} paraFichaFn={(x) => trilhaParaFicha(x, novoId)} ficha={fichas.find((f) => f.id === alvoId)} salvar={salvar} />)}
+          </div>
+        </div>
+      ))}
+    </Bloco>
+  );
 }
 
 export default function CompendioDod({ fichas = [], salvar }) {

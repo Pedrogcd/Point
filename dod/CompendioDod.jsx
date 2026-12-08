@@ -10,6 +10,7 @@ import { magiasPrincipais, magiaPorNome, paraFicha, CAMADAS_DE_MAGIA, TIPOS_DE_M
 import { novoId } from "../mesa.js";
 import { HABILIDADES_DE_CLASSE, CLASSES_DO_CATALOGO, gruposDaClasse, habilidadeParaFicha } from "./habilidades.js";
 import { HABILIDADES_DE_TRILHA, PAGINA_DA_TRILHA, gruposDaTrilha, trilhaParaFicha } from "./trilhas.js";
+import { HABILIDADES_DE_LEGADO, PAGINA_DO_LEGADO, gruposDoLegado, legadoParaFicha } from "./legados.js";
 
 import { C } from "./tema.js";
 const fTitulo = "'Cinzel', serif";
@@ -131,6 +132,9 @@ function Secao({ id, fichas = [], salvar, alvoId, setAlvoId }) {
       <Nota>{NOTA_LEGADOS}</Nota>
       <Bloco titulo={`Legados (${LEGADOS.length})`} pagina={66}><Lista itens={LEGADOS} /></Bloco>
       <Bloco titulo={`Maldições (${MALDICOES.length})`} pagina={112} cor={C.sangue}><Lista itens={MALDICOES} /></Bloco>
+      <Nota>Na ficha, escolher legado, herança e maldição no cabeçalho já põe as características em Habilidades & Magias. Aqui dá para pôr as escolhas (talentos, habilidades de herança) à mão.</Nota>
+      <PorNaFicha fichas={fichas} alvoId={alvoId} setAlvoId={setAlvoId} oque="habilidades" />
+      <LegadosDoCatalogo fichas={fichas} alvoId={alvoId} salvar={salvar} />
     </div>
   );
   if (id === "antecedentes") return (
@@ -239,6 +243,31 @@ function TrilhasDoCatalogo({ fichas, alvoId, salvar }) {
           <div style={{ fontFamily: fMono, fontSize: 11, letterSpacing: 2, color: C.ossoSuave, marginBottom: 4 }}>{g.toUpperCase()}{g === "Inicial" ? " · 2º NÍVEL" : g === "Avançada" ? " · 7º NÍVEL" : ""}</div>
           <div style={{ display: "grid", gap: 6 }}>
             {HABILIDADES_DE_TRILHA.filter((h) => h.trilha === trilha && h.grupo === g).map((h) => <CartaoMagia key={h.id} m={h} cor={C.vela} paraFichaFn={(x) => trilhaParaFicha(x, novoId)} ficha={fichas.find((f) => f.id === alvoId)} salvar={salvar} />)}
+          </div>
+        </div>
+      ))}
+    </Bloco>
+  );
+}
+
+function LegadosDoCatalogo({ fichas, alvoId, salvar }) {
+  const [legado, setLegado] = useState(LEGADOS[0].nome);
+  const maldicao = MALDICOES.some((m) => m.nome === legado);
+  const botao = (t, cor) => (
+    <button key={t} type="button" aria-pressed={t === legado} onClick={() => setLegado(t)}
+      style={{ padding: "3px 8px", borderRadius: 6, cursor: "pointer", fontFamily: fMono, fontSize: 11, border: `1px solid ${t === legado ? cor : C.linha}`, background: t === legado ? `${cor}33` : "transparent", color: t === legado ? cor : C.ossoSuave }}>{t}</button>
+  );
+  return (
+    <Bloco titulo={`${maldicao ? "Maldição" : "Legado"}: ${legado}`} pagina={PAGINA_DO_LEGADO[legado]} cor={maldicao ? C.sangue : undefined}>
+      <div role="group" aria-label="Legado do compêndio" style={{ display: "flex", flexWrap: "wrap", gap: 4, marginBottom: 10 }}>
+        {LEGADOS.map((t) => botao(t.nome, C.vela))}
+        {MALDICOES.map((t) => botao(t.nome, C.sangue))}
+      </div>
+      {gruposDoLegado(legado).map((g) => (
+        <div key={g} style={{ marginBottom: 10 }}>
+          <div style={{ fontFamily: fMono, fontSize: 11, letterSpacing: 2, color: C.ossoSuave, marginBottom: 4 }}>{g.toUpperCase()}{g === "Legado" || g === "Maldição" ? " · AUTOMÁTICAS" : g.startsWith("Herança: ") ? " · AUTOMÁTICAS COM A HERANÇA" : ""}</div>
+          <div style={{ display: "grid", gap: 6 }}>
+            {HABILIDADES_DE_LEGADO.filter((h) => h.legado === legado && h.grupo === g).map((h) => <CartaoMagia key={h.id} m={h} cor={maldicao ? C.sangue : C.vela} paraFichaFn={(x) => legadoParaFicha(x, novoId)} ficha={fichas.find((f) => f.id === alvoId)} salvar={salvar} />)}
           </div>
         </div>
       ))}

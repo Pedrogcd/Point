@@ -200,17 +200,38 @@ function FichaPopup({ ficha, dados, gm, onFechar }) {
   );
 }
 
-function ResumoFichaDod({ ficha }) {
+// 08/12: resumo da ficha no pop-up do token. Com `onMudar` (Mestre ou dono),
+// PV, PE e Catarse viram editáveis (− / número / +) direto na Mesa.
+function CaixaRecurso({ rotulo, atual, max, min = 0, onMudar }) {
+  const caixa = { flex: "1 1 auto", display: "flex", alignItems: "center", justifyContent: "center", gap: 3, padding: "6px 6px", borderRadius: 8, background: "#EADFC4", whiteSpace: "nowrap" };
+  if (!onMudar) return <span style={caixa}>{rotulo} <strong>{atual ?? "—"}/{max ?? "—"}</strong></span>;
+  const limitar = (v) => { let n = Math.round(Number(v)); if (!Number.isFinite(n)) n = 0; if (max != null) n = Math.min(max, n); return Math.max(min, n); };
+  const bt = { width: 24, height: 24, borderRadius: 6, border: "1px solid #C9B78E", background: "#FBF7EE", cursor: "pointer", fontWeight: 700, color: "#2B2116", padding: 0, flexShrink: 0 };
+  return (
+    <span style={caixa} data-recurso={rotulo}>
+      <span>{rotulo}</span>
+      <button type="button" aria-label={`Tirar 1 de ${rotulo}`} onClick={() => onMudar(limitar((atual ?? 0) - 1))} style={bt}>−</button>
+      <input type="number" aria-label={`${rotulo} atual`} value={atual ?? ""} onChange={(e) => onMudar(limitar(e.target.value))}
+        style={{ width: 36, padding: "2px 2px", borderRadius: 6, border: "1px solid #C9B78E", textAlign: "center", fontWeight: 700, fontSize: 14, background: "#FBF7EE", color: "#2B2116" }} />
+      <span style={{ color: "#6B5D45" }}>/{max ?? "—"}</span>
+      <button type="button" aria-label={`Somar 1 de ${rotulo}`} onClick={() => onMudar(limitar((atual ?? 0) + 1))} style={bt}>+</button>
+    </span>
+  );
+}
+
+function ResumoFichaDod({ ficha, onMudar = null }) {
   const f = ficha?.original;
   if (!f) return null;
   const sin = (v) => (v > 0 ? `+${v}` : `${v}`);
+  const pvMax = pvMaximo(f);
   return (
     <div style={{ fontFamily: "'Spectral', serif", color: "#2B2116" }}>
       <div style={{ fontSize: 12.5, color: "#6B5D45", marginBottom: 8 }}>{[f.legado, CLASSES_SKY.find((c) => c.id === f.classe)?.nome, f.trilha].filter(Boolean).join(" · ")} · nível {f.nivel}</div>
-      <div style={{ display: "flex", gap: 8, marginBottom: 10 }}>
-        <span style={{ flex: 1, textAlign: "center", padding: 6, borderRadius: 8, background: "#EADFC4" }}>PV <strong>{pvAtual(f) ?? "—"}/{pvMaximo(f) ?? "—"}</strong></span>
-        <span style={{ flex: 1, textAlign: "center", padding: 6, borderRadius: 8, background: "#EADFC4" }}>PE <strong>{peAtual(f)}/{peMaximo(f)}</strong></span>
-        <span style={{ flex: 1, textAlign: "center", padding: 6, borderRadius: 8, background: "#EADFC4" }}>Catarse <strong>{f.catarse}</strong></span>
+      <div style={{ display: "flex", gap: 8, marginBottom: 10, flexWrap: "wrap" }}>
+        {/* PV pode ficar negativo (até −PV máx); PE de 0 ao máximo; Catarse de 0 a 5. */}
+        <CaixaRecurso rotulo="PV" atual={pvAtual(f)} max={pvMax} min={pvMax ? -pvMax : -999} onMudar={onMudar && ((v) => onMudar({ pv: v }))} />
+        <CaixaRecurso rotulo="PE" atual={peAtual(f)} max={peMaximo(f)} onMudar={onMudar && ((v) => onMudar({ pe: v }))} />
+        <CaixaRecurso rotulo="Catarse" atual={f.catarse} max={CATARSE_MAX} onMudar={onMudar && ((v) => onMudar({ catarse: v }))} />
       </div>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "4px 12px", fontSize: 12.5 }}>
         {ATR_SKY.map((a) => (
@@ -280,7 +301,8 @@ export default function DodApp({ onTrocarSite }) {
       {aba === "mesa" && (
         <main style={{ padding: "16px 16px 12px" }}>
           <MesaView gm={modo === "gm"} personagens={personagensMesa} npcs={[]} supabase={supabase} resolverImagem={(u) => u} sistema={SISTEMA_DOD}
-            ResumoFicha={ResumoFichaDod} onAbrirFicha={(id) => setFichaPopupId(id)} />
+            ResumoFicha={ResumoFichaDod} onAbrirFicha={(id) => setFichaPopupId(id)}
+            onAtualizarFicha={(id, patch) => { const f = dadosFichas.fichas.find((x) => x.id === id); if (f) dadosFichas.salvar({ ...f, ...patch }); }} />
         </main>
       )}
       {aba === "mesa" && fichaPopup && <FichaPopup ficha={fichaPopup} dados={dadosFichas} gm={modo === "gm"} onFechar={() => setFichaPopupId(null)} />}

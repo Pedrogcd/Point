@@ -553,7 +553,7 @@ function Mensagem({ m, rotuloPara, onResponder, animar, onRerrolar, ui }) {
 // ficha resumida (retrato, recursos, atributos e proficiências de combate,
 // com os bônus já aplicados) e um botão pra abrir a ficha completa. NPC:
 // só o que é público. Ficha "só GM" de outra pessoa: jogador vê só o nome.
-function PopupToken({ token, personagens, npcs, gm, minhas, resolverImagem, onAbrirFicha, onFechar, PainelAtaque, onPublicarAtaque, ResumoFicha = null, controles = null }) {
+function PopupToken({ token, personagens, npcs, gm, minhas, resolverImagem, onAbrirFicha, onFechar, PainelAtaque, onPublicarAtaque, ResumoFicha = null, controles = null, onAtualizarFicha = null }) {
   const ficha = token.fichaId ? (personagens || []).find((p) => p.id === token.fichaId) : null;
   const npc = token.npcId ? (npcs || []).find((n) => n.id === token.npcId) : null;
   const podeVerFicha = !!ficha && (gm || ficha.visivelJogador || (minhas || []).includes(ficha.id));
@@ -597,7 +597,8 @@ function PopupToken({ token, personagens, npcs, gm, minhas, resolverImagem, onAb
         </div>
         {podeVerFicha && ResumoFicha && (
           <div style={{ marginTop: 12 }}>
-            <ResumoFicha ficha={ficha} />
+            {/* 08/12: Mestre e o dono da ficha editam PV/PE/Catarse aqui mesmo. */}
+            <ResumoFicha ficha={ficha} onMudar={onAtualizarFicha && (gm || (minhas || []).includes(ficha.id)) ? (patch) => onAtualizarFicha(ficha.id, patch) : null} />
             {onAbrirFicha && (
               <button type="button" onClick={() => { onFechar(); onAbrirFicha(ficha.id); }}
                 style={{ marginTop: 14, width: "100%", padding: "8px 12px", borderRadius: 8, border: "none", background: PURPLE, color: PANEL, cursor: "pointer", fontFamily: "'Cinzel', serif", display: "flex", alignItems: "center", justifyContent: "center", gap: 6 }}>
@@ -1851,6 +1852,8 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
       if (alvoTag === "INPUT" || alvoTag === "TEXTAREA" || alvoTag === "SELECT" || ev.target?.isContentEditable) return;
       if (regua?.pronta && ev.key === "Enter") { ev.preventDefault(); moverTokenPelaRegua(); return; }
       if (regua && ev.key === "Escape") { setRegua(null); return; }
+      // 08/12: Esc fecha o pop-up do token e tira a seleção.
+      if (ev.key === "Escape" && (tokenAberto || selecionadoId || areaSelId)) { setTokenAberto(null); setSelecionadoId(null); setAreaSelId(null); return; }
       const area = areaSelId ? areasDoPlano.find((a) => a.id === areaSelId) : null;
       if (area && ferramenta === "mover") {
         if (ev.key === "Delete" || ev.key === "Backspace") { ev.preventDefault(); apagar(area.id); setAreaSelId(null); return; }
@@ -1939,7 +1942,7 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
                     style={{ flex: 1, minWidth: 80, padding: "3px 6px", borderRadius: 6, border: `1px solid ${LINE}`, fontSize: 12 }} />
                 </label>
               )}
-              {d20 && (
+              {d20 && !t.fichaId && (
                 <div aria-label="Pontos de vida do token" style={{ display: "flex", alignItems: "center", gap: 4, flexWrap: "wrap", fontSize: 11.5, color: MUTED }}>
                   <span style={{ padding: "0 4px" }}>PV</span>
                   <button type="button" aria-label="Tirar 1 PV" onClick={() => salvar({ ...t, pv: { atual: (Number(t.pv?.atual) || 0) - 1, max: Number(t.pv?.max) || 0 } })} style={bt}>−1</button>
@@ -2679,7 +2682,7 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
           <PopupToken
             token={tokenAbertoObj} personagens={personagens} npcs={npcs} gm={gm} minhas={minhas} resolverImagem={resolverImagem}
             onAbrirFicha={onAbrirFicha} onFechar={() => setTokenAberto(null)}
-            PainelAtaque={PainelAtaque} onPublicarAtaque={publicarAtaque} ResumoFicha={ResumoFicha}
+            PainelAtaque={PainelAtaque} onPublicarAtaque={publicarAtaque} ResumoFicha={ResumoFicha} onAtualizarFicha={onAtualizarFicha}
             controles={podeMexer(tokenAbertoObj) ? (
               <>
                 {gm && painelVidaDoToken(tokenAbertoObj)}

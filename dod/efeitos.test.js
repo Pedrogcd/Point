@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
-import { EFEITOS, efeitosDaFicha, alternarSituacao } from "./efeitos.js";
+import { EFEITOS, EFEITOS_RECEBIDOS, efeitosDaFicha, alternarSituacao, quemDa } from "./efeitos.js";
 import { HABILIDADES_DE_LEGADO } from "./legados.js";
 import { HABILIDADES_DE_TRILHA } from "./trilhas.js";
 import { HABILIDADES_DE_CLASSE } from "./habilidades.js";
 import { HABILIDADES_DE_BENCAO } from "./bencaos.js";
-import { protecao, pvCalculado, reducaoTotal, deslocamentoTotal, iniciativaDaFicha, extrasDoAtaque, bonusDeAtaque, expressaoDoTeste, expressaoDoDano } from "./skyfall.js";
+import { protecao, pvCalculado, reducaoTotal, deslocamentoTotal, iniciativaDaFicha, extrasDoAtaque, bonusDeAtaque, expressaoDoTeste, expressaoDoDano, tipoDoDano } from "./skyfall.js";
 
 let n = 0;
 const t = (nome, fn) => { fn(); n++; };
@@ -15,6 +15,7 @@ t("todo efeito aponta para um item do catálogo com o mesmo nome", () => {
   const ids = EFEITOS.map((e) => e.id);
   assert.equal(new Set(ids).size, ids.length);
   for (const e of EFEITOS) {
+    if (e.recebido) { assert.ok(CATALOGO.some((x) => x.id === e.recebido), e.id); continue; }
     const h = CATALOGO.find((x) => x.id === (e.de || e.id));
     assert.ok(h, e.id);
     if (!e.de) assert.equal(h.nome, e.nomeDe || e.nome, e.id);
@@ -117,6 +118,37 @@ t("Linhagem Dracônica: atributo-chave nos PV; empoderado, +1 em todas as Prote�
   assert.equal(bonusDeAtaque(emp, { atributo: "des" }), 3);
   assert.deepEqual(extrasDoAtaque(emp, {}).map((x) => x.dados), ["2d6"]);
   assert.deepEqual(extrasDoAtaque(l, {}), []);
+});
+
+t("Linhagem Demoníaca empoderada: atributo-chave no dano ácido, necrótico ou de controle", () => {
+  const f = { atributos: { car: 3 }, atributoConjuracao: "car", habilidades: com("tri-herdeiro-ancestral-linhagem-demoniaca", "tri-herdeiro-ancestral-empoderamento-ancestral") };
+  const acido = { tipoDano: "Ácido", dano: "1d8" };
+  assert.deepEqual(extrasDoAtaque(f, { atk: acido }), []);
+  const emp = { ...f, situacoes: ["tri-herdeiro-ancestral-empoderamento-ancestral"] };
+  assert.deepEqual(extrasDoAtaque(emp, { atk: acido }).map((x) => x.dados), ["3"]);
+  assert.deepEqual(extrasDoAtaque(emp, { atk: { dano: "1d6", descritores: "SUPERFICIAL, CONTROLE, MÁGICO" } }).map((x) => x.dados), ["3"]);
+  assert.deepEqual(extrasDoAtaque(emp, { atk: { tipoDano: "Ígneo", dano: "1d6" } }), []);
+});
+t("Linhagem Celeste: opção do Empoderamento muda o dano para RADIANTE", () => {
+  const f = { atributos: {}, habilidades: com("tri-herdeiro-ancestral-linhagem-celeste", "tri-herdeiro-ancestral-empoderamento-ancestral") };
+  const atk = { tipoDano: "Cortante" };
+  assert.equal(tipoDoDano(f, atk), "Cortante");
+  assert.ok(!efeitosDaFicha(f).find((e) => e.id === "tri-herdeiro-ancestral-linhagem-celeste").botao);
+  const emp = { ...f, situacoes: ["tri-herdeiro-ancestral-empoderamento-ancestral"] };
+  assert.ok(efeitosDaFicha(emp).find((e) => e.id === "tri-herdeiro-ancestral-linhagem-celeste").botao);
+  assert.equal(tipoDoDano({ ...emp, situacoes: [...emp.situacoes, "tri-herdeiro-ancestral-linhagem-celeste"] }, atk), "Radiante");
+});
+t("Comando recebido: bônus do comandante na redução ou nos ataques do alvo", () => {
+  const cmd = { id: "c", nome: "Cmd", nivel: 5, habilidades: com("tri-comandante-aliados-protegidos") };
+  const [prot, acerto] = EFEITOS_RECEBIDOS;
+  assert.deepEqual(quemDa(prot, [cmd]).map((x) => x.id), ["c"]);
+  assert.deepEqual(quemDa(acerto, [cmd]), []);
+  const alvo = { atributos: {}, nivel: 1, reducaoDano: 1, habilidades: [] };
+  assert.equal(reducaoTotal(alvo), 1);
+  assert.equal(efeitosDaFicha(alvo).length, 0);
+  const ligado = { ...alvo, situacoes: [prot.id], comandoBonus: 3 };
+  assert.equal(reducaoTotal(ligado), 4);
+  assert.equal(bonusDeAtaque({ ...ligado, situacoes: [acerto.id] }, { atributo: "for" }), 3);
 });
 
 console.log(`efeitos.test.js: ${n} ok`);

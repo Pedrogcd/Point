@@ -6,7 +6,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Plus, Trash2, Dices, ArrowLeft, Heart, Flame, Moon, Sparkles, Shield, ScrollText, Feather, Swords, Wand2, Pencil, Check, Camera, BookOpen, Minus, Search } from "lucide-react";
 import {
   ATRIBUTOS, PERICIAS, LEGADOS, MALDICOES, CLASSES, TRILHAS, NIVEL_MIN, NIVEL_MAX, ATRIBUTO_MIN, ATRIBUTO_MAX, CATARSE_MAX,
-  bonusDeProficiencia, protecao, reducaoTotal, bonusDeReducao, deslocamentoTotal, iniciativaDaFicha, pvMaximo, peMaximo, pvAtual, peAtual, grauNaPericia, bonusDaPericia, expressaoDoTeste,
+  bonusDeProficiencia, protecao, tipoDoDano, reducaoTotal, bonusDeReducao, deslocamentoTotal, iniciativaDaFicha, pvMaximo, peMaximo, pvAtual, peAtual, grauNaPericia, bonusDaPericia, expressaoDoTeste,
   rotuloDoTeste, fichaNova, normalizarFicha, nivelDaFicha, valorDoAtributo, PROTECOES_DA_CLASSE,
   pvCalculado, classeDaFicha, aptidoesDaFicha, bonusDaAptidao, dadoDeVida, progressao,
   TIPOS_DE_DANO, CAMADAS, TIPOS_DE_MODIFICACAO, ATRIBUTOS_DE_CONJURACAO, dadosValidos, bonusDeAtaque, expressaoDoAtaque, expressaoDoDano,
@@ -16,7 +16,7 @@ import { HABILIDADES_DE_CLASSE, CLASSES_DO_CATALOGO, gruposDaClasse, habilidadeP
 import { HABILIDADES_DE_TRILHA, gruposDaTrilha, trilhaParaFicha } from "./trilhas.js";
 import { HABILIDADES_DE_LEGADO, MALDICOES_DO_CATALOGO, gruposDoLegado, herancasDoLegado, legadoParaFicha } from "./legados.js";
 import { HABILIDADES_DE_BENCAO, NOMES_DAS_DEUSAS, bencaosDaDeusa, bencaoParaFicha } from "./bencaos.js";
-import { efeitosDaFicha, alternarSituacao } from "./efeitos.js";
+import { efeitosDaFicha, alternarSituacao, EFEITOS_RECEBIDOS, quemDa } from "./efeitos.js";
 import { ganhoDoNivel, recursosDaClasse, resumoAutomatico, sincronizarHabilidades } from "./progressao.js";
 import { magiasPrincipais, paraFicha, CAMADAS_DE_MAGIA } from "./magias.js";
 import { uploadPortrait } from "../imageUpload.js";
@@ -158,12 +158,13 @@ async function rolarAtaqueCompleto({ f, atk, nome, vantagem, rolarNoChat, gm, me
   const nat = resultadoNatural(r.natural);
   if (nat === "erro") return { acerto: r.total, nat };
   // 10/12: Ataque Poderoso e Ataque Especializado somam dados sozinhos.
-  const extras = dadosValidos(atk.dano) ? extrasDoAtaque(f, { arma, vantagem, total: r.total }) : [];
+  const extras = dadosValidos(atk.dano) ? extrasDoAtaque(f, { arma, vantagem, total: r.total, atk }) : [];
+  const tipo = tipoDoDano(f, atk);
   const base = expressaoDoDano(f, atk, { critico: nat === "critico" });
   const expr = base && extras.length ? `${base}+${extras.map((x) => (nat === "critico" ? dobrarDados(x.dados) : x.dados)).join("+")}` : base;
   let dano = null;
   if (expr) {
-    const rot = `${nome}: dano${atk.tipoDano ? ` ${atk.tipoDano.toLowerCase()}` : ""}${extras.length ? ` + ${extras.map((x) => x.rotulo).join(" + ")}` : ""}${nat === "critico" ? " (crítico, dados dobrados)" : ""}${metadeNoErro ? " — se errar, metade" : ""}`;
+    const rot = `${nome}: dano${tipo ? ` ${tipo.toLowerCase()}` : ""}${extras.length ? ` + ${extras.map((x) => x.rotulo).join(" + ")}` : ""}${nat === "critico" ? " (crítico, dados dobrados)" : ""}${metadeNoErro ? " — se errar, metade" : ""}`;
     dano = await rolarNoChat(f, expr, rot, { gm });
   }
   return { acerto: r.total, nat, dano: dano?.total ?? null };
@@ -308,7 +309,7 @@ function CartaoHabilidade({ f, h, muda, rolarNoChat, falarNoChat, gm, vantagem, 
     let res = null;
     const atk = ataqueComMods(h, mods);
     if (atk) {
-      res = await rolarAtaqueCompleto({ f, atk, nome: h.nome, vantagem, rolarNoChat, gm, metadeNoErro: !!atk.metadeNoErro });
+      res = await rolarAtaqueCompleto({ f, atk: { ...atk, descritores: h.descritores }, nome: h.nome, vantagem, rolarNoChat, gm, metadeNoErro: !!atk.metadeNoErro });
       const amp = res && res.nat !== "erro" ? ampliacoesAtivas(h, res.acerto, mods) : [];
       for (const m of amp) await falarNoChat(f, `${h.nome} — Ampliar ${m.ampliar}+ (${res.acerto}): ${m.efeito}`, { gm });
     }
@@ -817,14 +818,24 @@ function Pericias({ f, muda, rolar, atributoTeste }) {
 
 // Efeitos numéricos de habilidades (dod/efeitos.js): os fixos já estão nas
 // contas; os situacionais valem enquanto o botão estiver ligado.
-function EfeitosDeHabilidades({ f, muda }) {
+function EfeitosDeHabilidades({ f, fichas = [], muda }) {
   const efeitos = efeitosDaFicha(f);
-  if (!efeitos.length) return null;
+  // Comando Tático recebido: aparece quando alguma ficha (esta ou outra) tem o talento.
+  const todas = [f, ...fichas.filter((x) => x.id !== f.id)];
+  const recebidos = EFEITOS_RECEBIDOS.map((e) => ({ ...e, quem: quemDa(e, todas), ativo: (f.situacoes || []).includes(e.id) })).filter((e) => e.quem.length || e.ativo);
+  if (!efeitos.length && !recebidos.length) return null;
   const fixos = efeitos.filter((e) => !e.situacao);
-  const sit = efeitos.filter((e) => e.situacao);
+  const sit = efeitos.filter((e) => e.situacao && !e.recebido);
+  const profDe = (x) => bonusDeProficiencia(nivelDaFicha(x));
+  const alternarRecebido = (e) => {
+    const situacoes = alternarSituacao(f, e.id);
+    const ligando = situacoes.includes(e.id);
+    const bonus = e.quem.length ? Math.max(...e.quem.map(profDe)) : Number(f.comandoBonus) || profDe(f);
+    muda({ situacoes, ...(ligando ? { comandoBonus: bonus } : {}) });
+  };
   const sig = (x) => (x === "chave" ? "atributo-chave" : ATRIBUTOS.find((a) => a.id === x)?.sigla || x);
   const resumo = (e) => [e.pv && "PV", e.pvTemp && `+${e.pvTemp} PV temporários`, e.reducao && "redução", (e.protFisicas || e.protMentais || e.prot) && "Proteções", e.desloc && "deslocamento",
-    (e.iniciativaDados || e.iniciativaAtributo) && "iniciativa", e.acerto && "acerto", (e.danoArma || e.danoAtaque) && "dano",
+    (e.iniciativaDados || e.iniciativaAtributo) && "iniciativa", e.acerto && "acerto", (e.danoArma || e.danoAtaque) && "dano", e.danoSe && "dano em ataques ácidos, necróticos ou de controle", e.tipoDano && `dano vira ${e.tipoDano.toUpperCase()}`,
     e.atributoArma && `ataques com arma usam ${sig(e.atributoArma)}`, e.atributoAtaques && `ataques e testes com ${sig(e.atributoAtaques)}`].filter(Boolean).join(", ");
   // Botões: cada efeito-pai seguido das opções dele.
   const raiz = sit.filter((e) => e.botao && !e.escolha);
@@ -855,6 +866,24 @@ function EfeitosDeHabilidades({ f, muda }) {
           </div>
         </>
       )}
+      {recebidos.length > 0 && (
+        <div data-comando-recebido style={{ marginTop: 8 }}>
+          <div style={{ fontFamily: fM, fontSize: 10.5, color: C.ossoSuave, marginBottom: 4 }}>COMANDO TÁTICO RECEBIDO · bônus do comandante</div>
+          <div role="group" aria-label="Comando recebido" style={{ display: "flex", flexWrap: "wrap", gap: 5, alignItems: "center" }}>
+            {recebidos.map((e) => (
+              <button key={e.id} type="button" data-efeito={e.id} aria-pressed={e.ativo} onClick={() => alternarRecebido(e)} title={e.quem.length ? `Comandante: ${e.quem.map((x) => x.nome).join(", ")}` : e.situacao}
+                style={{ padding: "4px 8px", borderRadius: 6, cursor: "pointer", fontFamily: fM, fontSize: 11, textAlign: "left", border: `1px solid ${e.ativo ? C.vela : C.linha}`, background: e.ativo ? `${C.vela}33` : "transparent", color: e.ativo ? C.vela : C.ossoSuave }}>
+                {e.ativo ? "✓ " : ""}{e.nome.replace("Comando recebido: ", "")} <span style={{ opacity: 0.8 }}>· +{e.ativo ? f.comandoBonus : e.quem.length ? Math.max(...e.quem.map(profDe)) : profDe(f)} {e.reducao ? "na redução" : "nos ataques"} · {e.situacao}</span>
+              </button>
+            ))}
+            {recebidos.some((e) => e.ativo) && (
+              <label style={{ fontFamily: fM, fontSize: 11, color: C.ossoSuave, display: "flex", gap: 4, alignItems: "center" }}>bônus
+                <input aria-label="Bônus do comandante" type="number" min={2} max={4} value={f.comandoBonus ?? ""} onChange={(e) => muda({ comandoBonus: e.target.value })} style={{ ...pequeno, width: 48, padding: "2px 4px", textAlign: "center" }} />
+              </label>
+            )}
+          </div>
+        </div>
+      )}
       {juntos.length > 0 && (
         <div data-efeitos-juntos style={{ fontFamily: fX, fontSize: 12.5, color: C.ossoSuave, marginTop: 6 }}>
           {[...new Set(juntos.map((e) => e.pai))].map((pai) => (
@@ -866,7 +895,7 @@ function EfeitosDeHabilidades({ f, muda }) {
   );
 }
 
-function Combate({ f, muda, rolar }) {
+function Combate({ f, fichas, muda, rolar }) {
   const pvMax = pvMaximo(f);
   const calc = pvCalculado(f);
   const dv = f.dadosVida || {};
@@ -892,7 +921,7 @@ function Combate({ f, muda, rolar }) {
         <div style={caixa}><div style={rotulo}>Red. dano</div><input aria-label="Redução de dano" type="number" value={f.reducaoDano ?? ""} onChange={(e) => muda({ reducaoDano: e.target.value })} style={{ ...campo, textAlign: "center", fontFamily: fT, fontSize: 18 }} />
           {redBonus ? <div data-reducao-total style={notinha}>com habilidades: {reducaoTotal(f)}</div> : null}</div>
       </div>
-      <EfeitosDeHabilidades f={f} muda={muda} />
+      <EfeitosDeHabilidades f={f} fichas={fichas} muda={muda} />
 
       <Bloco titulo="Pontos de vida" cor={C.vermelho}>
         <div style={{ display: "grid", gap: 8, gridTemplateColumns: "1fr auto" }}>
@@ -992,7 +1021,7 @@ function IndiceHabilidades({ f, irPara }) {
   );
 }
 
-function FolhaFace({ f, muda, rolar, ataques, irPara, atributoTeste }) {
+function FolhaFace({ f, fichas, muda, rolar, ataques, irPara, atributoTeste }) {
   return (
     <div style={grade(300)}>
       <div style={{ display: "grid", gap: 10 }}>
@@ -1008,7 +1037,7 @@ function FolhaFace({ f, muda, rolar, ataques, irPara, atributoTeste }) {
           </div>
         </Bloco>
       </div>
-      <Combate f={f} muda={muda} rolar={rolar} />
+      <Combate f={f} fichas={fichas} muda={muda} rolar={rolar} />
       <div style={{ display: "grid", gap: 10 }}>
         {ataques}
         <IndiceHabilidades f={f} irPara={irPara} />
@@ -1255,7 +1284,7 @@ function FolhaInventario({ f, muda }) {
   );
 }
 
-export function Ficha({ f, salvar, rolarNoChat, falarNoChat, onVoltar, gm, rotuloVoltar = "Todas as fichas" }) {
+export function Ficha({ f, salvar, rolarNoChat, falarNoChat, onVoltar, gm, rotuloVoltar = "Todas as fichas", fichas = [] }) {
   const [folha, setFolha] = useState("face");
   const [teste, setTeste] = useState({ atributo: "des", vantagem: "" });
   const [ultimo, setUltimo] = useState(null);
@@ -1320,7 +1349,7 @@ export function Ficha({ f, salvar, rolarNoChat, falarNoChat, onVoltar, gm, rotul
       {folha === "face" && (
         <>
           <Atributos f={f} muda={muda} rolar={rolar} />
-          <FolhaFace f={f} muda={muda} rolar={rolar} ataques={ataques} irPara={() => setFolha("habilidades")} atributoTeste={teste.atributo} />
+          <FolhaFace f={f} fichas={fichas} muda={muda} rolar={rolar} ataques={ataques} irPara={() => setFolha("habilidades")} atributoTeste={teste.atributo} />
         </>
       )}
       {folha === "origem" && <FolhaOrigem f={f} muda={muda} />}
@@ -1339,7 +1368,7 @@ export default function FichasDod({ dados, gm }) {
     <div>
       {erro && <div role="alert" style={{ marginBottom: 10, color: C.vermelho, fontFamily: fX }}>{erro}</div>}
       {aberta
-        ? <Ficha f={aberta} gm={gm} salvar={salvar} rolarNoChat={rolarNoChat} falarNoChat={falarNoChat} onVoltar={() => setAbertaId(null)} />
+        ? <Ficha f={aberta} fichas={fichas} gm={gm} salvar={salvar} rolarNoChat={rolarNoChat} falarNoChat={falarNoChat} onVoltar={() => setAbertaId(null)} />
         : <Lista fichas={fichas} gm={gm} onAbrir={setAbertaId} onApagar={apagar}
             onNova={() => { const f = fichaNova(`ficha:${novoId("f")}`); salvar(f); setAbertaId(f.id); }} />}
     </div>

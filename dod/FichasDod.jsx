@@ -6,7 +6,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Plus, Trash2, Dices, ArrowLeft, Heart, Flame, Moon, Sparkles, Shield, ScrollText, Feather, Swords, Wand2, Pencil, Check, Camera, BookOpen, Minus, Search } from "lucide-react";
 import {
   ATRIBUTOS, PERICIAS, LEGADOS, MALDICOES, CLASSES, TRILHAS, NIVEL_MIN, NIVEL_MAX, ATRIBUTO_MIN, ATRIBUTO_MAX, CATARSE_MAX,
-  bonusDeProficiencia, protecao, pvMaximo, peMaximo, pvAtual, peAtual, grauNaPericia, bonusDaPericia, expressaoDoTeste,
+  bonusDeProficiencia, protecao, reducaoTotal, bonusDeReducao, deslocamentoTotal, iniciativaDaFicha, pvMaximo, peMaximo, pvAtual, peAtual, grauNaPericia, bonusDaPericia, expressaoDoTeste,
   rotuloDoTeste, fichaNova, normalizarFicha, nivelDaFicha, valorDoAtributo, PROTECOES_DA_CLASSE,
   pvCalculado, classeDaFicha, aptidoesDaFicha, bonusDaAptidao, dadoDeVida, progressao,
   TIPOS_DE_DANO, CAMADAS, TIPOS_DE_MODIFICACAO, ATRIBUTOS_DE_CONJURACAO, dadosValidos, bonusDeAtaque, expressaoDoAtaque, expressaoDoDano,
@@ -16,6 +16,7 @@ import { HABILIDADES_DE_CLASSE, CLASSES_DO_CATALOGO, gruposDaClasse, habilidadeP
 import { HABILIDADES_DE_TRILHA, gruposDaTrilha, trilhaParaFicha } from "./trilhas.js";
 import { HABILIDADES_DE_LEGADO, MALDICOES_DO_CATALOGO, gruposDoLegado, herancasDoLegado, legadoParaFicha } from "./legados.js";
 import { HABILIDADES_DE_BENCAO, NOMES_DAS_DEUSAS, bencaosDaDeusa, bencaoParaFicha } from "./bencaos.js";
+import { efeitosDaFicha, alternarSituacao } from "./efeitos.js";
 import { ganhoDoNivel, recursosDaClasse, resumoAutomatico, sincronizarHabilidades } from "./progressao.js";
 import { magiasPrincipais, paraFicha, CAMADAS_DE_MAGIA } from "./magias.js";
 import { uploadPortrait } from "../imageUpload.js";
@@ -813,6 +814,39 @@ function Pericias({ f, muda, rolar, atributoTeste }) {
   );
 }
 
+// Efeitos numéricos de habilidades (dod/efeitos.js): os fixos já estão nas
+// contas; os situacionais valem enquanto o botão estiver ligado.
+function EfeitosDeHabilidades({ f, muda }) {
+  const efeitos = efeitosDaFicha(f);
+  if (!efeitos.length) return null;
+  const fixos = efeitos.filter((e) => !e.situacao);
+  const sit = efeitos.filter((e) => e.situacao);
+  const resumo = (e) => [e.pv && "PV", e.reducao && "redução", (e.protFisicas || e.protMentais || e.prot) && "Proteções", e.desloc && "deslocamento",
+    (e.iniciativaDados || e.iniciativaAtributo) && "iniciativa", e.acerto && "acerto", (e.danoArma || e.danoAtaque) && "dano"].filter(Boolean).join(", ");
+  return (
+    <Bloco titulo="Efeitos de habilidades" extra="já somados na ficha e nas rolagens">
+      {fixos.length > 0 && (
+        <div data-efeitos-fixos style={{ fontFamily: fX, fontSize: 13, color: C.ossoSuave, marginBottom: sit.length ? 8 : 0 }}>
+          Sempre: {fixos.map((e) => `${e.nome} (${resumo(e)})`).join(" · ")}
+        </div>
+      )}
+      {sit.length > 0 && (
+        <>
+          <div style={{ fontFamily: fM, fontSize: 10.5, color: C.ossoSuave, marginBottom: 4 }}>LIGUE QUANDO VALER</div>
+          <div role="group" aria-label="Efeitos situacionais" style={{ display: "flex", flexWrap: "wrap", gap: 5 }}>
+            {sit.map((e) => (
+              <button key={e.id} type="button" aria-pressed={e.ativo} onClick={() => muda({ situacoes: alternarSituacao(f, e.id) })} title={`${e.nome}: ${e.situacao}`}
+                style={{ padding: "4px 8px", borderRadius: 6, cursor: "pointer", fontFamily: fM, fontSize: 11, textAlign: "left", border: `1px solid ${e.ativo ? C.espectro : C.linha}`, background: e.ativo ? `${C.espectro}33` : "transparent", color: e.ativo ? C.espectro : C.ossoSuave }}>
+                {e.ativo ? "✓ " : ""}{e.nome} <span style={{ opacity: 0.8 }}>· {e.situacao} · {resumo(e)}</span>
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+    </Bloco>
+  );
+}
+
 function Combate({ f, muda, rolar }) {
   const pvMax = pvMaximo(f);
   const calc = pvCalculado(f);
@@ -820,18 +854,26 @@ function Combate({ f, muda, rolar }) {
   const testes = f.testesMorte || {};
   const condicoes = f.condicoes || [];
   const caixa = { background: C.noite2, border: `1px solid ${C.linha}`, borderRadius: 8, padding: 8, textAlign: "center" };
-  const iniciativa = valorDoAtributo(f, "des") + (Number(f.iniciativaOutro) || 0);
+  const ini = iniciativaDaFicha(f);
+  const sigla = (id) => ATRIBUTOS.find((a) => a.id === id)?.sigla || id;
+  const desl = deslocamentoTotal(f);
+  const redBonus = bonusDeReducao(f);
+  const notinha = { fontFamily: fM, fontSize: 10, color: C.espectro, marginTop: 3 };
   return (
     <div style={{ display: "grid", gap: 10 }}>
       <div style={{ display: "grid", gap: 8, gridTemplateColumns: "repeat(3, minmax(0, 1fr))" }}>
         <div style={caixa}>
           <div style={rotulo}>Iniciativa</div>
-          <button type="button" onClick={() => rolar({ atributo: "des", bonus: Number(f.iniciativaOutro) || 0, rotuloExtra: "Iniciativa" })} title="Rolar iniciativa (DES)" style={{ border: "none", background: "transparent", cursor: "pointer", fontFamily: fT, fontSize: 22, color: C.osso }}>{sinal(iniciativa)}</button>
+          <button type="button" data-iniciativa onClick={() => rolar({ atributo: ini.atributo, bonus: ini.bonus, dadosExtras: ini.dados, rotuloExtra: `Iniciativa${ini.dados.length ? ` (+${ini.dados.join("+")})` : ""}` })} title={`Rolar iniciativa (${sigla(ini.atributo)})`} style={{ border: "none", background: "transparent", cursor: "pointer", fontFamily: fT, fontSize: 22, color: C.osso }}>{sinal(ini.valor)}{ini.dados.map((d) => <span key={d} style={{ fontSize: 14 }}> +{d}</span>)}</button>
+          {(ini.atributo !== "des" || ini.dados.length > 0) && <div style={notinha}>{sigla(ini.atributo)} · {ini.fontes.join(", ")}</div>}
           <input aria-label="Iniciativa: outro bônus" type="number" value={f.iniciativaOutro || ""} placeholder="outro" onChange={(e) => muda({ iniciativaOutro: e.target.value })} style={{ ...pequeno, padding: "2px 4px", textAlign: "center" }} />
         </div>
-        <div style={caixa}><div style={rotulo}>Desloc. m·q</div><Linha f={f} muda={muda} k="deslocamento" rot="Deslocamento" /></div>
-        <div style={caixa}><div style={rotulo}>Red. dano</div><input aria-label="Redução de dano" type="number" value={f.reducaoDano ?? ""} onChange={(e) => muda({ reducaoDano: e.target.value })} style={{ ...campo, textAlign: "center", fontFamily: fT, fontSize: 18 }} /></div>
+        <div style={caixa}><div style={rotulo}>Desloc. m·q</div><Linha f={f} muda={muda} k="deslocamento" rot="Deslocamento" />
+          {desl.bonus ? <div data-deslocamento-total style={notinha}>com habilidades: {desl.texto}</div> : null}</div>
+        <div style={caixa}><div style={rotulo}>Red. dano</div><input aria-label="Redução de dano" type="number" value={f.reducaoDano ?? ""} onChange={(e) => muda({ reducaoDano: e.target.value })} style={{ ...campo, textAlign: "center", fontFamily: fT, fontSize: 18 }} />
+          {redBonus ? <div data-reducao-total style={notinha}>com habilidades: {reducaoTotal(f)}</div> : null}</div>
       </div>
+      <EfeitosDeHabilidades f={f} muda={muda} />
 
       <Bloco titulo="Pontos de vida" cor={C.vermelho}>
         <div style={{ display: "grid", gap: 8, gridTemplateColumns: "1fr auto" }}>
@@ -1208,8 +1250,8 @@ export function Ficha({ f, salvar, rolarNoChat, falarNoChat, onVoltar, gm, rotul
     salvar(nova);
   };
   // Rola no chat da Mesa: teste (atributo + perícia), iniciativa ou expressão pronta.
-  async function rolar({ atributo, pericia = null, bonus = null, expressao = null, rotuloExtra = null, depois = null }) {
-    const expr = expressao || expressaoDoTeste(f, { atributo, pericia, vantagem: teste.vantagem, bonus });
+  async function rolar({ atributo, pericia = null, bonus = null, expressao = null, rotuloExtra = null, depois = null, dadosExtras = [] }) {
+    const expr = expressao || [expressaoDoTeste(f, { atributo, pericia, vantagem: teste.vantagem, bonus }), ...dadosExtras].join("+");
     const rot = rotuloExtra && !atributo ? rotuloExtra : `${rotuloExtra ? `${rotuloExtra}: ` : ""}${rotuloDoTeste({ atributo, pericia, vantagem: teste.vantagem })}`;
     const r = await rolarNoChat(f, expr, rot, { gm });
     if (r) { setUltimo({ rot, total: r.total, expr, natural: r.natural }); if (depois) depois(); }

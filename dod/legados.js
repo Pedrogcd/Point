@@ -193,7 +193,7 @@ const RAW = [
 
   // ===== TÔRA (p. 99) ========================================================
   melancolia("Do Pó ao Pó", TOR, 100, "Tudo o que você cultiva, constrói e de que se orgulha vira pó."),
-  passiva("Resiliência da Mãe Terra", TOR, "Legado", 100, "Ataques contra sua FOR ou CON têm desvantagem. +3 PV e +1 PV por nível.", { especial: "Some os PV no PV máximo da ficha (ou anote no campo manual)." }),
+  passiva("Resiliência da Mãe Terra", TOR, "Legado", 100, "Ataques contra sua FOR ou CON têm desvantagem. +3 PV e +1 PV por nível.", { especial: "Já somado no PV calculado da ficha." }),
   passiva("Caminho das Pedras", TOR, "Herança: Noatorenho", 101, "Proficiência com armaduras leves e pesadas; conjura normalmente de armadura."),
   tr2("Teimosia", TOR, "Herança: Noatorenho", 101, { custo: 2, execucao: "R", alcance: "pessoal", alvo: "você", duracao: "instantânea", gatilho: "você falha num teste",
     efeito: "Refaz o teste.", especial: "Cabeça Dura. Uma vez por descanso." }),
@@ -241,7 +241,7 @@ const RAW = [
 
   // ===== MALDIÇÕES (p. 111) ==================================================
   passiva("Aetherídeo (Maldição)", AET, "Maldição", 114, "ATAQUES MÁGICOS contra você têm vantagem."),
-  passiva("Resistir à Praga", AET, "Maldição", 114, "+3 PV e +1 PV por nível.", { especial: "Some os PV no PV máximo da ficha (ou anote no campo manual)." }),
+  passiva("Resistir à Praga", AET, "Maldição", 114, "+3 PV e +1 PV por nível.", { especial: "Já somado no PV calculado da ficha." }),
   tr2("Combustível Arcano", AET, "Maldição", 114, { execucao: "B", alcance: "pessoal", alvo: "você", duracao: "instantânea",
     efeito: "Perde 1d4 PV e ganha a mesma quantidade em PE temporários (1d6 a partir do 5º nível, 1d8 no 9º).", rolagem: { dados: "1d4", rotulo: "PV perdidos = PE temporários" },
     especial: "Sangue Mágico. Uma vez por descanso; ajuste o dado nos níveis 5 e 9." }),

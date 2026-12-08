@@ -16,6 +16,21 @@
 //   acerto        bônus no acerto de ATAQUES
 //   danoArma      dados/valor a mais no dano de ATAQUES com arma
 //   danoAtaque    dados/valor a mais no dano de qualquer ATAQUE
+//   atributoArma  "car" ou "chave": atributo dos ATAQUES com arma (no lugar de FOR/DES)
+//   atributoAtaques "chave": atributo de todos os ATAQUES
+//   atributoTestes  "chave": atributo de todos os testes de atributo
+//   protMentaisAtributo "chave": Proteções mentais usam o atributo-chave
+//   pvTemp        PV temporários dados ao ligar
+//
+// Ligações entre efeitos (10/12):
+//   nomeDe    nome do item do catálogo, quando o efeito tem outro nome
+//   de        id do item do catálogo (padrão: o próprio id; vários efeitos podem
+//             vir do mesmo item, como as opções do Dispositivo de Proteção)
+//   depende   liga junto com outro efeito (técnicas que valem "em fluidez"); se
+//             a ficha não tem o efeito-pai, ganha botão próprio
+//   escolha   opção que só aparece com o efeito-pai ligado (características
+//             da Forma Híbrida, modificações pagas da Fluidez)
+//   exclusivo grupo em que só uma opção fica ligada
 
 export const FISICAS = ["for", "des", "con"];
 export const MENTAIS = ["int", "sab", "car"];
@@ -40,6 +55,7 @@ export const EFEITOS = [
   { id: "ben-o-monitor-permanecer-vigilante", nome: "Permanecer Vigilante", iniciativaDados: "1d6" },
   { id: "leg-walshie-guarda-do-rebanho", nome: "Guarda do Rebanho", iniciativaAtributo: "sab" },
   { id: "tri-necromante-energia-negativa", nome: "Energia Negativa", danoArma: "2", rotulo: "+2 necrótico" },
+  { id: "tri-herdeiro-ancestral-linhagem-draconica", nome: "Linhagem Dracônica", pv: ({ attr, chave }) => attr(chave) },
 
   // ---- situacionais (botão na folha Face) ----------------------------------
   { id: "ben-a-terra-o-imovel-e-eterno", nome: "O Imóvel é Eterno", situacao: "não se deslocou neste turno", reducao: 1 },
@@ -50,8 +66,25 @@ export const EFEITOS = [
   { id: "cls-trajado", nome: "Trajado", situacao: "armadura leve, sem escudo", reducao: 2 },
   { id: "cls-direto-no-peito", nome: "Direto no Peito", situacao: "sem armadura (redução = CON)", reducao: ({ attr }) => Math.max(0, attr("con")) },
   { id: "tri-protetor-dos-ermos-resistencia-natural", nome: "Resistência Natural", situacao: "num dos seus terrenos, sem armadura pesada", reducao: ({ prof }) => prof },
-  { id: "tri-guerreiro-koi-escamas-grossas-de-carpa", nome: "Escamas Grossas de Carpa", situacao: "em fluidez", protFisicas: 2 },
-  { id: "tri-guerreiro-koi-velocidade-carpal", nome: "Velocidade Carpal", situacao: "em fluidez", desloc: 3 },
+  // Estado de Fluidez (Guerreiro Koi, p. 177) e o que vale com ele.
+  { id: "tri-guerreiro-koi-estado-de-fluidez", nome: "Estado de Fluidez", situacao: "em fluidez (2 PE, uma cena)", atributoArma: "car" },
+  { id: "tri-guerreiro-koi-guarda-koi-de-honra", nome: "Guarda Koi de Honra", situacao: "pagou +1 PE na Fluidez", escolha: "tri-guerreiro-koi-estado-de-fluidez", reducao: 2 },
+  { id: "tri-guerreiro-koi-nao-julgue-um-livro-pela-carpa", nome: "Não Julgue um Livro pela Carpa", situacao: "pagou +1 PE na Fluidez", escolha: "tri-guerreiro-koi-estado-de-fluidez", atributoArma: "chave" },
+  { id: "tri-guerreiro-koi-escamas-grossas-de-carpa", nome: "Escamas Grossas de Carpa", situacao: "em fluidez", depende: "tri-guerreiro-koi-estado-de-fluidez", protFisicas: 2 },
+  { id: "tri-guerreiro-koi-velocidade-carpal", nome: "Velocidade Carpal", situacao: "em fluidez", depende: "tri-guerreiro-koi-estado-de-fluidez", desloc: 3 },
+  // Forma Híbrida (Protetor dos Ermos, p. 201): características numéricas.
+  { id: "tri-protetor-dos-ermos-forma-hibrida", nome: "Forma Híbrida", situacao: "forma híbrida (1 PE, uma cena; características = bônus de proficiência)" },
+  { id: "tri-protetor-dos-ermos-forma-hibrida:ataque", de: "tri-protetor-dos-ermos-forma-hibrida", nome: "Híbrida: +2 nos ataques", situacao: "característica escolhida", escolha: "tri-protetor-dos-ermos-forma-hibrida", acerto: 2 },
+  { id: "tri-protetor-dos-ermos-forma-hibrida:deslocamento", de: "tri-protetor-dos-ermos-forma-hibrida", nome: "Híbrida: deslocamento +3 m", situacao: "característica escolhida", escolha: "tri-protetor-dos-ermos-forma-hibrida", desloc: 3 },
+  { id: "tri-protetor-dos-ermos-forma-hibrida:pv", de: "tri-protetor-dos-ermos-forma-hibrida", nome: "Híbrida: +10 PV temporários", situacao: "característica escolhida", escolha: "tri-protetor-dos-ermos-forma-hibrida", pvTemp: 10 },
+  { id: "tri-protetor-dos-ermos-conexao-intrinseca", nomeDe: "Conexão Intrínseca", nome: "Conexão Intrínseca: +2 de redução", situacao: "pagou +1 PE na Forma Híbrida", escolha: "tri-protetor-dos-ermos-forma-hibrida", reducao: 2 },
+  // Dispositivo de Proteção Avançado (Magitécnico, p. 185): um benefício por vez.
+  { id: "tri-magitecnico-dispositivo-de-protecao-avancado:reducao", de: "tri-magitecnico-dispositivo-de-protecao-avancado", nomeDe: "Dispositivo de Proteção Avançado", nome: "Dispositivo de Proteção: redução +1", situacao: "ativado (ação bônus)", exclusivo: "dispositivo", reducao: 1 },
+  { id: "tri-magitecnico-dispositivo-de-protecao-avancado:protecoes", de: "tri-magitecnico-dispositivo-de-protecao-avancado", nomeDe: "Dispositivo de Proteção Avançado", nome: "Dispositivo de Proteção: +1 nas Proteções físicas", situacao: "ativado (ação bônus)", exclusivo: "dispositivo", protFisicas: 1 },
+  // Empoderamento Ancestral (Herdeiro Ancestral, p. 180) e o que vale empoderado.
+  { id: "tri-herdeiro-ancestral-empoderamento-ancestral", nome: "Empoderamento Ancestral", situacao: "empoderado (1 PE, até seu próximo turno)", atributoAtaques: "chave", atributoTestes: "chave", protMentaisAtributo: "chave" },
+  { id: "tri-herdeiro-ancestral-linhagem-draconica:empoderado", de: "tri-herdeiro-ancestral-linhagem-draconica", nome: "Linhagem Dracônica empoderada", situacao: "empoderado", depende: "tri-herdeiro-ancestral-empoderamento-ancestral", protFisicas: 1, protMentais: 1 },
+  { id: "tri-herdeiro-ancestral-poder-desperto", nome: "Poder Desperto", situacao: "empoderado neste turno", depende: "tri-herdeiro-ancestral-empoderamento-ancestral", danoAtaque: ({ prof }) => `${prof - 1}d6` },
   { id: "tri-pugilista-maratonista", nome: "Maratonista", situacao: "sem armadura nem escudo", desloc: ({ prof }) => 3 + 1.5 * (prof - 2) },
   { id: "leg-gorgon-forca-dos-cardumes", nome: "Força dos Cardumes", situacao: "lutando em maior número", prot: { des: 1 }, acerto: 2 },
   { id: "leg-gnomo-ataque-feroz", nome: "Ataque Feroz", situacao: "moveu 6 m ou mais antes do ataque", danoArma: "1d6" },
@@ -64,14 +97,38 @@ export const EFEITOS = [
 const sem = (t) => String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").trim().toLowerCase();
 
 // Efeitos que a ficha tem (pela lista de habilidades), com "ativo" dizendo se
-// valem agora (fixo, ou situacional ligado em f.situacoes).
+// valem agora e "botao" dizendo se aparecem como botão na folha Face.
 export function efeitosDaFicha(f) {
   const habs = Array.isArray(f?.habilidades) ? f.habilidades : [];
   const ids = new Set(habs.map((h) => h.catalogo).filter(Boolean));
   const nomes = new Set(habs.map((h) => sem(h.nome)));
   const ligados = new Set(Array.isArray(f?.situacoes) ? f.situacoes : []);
-  return EFEITOS.filter((e) => ids.has(e.id) || nomes.has(sem(e.nome)))
-    .map((e) => ({ ...e, ativo: !e.situacao || ligados.has(e.id) }));
+  const nomeDoItem = (e) => e.nomeDe || (e.de ? EFEITOS.find((x) => x.id === e.de)?.nome : null) || e.nome;
+  const tem = (e) => ids.has(e.de || e.id) || nomes.has(sem(nomeDoItem(e))) || nomes.has(sem(e.nome));
+  const presentes = EFEITOS.filter(tem);
+  const porId = new Map(presentes.map((e) => [e.id, e]));
+  const ativo = (e) => {
+    if (!e.situacao) return true;
+    const pai = porId.get(e.depende || e.escolha);
+    if (e.depende && pai) return ativo(pai);
+    if (e.escolha) return !!pai && ativo(pai) && ligados.has(e.id);
+    return ligados.has(e.id);
+  };
+  const botao = (e) => {
+    if (!e.situacao) return false;
+    const pai = porId.get(e.depende || e.escolha);
+    if (e.depende) return !pai;
+    if (e.escolha) return !!pai && ativo(pai);
+    return true;
+  };
+  return presentes.map((e) => ({ ...e, ativo: ativo(e), botao: botao(e), pai: e.depende || e.escolha ? porId.get(e.depende || e.escolha)?.nome : undefined }));
+}
+
+// Atributo que um efeito ativo impõe (o primeiro que tiver o campo), ou null.
+export function atributoDeEfeito(f, campo) {
+  const e = efeitosDaFicha(f).find((x) => x.ativo && x[campo]);
+  if (!e) return null;
+  return e[campo] === "chave" ? (f?.atributoConjuracao || "int") : e[campo];
 }
 
 // Soma numérica de um campo nos efeitos ativos.
@@ -83,5 +140,9 @@ export function somaDeEfeitos(f, campo, ctx) {
 // Liga/desliga um efeito situacional (devolve a nova lista).
 export function alternarSituacao(f, id) {
   const atual = Array.isArray(f?.situacoes) ? f.situacoes : [];
-  return atual.includes(id) ? atual.filter((x) => x !== id) : [...atual, id];
+  // Desligar um efeito-pai também desliga as opções dele (escolhe de novo ao religar).
+  if (atual.includes(id)) return atual.filter((x) => x !== id && EFEITOS.find((e) => e.id === x)?.escolha !== id);
+  const grupo = EFEITOS.find((e) => e.id === id)?.exclusivo;
+  const fora = grupo ? new Set(EFEITOS.filter((e) => e.exclusivo === grupo).map((e) => e.id)) : new Set();
+  return [...atual.filter((x) => !fora.has(x)), id];
 }

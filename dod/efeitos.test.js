@@ -4,7 +4,7 @@ import { HABILIDADES_DE_LEGADO } from "./legados.js";
 import { HABILIDADES_DE_TRILHA } from "./trilhas.js";
 import { HABILIDADES_DE_CLASSE } from "./habilidades.js";
 import { HABILIDADES_DE_BENCAO } from "./bencaos.js";
-import { protecao, pvCalculado, reducaoTotal, deslocamentoTotal, iniciativaDaFicha, extrasDoAtaque, bonusDeAtaque } from "./skyfall.js";
+import { protecao, pvCalculado, reducaoTotal, deslocamentoTotal, iniciativaDaFicha, extrasDoAtaque, bonusDeAtaque, expressaoDoTeste, expressaoDoDano } from "./skyfall.js";
 
 let n = 0;
 const t = (nome, fn) => { fn(); n++; };
@@ -15,9 +15,11 @@ t("todo efeito aponta para um item do catálogo com o mesmo nome", () => {
   const ids = EFEITOS.map((e) => e.id);
   assert.equal(new Set(ids).size, ids.length);
   for (const e of EFEITOS) {
-    const h = CATALOGO.find((x) => x.id === e.id);
+    const h = CATALOGO.find((x) => x.id === (e.de || e.id));
     assert.ok(h, e.id);
-    assert.equal(h.nome, e.nome);
+    if (!e.de) assert.equal(h.nome, e.nomeDe || e.nome, e.id);
+    else if (e.nomeDe) assert.equal(h.nome, e.nomeDe, e.id);
+    for (const k of ["depende", "escolha"]) if (e[k]) assert.ok(EFEITOS.some((x) => x.id === e[k]), `${e.id} ${k}`);
   }
 });
 t("fixos valem sozinhos; situacionais só ligados", () => {
@@ -60,6 +62,61 @@ t("dano: fixos em arma, situacionais só ligados", () => {
   const lig = { ...f, situacoes: ["ben-a-mare-forca-equivalente", "leg-gnomo-ataque-feroz"] };
   assert.deepEqual(extrasDoAtaque(lig, { arma: true }).map((x) => x.dados), ["2", "2", "1d6"]);
   assert.deepEqual(extrasDoAtaque(lig, { arma: false }).map((x) => x.dados), ["2"]);
+});
+
+t("Estado de Fluidez: CAR nos ataques com arma, técnicas juntas, opções pagas", () => {
+  const base = { atributos: { for: 1, car: 3 }, habilidades: com("tri-guerreiro-koi-estado-de-fluidez", "tri-guerreiro-koi-escamas-grossas-de-carpa", "tri-guerreiro-koi-velocidade-carpal", "tri-guerreiro-koi-guarda-koi-de-honra"), deslocamento: "9 m" };
+  const arma = { atributo: "for", arma: true, dano: "1d8" };
+  assert.equal(bonusDeAtaque(base, arma), 1);
+  const ef = efeitosDaFicha(base);
+  assert.ok(!ef.find((e) => e.nome === "Escamas Grossas de Carpa").botao);
+  assert.ok(!ef.find((e) => e.nome === "Guarda Koi de Honra").botao);
+  const on = { ...base, situacoes: ["tri-guerreiro-koi-estado-de-fluidez"] };
+  assert.equal(bonusDeAtaque(on, arma), 3);
+  assert.equal(expressaoDoDano(on, arma), "1d8+3");
+  assert.equal(bonusDeAtaque(on, { atributo: "for" }), 1);
+  assert.equal(protecao(on, "con"), 12);
+  assert.equal(deslocamentoTotal(on).total, 12);
+  assert.ok(efeitosDaFicha(on).find((e) => e.nome === "Guarda Koi de Honra").botao);
+  const guarda = { ...on, situacoes: alternarSituacao(on, "tri-guerreiro-koi-guarda-koi-de-honra") };
+  assert.equal(reducaoTotal(guarda), 2);
+  assert.deepEqual(alternarSituacao(guarda, "tri-guerreiro-koi-estado-de-fluidez"), []);
+  // sem a Fluidez na ficha, a técnica ganha botão próprio
+  assert.ok(efeitosDaFicha({ habilidades: com("tri-guerreiro-koi-escamas-grossas-de-carpa") })[0].botao);
+});
+t("Forma Híbrida: características só com a forma ligada", () => {
+  const f = { atributos: {}, deslocamento: "9 m", habilidades: com("tri-protetor-dos-ermos-forma-hibrida", "tri-protetor-dos-ermos-conexao-intrinseca"),
+    situacoes: ["tri-protetor-dos-ermos-forma-hibrida:ataque", "tri-protetor-dos-ermos-forma-hibrida:deslocamento", "tri-protetor-dos-ermos-conexao-intrinseca"] };
+  assert.equal(bonusDeAtaque(f, { atributo: "for" }), 0);
+  const on = { ...f, situacoes: [...f.situacoes, "tri-protetor-dos-ermos-forma-hibrida"] };
+  assert.equal(bonusDeAtaque(on, { atributo: "for" }), 2);
+  assert.equal(deslocamentoTotal(on).total, 12);
+  assert.equal(reducaoTotal(on), 2);
+  assert.equal(efeitosDaFicha(on).find((e) => e.id.endsWith(":pv")).pvTemp, 10);
+  assert.ok(!efeitosDaFicha({ habilidades: com("tri-protetor-dos-ermos-forma-hibrida") }).some((e) => e.nome.startsWith("Conexão")));
+});
+t("Dispositivo de Proteção: uma opção por vez", () => {
+  const f = { atributos: {}, habilidades: com("tri-magitecnico-dispositivo-de-protecao-avancado") };
+  const a = { ...f, situacoes: alternarSituacao(f, "tri-magitecnico-dispositivo-de-protecao-avancado:reducao") };
+  assert.equal(reducaoTotal(a), 1);
+  const b = { ...a, situacoes: alternarSituacao(a, "tri-magitecnico-dispositivo-de-protecao-avancado:protecoes") };
+  assert.deepEqual(b.situacoes, ["tri-magitecnico-dispositivo-de-protecao-avancado:protecoes"]);
+  assert.equal(reducaoTotal(b), 0);
+  assert.equal(protecao(b, "des"), 11);
+  assert.equal(protecao(b, "int"), 10);
+});
+t("Linhagem Dracônica: atributo-chave nos PV; empoderado, +1 em todas as Proteções", () => {
+  const f = { classe: "ocultista", nivel: 5, atributos: { sab: 3, int: 0 }, atributoConjuracao: "sab" };
+  const l = { ...f, habilidades: com("tri-herdeiro-ancestral-linhagem-draconica", "tri-herdeiro-ancestral-empoderamento-ancestral", "tri-herdeiro-ancestral-poder-desperto") };
+  assert.equal(pvCalculado(l) - pvCalculado(f), 3);
+  assert.equal(protecao(l, "for"), 10);
+  const emp = { ...l, situacoes: ["tri-herdeiro-ancestral-empoderamento-ancestral"] };
+  assert.equal(protecao(emp, "for"), 11);
+  assert.equal(protecao(emp, "int"), 14);
+  assert.equal(expressaoDoTeste(emp, { atributo: "for" }), "1d20+3");
+  assert.equal(bonusDeAtaque(emp, { atributo: "des" }), 3);
+  assert.deepEqual(extrasDoAtaque(emp, {}).map((x) => x.dados), ["2d6"]);
+  assert.deepEqual(extrasDoAtaque(l, {}), []);
 });
 
 console.log(`efeitos.test.js: ${n} ok`);

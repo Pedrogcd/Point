@@ -179,7 +179,8 @@ function Ataques({ f, muda, rolarNoChat, gm, vantagem, onResultado }) {
         <Botao onClick={() => muda({ ataques: [...lista, { id: novoId("atk"), nome: "Novo ataque", atributo: "for", proficiente: true, dano: "1d8", tipoDano: "Cortante", alcance: "1,5 m" }] })} style={{ marginLeft: "auto" }}><Plus size={13} /> Ataque</Botao>
       </div>
       {lista.length === 0 && <div style={{ fontFamily: fX, fontStyle: "italic", color: C.ossoSuave, fontSize: 13 }}>Nenhum ataque ainda.</div>}
-      {lista.map((a) => {
+      {lista.map((a0) => {
+        const a = { ...a0, arma: true }; // ataques da lista são com arma (Estado de Fluidez etc.)
         const valido = dadosValidos(a.dano);
         return (
           <div key={a.id} data-ataque={a.nome} style={{ display: "grid", gap: 5, background: C.noite2, borderRadius: 8, padding: 7 }}>
@@ -821,8 +822,19 @@ function EfeitosDeHabilidades({ f, muda }) {
   if (!efeitos.length) return null;
   const fixos = efeitos.filter((e) => !e.situacao);
   const sit = efeitos.filter((e) => e.situacao);
-  const resumo = (e) => [e.pv && "PV", e.reducao && "redução", (e.protFisicas || e.protMentais || e.prot) && "Proteções", e.desloc && "deslocamento",
-    (e.iniciativaDados || e.iniciativaAtributo) && "iniciativa", e.acerto && "acerto", (e.danoArma || e.danoAtaque) && "dano"].filter(Boolean).join(", ");
+  const sig = (x) => (x === "chave" ? "atributo-chave" : ATRIBUTOS.find((a) => a.id === x)?.sigla || x);
+  const resumo = (e) => [e.pv && "PV", e.pvTemp && `+${e.pvTemp} PV temporários`, e.reducao && "redução", (e.protFisicas || e.protMentais || e.prot) && "Proteções", e.desloc && "deslocamento",
+    (e.iniciativaDados || e.iniciativaAtributo) && "iniciativa", e.acerto && "acerto", (e.danoArma || e.danoAtaque) && "dano",
+    e.atributoArma && `ataques com arma usam ${sig(e.atributoArma)}`, e.atributoAtaques && `ataques e testes com ${sig(e.atributoAtaques)}`].filter(Boolean).join(", ");
+  // Botões: cada efeito-pai seguido das opções dele.
+  const raiz = sit.filter((e) => e.botao && !e.escolha);
+  const ordem = raiz.flatMap((e) => [e, ...sit.filter((x) => x.botao && x.escolha === e.id)]);
+  const juntos = sit.filter((e) => e.depende && !e.botao);
+  const alternar = (e) => {
+    const situacoes = alternarSituacao(f, e.id);
+    const ligando = situacoes.includes(e.id);
+    muda({ situacoes, ...(ligando && e.pvTemp ? { pvTemp: Math.max(Number(f.pvTemp) || 0, e.pvTemp) } : {}) });
+  };
   return (
     <Bloco titulo="Efeitos de habilidades" extra="já somados na ficha e nas rolagens">
       {fixos.length > 0 && (
@@ -830,18 +842,25 @@ function EfeitosDeHabilidades({ f, muda }) {
           Sempre: {fixos.map((e) => `${e.nome} (${resumo(e)})`).join(" · ")}
         </div>
       )}
-      {sit.length > 0 && (
+      {ordem.length > 0 && (
         <>
           <div style={{ fontFamily: fM, fontSize: 10.5, color: C.ossoSuave, marginBottom: 4 }}>LIGUE QUANDO VALER</div>
           <div role="group" aria-label="Efeitos situacionais" style={{ display: "flex", flexWrap: "wrap", gap: 5 }}>
-            {sit.map((e) => (
-              <button key={e.id} type="button" aria-pressed={e.ativo} onClick={() => muda({ situacoes: alternarSituacao(f, e.id) })} title={`${e.nome}: ${e.situacao}`}
-                style={{ padding: "4px 8px", borderRadius: 6, cursor: "pointer", fontFamily: fM, fontSize: 11, textAlign: "left", border: `1px solid ${e.ativo ? C.espectro : C.linha}`, background: e.ativo ? `${C.espectro}33` : "transparent", color: e.ativo ? C.espectro : C.ossoSuave }}>
-                {e.ativo ? "✓ " : ""}{e.nome} <span style={{ opacity: 0.8 }}>· {e.situacao} · {resumo(e)}</span>
+            {ordem.map((e) => (
+              <button key={e.id} type="button" data-efeito={e.id} aria-pressed={e.ativo} onClick={() => alternar(e)} title={`${e.nome}: ${e.situacao}`}
+                style={{ padding: "4px 8px", borderRadius: 6, cursor: "pointer", fontFamily: fM, fontSize: 11, textAlign: "left", marginLeft: e.escolha ? 14 : 0, border: `1px ${e.escolha ? "dashed" : "solid"} ${e.ativo ? C.espectro : C.linha}`, background: e.ativo ? `${C.espectro}33` : "transparent", color: e.ativo ? C.espectro : C.ossoSuave }}>
+                {e.ativo ? "✓ " : e.escolha ? "↳ " : ""}{e.nome} <span style={{ opacity: 0.8 }}>· {e.situacao}{resumo(e) ? ` · ${resumo(e)}` : ""}</span>
               </button>
             ))}
           </div>
         </>
+      )}
+      {juntos.length > 0 && (
+        <div data-efeitos-juntos style={{ fontFamily: fX, fontSize: 12.5, color: C.ossoSuave, marginTop: 6 }}>
+          {[...new Set(juntos.map((e) => e.pai))].map((pai) => (
+            <div key={pai}>Com {pai} ligado, valem também: {juntos.filter((e) => e.pai === pai).map((e) => `${e.ativo ? "✓ " : ""}${e.nome} (${resumo(e)})`).join(" · ")}</div>
+          ))}
+        </div>
       )}
     </Bloco>
   );

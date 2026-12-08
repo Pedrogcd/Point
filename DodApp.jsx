@@ -6,7 +6,7 @@
 // o site é público) e a aba Plano lista o que falta decidir e construir.
 import React, { useEffect, useState } from "react";
 import { Sun, Moon, Skull, ScrollText, BookOpen, ListChecks, Swords, Heart, Sparkles, Flame, Shield, Users, Feather, ArrowLeftRight, Eye, EyeOff, Lock, Map as MapIcon, X as XIcon } from "lucide-react";
-import MesaView from "./MesaView.jsx";
+import MesaView, { CampoConta } from "./MesaView.jsx";
 import { SISTEMA_DOD } from "./mesa.js";
 import { supabase } from "./supabaseClient.js";
 import { senhaGmConfere, gmLiberadoNoNavegador, liberarGmNoNavegador, bloquearGmNoNavegador } from "./gmSenha.js";
@@ -211,7 +211,7 @@ function CaixaRecurso({ rotulo, atual, max, min = 0, onMudar }) {
     <span style={caixa} data-recurso={rotulo}>
       <span>{rotulo}</span>
       <button type="button" aria-label={`Tirar 1 de ${rotulo}`} onClick={() => onMudar(limitar((atual ?? 0) - 1))} style={bt}>−</button>
-      <input type="number" aria-label={`${rotulo} atual`} value={atual ?? ""} onChange={(e) => onMudar(limitar(e.target.value))}
+      <CampoConta aria-label={`${rotulo} atual`} valor={atual ?? null} onConfirmar={(v) => onMudar(limitar(v))}
         style={{ width: 36, padding: "2px 2px", borderRadius: 6, border: "1px solid #C9B78E", textAlign: "center", fontWeight: 700, fontSize: 14, background: "#FBF7EE", color: "#2B2116" }} />
       <span style={{ color: "#6B5D45" }}>/{max ?? "—"}</span>
       <button type="button" aria-label={`Somar 1 de ${rotulo}`} onClick={() => onMudar(limitar((atual ?? 0) + 1))} style={bt}>+</button>

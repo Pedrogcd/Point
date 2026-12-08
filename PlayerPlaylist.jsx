@@ -5,7 +5,9 @@
 // que fica como padrão; todos podem escolher qual ouvir. A lista fica no
 // point_kv (chave por site), então vale em todos os aparelhos.
 import React, { useEffect, useMemo, useState } from "react";
-import { Music, X, Plus, Trash2, Star, ChevronDown } from "lucide-react";
+import { Music, X, Plus, Trash2, Star, ChevronDown, Radio } from "lucide-react";
+import { useTrilhaAoVivo, PlayerDoGm, PlayerSeguidor, idDestaAba, convitePendente } from "./TrilhaAoVivo.jsx";
+import { youtubeDoLink } from "./trilhaAoVivo.js";
 import { storage } from "./storage.js";
 import { gmLiberadoNoNavegador } from "./gmSenha.js";
 import { embedDaPlaylist, normalizarPlaylists, chaveDasPlaylists, PLATAFORMAS } from "./playlist.js";
@@ -37,6 +39,29 @@ export default function PlayerPlaylist({ site = "point" }) {
   const [link, setLink] = useState("");
   const [erro, setErro] = useState("");
   const gm = gmLiberadoNoNavegador();
+  // 08/12: trilha ao vivo (GM toca para todos, só YouTube).
+  const dono = useMemo(() => idDestaAba(), []);
+  const { estado, publicar } = useTrilhaAoVivo(site, [chave], (k, valor) => { if (valor != null) setDados(lerDados(JSON.stringify(valor))); });
+  const [gmTocando, setGmTocando] = useState(null); // item que esta aba transmite
+  const [seguindo, setSeguindo] = useState(false);
+  const aoVivo = !gmTocando && convitePendente(estado, Date.now());
+  useEffect(() => {
+    // Outro aparelho de GM assumiu a transmissão: este para de transmitir.
+    if (gmTocando && estado.ativo && estado.dono && estado.dono !== dono) setGmTocando(null);
+  }, [estado, gmTocando, dono]);
+  function tocarParaTodos(item) {
+    setLigado(false);
+    setSeguindo(false);
+    setGmTocando(item);
+  }
+  function pararParaTodos() {
+    setGmTocando(null);
+    publicar({ ativo: false });
+  }
+  function ativarSom() {
+    setLigado(false);
+    setSeguindo(true);
+  }
 
   useEffect(() => {
     let vivo = true;
@@ -76,7 +101,7 @@ export default function PlayerPlaylist({ site = "point" }) {
 
   const entrada = { flex: 1, minWidth: 0, padding: "7px 9px", borderRadius: 8, border: `1px solid ${cor.borda}`, background: "#00000033", color: cor.texto, fontSize: 13, outline: "none" };
   const vazio = dados.lista.length === 0;
-  if (vazio && !gm) return null; // nada a tocar e quem vê não pode adicionar
+  if (vazio && !gm && !aoVivo) return null; // nada a tocar e quem vê não pode adicionar
 
   return (
     <>
@@ -84,12 +109,13 @@ export default function PlayerPlaylist({ site = "point" }) {
         data-player-playlist-botao
         style={{ position: "fixed", left: 14, bottom: 14, zIndex: 900, width: 46, height: 46, borderRadius: "50%", border: `1px solid ${cor.destaque}`, background: cor.fundo, color: cor.destaque, display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", boxShadow: "0 8px 22px #00000066" }}>
         {aberto ? <ChevronDown size={20} /> : <Music size={20} />}
-        {ligado && !aberto && <span aria-hidden="true" style={{ position: "absolute", top: 3, right: 3, width: 9, height: 9, borderRadius: "50%", background: "#5FD08A", boxShadow: "0 0 6px #5FD08A" }} />}
+        {aoVivo && !seguindo && !aberto && <span aria-hidden="true" style={{ position: "absolute", top: -4, right: -10, fontSize: 9, fontWeight: 700, letterSpacing: 0.5, padding: "1px 5px", borderRadius: 6, background: "#E0393E", color: "#fff" }}>AO VIVO</span>}
+        {(ligado || seguindo || gmTocando) && !aberto && <span aria-hidden="true" style={{ position: "absolute", top: 3, right: 3, width: 9, height: 9, borderRadius: "50%", background: "#5FD08A", boxShadow: "0 0 6px #5FD08A" }} />}
       </button>
 
       {/* O painel só se esconde (não desmonta), para a música não parar. */}
       <section data-player-playlist aria-label="Trilha sonora" aria-hidden={!aberto}
-        style={{ position: "fixed", left: 14, bottom: 70, zIndex: 900, width: "min(360px, calc(100vw - 28px))", maxHeight: "calc(100svh - 100px)", overflowY: "auto", background: cor.fundo, border: `1px solid ${cor.borda}`, borderRadius: 14, boxShadow: "0 16px 40px #000000aa", color: cor.texto, padding: 12, display: "grid", gap: 10,
+        style={{ position: "fixed", left: 14, bottom: 70, zIndex: 900, width: "min(360px, calc(100vw - 28px))", maxHeight: "calc(100svh - 100px)", overflowY: "auto", background: cor.fundo, border: `1px solid ${cor.borda}`, borderRadius: 14, boxShadow: "0 16px 40px #000000aa", color: cor.texto, padding: 12, display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 10, boxSizing: "border-box",
           visibility: aberto ? "visible" : "hidden", opacity: aberto ? 1 : 0, transform: aberto ? "none" : "translateY(8px)", transition: "opacity .18s, transform .18s", pointerEvents: aberto ? "auto" : "none" }}>
         <header style={{ display: "flex", alignItems: "center", gap: 8 }}>
           <Music size={16} color={cor.destaque} />
@@ -109,6 +135,10 @@ export default function PlayerPlaylist({ site = "point" }) {
                     style={{ flex: 1, minWidth: 0, textAlign: "left", background: "none", border: "none", color: cor.texto, cursor: "pointer", fontSize: 13.5, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", padding: 0 }}>
                     {p.nome} <span style={{ color: cor.suave, fontSize: 11 }}>· {PLATAFORMAS[e.plataforma].nome}</span>
                   </button>
+                  {gm && e.plataforma === "youtube" && youtubeDoLink(p.link) && (
+                    <button type="button" onClick={() => tocarParaTodos(p)} aria-label={`Tocar ${p.nome} para todos`} title="Tocar para todos (ao vivo)"
+                      style={{ background: "none", border: "none", cursor: "pointer", padding: 2, color: gmTocando?.id === p.id ? "#FF5A5A" : cor.suave }}><Radio size={14} /></button>
+                  )}
                   {gm && (
                     <>
                       <button type="button" onClick={() => gravar({ ...dados, padrao: p.id })} aria-label={`Deixar ${p.nome} como padrão`} title="Padrão para todos"
@@ -123,7 +153,16 @@ export default function PlayerPlaylist({ site = "point" }) {
           </div>
         )}
 
-        {embed && (ligado ? (
+        {gmTocando && <PlayerDoGm item={gmTocando} dono={dono} publicar={publicar} onParar={pararParaTodos} cor={cor} />}
+        {aoVivo && seguindo && <PlayerSeguidor estado={estado} cor={cor} onDesativar={() => setSeguindo(false)} />}
+        {aoVivo && !seguindo && (
+          <button type="button" onClick={ativarSom} data-ativar-som
+            style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 8, padding: "11px 12px", borderRadius: 10, border: "none", background: "#E0393E", color: "#fff", fontWeight: 700, cursor: "pointer", fontSize: 13.5 }}>
+            <Radio size={16} /> Ativar som: o GM está tocando {estado.nome}
+          </button>
+        )}
+
+        {embed && !gmTocando && !(aoVivo && seguindo) && (ligado ? (
           <iframe key={embed.url} title={`Player: ${atual.nome}`} src={embed.url} width="100%" height={embed.altura} loading="lazy"
             allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" referrerPolicy="strict-origin-when-cross-origin"
             style={{ border: "none", borderRadius: 10, background: "#000" }} />
@@ -136,7 +175,7 @@ export default function PlayerPlaylist({ site = "point" }) {
 
         {gm && (
           <form onSubmit={adicionar} style={{ display: "grid", gap: 6, borderTop: vazio ? "none" : `1px solid ${cor.borda}`, paddingTop: vazio ? 0 : 10 }}>
-            <div style={{ fontSize: 11.5, color: cor.suave }}>GM: cole o link da playlist (Spotify, YouTube, SoundCloud, Deezer, Apple Music).</div>
+            <div style={{ fontSize: 11.5, color: cor.suave }}>GM: cole o link da playlist (Spotify, YouTube, SoundCloud, Deezer, Apple Music). Nas do YouTube, o botão <Radio size={11} style={{ verticalAlign: "-1px" }} /> toca para todos ao vivo.</div>
             <input value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Nome (ex.: Combate, Taverna)" aria-label="Nome da playlist" style={entrada} />
             <div style={{ display: "flex", gap: 6 }}>
               <input value={link} onChange={(e) => { setLink(e.target.value); setErro(""); }} placeholder="https://open.spotify.com/playlist/…" aria-label="Link da playlist" style={entrada} />

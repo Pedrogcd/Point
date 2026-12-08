@@ -10,8 +10,9 @@ import {
   rotuloDoTeste, fichaNova, normalizarFicha, nivelDaFicha, valorDoAtributo, PROTECOES_DA_CLASSE,
   pvCalculado, classeDaFicha, aptidoesDaFicha, bonusDaAptidao, dadoDeVida, progressao,
   TIPOS_DE_DANO, CAMADAS, TIPOS_DE_MODIFICACAO, ATRIBUTOS_DE_CONJURACAO, dadosValidos, bonusDeAtaque, expressaoDoAtaque, expressaoDoDano,
-  resultadoNatural, custoTotal, motivoParaNaoUsar, textoDoUso, ataqueComMods, rolagemComMods, ampliacoesAtivas,
+  resultadoNatural, custoTotal, motivoParaNaoUsar, textoDoUso, ataqueComMods, rolagemComMods, ampliacoesAtivas, extrasDoAtaque, modsAutomaticas, valorFixo, camadaDaFicha, dobrarDados,
 } from "./skyfall.js";
+import { HABILIDADES_DE_CLASSE, CLASSES_DO_CATALOGO, gruposDaClasse, habilidadeParaFicha } from "./habilidades.js";
 import { magiasPrincipais, paraFicha, CAMADAS_DE_MAGIA } from "./magias.js";
 import { uploadPortrait } from "../imageUpload.js";
 import { CONDICOES_SKYFALL, criarConexaoMesa, ESPACO_DOD, novoId, juntarObjeto, tirarObjeto, rolarExpressao, mensagemDeRolagem, mensagemDeFala } from "../mesa.js";
@@ -146,15 +147,18 @@ const pequeno = { width: "100%", boxSizing: "border-box", borderRadius: 8, get b
 
 // Rola acerto e dano no chat: 20 natural = crítico (dados dobrados), 1
 // natural = erro crítico (sem dano). Magia com "metade no erro" avisa no rótulo.
-async function rolarAtaqueCompleto({ f, atk, nome, vantagem, rolarNoChat, gm, metadeNoErro = false }) {
+async function rolarAtaqueCompleto({ f, atk, nome, vantagem, rolarNoChat, gm, metadeNoErro = false, arma = false }) {
   const r = await rolarNoChat(f, expressaoDoAtaque(f, atk, vantagem), `${nome}: acerto contra a Proteção${vantagem ? ` (${vantagem})` : ""}`, { gm });
   if (!r) return null;
   const nat = resultadoNatural(r.natural);
   if (nat === "erro") return { acerto: r.total, nat };
-  const expr = expressaoDoDano(f, atk, { critico: nat === "critico" });
+  // 10/12: Ataque Poderoso e Ataque Especializado somam dados sozinhos.
+  const extras = dadosValidos(atk.dano) ? extrasDoAtaque(f, { arma, vantagem, total: r.total }) : [];
+  const base = expressaoDoDano(f, atk, { critico: nat === "critico" });
+  const expr = base && extras.length ? `${base}+${extras.map((x) => (nat === "critico" ? dobrarDados(x.dados) : x.dados)).join("+")}` : base;
   let dano = null;
   if (expr) {
-    const rot = `${nome}: dano${atk.tipoDano ? ` ${atk.tipoDano.toLowerCase()}` : ""}${nat === "critico" ? " (crítico, dados dobrados)" : ""}${metadeNoErro ? " — se errar, metade" : ""}`;
+    const rot = `${nome}: dano${atk.tipoDano ? ` ${atk.tipoDano.toLowerCase()}` : ""}${extras.length ? ` + ${extras.map((x) => x.rotulo).join(" + ")}` : ""}${nat === "critico" ? " (crítico, dados dobrados)" : ""}${metadeNoErro ? " — se errar, metade" : ""}`;
     dano = await rolarNoChat(f, expr, rot, { gm });
   }
   return { acerto: r.total, nat, dano: dano?.total ?? null };
@@ -177,7 +181,7 @@ function Ataques({ f, muda, rolarNoChat, gm, vantagem, onResultado }) {
             <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
               <input aria-label="Nome do ataque" value={a.nome} onChange={(e) => mudaAtk(a.id, { nome: e.target.value })} style={{ ...pequeno, flex: 1, minWidth: 0, fontFamily: fT }} />
               <Botao cheio cor={C.vermelho} title={`${expressaoDoAtaque(f, a, vantagem)} / dano ${expressaoDoDano(f, a) || "—"}`}
-                onClick={async () => onResultado({ nome: a.nome, ...(await rolarAtaqueCompleto({ f, atk: a, nome: a.nome, vantagem, rolarNoChat, gm })) })}>
+                onClick={async () => onResultado({ nome: a.nome, ...(await rolarAtaqueCompleto({ f, atk: a, nome: a.nome, vantagem, rolarNoChat, gm, arma: true })) })}>
                 <Dices size={13} /> {sinal(bonusDeAtaque(f, a))}
               </Botao>
               <button type="button" aria-label={`Remover ${a.nome}`} onClick={() => muda({ ataques: lista.filter((x) => x.id !== a.id) })} style={{ border: "none", background: "transparent", color: C.ossoSuave, cursor: "pointer" }}><Trash2 size={13} /></button>
@@ -283,7 +287,9 @@ function EditarHabilidade({ h, onSalvar, onCancelar }) {
 
 function CartaoHabilidade({ f, h, muda, rolarNoChat, falarNoChat, gm, vantagem, onResultado }) {
   const [editando, setEditando] = useState(!h.nome || h._nova);
-  const [mods, setMods] = useState([]);
+  const auto = modsAutomaticas(f, h);
+  const [escolhidas, setMods] = useState([]);
+  const mods = [...auto, ...escolhidas.filter((x) => !auto.includes(x))];
   const lista = f.habilidades || [];
   const salvarH = (nova) => { const { _nova, ...limpa } = nova; muda({ habilidades: lista.map((x) => (x.id === h.id ? limpa : x)) }); setEditando(false); };
   const c = custoTotal(h, mods);
@@ -301,7 +307,9 @@ function CartaoHabilidade({ f, h, muda, rolarNoChat, falarNoChat, gm, vantagem, 
       for (const m of amp) await falarNoChat(f, `${h.nome} — Ampliar ${m.ampliar}+ (${res.acerto}): ${m.efeito}`, { gm });
     }
     const rol = rolagemComMods(f, h, mods);
-    if (rol && dadosValidos(rol.expressao)) {
+    const fixo = rol ? valorFixo(rol.expressao) : null;
+    if (fixo != null) await falarNoChat(f, `${h.nome}${rol.rotulo ? `: ${rol.rotulo}` : ""} = ${fixo}`, { gm });
+    else if (rol && dadosValidos(rol.expressao)) {
       for (let i = 0; i < rol.vezes; i++) {
         const r = await rolarNoChat(f, rol.expressao, `${h.nome}${rol.rotulo ? `: ${rol.rotulo}` : ""}${rol.vezes > 1 ? ` (${i + 1}/${rol.vezes})` : ""}`, { gm });
         if (!res && r) res = { dano: r.total };
@@ -319,6 +327,7 @@ function CartaoHabilidade({ f, h, muda, rolarNoChat, falarNoChat, gm, vantagem, 
             <span style={{ fontFamily: fM, fontSize: 11, color: cor }}>{h.tipo === "magia" ? `Magia${h.camada ? ` · ${h.camada}` : ""}` : "Habilidade"} · {h.custo || 0} PE</span>
             {h.ataque && <span style={{ fontFamily: fM, fontSize: 11, color: C.vermelho }}>ataque {sinal(bonusDeAtaque(f, h.ataque))} · {expressaoDoDano(f, ataqueComMods(h, mods)) || "sem dano"}{h.ataque.tipoDano ? ` ${h.ataque.tipoDano.toLowerCase()}` : ""}</span>}
             {h.de && <span style={{ fontFamily: fM, fontSize: 10.5, color: C.ossoSuave }}>de {h.de}</span>}
+            {h.passiva && <span style={{ fontFamily: fM, fontSize: 10.5, color: C.ossoSuave, border: `1px solid ${C.linha}`, borderRadius: 4, padding: "0 5px" }}>passiva{h.auto ? " · automática" : ""}</span>}
             <span style={{ marginLeft: "auto", display: "flex", gap: 4 }}>
               <button type="button" aria-label={`Editar ${h.nome}`} onClick={() => setEditando(true)} style={{ border: "none", background: "transparent", color: C.ossoSuave, cursor: "pointer" }}><Pencil size={13} /></button>
               <button type="button" aria-label={`Remover ${h.nome}`} onClick={() => { if (window.confirm(`Remover ${h.nome}?`)) muda({ habilidades: lista.filter((x) => x.id !== h.id) }); }} style={{ border: "none", background: "transparent", color: C.ossoSuave, cursor: "pointer" }}><Trash2 size={13} /></button>
@@ -345,6 +354,7 @@ function CartaoHabilidade({ f, h, muda, rolarNoChat, falarNoChat, gm, vantagem, 
             <div role="group" aria-label={`Modificações de ${h.nome}`} style={{ display: "grid", gap: 3, marginTop: 6 }}>
               {h.modificacoes.map((m) => {
                 const n = mods.filter((x) => x === m.id).length;
+                if (auto.includes(m.id)) return <div key={m.id} data-mod={m.id} data-mod-auto="" style={{ fontFamily: fX, fontSize: 13, color: C.osso, display: "flex", gap: 6, alignItems: "baseline" }}><input type="checkbox" checked disabled aria-label={`${m.nome} automática`} /><span><strong style={{ fontFamily: fM, fontSize: 11, color: cor }}>[{m.camada.toUpperCase()}] automática (camada {camadaDaFicha(f).toLowerCase()})</strong> {m.efeito}</span></div>;
                 const custo = m.camada ? `[${m.camada.toUpperCase()}] grátis com a camada` : m.ampliar && !m.catarse ? `Ampliar ${m.ampliar}+ · automático` : m.catarse ? `+${m.catarse} catarse` : `+${m.custo || 0} PE`;
                 const tipo = m.tipo && !m.camada && !(m.ampliar && !m.catarse) ? ` [${m.tipo}]` : "";
                 const nomeProprio = m.nome && !/^(\+|\[|Ampliar )/.test(m.nome) && m.nome !== "Modificação" ? m.nome : "";
@@ -370,7 +380,9 @@ function CartaoHabilidade({ f, h, muda, rolarNoChat, falarNoChat, gm, vantagem, 
             </div>
           )}
           <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 8, flexWrap: "wrap" }}>
-            <Botao cheio cor={cor} disabled={!!motivo} title={motivo || ""} onClick={usar}>{h.tipo === "magia" ? <Wand2 size={13} /> : <Sparkles size={13} />} Usar ({c.total} PE{c.catarse ? ` + ${c.catarse} PC` : ""})</Botao>
+            {h.passiva
+              ? <Botao cor={C.ossoSuave} onClick={() => falarNoChat(f, `${h.nome} (passiva): ${h.efeito || ""}`, { gm })}>Mostrar no chat</Botao>
+              : <Botao cheio cor={cor} disabled={!!motivo} title={motivo || ""} onClick={usar}>{h.tipo === "magia" ? <Wand2 size={13} /> : <Sparkles size={13} />} Usar ({c.total} PE{c.catarse ? ` + ${c.catarse} PC` : ""})</Botao>}
             {motivo && <span style={{ fontFamily: fM, fontSize: 11, color: C.vermelho }}>{motivo}</span>}
           </div>
         </>
@@ -420,9 +432,58 @@ export function SeletorDeMagias({ jaTem = [], onEscolher, onFechar, onCriarDoZer
   );
 }
 
+// Escolher habilidades de classe do catálogo (dod/habilidades.js), 10/12.
+export function SeletorDeHabilidades({ classeInicial = "", jaTem = [], onEscolher, onFechar, onCriarDoZero }) {
+  const [busca, setBusca] = useState("");
+  const [classe, setClasse] = useState(CLASSES_DO_CATALOGO.some((c) => c.id === classeInicial) ? classeInicial : "combatente");
+  const sem = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const q = sem(busca.trim());
+  const daClasse = HABILIDADES_DE_CLASSE.filter((h) => (q || h.classe === classe) && (!q || sem(`${h.nome} ${h.grupo} ${h.efeito || ""} ${h.acerto || ""}`).includes(q)));
+  const grupos = q ? [...new Set(daClasse.map((h) => h.grupo))] : gruposDaClasse(classe);
+  return (
+    <div role="dialog" aria-label="Habilidades do compêndio" style={{ border: `1px solid ${C.vela}`, borderRadius: 10, padding: 10, background: C.noite2, display: "grid", gap: 8 }}>
+      <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+        <strong style={{ fontFamily: fT, fontSize: 13, color: C.vela, letterSpacing: 0.8 }}>Nova habilidade</strong>
+        <span style={{ fontFamily: fX, fontSize: 13, color: C.ossoSuave }}>escolha uma do livro abaixo ou</span>
+        {onCriarDoZero && <Botao onClick={onCriarDoZero}><Pencil size={12} /> Criar do zero</Botao>}
+      </div>
+      <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
+        <Search size={14} color={C.ossoSuave} />
+        <input aria-label="Buscar habilidade" autoFocus value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar em todas as classes…" style={{ ...pequeno, flex: 1, minWidth: 150 }} />
+        {CLASSES_DO_CATALOGO.map((c) => (
+          <button key={c.id} type="button" aria-pressed={!q && classe === c.id} onClick={() => { setClasse(c.id); setBusca(""); }} style={{ padding: "3px 8px", borderRadius: 6, cursor: "pointer", fontFamily: fM, fontSize: 11, border: `1px solid ${!q && classe === c.id ? C.vela : C.linha}`, background: !q && classe === c.id ? `${C.vela}33` : "transparent", color: !q && classe === c.id ? C.vela : C.ossoSuave }}>{c.nome}</button>
+        ))}
+        <Botao cor={C.ossoSuave} onClick={onFechar}>Fechar</Botao>
+      </div>
+      <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 4, maxHeight: 380, overflowY: "auto" }}>
+        {grupos.map((g) => (
+          <React.Fragment key={g}>
+            <div style={{ fontFamily: fM, fontSize: 10.5, letterSpacing: 1.5, color: C.ossoSuave, marginTop: 4 }}>{g.toUpperCase()}</div>
+            {daClasse.filter((h) => h.grupo === g).map((h) => {
+              const tem = jaTem.includes(h.id);
+              return (
+                <div key={h.id} data-catalogo={h.id} style={{ display: "flex", gap: 8, alignItems: "center", padding: "5px 7px", borderRadius: 7, border: `1px solid ${C.linha}` }}>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ fontFamily: fT, fontSize: 13, color: C.osso }}>{h.nome} <span style={{ fontFamily: fM, fontSize: 10.5, color: C.vela }}>{h.passiva ? "passiva" : `${h.custo} PE${h.execucao ? ` · ${(EXECUCOES.find((e) => e[0] === h.execucao) || [])[1]}` : ""}`}{q ? ` · ${CLASSES_DO_CATALOGO.find((c) => c.id === h.classe)?.nome}` : ""}</span></div>
+                    <div style={{ fontFamily: fX, fontSize: 12.5, color: C.ossoSuave, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{h.acerto || h.efeito}</div>
+                  </div>
+                  <Botao cheio={!tem} disabled={tem} onClick={() => onEscolher(h)} title={tem ? "Já está na ficha" : "Pôr na ficha"}>{tem ? <Check size={12} /> : <Plus size={12} />} {tem ? "Na ficha" : "Pôr"}</Botao>
+                </div>
+              );
+            })}
+          </React.Fragment>
+        ))}
+        {daClasse.length === 0 && <div style={{ fontFamily: fX, fontStyle: "italic", color: C.ossoSuave, fontSize: 13 }}>Nenhuma habilidade com essa busca.</div>}
+      </div>
+    </div>
+  );
+}
+
 function Habilidades({ f, muda, rolarNoChat, falarNoChat, gm, vantagem, onResultado }) {
   const lista = f.habilidades || [];
   const [catalogo, setCatalogo] = useState(false);
+  const [catalogoHab, setCatalogoHab] = useState(false);
+  const jaTem = lista.map((h) => h.catalogo).filter(Boolean);
   const nova = (tipo) => muda({ habilidades: [...lista, { id: novoId("hab"), nome: "", tipo, camada: tipo === "magia" ? "Superficial" : "", custo: tipo === "magia" ? 2 : 1, efeito: "", modificacoes: [], ataque: null, _nova: true }] });
   return (
     <section aria-label="Habilidades e magias" style={{ background: C.painel, border: `1px solid ${C.linha}`, borderRadius: 10, padding: 12, display: "grid", gap: 8 }}>
@@ -430,11 +491,12 @@ function Habilidades({ f, muda, rolarNoChat, falarNoChat, gm, vantagem, onResult
         <h3 style={{ margin: 0, fontFamily: fT, fontSize: 14, letterSpacing: 1.2, color: C.espectro, display: "flex", alignItems: "center", gap: 6 }}><Wand2 size={15} /> Habilidades e magias</h3>
         <span style={{ fontFamily: fM, fontSize: 11, color: C.ossoSuave }}>PE {peAtual(f)}/{peMaximo(f)} · modificações até +{bonusDeProficiencia(nivelDaFicha(f))} PE</span>
         <span style={{ marginLeft: "auto", display: "flex", gap: 6 }}>
-          <Botao onClick={() => nova("habilidade")}><Plus size={13} /> Habilidade</Botao>
-          <Botao cheio={catalogo} cor={C.espectro} onClick={() => setCatalogo((v) => !v)} title="Escolher do compêndio do livro ou criar do zero"><Plus size={13} /> Magia <BookOpen size={12} /></Botao>
+          <Botao cheio={catalogoHab} onClick={() => { setCatalogoHab((v) => !v); setCatalogo(false); }} title="Escolher do compêndio do livro ou criar do zero"><Plus size={13} /> Habilidade <BookOpen size={12} /></Botao>
+          <Botao cheio={catalogo} cor={C.espectro} onClick={() => { setCatalogo((v) => !v); setCatalogoHab(false); }} title="Escolher do compêndio do livro ou criar do zero"><Plus size={13} /> Magia <BookOpen size={12} /></Botao>
         </span>
       </div>
-      {catalogo && <SeletorDeMagias jaTem={lista.map((h) => h.catalogo).filter(Boolean)} onFechar={() => setCatalogo(false)} onCriarDoZero={() => { setCatalogo(false); nova("magia"); }} onEscolher={(m) => muda({ habilidades: [...lista, ...paraFicha(m, novoId)] })} />}
+      {catalogoHab && <SeletorDeHabilidades classeInicial={f.classe} jaTem={jaTem} onFechar={() => setCatalogoHab(false)} onCriarDoZero={() => { setCatalogoHab(false); nova("habilidade"); }} onEscolher={(h) => muda({ habilidades: [...lista, habilidadeParaFicha(h, novoId)] })} />}
+      {catalogo && <SeletorDeMagias jaTem={jaTem} onFechar={() => setCatalogo(false)} onCriarDoZero={() => { setCatalogo(false); nova("magia"); }} onEscolher={(m) => muda({ habilidades: [...lista, ...paraFicha(m, novoId)] })} />}
       {lista.length === 0 && <div style={{ fontFamily: fX, fontStyle: "italic", color: C.ossoSuave, fontSize: 13 }}>Nenhuma habilidade ou magia ainda.</div>}
       <div style={{ display: "grid", gap: 8, gridTemplateColumns: "repeat(auto-fit, minmax(min(340px, 100%), 1fr))", alignItems: "start" }}>
       {lista.map((h) => <CartaoHabilidade key={h.id} f={f} h={h} muda={muda} rolarNoChat={rolarNoChat} falarNoChat={falarNoChat} gm={gm} vantagem={vantagem} onResultado={onResultado} />)}

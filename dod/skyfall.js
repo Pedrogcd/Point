@@ -217,12 +217,64 @@ export function ataqueComMods(hab, modIds = []) {
   const dano = [base, ...extras].filter(Boolean).join("+");
   return { ...hab.ataque, dano, ...(troca?.tipoDano ? { tipoDano: troca.tipoDano } : {}), ...(troca && "somaAtributo" in troca ? { somaAtributo: troca.somaAtributo } : {}) };
 }
+// ---- Dados que crescem com o nível (10/12) ---------------------------
+// Ataque Poderoso (Combatente, p. 131) e Ataque Especializado (p. 139).
+export function ataquePoderoso(nivel) {
+  const n = limitar(nivel, NIVEL_MIN, NIVEL_MAX);
+  return { ampliar: n >= 12 ? 10 : n >= 6 ? 12 : 15, dado: n >= 9 ? "d10" : n >= 3 ? "d8" : "d6" };
+}
+export function dadoEspecializado(nivel) {
+  const n = limitar(nivel, NIVEL_MIN, NIVEL_MAX);
+  return n >= 12 ? "1d12" : n >= 8 ? "1d10" : n >= 4 ? "1d8" : "1d6";
+}
+// Troca {esp}, {prof}, {dv}, {con}, {nivel} e {chave} pelos valores da ficha.
+export function resolverDados(f, texto) {
+  const nivel = nivelDaFicha(f);
+  const valores = {
+    esp: dadoEspecializado(nivel), prof: String(bonusDeProficiencia(nivel)), dv: String(dadoDeVida(f)).replace(/^1?d/, "d"),
+    con: String(valorDoAtributo(f, "con")), nivel: String(nivel), chave: String(valorDoAtributo(f, f?.atributoConjuracao || "int")),
+  };
+  return String(texto || "").replace(/\{(\w+)\}/g, (x, k) => valores[k] ?? x).replace(/\+-/g, "-").replace(/\+0(?![\dd])/g, "");
+}
+// Total de uma expressão sem dados ("3+2") ou null.
+export function valorFixo(expr) {
+  const e = String(expr || "").replace(/\s+/g, "");
+  if (!/^[+-]?\d+([+-]\d+)*$/.test(e)) return null;
+  return e.match(/[+-]?\d+/g).reduce((a, n) => a + Number(n), 0);
+}
+const temHabilidade = (f, auto) => (f?.habilidades || []).some((h) => h.auto === auto);
+// Dados extras automáticos de classe num ataque já rolado.
+export function extrasDoAtaque(f, { arma = false, vantagem = "", total = 0 } = {}) {
+  const extras = [];
+  if (arma && temHabilidade(f, "ataquePoderoso")) {
+    const p = ataquePoderoso(nivelDaFicha(f));
+    const n = temHabilidade(f, "golpeMaisPoderoso") ? 2 : 1;
+    if (total >= p.ampliar) extras.push({ dados: `${n}${p.dado}`, rotulo: `Ataque Poderoso (Ampliar ${p.ampliar}+)` });
+  }
+  if (vantagem === "vantagem" && temHabilidade(f, "ataqueEspecializado")) extras.push({ dados: dadoEspecializado(nivelDaFicha(f)), rotulo: "Ataque Especializado (1×/turno)" });
+  return extras;
+}
+// Camada que a ficha alcança: campo "Camada máxima" ou, no Ocultista, o nível.
+export function camadaDaFicha(f) {
+  if (f?.camadaMaxima) return f.camadaMaxima;
+  if (f?.classe === "ocultista") { const n = nivelDaFicha(f); return n >= 9 ? "Profunda" : n >= 5 ? "Rasa" : "Superficial"; }
+  return "";
+}
+// Modificações de camada que valem sozinhas (truques ofensivos): só a mais funda.
+export function modsAutomaticas(f, hab) {
+  const camada = camadaDaFicha(f);
+  const alvo = camada === "Profunda" ? "Profunda" : camada === "Rasa" ? "Rasa" : null;
+  if (!alvo) return [];
+  const m = (hab?.modificacoes || []).find((x) => x.camada === alvo);
+  return m ? [m.id] : [];
+}
+
 // Rolagem sem ataque (cura, dano automático, cargas): expressão e quantas vezes.
 export function rolagemComMods(f, hab, modIds = []) {
   const r = hab?.rolagem;
   if (!r) return null;
   const mods = modsEscolhidas(hab, modIds);
-  let dados = [r.dados, ...mods.filter((m) => m.dano).map((m) => m.dano)].join("+");
+  let dados = resolverDados(f, [r.dados, ...mods.filter((m) => m.dano).map((m) => m.dano)].join("+"));
   if (r.somaAtributo) {
     const v = valorDoAtributo(f, f?.atributoConjuracao || "int");
     if (v) dados += v > 0 ? `+${v}` : `${v}`;

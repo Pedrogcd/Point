@@ -10,7 +10,7 @@ import {
   rotuloDoTeste, fichaNova, normalizarFicha, nivelDaFicha, valorDoAtributo, PROTECOES_DA_CLASSE,
   pvCalculado, classeDaFicha, aptidoesDaFicha, bonusDaAptidao, dadoDeVida, progressao,
   TIPOS_DE_DANO, CAMADAS, TIPOS_DE_MODIFICACAO, ATRIBUTOS_DE_CONJURACAO, dadosValidos, bonusDeAtaque, expressaoDoAtaque, expressaoDoDano,
-  atributoDoAtaqueComMotivo, resultadoNatural, custoTotal, motivoParaNaoUsar, textoDoUso, ataqueComMods, rolagemComMods, ampliacoesAtivas, extrasDoAtaque, modsAutomaticas, valorFixo, camadaDaFicha, dobrarDados,
+  atributoDoAtaqueComMotivo, descritoresDeTroca, temDoisModos, ehDistancia, resultadoNatural, custoTotal, motivoParaNaoUsar, textoDoUso, ataqueComMods, rolagemComMods, ampliacoesAtivas, extrasDoAtaque, modsAutomaticas, valorFixo, camadaDaFicha, dobrarDados,
 } from "./skyfall.js";
 import { HABILIDADES_DE_CLASSE, CLASSES_DO_CATALOGO, gruposDaClasse, habilidadeParaFicha } from "./habilidades.js";
 import { HABILIDADES_DE_TRILHA, gruposDaTrilha, trilhaParaFicha, CATEGORIAS_DE_TRILHA, PAGINA_DA_TRILHA } from "./trilhas.js";
@@ -197,7 +197,7 @@ function Ataques({ f, muda, rolarNoChat, gm, vantagem, onResultado }) {
               <button type="button" aria-label={`Remover ${a.nome}`} onClick={() => muda({ ataques: lista.filter((x) => x.id !== a.id) })} style={{ border: "none", background: "transparent", color: C.ossoSuave, cursor: "pointer" }}><Trash2 size={13} /></button>
             </div>
             <div style={{ display: "grid", gap: 5, gridTemplateColumns: "repeat(auto-fit, minmax(min(64px, 100%), 1fr))", alignItems: "center" }}>
-              <select aria-label="Atributo do ataque" value={a.atributo} onChange={(e) => mudaAtk(a.id, { atributo: e.target.value })} style={pequeno}>
+              <select aria-label="Atributo do ataque" value={a.atributo} onChange={(e) => mudaAtk(a.id, { atributo: e.target.value, atributoManual: true })} style={pequeno}>
                 {OPCOES_ATRIBUTO_ATAQUE.map((o) => <option key={o.id} value={o.id}>{o.nome}</option>)}
               </select>
               <label title="Proficiente com a arma" style={{ fontFamily: fM, fontSize: 11, color: C.ossoSuave, display: "flex", alignItems: "center", gap: 3 }}>
@@ -210,11 +210,25 @@ function Ataques({ f, muda, rolarNoChat, gm, vantagem, onResultado }) {
               <input aria-label="Alcance" value={a.alcance || ""} onChange={(e) => mudaAtk(a.id, { alcance: e.target.value })} placeholder="alcance" style={pequeno} />
             </div>
             {(() => {
+              const sig = (id) => ATRIBUTOS.find((x) => x.id === id)?.sigla || String(id).toUpperCase();
               const u = atributoDoAtaqueComMotivo(f, a);
-              const sig = ATRIBUTOS.find((x) => x.id === u.atributo)?.sigla || u.atributo.toUpperCase();
+              const d = atributoDoAtaqueComMotivo(f, a, { dano: true });
               const escolhido = a.atributo === "chave" ? (f.atributoConjuracao || "int") : a.atributo;
-              return (u.motivo || u.atributo !== escolhido) && (
-                <div data-atributo-usado={u.atributo} style={{ fontFamily: fM, fontSize: 10.5, color: C.vela }}>usa {sig} ({sinal(valorDoAtributo(f, u.atributo))}){u.motivo ? ` — ${u.motivo}` : ""}</div>
+              const podeAuto = descritoresDeTroca(a).length || descritoresDeTroca(a, { dano: true }).length;
+              const chip = (on) => ({ padding: "1px 6px", borderRadius: 6, fontFamily: fM, fontSize: 10.5, cursor: "pointer", border: `1px solid ${on ? C.vela : C.linha}`, background: on ? C.vela : "transparent", color: on ? C.noite : C.ossoSuave });
+              const mostra = u.motivo || u.atributo !== escolhido || d.atributo !== u.atributo || temDoisModos(a);
+              if (!mostra) return null;
+              return (
+                <div data-atributo-usado={u.atributo} style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center", fontFamily: fM, fontSize: 10.5, color: C.vela }}>
+                  {temDoisModos(a) && ["corpo", "distancia"].map((m) => (
+                    <button key={m} type="button" aria-pressed={(ehDistancia(a) ? "distancia" : "corpo") === m} aria-label={`${a.nome}: ${m === "corpo" ? "corpo a corpo" : "à distância (arremesso)"}`}
+                      onClick={() => mudaAtk(a.id, { modo: m })} style={chip((ehDistancia(a) ? "distancia" : "corpo") === m)}>{m === "corpo" ? "corpo a corpo" : "arremesso"}</button>
+                  ))}
+                  <span>usa {sig(u.atributo)} ({sinal(valorDoAtributo(f, u.atributo))}){u.motivo ? ` — ${u.motivo}` : ""}</span>
+                  {d.atributo !== u.atributo && <span>· dano com {sig(d.atributo)} ({sinal(valorDoAtributo(f, d.atributo))}){d.motivo && d.motivo !== u.motivo ? ` — ${d.motivo}` : ""}</span>}
+                  {podeAuto && a.atributoManual ? <button type="button" onClick={() => mudaAtk(a.id, { atributoManual: false })} style={chip(false)} title="Volta a usar sozinho o maior entre FOR e DES">automático</button> : null}
+                  {podeAuto && !a.atributoManual ? <span style={{ color: C.ossoSuave }}>(troque no seletor para escolher)</span> : null}
+                </div>
               );
             })()}
             <input aria-label={`Descritores de ${a.nome}`} value={a.descritores || ""} onChange={(e) => mudaAtk(a.id, { descritores: e.target.value })} placeholder="descritores" style={{ ...pequeno, fontSize: 12, padding: "3px 7px", color: C.ossoSuave }} />

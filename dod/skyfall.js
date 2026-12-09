@@ -260,18 +260,45 @@ export function dobrarDados(expr) {
 function comMod(base, mod) {
   return `${base}${mod > 0 ? `+${mod}` : mod < 0 ? `${mod}` : ""}`;
 }
-// LEVE (p. 229): pode usar DES em vez de FOR no ataque e no dano; a ficha
-// usa sozinha o maior dos dois.
-export function ehLeve(atk) { return /(^|[^\p{L}])leve([^\p{L}]|$)/iu.test(String(atk?.descritores || "")); }
-// Atributo do ataque e o porquê (mostrado no cartão).
-export function atributoDoAtaqueComMotivo(f, atk) {
+// Descritores que deixam escolher FOR ou DES (Livro Básico p. 229):
+//   LEVE — pode usar DES em vez de FOR no ataque e no dano;
+//   ARREMESSÁVEL — ataque à distância pode usar FOR no ataque e no dano;
+//   COMPOSTO — ataque à distância pode aplicar FOR no dano.
+// A ficha usa sozinha o maior; com atk.atributoManual vale o escolhido.
+const temDescritor = (atk, nome) => new RegExp(`(^|[^\\p{L}])${nome}([^\\p{L}]|$)`, "iu").test(String(atk?.descritores || ""));
+export function ehLeve(atk) { return temDescritor(atk, "leve"); }
+// À distância: atk.modo ("distancia"/"corpo"); sem modo, pelo alcance
+// ("1,5 m / 9 m" = corpo a corpo até escolher arremessar).
+export function ehDistancia(atk) {
+  if (atk?.modo === "distancia") return true;
+  if (atk?.modo === "corpo") return false;
+  const a = String(atk?.alcance || "");
+  if (a.includes("/")) return false;
+  const m = /(\d+(?:[.,]\d+)?)\s*m\b/.exec(a);
+  return !!m && Number(m[1].replace(",", ".")) > 1.5;
+}
+export function temDoisModos(atk) { return String(atk?.alcance || "").includes("/"); }
+// Descritores que liberam a troca FOR/DES neste ataque (ou no dano).
+export function descritoresDeTroca(atk, { dano = false } = {}) {
+  const longe = ehDistancia(atk);
+  const out = [];
+  if (!longe && ehLeve(atk)) out.push("LEVE");
+  if (longe && temDescritor(atk, "arremessável")) out.push("ARREMESSÁVEL");
+  if (longe && dano && temDescritor(atk, "composto")) out.push("COMPOSTO");
+  return out;
+}
+// Atributo do ataque (ou do dano) e o porquê (mostrado no cartão).
+export function atributoDoAtaqueComMotivo(f, atk, { dano = false } = {}) {
   let base = atk?.atributo === "chave" ? (f?.atributoConjuracao || "int") : (atk?.atributo || "for");
   let motivo = "";
-  if ((base === "for" || base === "des") && ehLeve(atk)) {
-    const fr = valorDoAtributo(f, "for"), de = valorDoAtributo(f, "des");
-    const melhor = de > fr ? "des" : fr > de ? "for" : base;
-    motivo = `LEVE: maior entre FOR (${fr}) e DES (${de})`;
-    base = melhor;
+  const troca = descritoresDeTroca(atk, { dano });
+  if ((base === "for" || base === "des") && troca.length) {
+    if (atk?.atributoManual) motivo = "escolha manual";
+    else {
+      const fr = valorDoAtributo(f, "for"), de = valorDoAtributo(f, "des");
+      base = de > fr ? "des" : fr > de ? "for" : base;
+      motivo = `${troca.join(" + ")}: maior entre FOR (${fr}) e DES (${de})`;
+    }
   }
   // Efeitos de habilidade ligados (dod/efeitos.js): Empoderamento Ancestral
   // vale em todo ATAQUE; Estado de Fluidez troca FOR/DES nos ataques com arma.
@@ -298,7 +325,7 @@ export function expressaoDoDano(f, atk, { critico = false } = {}) {
   if (!dadosValidos(atk?.dano)) return null;
   const base = String(atk.dano).replace(/\s+/g, "");
   const dados = critico ? dobrarDados(base) : base;
-  const mod = atk.somaAtributo === false ? 0 : valorDoAtributo(f, atributoDoAtaque(f, atk));
+  const mod = atk.somaAtributo === false ? 0 : valorDoAtributo(f, atributoDoAtaqueComMotivo(f, atk, { dano: true }).atributo);
   return comMod(dados, mod);
 }
 // Resultado do ataque pelo d20 natural (null se não for 1 nem 20).

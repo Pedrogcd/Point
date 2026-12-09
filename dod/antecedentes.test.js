@@ -64,7 +64,7 @@ t("itens à escolha saem do compêndio e armas viram ataques", () => {
   const adaga = ataqueDaArma({ classe: "ocultista" }, "Adaga", novoId);
   assert.deepEqual([adaga.atributo, adaga.dano, adaga.tipoDano, adaga.alcance, adaga.proficiente], ["for", "1d4", "Perfurante", "1,5 m / 9 m", true]);
   assert.equal(ataqueDaArma({ classe: "ocultista" }, "Espada longa", novoId).proficiente, false);
-  assert.equal(ataqueDaArma({ classe: "combatente" }, "Arco longo", novoId).atributo, "for");
+  assert.equal(ataqueDaArma({ classe: "combatente" }, "Arco longo", novoId).atributo, "des");
   assert.equal(ataqueDaArma({}, "Besta leve", novoId).atributo, "des");
   const p = pacoteInicial({ classe: "combatente" }, "classe");
   const r = porPacoteNaFicha({ classe: "combatente", ataques: [{ nome: "Besta leve" }] }, p, { 1: 1 }, null, novoId, { 1: "Espada longa", 2: "Montante" });

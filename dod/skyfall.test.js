@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {
   bonusDeProficiencia, protecao, pvMaximo, peMaximo, pvAtual, peAtual, bonusDaPericia, expressaoDoTeste, rotuloDoTeste,
   fichaNova, normalizarFicha, PERICIAS, LEGADOS, CLASSES, SOMBRA_INICIAL,
-  atributoDoAtaqueComMotivo, ehLeve,
+  atributoDoAtaqueComMotivo, ehLeve, ehDistancia, descritoresDeTroca,
 } from "./skyfall.js";
 
 const ficha = (extra = {}) => normalizarFicha({ ...fichaNova("ficha:t"), ...extra });
@@ -116,5 +116,26 @@ describe("Ficha no formato da folha em PDF (08/12)", () => {
     assert.equal(atributoDoAtaqueComMotivo(forte, { ...adaga, atributo: "des" }).atributo, "for");
     assert.equal(atributoDoAtaqueComMotivo(f, { atributo: "for", descritores: "Cortante" }).atributo, "for");
     assert.equal(atributoDoAtaqueComMotivo(f, { atributo: "sab", descritores: "Leve" }).atributo, "sab");
+  });
+  it("ARREMESSÁVEL e COMPOSTO à distância; escolha manual vence o automático", () => {
+    const f = ficha({ nivel: 1, atributos: { for: 3, des: 1 } });
+    const lanca = { atributo: "des", proficiente: true, dano: "1d6", descritores: "Perfurante, Arremessável", alcance: "1,5 m / 6 m", arma: true };
+    assert.equal(ehDistancia(lanca), false);
+    assert.deepEqual(descritoresDeTroca(lanca), []);
+    assert.equal(atributoDoAtaqueComMotivo(f, lanca).atributo, "des");
+    const jogada = { ...lanca, modo: "distancia" };
+    assert.deepEqual(atributoDoAtaqueComMotivo(f, jogada), { atributo: "for", motivo: "ARREMESSÁVEL: maior entre FOR (3) e DES (1)" });
+    assert.equal(expressaoDoDano(f, jogada), "1d6+3");
+    const arco = { atributo: "des", proficiente: true, dano: "1d8", descritores: "Perfurante, Composto, Disparável", alcance: "18 m", arma: true };
+    assert.equal(ehDistancia(arco), true);
+    assert.equal(atributoDoAtaqueComMotivo(f, arco).atributo, "des");
+    assert.equal(atributoDoAtaqueComMotivo(f, arco, { dano: true }).atributo, "for");
+    assert.equal(bonusDeAtaque(f, arco), 3);
+    assert.equal(expressaoDoDano(f, arco), "1d8+3");
+    const manual = { ...jogada, atributoManual: true };
+    assert.deepEqual(atributoDoAtaqueComMotivo(f, manual), { atributo: "des", motivo: "escolha manual" });
+    const adaga = { atributo: "for", descritores: "Perfurante, Arremessável, Leve", alcance: "1,5 m / 9 m" };
+    assert.deepEqual(descritoresDeTroca(adaga), ["LEVE"]);
+    assert.deepEqual(descritoresDeTroca({ ...adaga, modo: "distancia" }), ["ARREMESSÁVEL"]);
   });
 });

@@ -1473,9 +1473,9 @@ function ItemDaTrilha({ h, tem, aberto, trava }) {
     </div>
   );
   const borda = { padding: "5px 8px", borderRadius: 8, border: `1px solid ${tem ? C.vela : C.linha}`, background: tem ? `${C.vela}14` : "transparent", opacity: trava && !tem ? 0.6 : 1 };
-  if (aberto) return <div data-item-trilha={h.id} style={borda}>{cab}{corpo}</div>;
+  if (aberto) return <div data-item-trilha={h.id} data-tem={tem ? "sim" : "nao"} style={borda}>{cab}{corpo}</div>;
   return (
-    <details data-item-trilha={h.id} style={borda}>
+    <details data-item-trilha={h.id} data-tem={tem ? "sim" : "nao"} style={borda}>
       <summary style={{ cursor: "pointer", listStyle: "revert" }}>{cab}</summary>
       {corpo}
     </details>

@@ -37,7 +37,7 @@ import {
   rolarExpressao, textoDaExpressao, rolagensNoTexto, parseComandoChat, SISTEMA_POINT,
   TAMANHOS_DE_TOKEN, modelosDeToken, nomeNumerado, tokenPersonalizado,
   objetoDeTexto, objetoDeArea, caminhoDaArea, FORMAS_DE_AREA, handoutsVisiveis, itensDaTabelaDeTexto, sortearTabela,
-  fracaoDePv, rolarIniciativaD20, textoDaIniciativaD20, pingsVivos, DURACAO_PING, medirDistancia as medirDistanciaArea,
+  fracaoDePv, rolarIniciativaD20, textoDaIniciativaD20, iniciativaDaFichaNaOrdem, pingsVivos, DURACAO_PING, medirDistancia as medirDistanciaArea,
 } from "./mesa.js";
 import { DESCRITORES, DESCRITORES_POR_ID, TIPOS_DESCRITOR } from "./data/descritores.js";
 import { ATRIBUTOS_GERAIS_LIST, PROFICIENCIAS_LIST, grauNumero } from "./engine.js";
@@ -677,8 +677,9 @@ function PopupToken({ token, personagens, npcs, gm, minhas, resolverImagem, onAb
 // Ordem de turno (09/11): sem regra de rolagem (iniciativa ainda pendente
 // no vault) — o Mestre digita o valor e a lista se ordena; todos veem de
 // quem é a vez e a rodada.
-function PainelTurnos({ ini, gm, aoSalvar, aoFechar, tokensLivres, aoAdicionarToken, aoRolar, aoProximaVez = null, d20 = false }) {
+function PainelTurnos({ ini, gm, aoSalvar, aoFechar, aoLimpar = null, tokensLivres, aoAdicionarToken, aoRolar, aoProximaVez = null, d20 = false, minhas = [], aoMinhaIniciativa = null }) {
   const [nomeLivre, setNomeLivre] = useState("");
+  const [digitado, setDigitado] = useState({});
   const [atrib, setAtrib] = useState(INICIATIVA_PADRAO.atributo);
   const [prof, setProf] = useState(INICIATIVA_PADRAO.proficiencia);
   const temFicha = ini.entradas.some((e) => e.fichaId);
@@ -696,14 +697,14 @@ function PainelTurnos({ ini, gm, aoSalvar, aoFechar, tokensLivres, aoAdicionarTo
             <button type="button" title="Próxima vez" disabled={!ini.entradas.length} onClick={() => { const novo = passarVez(ini, 1); aoSalvar(novo); if (aoProximaVez) aoProximaVez(ini, novo); }} style={{ ...botao, background: PURPLE, color: PANEL, border: "none" }}>
               {ini.vez ? "Próximo" : "Começar"} <SkipForward size={12} />
             </button>
-            <button type="button" title="Limpar a ordem de turno" aria-label="Limpar a ordem de turno" onClick={() => { if (!ini.entradas.length || window.confirm("Limpar a ordem de turno?")) { aoSalvar(limparIniciativa(ini)); aoFechar(); } }} style={{ ...botao, color: EMBER }}><Trash2 size={12} /></button>
+            <button type="button" title="Limpar a ordem de turno" aria-label="Limpar a ordem de turno" onClick={() => { if (!ini.entradas.length || window.confirm("Limpar a ordem de turno?")) { if (aoLimpar) aoLimpar(); else aoSalvar(limparIniciativa(ini)); aoFechar(); } }} style={{ ...botao, color: EMBER }}><Trash2 size={12} /></button>
           </span>
         )}
       </div>
-      {ini.entradas.length === 0 && <p style={{ fontSize: 11.5, color: MUTED, margin: "0 0 6px", fontStyle: "italic" }}>Selecione um token e use o botão de espadas, ou adicione abaixo.</p>}
+      {ini.entradas.length === 0 && <p style={{ fontSize: 11.5, color: MUTED, margin: "0 0 6px", fontStyle: "italic" }}>{gm ? "Selecione um token e use o botão de espadas, ou adicione abaixo." : "Role ou digite a iniciativa da sua ficha abaixo."}</p>}
       {gm && d20 && ini.entradas.length > 0 && (
         <div style={{ display: "flex", alignItems: "center", gap: 4, marginBottom: 6, flexWrap: "wrap" }}>
-          <span style={{ fontSize: 11, color: MUTED }}>Cada um rola 1d20 + bônus (campo +).</span>
+          <span style={{ fontSize: 11, color: MUTED }}>Fichas rolam a iniciativa delas; os outros, 1d20 + bônus (campo +).</span>
           <button type="button" onClick={() => aoRolar()} title="Rola 1d20 + bônus para todos da ordem"
             style={{ ...botao, background: BRASS, color: PANEL, border: "none", marginLeft: "auto" }}><Dices size={12} /> Rolar d20</button>
         </div>
@@ -751,6 +752,28 @@ function PainelTurnos({ ini, gm, aoSalvar, aoFechar, tokensLivres, aoAdicionarTo
           );
         })}
       </ol>
+      {aoMinhaIniciativa && minhas.length > 0 && (
+        <div data-minha-iniciativa style={{ display: "flex", flexDirection: "column", gap: 4, marginTop: 6, paddingTop: 6, borderTop: `1px dashed ${LINE}` }}>
+          <span style={{ fontSize: 11, color: MUTED }}>Sua iniciativa (rola a da ficha ou digite o valor):</span>
+          {minhas.map((m) => {
+            const v = digitado[m.id] ?? "";
+            const enviar = () => { if (v === "" || !Number.isFinite(Number(v))) return; aoMinhaIniciativa(m.id, Number(v)); setDigitado((d) => ({ ...d, [m.id]: "" })); };
+            return (
+              <div key={m.id} style={{ display: "flex", alignItems: "center", gap: 4 }}>
+                <span style={{ flex: 1, minWidth: 0, fontSize: 12, color: PARCHMENT, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{m.nome}</span>
+                {m.podeRolar && (
+                  <button type="button" onClick={() => aoMinhaIniciativa(m.id, null)} title={m.expressao ? `Rolar ${m.expressao}` : "Rolar iniciativa"} aria-label={`Rolar iniciativa de ${m.nome}`}
+                    style={{ ...botao, background: BRASS, color: PANEL, border: "none" }}><Dices size={12} /> Rolar</button>
+                )}
+                <input type="number" value={v} placeholder="valor" aria-label={`Valor da iniciativa de ${m.nome}`} onChange={(ev) => setDigitado((d) => ({ ...d, [m.id]: ev.target.value }))}
+                  onKeyDown={(ev) => { if (ev.key === "Enter") enviar(); }}
+                  style={{ width: 52, padding: "2px 4px", borderRadius: 5, border: `1px solid ${LINE}`, background: "#fff", fontSize: 12, fontFamily: "'IBM Plex Mono', monospace" }} />
+                <button type="button" onClick={enviar} disabled={v === ""} aria-label={`Pôr ${m.nome} na ordem`} title="Pôr na ordem com esse valor" style={botao}><Plus size={12} /></button>
+              </div>
+            );
+          })}
+        </div>
+      )}
       {gm && (
         <div style={{ display: "flex", gap: 4, marginTop: 6, flexWrap: "wrap" }}>
           {tokensLivres.length > 0 && (
@@ -869,7 +892,7 @@ function BarraDePlanos({ gm, cenas, cenaAtual, cenaJogadores, objetos, jogadores
   );
 }
 
-export default function MesaView({ gm, personagens, npcs, resolverImagem, supabase, onAbrirFicha, onAtualizarFicha, aoPassarTurno = null, Descritor = null, TextoComDescritores = null, PainelAtaque = null, sistema = SISTEMA_POINT, ResumoFicha = null }) {
+export default function MesaView({ gm, personagens, npcs, resolverImagem, supabase, onAbrirFicha, onAtualizarFicha, aoPassarTurno = null, aoFimDoCombate = null, iniciativaDe = null, Descritor = null, TextoComDescritores = null, PainelAtaque = null, sistema = SISTEMA_POINT, ResumoFicha = null }) {
   // 07/12: a mesma Mesa serve ao Point (3d10 por sucessos) e ao Dance of the
   // Dead (Skyfall, d20) — `sistema` (mesa.js) escolhe o banco, os dados, as
   // condições e se há descritores do Point.
@@ -1382,6 +1405,10 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
   const iniciativa = iniciativaDaCena(objetos, cenaAtual);
   const entradaDaVez = iniciativa.entradas.find((e) => e.id === iniciativa.vez) || null;
   const [mostrarTurnos, setMostrarTurnos] = useState(false);
+  const minhasDaIniciativa = minhas.map((id) => (personagens || []).find((p) => p.id === id)).filter(Boolean).map((p) => {
+    const ex = iniciativaDe ? iniciativaDe(p.id) : null;
+    return { id: p.id, nome: p.name || "Ficha", podeRolar: !!ex, expressao: ex?.expressao || "" };
+  });
   // 09/11: dano direto no token de ficha (grava na ficha) e condições.
   function ferirToken(o, acao) {
     const ficha = (personagens || []).find((p) => p.id === o.fichaId);
@@ -1402,6 +1429,34 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
     };
     aoPassarTurno({ sai: fichaDaEntrada(antes.vez), entra: fichaDaEntrada(depois.vez) });
   }
+  // 09/12: cada um põe a iniciativa da sua ficha (rolada pela ficha ou
+  // digitada); o Mestre vê e ajusta.
+  function porIniciativaDaFicha(fichaId, valorDigitado) {
+    const p = (personagens || []).find((x) => x.id === fichaId);
+    if (!p) return;
+    const tok = tokens.find((o) => o.fichaId === fichaId);
+    let valor = valorDigitado;
+    const nome = p.name || "Ficha";
+    if (valor == null) {
+      const ex = iniciativaDe ? iniciativaDe(fichaId) : null;
+      const r = ex ? rolarExpressao(ex.expressao) : null;
+      if (!r) return;
+      valor = r.total;
+      publicar(mensagemDeRolagem(identidades.find((i) => i.id === `ficha:${fichaId}`) || autor, r, { rotulo: ex.rotulo || "Iniciativa", ...opcoesMsg("") }));
+    } else {
+      publicar(mensagemDeFala(identidades.find((i) => i.id === `ficha:${fichaId}`) || autor, `Iniciativa: ${valor}`, opcoesMsg("")));
+    }
+    salvar(iniciativaDaFichaNaOrdem(iniciativa, { id: novoId("e"), fichaId, tokenId: tok?.id || null, nome, img: tok?.url || (p.imageUrl ? resolverImagem(p.imageUrl) : null), valor }));
+  }
+  // 09/12: limpar a ordem = fim do combate. O sistema (DoD) desliga os
+  // efeitos de cena das fichas e a Mesa avisa no chat.
+  function fimDoCombate() {
+    salvar(limparIniciativa(iniciativa));
+    const desligados = aoFimDoCombate ? aoFimDoCombate() : [];
+    if (desligados && desligados.length) {
+      publicar(mensagemDeFala(AUTOR_MESTRE, `Fim do combate — efeitos desligados: ${desligados.map((d) => `${d.nome}: ${d.efeitos.join(", ")}`).join("; ")}.`, opcoesMsg("")));
+    }
+  }
   function colocarNaIniciativa(o) {
     salvar(adicionarNaIniciativa(iniciativa, { id: novoId("e"), nome: o.nome || "Token", img: o.url || null, tokenId: o.id, fichaId: o.fichaId || null, valor: 0 }));
     setMostrarTurnos(true);
@@ -1410,7 +1465,8 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
   // com o valor digitado. O resultado vai pro chat, do Mestre, para todos.
   function rolarIniciativaDaMesa(atributo, proficiencia) {
     if (d20) {
-      const { ini, resumo } = rolarIniciativaD20(iniciativa);
+      const fichaDaEntrada = (e) => e.fichaId || objetos.find((o) => o.id === e.tokenId)?.fichaId || null;
+      const { ini, resumo } = rolarIniciativaD20(iniciativa, { expressaoDe: iniciativaDe ? (e) => { const fid = fichaDaEntrada(e); return fid ? iniciativaDe(fid)?.expressao || null : null; } : null });
       if (!resumo.length) return;
       salvar(ini);
       publicar(mensagemDeFala(AUTOR_MESTRE, textoDaIniciativaD20(resumo), opcoesMsg("")));
@@ -2811,7 +2867,7 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
               <ListOrdered size={12} /> Tabelas
             </button>
           </span>
-          {gm && (
+          {(gm || minhasDaIniciativa.length > 0) && (
             <button type="button" onClick={() => setMostrarTurnos((v) => !v)} title="Ordem de turno (iniciativa)" aria-label="Ordem de turno"
               style={{ display: "inline-flex", alignItems: "center", gap: 3, fontSize: 10.5, color: PURPLE, background: "transparent", border: "none", cursor: "pointer", fontFamily: "'Cinzel', serif" }}>
               <Swords size={12} /> Turnos
@@ -2825,9 +2881,10 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
           )}
         </div>
 
-        {(iniciativa.entradas.length > 0 || (gm && mostrarTurnos)) && (
+        {(iniciativa.entradas.length > 0 || (mostrarTurnos && (gm || minhasDaIniciativa.length > 0))) && (
           <PainelTurnos
-            ini={iniciativa} gm={gm} aoSalvar={salvar} aoFechar={() => setMostrarTurnos(false)}
+            ini={iniciativa} gm={gm} aoSalvar={salvar} aoFechar={() => setMostrarTurnos(false)} aoLimpar={fimDoCombate}
+            minhas={minhasDaIniciativa} aoMinhaIniciativa={porIniciativaDaFicha}
             tokensLivres={tokens.concat(imagensMestre).filter((o) => o.redondo && !iniciativa.entradas.some((e) => e.tokenId === o.id))}
             aoAdicionarToken={colocarNaIniciativa} aoRolar={rolarIniciativaDaMesa} aoProximaVez={proximaVez} d20={d20}
           />

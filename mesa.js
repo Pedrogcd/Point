@@ -1302,9 +1302,16 @@ export function fracaoDePv(pv) {
 }
 
 // Iniciativa d20 (DoD): cada entrada rola 1d20 + bônus (e.bonus).
-export function rolarIniciativaD20(ini, { aleatorio = Math.random } = {}) {
+export function rolarIniciativaD20(ini, { aleatorio = Math.random, expressaoDe = null } = {}) {
   const resumo = [];
   const entradas = ini.entradas.map((e) => {
+    // 09/12: com ficha, rola a iniciativa da ficha (ex.: 1d20+3+1d6).
+    const expr = expressaoDe ? expressaoDe(e) : null;
+    const r = expr ? rolarExpressao(expr, aleatorio) : null;
+    if (r) {
+      resumo.push({ nome: e.nome, valor: r.total, expressao: expr });
+      return { ...e, valor: r.total };
+    }
     const d = Math.floor(aleatorio() * 20) + 1;
     const bonus = Number(e.bonus) || 0;
     resumo.push({ nome: e.nome, valor: d + bonus, faces: [d], bonus });
@@ -1314,7 +1321,15 @@ export function rolarIniciativaD20(ini, { aleatorio = Math.random } = {}) {
 }
 export function textoDaIniciativaD20(resumo) {
   if (!resumo.length) return "";
-  return `Iniciativa: ${resumo.map((r) => `${r.nome} ${r.valor} [d20 ${r.faces[0]}${r.bonus ? (r.bonus > 0 ? ` +${r.bonus}` : ` ${r.bonus}`) : ""}]`).join(" · ")}`;
+  return `Iniciativa: ${resumo.map((r) => (r.expressao ? `${r.nome} ${r.valor} [${r.expressao}]` : `${r.nome} ${r.valor} [d20 ${r.faces[0]}${r.bonus ? (r.bonus > 0 ? ` +${r.bonus}` : ` ${r.bonus}`) : ""}]`)).join(" · ")}`;
+}
+// 09/12: o jogador (ou o Mestre) põe a iniciativa de uma ficha na ordem:
+// atualiza a entrada dessa ficha (ou do token dela) ou cria uma nova.
+export function iniciativaDaFichaNaOrdem(ini, { id, fichaId, tokenId = null, nome, img = null, valor }) {
+  const v = Number(valor) || 0;
+  const existe = ini.entradas.find((e) => (fichaId && e.fichaId === fichaId) || (tokenId && e.tokenId === tokenId));
+  if (existe) return { ...ini, entradas: ordenarIniciativa(ini.entradas.map((e) => (e === existe ? { ...e, valor: v, fichaId: e.fichaId || fichaId } : e))) };
+  return adicionarNaIniciativa(ini, { id, nome, img, tokenId, fichaId, valor: v });
 }
 
 // Ping: { x, y, cena, cor, autor, t }. Dura alguns segundos na tela.

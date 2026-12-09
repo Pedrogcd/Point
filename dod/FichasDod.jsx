@@ -3,7 +3,7 @@
 // com tempo real e já visíveis no "Falar como" da Mesa. Os testes rolam no
 // chat da Mesa do DoD, falando como a ficha. Cálculos em dod/skyfall.js.
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Plus, Trash2, Dices, ArrowLeft, Heart, Flame, Moon, Sparkles, Shield, ScrollText, Feather, Swords, Wand2, Pencil, Check, Camera, BookOpen, Minus, Search } from "lucide-react";
+import { Plus, Trash2, Dices, ArrowLeft, Heart, Flame, Moon, Sparkles, Shield, ScrollText, Feather, Swords, Wand2, Pencil, Check, Camera, BookOpen, Minus, Search, FileDown, X } from "lucide-react";
 import {
   ATRIBUTOS, PERICIAS, LEGADOS, MALDICOES, CLASSES, TRILHAS, NIVEL_MIN, NIVEL_MAX, ATRIBUTO_MIN, ATRIBUTO_MAX, CATARSE_MAX,
   ESCOLHAS_DE_PROFICIENCIA, bonusDeProficiencia, protecao, tipoDoDano, reducaoTotal, bonusDeReducao, deslocamentoTotal, iniciativaDaFicha, pvMaximo, peMaximo, pvAtual, peAtual, grauNaPericia, bonusDaPericia, expressaoDoTeste, atributoBase, aumentosDoAtributo, ehAumentoDeAtributo, periciasAutomaticas, idiomasAutomaticos, ATRIBUTO_MAX_COM_AUMENTO, protecoesAutomaticas, armasAutomaticas,
@@ -12,6 +12,7 @@ import {
   TIPOS_DE_DANO, CAMADAS, TIPOS_DE_MODIFICACAO, ATRIBUTOS_DE_CONJURACAO, dadosValidos, bonusDeAtaque, expressaoDoAtaque, expressaoDoDano,
   atributoDoAtaqueComMotivo, textoDoAtributoNoChat, textoDoDanoNoChat, partesDoDano, parcelasDoDano, textoDasParcelas, previaDasParcelas, descritoresDeTroca, temDoisModos, ehDistancia, resultadoNatural, custoTotal, motivoParaNaoUsar, textoDoUso, ataqueComMods, rolagemComMods, ampliacoesAtivas, extrasDoAtaque, modsAutomaticas, valorFixo, camadaDaFicha, dobrarDados,
 } from "./skyfall.js";
+import { imprimirContinuo } from "./pdfDaFicha.js";
 import { HABILIDADES_DE_CLASSE, CLASSES_DO_CATALOGO, gruposDaClasse, habilidadeParaFicha } from "./habilidades.js";
 import { HABILIDADES_DE_TRILHA, gruposDaTrilha, trilhaParaFicha, CATEGORIAS_DE_TRILHA, PAGINA_DA_TRILHA } from "./trilhas.js";
 import { HABILIDADES_DE_LEGADO, MALDICOES_DO_CATALOGO, gruposDoLegado, herancasDoLegado, legadoParaFicha, preencherOrigem, podeEscolherArma, TIPOS_DE_SEGREDO, porAptidaoNaFicha, tirarAptidaoDaFicha } from "./legados.js";
@@ -1874,6 +1875,24 @@ function FolhaInventario({ f, muda, rolarNoChat, gm }) {
 export function Ficha({ f, salvar, rolarNoChat, falarNoChat, onVoltar, gm, rotuloVoltar = "Todas as fichas", fichas = [] }) {
   const [folha, setFolha] = useState("face");
   const [teste, setTeste] = useState({ atributo: "des", vantagem: "" });
+  // 09/12: PDF contínuo — todas as folhas, uma embaixo da outra, numa página só.
+  const [pdf, setPdf] = useState(false);
+  const noDaFicha = useRef(null);
+  useEffect(() => {
+    if (!pdf || !noDaFicha.current) return undefined;
+    let pronto = null;
+    let fim = false;
+    const sair = () => { if (fim) return; fim = true; pronto?.desfazer(); setPdf(false); };
+    const t = setTimeout(async () => {
+      try { await document.fonts?.ready; } catch (e) { /* segue sem esperar as fontes */ }
+      if (fim || !noDaFicha.current) return;
+      pronto = imprimirContinuo(noDaFicha.current, { fundo: C.noite });
+      pronto.titulo(`${f.nome || "Ficha"} — Dance of the Dead`);
+      window.addEventListener("afterprint", sair, { once: true });
+      window.print();
+    }, 150);
+    return () => { clearTimeout(t); window.removeEventListener("afterprint", sair); if (!fim) { fim = true; pronto?.desfazer(); } };
+  }, [pdf]); // eslint-disable-line react-hooks/exhaustive-deps
   const [ultimo, setUltimo] = useState(null);
   // Trocar classe, trilha ou nível põe (ou tira) as habilidades fixas sozinho.
   const muda = (p) => {
@@ -1920,12 +1939,28 @@ export function Ficha({ f, salvar, rolarNoChat, falarNoChat, onVoltar, gm, rotul
   const habilidades = <Habilidades f={f} muda={muda} rolarNoChat={rolarNoChat} falarNoChat={falarNoChat} gm={gm} vantagem={teste.vantagem} onResultado={resultado} />;
   const classe = classeDaFicha(f);
   return (
-    <div data-ficha-aberta={f.nome} style={{ display: "grid", gap: 12 }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+    <div ref={noDaFicha} data-ficha-aberta={f.nome} data-ficha-pdf={pdf ? "sim" : undefined} style={{ display: "grid", gap: 12, ...(pdf ? { background: C.noite, padding: 16 } : {}) }}>
+      <div data-so-na-tela style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
         <Botao onClick={onVoltar} cor={C.ossoSuave}><ArrowLeft size={14} /> {rotuloVoltar}</Botao>
         <span style={{ fontFamily: fM, fontSize: 11, color: C.ossoSuave }}>{[classe?.nome, `nível ${nivelDaFicha(f)}`, f.jogador].filter(Boolean).join(" · ")}</span>
+        {pdf
+          ? <Botao onClick={() => setPdf(false)} cor={C.vela} style={{ marginLeft: "auto" }}><X size={14} /> Fechar o PDF</Botao>
+          : <Botao onClick={() => setPdf(true)} cor={C.vela} style={{ marginLeft: "auto" }} title="Baixar a ficha inteira em PDF, numa página contínua (escolha “Salvar como PDF” na janela de impressão)"><FileDown size={14} /> PDF</Botao>}
       </div>
+      {pdf && <div style={{ fontFamily: fM, fontSize: 11, color: C.ossoSuave }}>{[classe?.nome, `nível ${nivelDaFicha(f)}`, f.jogador].filter(Boolean).join(" · ")}</div>}
       <Cabecalho f={f} muda={muda} />
+      {pdf ? (
+        FOLHAS.map((x) => (
+          <section key={x.id} data-folha-pdf={x.id} style={{ display: "grid", gap: 12 }}>
+            <h2 style={{ margin: "8px 0 0", fontFamily: fT, fontSize: 16, letterSpacing: 1.5, color: C.vela, borderBottom: `1px solid ${C.linha}`, paddingBottom: 4 }}>{x.nome}</h2>
+            {x.id === "face" && <><Atributos f={f} muda={muda} rolar={rolar} /><FolhaFace f={f} fichas={fichas} muda={muda} rolar={rolar} passarTurno={passarTurno} ataques={ataques} irPara={() => {}} atributoTeste={teste.atributo} /></>}
+            {x.id === "origem" && <FolhaOrigem f={f} muda={muda} rolarNoChat={rolarNoChat} gm={gm} />}
+            {x.id === "classe" && <FolhaClasse f={f} muda={muda} rolarNoChat={rolarNoChat} gm={gm} />}
+            {x.id === "habilidades" && <FolhaHabilidades f={f} muda={muda} habilidades={habilidades} />}
+            {x.id === "inventario" && <FolhaInventario f={f} muda={muda} rolarNoChat={rolarNoChat} gm={gm} />}
+          </section>
+        ))
+      ) : (<>
       <nav aria-label="Folhas da ficha" style={{ display: "flex", flexWrap: "wrap", gap: 4, borderBottom: `1px solid ${C.linha}` }}>
         {FOLHAS.map((x) => {
           const on = x.id === folha;
@@ -1967,6 +2002,7 @@ export function Ficha({ f, salvar, rolarNoChat, falarNoChat, onVoltar, gm, rotul
       {folha === "classe" && <FolhaClasse f={f} muda={muda} rolarNoChat={rolarNoChat} gm={gm} />}
       {folha === "habilidades" && <FolhaHabilidades f={f} muda={muda} habilidades={habilidades} />}
       {folha === "inventario" && <FolhaInventario f={f} muda={muda} rolarNoChat={rolarNoChat} gm={gm} />}
+      </>)}
     </div>
   );
 }

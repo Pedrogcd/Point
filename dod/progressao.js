@@ -14,6 +14,7 @@ import { HABILIDADES_DE_LEGADO, legadoParaFicha } from "./legados.js";
 import { HABILIDADES_DE_BENCAO, bencaoParaFicha } from "./bencaos.js";
 import { magiaPorNome, paraFicha as magiaParaFicha } from "./magias.js";
 import { nivelDaFicha, grauNaPericia } from "./skyfall.js";
+import { habilidadesDoAntecedente, antecedenteParaFicha } from "./antecedentes.js";
 
 // Artimanhas do Especialista: cada uma pede ser expert na sua perícia (p. 141).
 export const PERICIA_DA_ARTIMANHA = {
@@ -24,13 +25,38 @@ export const PERICIA_DA_ARTIMANHA = {
   "cls-artimanha-de-manipulacao": "Manipulação", "cls-avaliar-a-natureza-do-inimigo": "Natureza", "cls-artimanha-de-percepcao": "Percepção",
   "cls-artimanha-de-preparo-fisico": "Preparo Físico",
 };
+const NOME_DA_CLASSE = { combatente: "Combatente", especialista: "Especialista", ocultista: "Ocultista" };
+const semAcento = (x) => String(x || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/["“”]/g, "").trim().toLowerCase();
+// Pré-requisito escrito no catálogo (classe, herança, nível ou outra
+// habilidade); null quando não há ou quando não dá para conferir sozinho.
+export function preRequisitoDe(h) {
+  if (h?.prereq) return { tipo: "classe", valor: h.prereq };
+  const txt = String(h?.especial || "");
+  const m = /Pré-requisito:\s*([^.]+)\./i.exec(txt) || (h?.grupo === "Talento" ? /\((herança [^)]+)\)/i.exec(txt) : null);
+  if (!m) return null;
+  const v = m[1].trim();
+  let x;
+  if ((x = /^herança\s+(.+)$/i.exec(v))) return { tipo: "heranca", valor: x[1].trim() };
+  if ((x = /(\d+)º nível/i.exec(v))) return { tipo: "nivel", valor: Number(x[1]) };
+  if (/^(combatente|especialista|ocultista)$/i.test(v)) return { tipo: "classe", valor: v.toLowerCase() };
+  if (/expert|proficien|^ter\b|^você\b/i.test(v)) return null; // depende de detalhe que a ficha não guarda
+  return { tipo: "habilidade", valor: v.replace(/["“”]/g, "").trim() };
+}
 // Motivo para uma opção do livro ficar travada nesta ficha (ou null).
 export function travaDaOpcao(f, h) {
   const p = PERICIA_DA_ARTIMANHA[h?.id];
-  if (!p) return null;
-  const g = grauNaPericia(f, p);
-  if (g === "expert") return null;
-  return `Precisa ser expert em ${p} (hoje: ${g === "prof" ? "proficiente" : "sem proficiência"}).`;
+  if (p) {
+    const g = grauNaPericia(f, p);
+    return g === "expert" ? null : `Precisa ser expert em ${p} (hoje: ${g === "prof" ? "proficiente" : "sem proficiência"}).`;
+  }
+  const r = preRequisitoDe(h);
+  if (!r) return null;
+  if (r.tipo === "classe") return f?.classe === r.valor ? null : `Pré-requisito: ${NOME_DA_CLASSE[r.valor] || r.valor} (a ficha é ${NOME_DA_CLASSE[f?.classe] || "sem classe"}).`;
+  if (r.tipo === "heranca") return semAcento(f?.heranca) === semAcento(r.valor) ? null : `Pré-requisito: herança ${r.valor} (a ficha tem ${f?.heranca || "nenhuma"}).`;
+  if (r.tipo === "nivel") return nivelDaFicha(f) >= r.valor ? null : `Pré-requisito: ${r.valor}º nível (a ficha está no ${nivelDaFicha(f)}º).`;
+  const alvo = semAcento(r.valor);
+  const tem = (f?.habilidades || []).some((x) => semAcento(x.nome) === alvo || new RegExp(`aprende[^.]*["“]${r.valor}["”]`, "i").test(x.efeito || ""));
+  return tem ? null : `Pré-requisito: ter "${r.valor}" na ficha.`;
 }
 
 export const NIVEL_DA_TRILHA = 2;
@@ -89,7 +115,8 @@ export function habilidadesAutomaticas(f) {
   const daDeusa = f?.deusa ? HABILIDADES_DE_BENCAO.filter((h) => h.deusa === f.deusa
     && ((h.grupo === "Bênçãos" && minhas.has(h.bencao)) || (h.grupo === "Canalizar Divindade" && f.trilha === "Devoto" && n >= NIVEL_DA_TRILHA))) : [];
   const magias = daDeusa.map((h) => h.magia && magiaPorNome(h.magia)).filter(Boolean).map((m) => ({ h: { ...m, deusa: f.deusa }, paraFicha: (x, id) => magiaParaFicha(m, id)[0] }));
-  return [...doLegado.map((h) => ({ h, paraFicha: legadoParaFicha })), ...daDeusa.map((h) => ({ h, paraFicha: bencaoParaFicha })), ...magias, ...daClasse.map((h) => ({ h, paraFicha: habilidadeParaFicha })), ...daTrilha.map((h) => ({ h, paraFicha: trilhaParaFicha }))];
+  const doAntecedente = habilidadesDoAntecedente(f?.antecedente).map((h) => ({ h, paraFicha: antecedenteParaFicha }));
+  return [...doAntecedente, ...doLegado.map((h) => ({ h, paraFicha: legadoParaFicha })), ...daDeusa.map((h) => ({ h, paraFicha: bencaoParaFicha })), ...magias, ...daClasse.map((h) => ({ h, paraFicha: habilidadeParaFicha })), ...daTrilha.map((h) => ({ h, paraFicha: trilhaParaFicha }))];
 }
 
 // Devolve a lista de habilidades atualizada (ou null se nada mudou): tira o

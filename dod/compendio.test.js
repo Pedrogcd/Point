@@ -7,7 +7,7 @@ describe("Compêndio Skyfall (DoD)", () => {
   it("tem as contagens do Livro Básico", () => {
     assert.equal(LEGADOS.length, 11);
     assert.equal(MALDICOES.length, 4);
-    assert.equal(ANTECEDENTES.length, 16);
+    assert.equal(ANTECEDENTES.length, 20);
     assert.equal(CLASSES.length, 3);
     assert.equal(TRILHAS.length, 18);
     assert.equal(PERICIAS.length, 16);

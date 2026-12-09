@@ -8,6 +8,7 @@
 import { DEUSAS as DEUSAS_DO_CATALOGO, HABILIDADES_DE_BENCAO } from "./bencaos.js";
 
 // Páginas do Livro Básico (numeração impressa do sumário).
+import { ANTECEDENTES_DO_LIVRO } from "./antecedentes.js";
 export const SECOES = [
   { id: "regras", nome: "Regras básicas" },
   { id: "criacao", nome: "Criação de personagem" },
@@ -58,10 +59,7 @@ export const LEGADOS = [
 export const MALDICOES = [["Aetherídeo", 113], ["Górgon", 115], ["Retornado", 117], ["Sombrio", 119]].map(([nome, pagina]) => ({ nome, pagina }));
 export const NOTA_LEGADOS = "Cada legado tem uma Melancolia, que rende catarse quando interpretada. Truques e magias de legado ou maldição não precisam de componente material nem sofrem com armadura.";
 
-export const ANTECEDENTES = [
-  "Agente de organização", "Agouro", "Aristocrata", "Assistente Magitec", "Caçador", "Comerciante", "Contrabandista", "Cosmopolita",
-  "Detetive", "Devedor", "Estudioso Feérico", "Herói do Povo", "Militar", "Navegante", "Proletário", "Viajante Intrépido",
-].map((nome) => ({ nome, pagina: 122 }));
+export const ANTECEDENTES = ANTECEDENTES_DO_LIVRO.map(({ nome, pagina }) => ({ nome, pagina }));
 export const NOTA_ANTECEDENTES = "Cada antecedente dá proficiência em perícias, idiomas (comum e mais um, em geral), equipamento inicial e um Evento Marcante, que rende catarse quando influencia as decisões da personagem.";
 
 export const CLASSES = [

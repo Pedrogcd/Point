@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { HABILIDADES_DE_TRILHA, gruposDaTrilha, trilhaParaFicha, PAGINA_DA_TRILHA, CATEGORIAS_DE_TRILHA } from "./trilhas.js";
 import { TRILHAS } from "./skyfall.js";
-import { sincronizarHabilidades, habilidadesAutomaticas, ganhoDoNivel, recursosDaClasse , escolhasDaFicha, PERICIA_DA_ARTIMANHA, travaDaOpcao } from "./progressao.js";
+import { sincronizarHabilidades, habilidadesAutomaticas, ganhoDoNivel, recursosDaClasse , escolhasDaFicha, PERICIA_DA_ARTIMANHA, travaDaOpcao, preRequisitoDe } from "./progressao.js";
+import { HABILIDADES_DE_LEGADO } from "./legados.js";
 import { HABILIDADES_DE_CLASSE } from "./habilidades.js";
 import { PERICIAS } from "./skyfall.js";
 
@@ -119,6 +120,23 @@ t("Artimanhas travam fora das perícias em que a ficha é expert", () => {
   assert.match(travaDaOpcao(f, { id: "cls-artimanha-de-cultura" }), /expert em Cultura.*proficiente/);
   assert.match(travaDaOpcao(f, { id: "cls-amedrontar" }), /Intimidação.*sem proficiência/);
   assert.equal(travaDaOpcao(f, { id: "cls-ataque-especializado" }), null);
+});
+
+t("talentos travam pelo pré-requisito (classe, herança, outra habilidade)", () => {
+  const acha = (l, nome) => l.find((h) => h.nome === nome);
+  const truque = acha(HABILIDADES_DE_TRILHA, "Truque de Pacto");
+  assert.deepEqual(preRequisitoDe(truque), { tipo: "classe", valor: "ocultista" });
+  assert.match(travaDaOpcao({ classe: "combatente" }, truque), /Ocultista \(a ficha é Combatente\)/);
+  assert.equal(travaDaOpcao({ classe: "ocultista" }, truque), null);
+  const soro = acha(HABILIDADES_DE_LEGADO, "Soro Restaurador");
+  assert.match(travaDaOpcao({ heranca: "Bufonin" }, soro), /herança Ranin/);
+  assert.equal(travaDaOpcao({ heranca: "ranin" }, soro), null);
+  assert.equal(preRequisitoDe(acha(HABILIDADES_DE_LEGADO, "Catalisar Elementos na Derme")).valor, "Ranin");
+  const disp = acha(HABILIDADES_DE_TRILHA, "Disparo Potencializado");
+  assert.match(travaDaOpcao({ habilidades: [] }, disp), /Disparo Arcano/);
+  assert.equal(travaDaOpcao({ habilidades: [{ nome: "Disparador Arcano", efeito: 'Aprende o truque "Disparo Arcano".' }] }, disp), null);
+  assert.equal(travaDaOpcao({ habilidades: [{ nome: "Disparo Arcano" }] }, disp), null);
+  assert.equal(preRequisitoDe(acha(HABILIDADES_DE_TRILHA, "Especialista em Arma Apta")), null);
 });
 
 console.log(`trilhas.test.js: ${n} ok`);

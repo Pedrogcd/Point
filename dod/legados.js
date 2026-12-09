@@ -377,7 +377,12 @@ export const ESCOLHAS_DE_PROFICIENCIA = {
   "leg-draco-escamas-vermelhas": [{ id: "armas", tipo: "arma", rotulo: "Arcanum de Talyiesin: 2 armas marciais (ou 1 regional)" }],
   "leg-elfe-adaptavel": [{ id: "pericias", tipo: "pericia", quantos: 2, rotulo: "Adaptável: 2 perícias" }],
   "leg-elfe-estilo-marcial": [{ id: "armas", tipo: "arma", rotulo: "Estilo Marcial: 2 armas marciais (ou 1 regional)" }],
-  "leg-elfe-treinamento-do-povo-comum": [{ id: "arma", tipo: "arma", soRegional: true, extras: ["Armaduras leves"], rotulo: "Treinamento do Povo Comum: 1 arma regional ou armaduras leves" }],
+  "leg-elfe-treinamento-do-povo-comum": [
+    { id: "aptidoes", tipo: "aptidao", quantos: 2, rotulo: "Treinamento do Povo Comum: 2 Aptidões" },
+    { id: "arma", tipo: "arma", soRegional: true, extras: ["Armaduras leves"], rotulo: "Treinamento do Povo Comum: 1 arma regional ou armaduras leves" },
+  ],
+  // Duas vezes na vida, sem repetir o tipo: h.escolhas.segredos = [{ tipo, valor }].
+  "leg-kishin-segredos-guardados": [{ id: "segredos", tipo: "segredo", quantos: 2, rotulo: "Segredos Guardados: 2 escolhas (sem repetir)" }],
   "leg-gnomo-conexao-com-o-anima": [
     { id: "pericia", tipo: "pericia", quantos: 1, grau: "expert", rotulo: "Conexão com o Ânima: expert numa perícia" },
     { id: "protecao", tipo: "protecao", quantos: 1, rotulo: "Conexão com o Ânima: uma Proteção" },
@@ -394,4 +399,31 @@ export function podeEscolherArma(pedido, atuais, nome, grupo, grupoDe) {
   if (pedido.soRegional) return atuais.length === 0 && (grupo === "regional" || grupo === "extra");
   if (grupo === "regional" || grupo === "extra") return atuais.length === 0;
   return atuais.length < 2 && atuais.every((a) => grupoDe(a) === "marcial");
+}
+
+// Tipos de escolha de Segredos Guardados (Kishin, herança Corvo).
+export const TIPOS_DE_SEGREDO = [
+  ["magia", "Uma magia superficial"], ["truques", "Dois truques"], ["pericia", "Proficiência numa perícia"],
+  ["protecao", "Proficiência numa Proteção"], ["arma", "Arma regional ou de fogo"],
+];
+
+// Aptidões escolhidas por um legado vão para as linhas de Aptidão da ficha (grau prof).
+function linhasDeAptidao(f) {
+  const l = Array.isArray(f?.aptidoesLista) ? f.aptidoesLista : [];
+  return Array.from({ length: Math.max(4, l.length) }, (_, i) => ({ nome: "", grau: "", outro: 0, ...(l[i] || {}) }));
+}
+export function porAptidaoNaFicha(f, nome) {
+  const n = String(nome || "").trim();
+  const linhas = linhasDeAptidao(f);
+  if (!n) return linhas;
+  const igual = (a) => a.nome.trim().toLowerCase() === n.toLowerCase();
+  let i = linhas.findIndex(igual);
+  if (i < 0) i = linhas.findIndex((a) => !a.nome.trim());
+  if (i < 0) return null; // sem linha livre
+  linhas[i] = { ...linhas[i], nome: linhas[i].nome || n, grau: linhas[i].grau === "expert" ? "expert" : "prof" };
+  return linhas;
+}
+export function tirarAptidaoDaFicha(f, nome) {
+  const n = String(nome || "").trim().toLowerCase();
+  return linhasDeAptidao(f).map((a) => (a.nome.trim().toLowerCase() === n && a.grau === "prof" ? { nome: "", grau: "", outro: 0 } : a));
 }

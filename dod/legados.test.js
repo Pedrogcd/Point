@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
-import { HABILIDADES_DE_LEGADO, MALDICOES_DO_CATALOGO, PAGINA_DO_LEGADO, herancasDoLegado, gruposDoLegado, legadoParaFicha, origemDaFicha, preencherOrigem, TRACOS_DO_LEGADO, ESCOLHAS_DE_PROFICIENCIA, podeEscolherArma } from "./legados.js";
+import { HABILIDADES_DE_LEGADO, MALDICOES_DO_CATALOGO, PAGINA_DO_LEGADO, herancasDoLegado, gruposDoLegado, legadoParaFicha, origemDaFicha, preencherOrigem, TRACOS_DO_LEGADO, ESCOLHAS_DE_PROFICIENCIA, podeEscolherArma, TIPOS_DE_SEGREDO, porAptidaoNaFicha, tirarAptidaoDaFicha } from "./legados.js";
 import { LEGADOS, MALDICOES, grauNaPericia, periciasAutomaticas, idiomasAutomaticos, valorDoAtributo, atributoBase, ehAumentoDeAtributo, protecao, protecoesAutomaticas, armasAutomaticas } from "./skyfall.js";
-import { sincronizarHabilidades, habilidadesAutomaticas, resumoAutomatico } from "./progressao.js";
+import { sincronizarHabilidades, habilidadesAutomaticas, resumoAutomatico, escolhasDaFicha } from "./progressao.js";
 
 let n = 0;
 const t = (nome, fn) => { fn(); n++; };
@@ -138,8 +138,30 @@ t("proficiências à sua escolha: perícia, Proteção e armas", () => {
   assert.equal(podeEscolherArma(p, ["Florete"], "Chicote", "regional", grupoDe), false);
   assert.equal(podeEscolherArma(p, [], "Armaduras leves e escudos", "extra", grupoDe), true);
   assert.equal(podeEscolherArma(p, ["Chicote"], "Florete", "marcial", grupoDe), false);
-  const q = ESCOLHAS_DE_PROFICIENCIA["leg-elfe-treinamento-do-povo-comum"][0];
+  const q = ESCOLHAS_DE_PROFICIENCIA["leg-elfe-treinamento-do-povo-comum"].find((x) => x.tipo === "arma");
   assert.equal(podeEscolherArma(q, [], "Florete", "marcial", grupoDe), false);
+});
+
+t("Treinamento do Povo Comum, Segredos Guardados e Estilo Marcial viram escolhas", () => {
+  const apt = ESCOLHAS_DE_PROFICIENCIA["leg-elfe-treinamento-do-povo-comum"].find((x) => x.tipo === "aptidao");
+  assert.equal(apt.quantos, 2);
+  const linhas = porAptidaoNaFicha({ aptidoesLista: [{ nome: "Navegação", grau: "" }] }, "navegação");
+  assert.equal(linhas[0].grau, "prof");
+  const com = porAptidaoNaFicha({ aptidoesLista: linhas }, "Forja");
+  assert.deepEqual([com[1].nome, com[1].grau], ["Forja", "prof"]);
+  assert.equal(tirarAptidaoDaFicha({ aptidoesLista: com }, "Forja")[1].nome, "");
+  assert.equal(porAptidaoNaFicha({ aptidoesLista: Array(4).fill({ nome: "X", grau: "prof" }) }, "Forja"), null);
+  assert.equal(TIPOS_DE_SEGREDO.length, 5);
+  const f = { nivel: 1, atributos: {}, protecoes: [], habilidades: [
+    { nome: "Segredos Guardados", catalogo: "leg-kishin-segredos-guardados", escolhas: { segredos: [{ tipo: "pericia", valor: "Ocultismo" }, { tipo: "arma", valor: "Chicote" }] } },
+  ] };
+  assert.equal(grauNaPericia(f, "Ocultismo"), "prof");
+  assert.deepEqual(armasAutomaticas(f).map((a) => a.nome), ["Chicote"]);
+  f.habilidades[0].escolhas.segredos = [{ tipo: "protecao", valor: "sab" }, { tipo: "magia", valor: "x" }];
+  assert.deepEqual(Object.keys(protecoesAutomaticas(f)), ["sab"]);
+  const vagas = escolhasDaFicha({ classe: "Especialista", nivel: 1, habilidades: [{ catalogo: "leg-elfe-estilo-marcial" }] });
+  const v = vagas.find((x) => x.id === "estilo-marcial");
+  assert.ok(v && v.de === "leg-elfe-estilo-marcial" && v.opcoes.length >= 5);
 });
 
 console.log(`legados.test.js: ${n} ok`);

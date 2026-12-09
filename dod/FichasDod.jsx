@@ -14,7 +14,7 @@ import {
 } from "./skyfall.js";
 import { HABILIDADES_DE_CLASSE, CLASSES_DO_CATALOGO, gruposDaClasse, habilidadeParaFicha } from "./habilidades.js";
 import { HABILIDADES_DE_TRILHA, gruposDaTrilha, trilhaParaFicha } from "./trilhas.js";
-import { HABILIDADES_DE_LEGADO, MALDICOES_DO_CATALOGO, gruposDoLegado, herancasDoLegado, legadoParaFicha, preencherOrigem, ESCOLHAS_DE_PROFICIENCIA, podeEscolherArma } from "./legados.js";
+import { HABILIDADES_DE_LEGADO, MALDICOES_DO_CATALOGO, gruposDoLegado, herancasDoLegado, legadoParaFicha, preencherOrigem, ESCOLHAS_DE_PROFICIENCIA, podeEscolherArma, TIPOS_DE_SEGREDO, porAptidaoNaFicha, tirarAptidaoDaFicha } from "./legados.js";
 import { ARMAS as ARMAS_DO_LIVRO } from "./compendio.js";
 import { HABILIDADES_DE_BENCAO, NOMES_DAS_DEUSAS, bencaosDaDeusa, bencaoParaFicha } from "./bencaos.js";
 import { efeitosDaFicha, alternarSituacao, expirarEfeitos, EFEITOS_RECEBIDOS, quemDa } from "./efeitos.js";
@@ -379,6 +379,100 @@ function EscolhasDoLivro({ f, muda, filtro = () => true, vazio = null }) {
 // de Khulan, Conexão com o Ânima, armas marciais…): botões no cartão e na
 // Origem; a escolha fica na habilidade (h.escolhas) e a ficha soma sozinha.
 const NOMES_DE_ARMAS = (grupo) => (ARMAS_DO_LIVRO.find((g) => g.grupo === grupo)?.itens || []).map((a) => a.nome);
+function SeletorDeArma({ p, sel, aoEscolher, rotulo, deFogo }) {
+  const marciais = p.soRegional ? [] : NOMES_DE_ARMAS("Armas marciais");
+  const regionais = NOMES_DE_ARMAS("Armas regionais");
+  const fogo = deFogo ? NOMES_DE_ARMAS("Armas de fogo") : [];
+  const extras = p.extras || [];
+  const grupoDe = (n) => (extras.includes(n) ? "extra" : regionais.includes(n) || fogo.includes(n) ? "regional" : "marcial");
+  const livres = [["Armas marciais", marciais], ["Armas regionais", regionais], ["Armas de fogo", fogo], ["Outras", extras]]
+    .map(([g, nomes]) => [g, nomes.filter((n) => !sel.includes(n) && podeEscolherArma(p, sel, n, grupoDe(n), grupoDe))]).filter(([, nomes]) => nomes.length);
+  if (!livres.length) return null;
+  return (
+    <select aria-label={rotulo} value="" onChange={(e) => e.target.value && aoEscolher(e.target.value)} style={{ ...pequeno, width: "auto", padding: "2px 4px" }}>
+      <option value="">+ escolher…</option>
+      {livres.map(([g, nomes]) => <optgroup key={g} label={g}>{nomes.map((n) => <option key={n} value={n}>{n}</option>)}</optgroup>)}
+    </select>
+  );
+}
+
+// Segredos Guardados (Kishin Corvo): duas escolhas na vida, sem repetir o tipo.
+function EscolhaDeSegredos({ f, muda, h, p, chip }) {
+  const [tipo, setTipo] = useState("");
+  const [truque, setTruque] = useState("");
+  const lista = f.habilidades || [];
+  const sel = (Array.isArray(h.escolhas?.[p.id]) ? h.escolhas[p.id] : []).filter((x) => x && x.tipo);
+  const usados = sel.map((x) => x.tipo);
+  const cheio = sel.length >= p.quantos;
+  const nomeDoTipo = (t) => TIPOS_DE_SEGREDO.find(([id]) => id === t)?.[1] || t;
+  const jaTem = new Set(lista.map((x) => x.catalogo).filter(Boolean));
+  const magiasDe = (camada) => magiasPrincipais().filter((m) => m.camada === camada && !jaTem.has(m.id));
+  function gravar(novaSel, habilidades) {
+    muda({ habilidades: habilidades.map((x) => (x.id === h.id ? { ...x, escolhas: { ...(x.escolhas || {}), [p.id]: novaSel } } : x)) });
+  }
+  function escolher(t, valor) {
+    let habs = lista;
+    if (t === "magia" || t === "truques") {
+      const nomes = Array.isArray(valor) ? valor : [valor];
+      const novas = nomes.flatMap((id) => { const m = magiasPrincipais().find((x) => x.id === id); return m ? paraFicha(m, novoId).map((x) => ({ ...x, segredoDe: `${h.id}:${t}` })) : []; });
+      habs = [...lista, ...novas];
+    }
+    gravar([...sel, { tipo: t, valor }], habs);
+    setTipo(""); setTruque("");
+  }
+  function tirar(i) {
+    const s = sel[i];
+    const habs = lista.filter((x) => x.segredoDe !== `${h.id}:${s.tipo}`);
+    gravar(sel.filter((_, j) => j !== i), habs);
+  }
+  const rotuloDoValor = (s) => {
+    const nomes = (Array.isArray(s.valor) ? s.valor : [s.valor]).map((v) => (s.tipo === "protecao" ? ATRIBUTOS.find((a) => a.id === v)?.sigla : magiasPrincipais().find((m) => m.id === v)?.nome || v));
+    const curto = { magia: "Magia", truques: "Truques", pericia: "Perícia", protecao: "Proteção", arma: "Arma" }[s.tipo] || s.tipo;
+    return `${curto}: ${nomes.join(", ")}`;
+  };
+  const opt = (v, n) => <option key={v} value={v}>{n}</option>;
+  let escolhaDoValor = null;
+  const rot = `${p.rotulo} — ${nomeDoTipo(tipo)}`;
+  if (tipo === "magia") escolhaDoValor = <select aria-label={rot} value="" onChange={(e) => e.target.value && escolher("magia", e.target.value)} style={{ ...pequeno, width: "auto", padding: "2px 4px" }}><option value="">+ magia superficial…</option>{magiasDe("Superficial").map((m) => opt(m.id, m.nome))}</select>;
+  if (tipo === "truques") escolhaDoValor = <select aria-label={rot} value="" onChange={(e) => { const v = e.target.value; if (!v) return; if (truque && truque !== v) escolher("truques", [truque, v]); else setTruque(v); }} style={{ ...pequeno, width: "auto", padding: "2px 4px" }}><option value="">{truque ? `+ 2º truque (1º: ${magiasPrincipais().find((m) => m.id === truque)?.nome})…` : "+ 1º truque…"}</option>{magiasDe("Truque").filter((m) => m.id !== truque).map((m) => opt(m.id, m.nome))}</select>;
+  if (tipo === "pericia") escolhaDoValor = <select aria-label={rot} value="" onChange={(e) => e.target.value && escolher("pericia", e.target.value)} style={{ ...pequeno, width: "auto", padding: "2px 4px" }}><option value="">+ perícia…</option>{PERICIAS.map((n) => opt(n, n))}</select>;
+  if (tipo === "protecao") escolhaDoValor = <select aria-label={rot} value="" onChange={(e) => e.target.value && escolher("protecao", e.target.value)} style={{ ...pequeno, width: "auto", padding: "2px 4px" }}><option value="">+ Proteção…</option>{ATRIBUTOS.map((a) => opt(a.id, a.sigla))}</select>;
+  if (tipo === "arma") escolhaDoValor = <SeletorDeArma p={{ soRegional: true }} sel={[]} deFogo rotulo={rot} aoEscolher={(v) => escolher("arma", v)} />;
+  return (
+    <>
+      {sel.map((s, i) => <button key={i} type="button" aria-pressed aria-label={`Tirar segredo ${rotuloDoValor(s)}`} title="Clique para tirar" onClick={() => tirar(i)} style={chip(true, false)}>{rotuloDoValor(s)} ×</button>)}
+      {!cheio && TIPOS_DE_SEGREDO.filter(([t]) => !usados.includes(t)).map(([t, nome]) => (
+        <button key={t} type="button" aria-pressed={tipo === t} aria-label={`${p.rotulo}: ${nome}`} onClick={() => { setTipo(tipo === t ? "" : t); setTruque(""); }} style={chip(tipo === t, false)}>{nome}</button>
+      ))}
+      {!cheio && escolhaDoValor}
+    </>
+  );
+}
+
+function EscolhaDeAptidoes({ f, muda, h, p, sel, gravarComPatch, chip }) {
+  const [texto, setTexto] = useState("");
+  const cheio = sel.length >= p.quantos;
+  function por() {
+    const n = texto.trim();
+    if (!n || sel.some((x) => x.toLowerCase() === n.toLowerCase())) return;
+    const linhas = porAptidaoNaFicha(f, n);
+    if (!linhas) { alert("Não há linha de Aptidão livre na ficha."); return; }
+    gravarComPatch([...sel, n], { aptidoesLista: linhas });
+    setTexto("");
+  }
+  return (
+    <>
+      {sel.map((v) => <button key={v} type="button" aria-pressed aria-label={`Tirar aptidão ${v}`} title="Clique para tirar" onClick={() => gravarComPatch(sel.filter((x) => x !== v), { aptidoesLista: tirarAptidaoDaFicha(f, v) })} style={chip(true, false)}>{v} ×</button>)}
+      {!cheio && (
+        <>
+          <input aria-label={p.rotulo} value={texto} placeholder="ex.: Forja, Navegação" onChange={(e) => setTexto(e.target.value)} onKeyDown={(e) => e.key === "Enter" && por()} style={{ ...pequeno, width: 130, padding: "2px 4px" }} />
+          <button type="button" onClick={por} disabled={!texto.trim()} style={chip(false, !texto.trim())}>Pôr</button>
+        </>
+      )}
+    </>
+  );
+}
+
 function EscolhasDeProficiencia({ f, muda, h }) {
   const pedidos = ESCOLHAS_DE_PROFICIENCIA[h.catalogo];
   if (!pedidos) return null;
@@ -394,7 +488,12 @@ function EscolhasDeProficiencia({ f, muda, h }) {
         const cheio = p.quantos && sel.length >= p.quantos;
         const alternar = (v) => gravar(p, sel.includes(v) ? sel.filter((x) => x !== v) : [...sel, v]);
         let corpo;
-        if (p.tipo === "pericia" || p.tipo === "protecao") {
+        if (p.tipo === "segredo") {
+          corpo = <EscolhaDeSegredos f={f} muda={muda} h={h} p={p} chip={chip} />;
+        } else if (p.tipo === "aptidao") {
+          const gravarComPatch = (valores, patch) => muda({ ...patch, habilidades: lista.map((x) => (x.id === h.id ? { ...x, escolhas: { ...(x.escolhas || {}), [p.id]: valores } } : x)) });
+          corpo = <EscolhaDeAptidoes f={f} muda={muda} h={h} p={p} sel={sel} gravarComPatch={gravarComPatch} chip={chip} />;
+        } else if (p.tipo === "pericia" || p.tipo === "protecao") {
           const opcoes = p.tipo === "pericia" ? (p.opcoes || PERICIAS) : (p.opcoes || ATRIBUTOS.map((a) => a.id));
           corpo = opcoes.map((v) => {
             const marcado = sel.includes(v);
@@ -403,21 +502,10 @@ function EscolhasDeProficiencia({ f, muda, h }) {
             return <button key={v} type="button" aria-pressed={marcado} disabled={desab} aria-label={`${p.rotulo}: ${nome}`} onClick={() => alternar(v)} style={chip(marcado, desab)}>{nome}</button>;
           });
         } else {
-          const marciais = p.soRegional ? [] : NOMES_DE_ARMAS("Armas marciais");
-          const regionais = NOMES_DE_ARMAS("Armas regionais");
-          const extras = p.extras || [];
-          const grupoDe = (n) => (extras.includes(n) ? "extra" : regionais.includes(n) ? "regional" : "marcial");
-          const livres = [["Armas marciais", marciais], ["Armas regionais", regionais], ["Outras", extras]]
-            .map(([g, nomes]) => [g, nomes.filter((n) => !sel.includes(n) && podeEscolherArma(p, sel, n, grupoDe(n), grupoDe))]).filter(([, nomes]) => nomes.length);
           corpo = (
             <>
               {sel.map((v) => <button key={v} type="button" aria-pressed aria-label={`Tirar ${v}`} title="Clique para tirar" onClick={() => alternar(v)} style={chip(true, false)}>{v} ×</button>)}
-              {livres.length > 0 && (
-                <select aria-label={p.rotulo} value="" onChange={(e) => e.target.value && alternar(e.target.value)} style={{ ...pequeno, width: "auto", padding: "2px 4px" }}>
-                  <option value="">+ escolher…</option>
-                  {livres.map(([g, nomes]) => <optgroup key={g} label={g}>{nomes.map((n) => <option key={n} value={n}>{n}</option>)}</optgroup>)}
-                </select>
-              )}
+              <SeletorDeArma p={p} sel={sel} rotulo={p.rotulo} aoEscolher={alternar} />
             </>
           );
         }

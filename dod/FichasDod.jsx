@@ -1885,6 +1885,7 @@ export function Ficha({ f, salvar, rolarNoChat, falarNoChat, onVoltar, gm, rotul
   if (pdf !== "claro" && papel.current) { papel.current = false; forcarTema(null); }
   useEffect(() => () => { if (papel.current) { papel.current = false; forcarTema(null); } }, []);
   const [erroPdf, setErroPdf] = useState("");
+  const [resumido, setResumido] = useState(false); // PDF resumido: descrições fechadas
   useEffect(() => {
     if (!pdf || !noDaFicha.current) return undefined;
     let fim = false;
@@ -1892,7 +1893,7 @@ export function Ficha({ f, salvar, rolarNoChat, falarNoChat, onVoltar, gm, rotul
       try { await document.fonts?.ready; } catch (e) { /* segue sem esperar as fontes */ }
       if (fim || !noDaFicha.current) return;
       try {
-        await baixarPdfContinuo(noDaFicha.current, { nome: f.nome || "Ficha", fundo: C.noite });
+        await baixarPdfContinuo(noDaFicha.current, { nome: f.nome || "Ficha", fundo: C.noite, resumido });
         setErroPdf("");
       } catch (e) {
         setErroPdf("Não deu para gerar o PDF. Tente de novo.");
@@ -1963,6 +1964,9 @@ export function Ficha({ f, salvar, rolarNoChat, falarNoChat, onVoltar, gm, rotul
         {<span style={{ marginLeft: "auto", display: "flex", gap: 6 }}>
               <Botao onClick={() => setPdf("escuro")} cor={C.vela} title="Baixar a ficha inteira em PDF, numa página contínua, nas cores do app"><FileDown size={14} /> PDF</Botao>
               <Botao onClick={() => setPdf("claro")} cor={C.ossoSuave} title="PDF em versão clara: fundo branco e texto escuro, para imprimir em papel sem gastar tinta"><FileDown size={14} /> PDF claro</Botao>
+              <label title="PDF resumido: talentos, façanhas e características ficam fechados, só com o nome (sem marcar, saem com a descrição completa)" style={{ display: "flex", alignItems: "center", gap: 4, fontFamily: fM, fontSize: 11, color: C.ossoSuave, cursor: "pointer" }}>
+                <input type="checkbox" checked={resumido} onChange={(e) => setResumido(e.target.checked)} aria-label="PDF resumido" /> resumido
+              </label>
             </span>}
       </div>}
       {pdf && <div style={{ fontFamily: fM, fontSize: 11, color: C.ossoSuave }}>{[classe?.nome, `nível ${nivelDaFicha(f)}`, f.jogador].filter(Boolean).join(" · ")}</div>}

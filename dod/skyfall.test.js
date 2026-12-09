@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {
   bonusDeProficiencia, protecao, pvMaximo, peMaximo, pvAtual, peAtual, bonusDaPericia, expressaoDoTeste, rotuloDoTeste,
   fichaNova, normalizarFicha, PERICIAS, LEGADOS, CLASSES, SOMBRA_INICIAL,
-  atributoDoAtaqueComMotivo, ehLeve, ehDistancia, descritoresDeTroca, textoDoAtributoNoChat, modoDoAtaque,
+  atributoDoAtaqueComMotivo, ehLeve, ehDistancia, descritoresDeTroca, textoDoAtributoNoChat, modoDoAtaque, textoDoDanoNoChat,
 } from "./skyfall.js";
 
 const ficha = (extra = {}) => normalizarFicha({ ...fichaNova("ficha:t"), ...extra });
@@ -147,5 +147,10 @@ describe("Ficha no formato da folha em PDF (08/12)", () => {
     assert.equal(textoDoAtributoNoChat(f, { atributo: "des", descritores: "Composto, Disparável", alcance: "18 m", dano: "1d8", arma: true }), "à distância · DES +0 · dano com FOR +3 (COMPOSTO)");
     assert.equal(textoDoAtributoNoChat(f, { atributo: "for", descritores: "Cortante", alcance: "1,5 m", dano: "1d8" }), "corpo a corpo · FOR +3");
     assert.equal(modoDoAtaque({ alcance: "pessoal" }), "");
+    assert.equal(textoDoDanoNoChat(f, adaga), "soma FOR +3 (LEVE)");
+    assert.equal(textoDoDanoNoChat(f, { ...adaga, modo: "distancia" }), "soma FOR +3 (ARREMESSÁVEL)");
+    assert.equal(textoDoDanoNoChat(f, { ...adaga, atributoManual: true, atributo: "des" }), "soma DES +0 (manual)");
+    assert.equal(textoDoDanoNoChat(f, { atributo: "des", descritores: "Composto, Disparável", alcance: "18 m", dano: "1d8", arma: true }), "soma FOR +3 (COMPOSTO)");
+    assert.equal(textoDoDanoNoChat(f, { ...adaga, somaAtributo: false }), "");
   });
 });

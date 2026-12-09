@@ -318,9 +318,18 @@ export function modoDoAtaque(atk) {
   return ehDistancia(atk) ? "à distância" : /\d\s*m\b/.test(String(atk?.alcance || "")) ? "corpo a corpo" : "";
 }
 const MOTIVO_CURTO = (m) => (!m ? "" : m === "escolha manual" ? "manual" : m === "efeito ligado" ? "efeito" : m.split(":")[0]);
+function fmtAtributoNoChat(f, { atributo, motivo }) {
+  const sig = ATRIBUTOS.find((x) => x.id === atributo)?.sigla || String(atributo).toUpperCase();
+  const v = valorDoAtributo(f, atributo);
+  return `${sig} ${v >= 0 ? "+" : ""}${v}${motivo ? ` (${MOTIVO_CURTO(motivo)})` : ""}`;
+}
+// Rótulo da rolagem de dano: atributo somado ao dano e o motivo ("" se não soma).
+export function textoDoDanoNoChat(f, atk) {
+  if (atk?.somaAtributo === false || !dadosValidos(atk?.dano)) return "";
+  return `soma ${fmtAtributoNoChat(f, atributoDoAtaqueComMotivo(f, atk, { dano: true }))}`;
+}
 export function textoDoAtributoNoChat(f, atk) {
-  const sig = (id) => ATRIBUTOS.find((x) => x.id === id)?.sigla || String(id).toUpperCase();
-  const fmt = ({ atributo, motivo }) => { const v = valorDoAtributo(f, atributo); return `${sig(atributo)} ${v >= 0 ? "+" : ""}${v}${motivo ? ` (${MOTIVO_CURTO(motivo)})` : ""}`; };
+  const fmt = (x) => fmtAtributoNoChat(f, x);
   const u = atributoDoAtaqueComMotivo(f, atk);
   const d = atributoDoAtaqueComMotivo(f, atk, { dano: true });
   const partes = [modoDoAtaque(atk), fmt(u)].filter(Boolean);

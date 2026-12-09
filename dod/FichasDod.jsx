@@ -10,7 +10,7 @@ import {
   rotuloDoTeste, fichaNova, normalizarFicha, nivelDaFicha, valorDoAtributo, PROTECOES_DA_CLASSE,
   pvCalculado, classeDaFicha, aptidoesDaFicha, bonusDaAptidao, dadoDeVida, progressao,
   TIPOS_DE_DANO, CAMADAS, TIPOS_DE_MODIFICACAO, ATRIBUTOS_DE_CONJURACAO, dadosValidos, bonusDeAtaque, expressaoDoAtaque, expressaoDoDano,
-  atributoDoAtaqueComMotivo, textoDoAtributoNoChat, descritoresDeTroca, temDoisModos, ehDistancia, resultadoNatural, custoTotal, motivoParaNaoUsar, textoDoUso, ataqueComMods, rolagemComMods, ampliacoesAtivas, extrasDoAtaque, modsAutomaticas, valorFixo, camadaDaFicha, dobrarDados,
+  atributoDoAtaqueComMotivo, textoDoAtributoNoChat, textoDoDanoNoChat, descritoresDeTroca, temDoisModos, ehDistancia, resultadoNatural, custoTotal, motivoParaNaoUsar, textoDoUso, ataqueComMods, rolagemComMods, ampliacoesAtivas, extrasDoAtaque, modsAutomaticas, valorFixo, camadaDaFicha, dobrarDados,
 } from "./skyfall.js";
 import { HABILIDADES_DE_CLASSE, CLASSES_DO_CATALOGO, gruposDaClasse, habilidadeParaFicha } from "./habilidades.js";
 import { HABILIDADES_DE_TRILHA, gruposDaTrilha, trilhaParaFicha, CATEGORIAS_DE_TRILHA, PAGINA_DA_TRILHA } from "./trilhas.js";
@@ -167,7 +167,7 @@ async function rolarAtaqueCompleto({ f, atk, nome, vantagem, rolarNoChat, gm, me
   const expr = base && extras.length ? `${base}+${extras.map((x) => (nat === "critico" ? dobrarDados(x.dados) : x.dados)).join("+")}` : base;
   let dano = null;
   if (expr) {
-    const rot = `${nome}: dano${tipo ? ` ${tipo.toLowerCase()}` : ""}${extras.length ? ` + ${extras.map((x) => x.rotulo).join(" + ")}` : ""}${nat === "critico" ? " (crítico, dados dobrados)" : ""}${metadeNoErro ? " — se errar, metade" : ""}`;
+    const rot = `${nome}: dano${tipo ? ` ${tipo.toLowerCase()}` : ""}${extras.length ? ` + ${extras.map((x) => x.rotulo).join(" + ")}` : ""}${nat === "critico" ? " (crítico, dados dobrados)" : ""}${metadeNoErro ? " — se errar, metade" : ""}${textoDoDanoNoChat(f, atk) ? ` — ${textoDoDanoNoChat(f, atk)}` : ""}`;
     dano = await rolarNoChat(f, expr, rot, { gm });
   }
   return { acerto: r.total, nat, dano: dano?.total ?? null };

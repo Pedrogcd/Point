@@ -5,13 +5,15 @@
 // os jogadores ouvem sozinhos ou seguem o GM ao vivo. A lista fica no
 // point_kv (chave por site), então vale em todos os aparelhos.
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Music, X, Trash2, Star, ChevronDown, Radio, FolderUp } from "lucide-react";
-import { GerenciadorDeArquivos, PlayerLocalArquivos, PlayerDoGmArquivos, PlayerSeguidorArquivos, apagarArquivoDoSite } from "./TrilhaArquivos.jsx";
+import { Music, X, Trash2, Star, ChevronDown, Radio, FolderUp, Pencil, GripVertical } from "lucide-react";
+import { GerenciadorDeArquivos, PlayerLocalArquivos, PlayerDoGmArquivos, PlayerSeguidorArquivos, apagarArquivoDoSite, CampoDeNome, TIPO_FAIXA, lerArrasto, temArrasto } from "./TrilhaArquivos.jsx";
 import { MotorDeAudio } from "./motorDeAudio.js";
 import { useTrilhaAoVivo, idDestaAba, convitePendente } from "./TrilhaAoVivo.jsx";
 import { storage } from "./storage.js";
 import { gmLiberadoNoNavegador } from "./gmSenha.js";
-import { normalizarPlaylists, chaveDasPlaylists } from "./playlist.js";
+import { normalizarPlaylists, chaveDasPlaylists, renomearPlaylist, renomearFaixa, moverFaixa, moverPlaylist } from "./playlist.js";
+
+const TIPO_PLAYLIST = "text/x-point-playlist";
 
 const CORES = {
   point: { fundo: "#2B2140", borda: "#6B5590", texto: "#EFE6F7", suave: "#CDBFE0", destaque: "#D9B45A", botaoTexto: "#2B2116" },
@@ -36,6 +38,8 @@ export default function PlayerPlaylist({ site = "point" }) {
   });
   const [escolhida, setEscolhida] = useState(() => { try { return localStorage.getItem(chaveLocal); } catch (e) { return null; } });
   const [nome, setNome] = useState("");
+  const [renomeando, setRenomeando] = useState(null); // id da playlist em edição
+  const [alvoDrop, setAlvoDrop] = useState(null); // playlist sob o arrasto
   const gm = gmLiberadoNoNavegador();
 
   // Ao vivo: o GM toca para todos; quem tocou em "Ativar som" segue.
@@ -103,6 +107,24 @@ export default function PlayerPlaylist({ site = "point" }) {
       return novo;
     });
   }
+  // Muda a lista inteira a partir do estado mais recente (09/12).
+  function mudarLista(fn) {
+    setDados((d) => {
+      const lista = fn(d.lista);
+      if (lista === d.lista) return d;
+      const novo = { ...d, lista };
+      storage.set(chave, JSON.stringify(novo));
+      return novo;
+    });
+  }
+  const moverFaixaPara = (de, faixaId, para, antesDe) => mudarLista((l) => moverFaixa(l, de, faixaId, para, antesDe));
+  function soltarNaPlaylist(ev, p) {
+    setAlvoDrop(null);
+    const faixa = lerArrasto(ev, TIPO_FAIXA);
+    if (faixa) { ev.preventDefault(); if (faixa.de !== p.id) moverFaixaPara(faixa.de, faixa.faixaId, p.id, null); return; }
+    const pl = lerArrasto(ev, TIPO_PLAYLIST);
+    if (pl) { ev.preventDefault(); mudarLista((l) => moverPlaylist(l, pl.id, p.id)); }
+  }
   function urlEmUsoFora(url, playlistId, faixaId) {
     return dados.lista.some((p) => (p.faixas || []).some((f) => f.url === url && !(p.id === playlistId && f.id === faixaId)));
   }
@@ -147,18 +169,32 @@ export default function PlayerPlaylist({ site = "point" }) {
               const n = (p.faixas || []).length;
               const ativo = atual?.id === p.id;
               return (
-                <div role="listitem" key={p.id} style={{ display: "flex", alignItems: "center", gap: 6, padding: "6px 8px", borderRadius: 8, background: ativo ? "#ffffff14" : "transparent", border: `1px solid ${ativo ? cor.destaque + "88" : "transparent"}` }}>
+                <div role="listitem" key={p.id} data-playlist-item={p.id} draggable={gm && renomeando !== p.id}
+                  onDragStart={gm ? (e) => { e.dataTransfer.setData(TIPO_PLAYLIST, JSON.stringify({ id: p.id })); e.dataTransfer.effectAllowed = "move"; } : undefined}
+                  onDragOver={gm ? (e) => { if (temArrasto(e, TIPO_FAIXA) || temArrasto(e, TIPO_PLAYLIST)) { e.preventDefault(); setAlvoDrop(p.id); } } : undefined}
+                  onDragLeave={gm ? () => setAlvoDrop((a) => (a === p.id ? null : a)) : undefined}
+                  onDrop={gm ? (e) => soltarNaPlaylist(e, p) : undefined}
+                  onDragEnd={gm ? () => setAlvoDrop(null) : undefined}
+                  style={{ display: "flex", alignItems: "center", gap: 6, padding: "6px 8px", borderRadius: 8, background: alvoDrop === p.id ? `${cor.destaque}33` : ativo ? "#ffffff14" : "transparent", border: `1px ${alvoDrop === p.id ? "dashed" : "solid"} ${alvoDrop === p.id || ativo ? cor.destaque + "88" : "transparent"}` }}>
+                  {gm ? <GripVertical size={12} color={cor.suave} aria-hidden="true" style={{ flex: "none", cursor: "grab" }} /> : null}
                   <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: "50%", background: cor.destaque, flex: "none" }} />
-                  <button type="button" onClick={() => escolher(p.id)} title={`Abrir ${p.nome}`}
-                    style={{ flex: 1, minWidth: 0, textAlign: "left", background: "none", border: "none", color: cor.texto, cursor: "pointer", fontSize: 13.5, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", padding: 0 }}>
-                    {p.nome} <span style={{ color: cor.suave, fontSize: 11 }}>· {n} faixa{n === 1 ? "" : "s"}</span>
-                  </button>
+                  {renomeando === p.id ? (
+                    <CampoDeNome valor={p.nome} max={60} rotulo={`Novo nome de ${p.nome}`} cor={cor}
+                      onSalvar={(novo) => { mudarLista((l) => renomearPlaylist(l, p.id, novo)); setRenomeando(null); }} onCancelar={() => setRenomeando(null)} />
+                  ) : (
+                    <button type="button" onClick={() => escolher(p.id)} onDoubleClick={gm ? () => setRenomeando(p.id) : undefined} title={gm ? `Abrir ${p.nome} (dois cliques para renomear)` : `Abrir ${p.nome}`}
+                      style={{ flex: 1, minWidth: 0, textAlign: "left", background: "none", border: "none", color: cor.texto, cursor: "pointer", fontSize: 13.5, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", padding: 0 }}>
+                      {p.nome} <span style={{ color: cor.suave, fontSize: 11 }}>· {n} faixa{n === 1 ? "" : "s"}</span>
+                    </button>
+                  )}
                   {gm && n > 0 && (
                     <button type="button" onClick={() => tocarParaTodos(p)} aria-label={`Tocar ${p.nome} para todos`} title="Tocar para todos (ao vivo)"
                       style={{ background: "none", border: "none", cursor: "pointer", padding: 2, color: gmTocando?.id === p.id ? "#FF5A5A" : cor.suave }}><Radio size={14} /></button>
                   )}
                   {gm && (
                     <>
+                      <button type="button" onClick={() => setRenomeando(p.id)} aria-label={`Renomear ${p.nome}`} title="Renomear"
+                        style={{ background: "none", border: "none", cursor: "pointer", padding: 2, color: cor.suave }}><Pencil size={13} /></button>
                       <button type="button" onClick={() => gravar({ ...dados, padrao: p.id })} aria-label={`Deixar ${p.nome} como padrão`} title="Padrão para todos"
                         style={{ background: "none", border: "none", cursor: "pointer", padding: 2, color: dados.padrao === p.id ? cor.destaque : cor.suave }}><Star size={14} fill={dados.padrao === p.id ? cor.destaque : "none"} /></button>
                       <button type="button" onClick={() => remover(p.id)} aria-label={`Remover ${p.nome}`} title="Remover"
@@ -181,7 +217,8 @@ export default function PlayerPlaylist({ site = "point" }) {
         )}
 
         {atual && !gmTocando && !(aoVivo && seguindo) && <PlayerLocalArquivos key={atual.id} playlist={atual} cor={cor} />}
-        {gm && atual && <GerenciadorDeArquivos key={`g-${atual.id}`} site={site} playlist={atual} atualizar={atualizar} urlEmUsoFora={urlEmUsoFora} cor={cor} />}
+        {gm && atual && <GerenciadorDeArquivos key={`g-${atual.id}`} site={site} playlist={atual} atualizar={atualizar} urlEmUsoFora={urlEmUsoFora} cor={cor}
+          outras={dados.lista.filter((p) => p.id !== atual.id)} onMover={moverFaixaPara} onRenomearFaixa={(pl, fx, n) => mudarLista((l) => renomearFaixa(l, pl, fx, n))} />}
 
         {gm && (
           <form onSubmit={novaPlaylist} style={{ display: "grid", gap: 6, borderTop: vazio ? "none" : `1px solid ${cor.borda}`, paddingTop: vazio ? 0 : 10 }}>

@@ -3,6 +3,8 @@
 // iPhone, onde audio.volume é ignorado. Os arquivos ficam guardados no
 // aparelho (Cache Storage): cada música é baixada uma vez só.
 const CACHE = "point-trilhas-v1";
+export const FADE_MS = 900; // descer o volume ao pausar/parar
+export const SUAVE_MS = 500; // subir o volume ao começar uma faixa
 
 function temCache() {
   try { return typeof caches !== "undefined" && window.isSecureContext; } catch (e) { return false; }
@@ -79,7 +81,9 @@ export class MotorDeAudio {
     this.audio.setAttribute("playsinline", "");
     this.ctx = null;
     this.ganho = null;
-    this.vol = { gm: 1, meu: 1 };
+    this.vol = { gm: 1, meu: 1, fade: 1 };
+    this.fadeTok = 0;
+    this.rampaId = null;
     this.faixaId = null;
     this.carregando = false;
     this.blobAtual = null;
@@ -119,7 +123,7 @@ export class MotorDeAudio {
   }
 
   aplicarVolume() {
-    const v = Math.max(0, Math.min(1, this.vol.gm * this.vol.meu));
+    const v = Math.max(0, Math.min(1, this.vol.gm * this.vol.meu * this.vol.fade));
     if (this.ganho) { this.ganho.gain.value = v; this.audio.volume = 1; } else this.audio.volume = v;
   }
   setVolume(parcial) { this.vol = { ...this.vol, ...parcial }; this.aplicarVolume(); }
@@ -146,7 +150,7 @@ export class MotorDeAudio {
       const alvo = typeof posicao === "function" ? posicao() : posicao;
       const dur = this.audio.duration;
       this.audio.currentTime = Number.isFinite(dur) && dur > 1 ? Math.min(Math.max(0, alvo), dur - 0.3) : Math.max(0, alvo);
-      if (tocar) await this.tocar(); else this.audio.pause();
+      if (tocar) await this.tocar(SUAVE_MS); else this.audio.pause();
       return true;
     } finally {
       if (meu === this.token) this.carregando = false;
@@ -158,11 +162,45 @@ export class MotorDeAudio {
   // Tocando "de mentira": o <audio> anda mas o áudio do app está suspenso.
   semSom() { return Boolean(this.ganho && this.ctx && this.ctx.state !== "running"); }
 
-  async tocar() {
-    this.ctx?.resume?.();
-    try { await this.audio.play(); return true; } catch (e) { this.bloqueado = true; return false; }
+  // Fade (09/12): o volume sobe ou desce aos poucos em vez de cortar. No
+  // iPhone o volume é do aparelho, então lá só espera e corta.
+  rampa(alvo, ms) {
+    clearInterval(this.rampaId);
+    const ini = this.vol.fade;
+    const t0 = Date.now();
+    return new Promise((resolve) => {
+      if (!(ms > 0)) { this.setVolume({ fade: alvo }); resolve(); return; }
+      this.rampaId = setInterval(() => {
+        const k = Math.min(1, (Date.now() - t0) / ms);
+        this.setVolume({ fade: ini + (alvo - ini) * k });
+        if (k >= 1) { clearInterval(this.rampaId); resolve(); }
+      }, 40);
+    });
   }
-  pausar() { this.audio.pause(); }
+
+  // Tocar; com `suave` (ms), começa baixo e sobe.
+  async tocar(suave = 0) {
+    this.fadeTok++;
+    clearInterval(this.rampaId);
+    this.setVolume({ fade: suave > 0 ? 0 : 1 });
+    this.ctx?.resume?.();
+    try {
+      await this.audio.play();
+      if (suave > 0) this.rampa(1, suave);
+      return true;
+    } catch (e) { this.bloqueado = true; this.setVolume({ fade: 1 }); return false; }
+  }
+  pausar() { this.fadeTok++; clearInterval(this.rampaId); this.setVolume({ fade: 1 }); this.audio.pause(); }
+  // Desce o volume e pausa (cancelado se alguém tocar ou trocar de faixa no meio).
+  async pausarSuave(ms = FADE_MS) {
+    if (!this.tocando()) { this.pausar(); return; }
+    const tk = this.token;
+    const ftk = ++this.fadeTok;
+    await this.rampa(0, ms);
+    if (ftk !== this.fadeTok) return;
+    if (tk === this.token) this.audio.pause();
+    this.setVolume({ fade: 1 });
+  }
   buscar(s) { try { this.audio.currentTime = Math.max(0, s); } catch (e) { /* ok */ } }
   tempo() { return this.audio.currentTime || 0; }
   duracao() { const d = this.audio.duration; return Number.isFinite(d) ? d : 0; }
@@ -170,8 +208,24 @@ export class MotorDeAudio {
   on(evento, fn) { this.audio.addEventListener(evento, fn); return () => this.audio.removeEventListener(evento, fn); }
   parar() {
     this.token++;
+    this.fadeTok++;
+    clearInterval(this.rampaId);
+    this.setVolume({ fade: 1 });
     this.audio.pause();
     this.faixaId = null;
     this.carregando = false;
+  }
+  // Para com fade; se outra faixa começar no meio, ela vence.
+  pararSuave(ms = FADE_MS) {
+    const tk = ++this.token;
+    this.faixaId = null;
+    this.carregando = false;
+    if (this.audio.paused) return;
+    const ftk = ++this.fadeTok;
+    this.rampa(0, ms).then(() => {
+      if (ftk !== this.fadeTok) return;
+      if (tk === this.token) this.audio.pause();
+      this.setVolume({ fade: 1 });
+    });
   }
 }

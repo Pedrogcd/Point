@@ -4,8 +4,8 @@
 // classe do livro, p. 131, 139 e 147) e as habilidades fixas entram sozinhas
 // na ficha: as de classe até o nível atual, as iniciais da trilha a partir do
 // 2º nível e as avançadas a partir do 7º. Escolhas (estilo, façanha,
-// especialidade, tradição, talentos, listas da trilha) continuam no
-// "+ Habilidade". O que a ficha pôs sozinha leva automatica: true; se o
+// especialidade, tradição, talentos, listas da trilha) aparecem como
+// "escolhas do livro" (escolhasDaFicha). O que a ficha pôs sozinha leva automatica: true; se o
 // jogador remover, o id vai para f.autoRemovidas e não volta.
 
 import { HABILIDADES_DE_CLASSE, habilidadeParaFicha } from "./habilidades.js";
@@ -99,4 +99,68 @@ export function resumoAutomatico(f) {
     legado: alvo.filter((x) => x.h.legado).map((x) => x.h.nome),
     bencao: alvo.filter((x) => x.h.deusa).map((x) => x.h.nome),
   };
+}
+
+// 09/12: escolhas do livro. Cada "vaga" diz o que a ficha pode escolher
+// (estilo, façanhas, especialidade, tradição, talentos, listas da trilha e
+// do legado), de onde vêm as opções, quantas são e em que nível(is) da
+// tabela ela aparece; `de` liga a vaga à habilidade que fala da escolha.
+// Cada opção { h, paraFicha }; `escolhidas` são os itens do catálogo já na
+// ficha que contam para a vaga (cada um conta numa vaga só).
+export function escolhasDaFicha(f) {
+  const n = nivelDaFicha(f);
+  const c = f?.classe;
+  const vagas = [];
+  const daClasse = (pred) => HABILIDADES_DE_CLASSE.filter((h) => h.classe === c && pred(h.grupo)).map((h) => ({ h, paraFicha: habilidadeParaFicha }));
+  const daTrilha = (pred) => (f?.trilha ? HABILIDADES_DE_TRILHA.filter((h) => h.trilha === f.trilha && pred(h.grupo)).map((h) => ({ h, paraFicha: trilhaParaFicha })) : []);
+  const doLegado = (nome, pred) => (nome ? HABILIDADES_DE_LEGADO.filter((h) => h.legado === nome && pred(h)).map((h) => ({ h, paraFicha: legadoParaFicha })) : []);
+  const talentosDeLegado = [...doLegado(f?.legado, (h) => h.grupo === "Talento"), ...doLegado(f?.maldicao, (h) => h.grupo === "Talento")];
+  const t = TABELAS_DE_CLASSE[c];
+  const niveisCom = (re) => (t ? t.ganhos.map((g, i) => (re.test(g) ? i + 1 : null)).filter(Boolean) : []);
+  const ate = (lista) => lista.filter((x) => x <= n);
+  if (talentosDeLegado.length) vagas.push({ id: "talento-de-legado", rotulo: "Talento de Legado", quantos: 1, niveis: [1], opcoes: talentosDeLegado, origem: "legado" });
+  if (f?.legado === "Gnomo") {
+    vagas.push({ id: "herancas-gnomicas", rotulo: "Heranças Gnômicas (1 maior + 2 menores, ou 2 maiores)", quantos: 3, niveis: [1], de: "leg-gnomo-herancas-gnomicas", origem: "legado",
+      opcoes: doLegado("Gnomo", (h) => h.grupo === "Herança maior" || h.grupo === "Herança menor") });
+  }
+  if (f?.legado === "Humani") {
+    vagas.push({ id: "mauna-maior", rotulo: "Maúna Maior (talento Maúna)", quantos: 1, niveis: [1], de: "leg-humani-mauna-maior", origem: "legado",
+      opcoes: doLegado("Humani", (h) => h.grupo === "Talento" && /Maúna/i.test(h.nome)), ...(f.habilidades || []).some((x) => x.catalogo === "leg-humani-mauna-maior") ? {} : { so: "com Maúna Maior" } });
+  }
+  if (c === "combatente") {
+    const facanhas = Number((recursosDaClasse(f).find(([k]) => k === "Façanhas de Combate") || [])[1]) || 1;
+    vagas.push({ id: "estilo", rotulo: "Estilo de Combate", quantos: 1, niveis: [1], de: "cls-facanhas-de-combate", origem: "classe", opcoes: daClasse((g) => g === "Estilo de combate") });
+    vagas.push({ id: "facanhas", rotulo: "Façanhas de Combate", quantos: facanhas, niveis: [1, 4, 7, 10], de: "cls-facanhas-de-combate", origem: "classe", opcoes: daClasse((g) => g === "Façanha de combate") });
+    if (n >= 9) vagas.push({ id: "estilo-avancado", rotulo: "Estilo de Combate Avançado", quantos: 1, niveis: [9], origem: "classe", opcoes: daClasse((g) => g === "Estilo de combate avançado") });
+  }
+  if (c === "especialista") {
+    vagas.push({ id: "especialidade", rotulo: "Especialidade", quantos: 1, niveis: [1], origem: "classe", opcoes: daClasse((g) => g === "Especialidade") });
+    vagas.push({ id: "artimanhas", rotulo: "Artimanhas (das perícias em que é expert)", quantos: null, niveis: [1], de: "cls-artimanhas", origem: "classe", opcoes: daClasse((g) => g === "Artimanha") });
+    const esp = ate(niveisCom(/Talento Especializado/));
+    if (esp.length) vagas.push({ id: "talento-especializado", rotulo: "Talento Especializado (talento de trilha)", quantos: esp.length, niveis: niveisCom(/Talento Especializado/), de: "cls-talento-especializado", origem: "trilha", opcoes: daTrilha((g) => g === "Talento") });
+  }
+  if (c === "ocultista") vagas.push({ id: "tradicao", rotulo: "Tradição Ocultista", quantos: 1, niveis: [1], de: "cls-ocultismo", origem: "classe", opcoes: daClasse((g) => g === "Tradição ocultista") });
+  if (f?.trilha && n >= NIVEL_DA_TRILHA) {
+    const extras = [...new Set(HABILIDADES_DE_TRILHA.filter((h) => h.trilha === f.trilha && !["Inicial", "Avançada", "Talento"].includes(h.grupo)).map((h) => h.grupo))];
+    extras.forEach((g) => {
+      const de = { "Linhagem": "tri-herdeiro-ancestral-sangue-ancestral", "Protótipo": "tri-magitecnico-prototipista" }[g];
+      const avancado = /avançad/i.test(g);
+      if (avancado && n < NIVEL_DA_TRILHA_AVANCADA) return;
+      vagas.push({ id: `trilha-${g}`, rotulo: `${g[0].toUpperCase()}${g.slice(1)} (${f.trilha})`, quantos: g === "Linhagem" ? 1 : null, niveis: [avancado ? NIVEL_DA_TRILHA_AVANCADA : NIVEL_DA_TRILHA], ...(de ? { de } : {}), origem: "trilha", opcoes: daTrilha((x) => x === g) });
+    });
+  }
+  const adq = ate(niveisCom(/Talento Adquirido/));
+  if (adq.length) {
+    vagas.push({ id: "talento-adquirido", rotulo: "Talento Adquirido (classe, trilha, legado ou maldição)", quantos: adq.length, niveis: niveisCom(/Talento Adquirido/), origem: "talento",
+      opcoes: [...daClasse((g) => /^Talento de /.test(g)), ...daTrilha((g) => g === "Talento"), ...talentosDeLegado] });
+  }
+  // Quem já está na ficha conta em uma vaga só, na ordem acima.
+  const naFicha = new Set((f?.habilidades || []).map((x) => x.catalogo).filter(Boolean));
+  const usados = new Set();
+  for (const v of vagas) {
+    const ids = v.opcoes.map((o) => o.h.id).filter((id) => naFicha.has(id) && !usados.has(id));
+    v.escolhidas = v.quantos ? ids.slice(0, v.quantos) : ids;
+    v.escolhidas.forEach((id) => usados.add(id));
+  }
+  return vagas.filter((v) => v.opcoes.length && !v.so);
 }

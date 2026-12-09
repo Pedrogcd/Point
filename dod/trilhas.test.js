@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { HABILIDADES_DE_TRILHA, gruposDaTrilha, trilhaParaFicha, PAGINA_DA_TRILHA, CATEGORIAS_DE_TRILHA } from "./trilhas.js";
 import { TRILHAS } from "./skyfall.js";
-import { sincronizarHabilidades, habilidadesAutomaticas, ganhoDoNivel, recursosDaClasse } from "./progressao.js";
+import { sincronizarHabilidades, habilidadesAutomaticas, ganhoDoNivel, recursosDaClasse , escolhasDaFicha } from "./progressao.js";
 
 let n = 0;
 const t = (nome, fn) => { fn(); n++; };
@@ -86,6 +86,26 @@ t("texto da progressão e recursos pela tabela", () => {
   assert.deepEqual(recursosDaClasse({ classe: "ocultista", nivel: 9 }), [["Truques conhecidos", "5"], ["Camada de magia", "Profunda"]]);
   assert.equal(ganhoDoNivel({}, 2), "Trilha");
   assert.equal(habilidadesAutomaticas({}).length, 0);
+});
+
+t("escolhas do livro: vagas, quantidades e opções", () => {
+  const f = { classe: "combatente", nivel: 6, trilha: "Alquimista", legado: "Gnomo", habilidades: [] };
+  const v = Object.fromEntries(escolhasDaFicha(f).map((x) => [x.id, x]));
+  assert.equal(v["estilo"].quantos, 1);
+  assert.equal(v["facanhas"].quantos, 2);
+  assert.equal(v["talento-adquirido"].quantos, 2);
+  assert.deepEqual(v["talento-adquirido"].niveis, [4, 6, 8, 10, 12]);
+  assert.ok(v["talento-de-legado"].opcoes.every((o) => o.h.legado === "Gnomo" && o.h.grupo === "Talento"));
+  assert.ok(v["herancas-gnomicas"] && v["trilha-Fórmula"] && !v["estilo-avancado"]);
+  // um talento de legado na ficha conta na vaga de legado, não no adquirido
+  const tal = v["talento-de-legado"].opcoes[0].h.id;
+  const w = Object.fromEntries(escolhasDaFicha({ ...f, habilidades: [{ catalogo: tal }] }).map((x) => [x.id, x]));
+  assert.deepEqual(w["talento-de-legado"].escolhidas, [tal]);
+  assert.equal(w["talento-adquirido"].escolhidas.length, 0);
+  const e = Object.fromEntries(escolhasDaFicha({ classe: "especialista", nivel: 9, trilha: "Assassino", habilidades: [] }).map((x) => [x.id, x]));
+  assert.equal(e["talento-especializado"].quantos, 2);
+  assert.equal(e["especialidade"].quantos, 1);
+  assert.equal(escolhasDaFicha({ classe: "ocultista", nivel: 1 })[0].id, "tradicao");
 });
 
 console.log(`trilhas.test.js: ${n} ok`);

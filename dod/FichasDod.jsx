@@ -17,7 +17,7 @@ import { HABILIDADES_DE_TRILHA, gruposDaTrilha, trilhaParaFicha } from "./trilha
 import { HABILIDADES_DE_LEGADO, MALDICOES_DO_CATALOGO, gruposDoLegado, herancasDoLegado, legadoParaFicha, preencherOrigem } from "./legados.js";
 import { HABILIDADES_DE_BENCAO, NOMES_DAS_DEUSAS, bencaosDaDeusa, bencaoParaFicha } from "./bencaos.js";
 import { efeitosDaFicha, alternarSituacao, expirarEfeitos, EFEITOS_RECEBIDOS, quemDa } from "./efeitos.js";
-import { ganhoDoNivel, recursosDaClasse, resumoAutomatico, sincronizarHabilidades } from "./progressao.js";
+import { ganhoDoNivel, recursosDaClasse, resumoAutomatico, sincronizarHabilidades, escolhasDaFicha } from "./progressao.js";
 import { magiasPrincipais, paraFicha, CAMADAS_DE_MAGIA } from "./magias.js";
 import { uploadPortrait } from "../imageUpload.js";
 import { CONDICOES_SKYFALL, criarConexaoMesa, ESPACO_DOD, novoId, juntarObjeto, tirarObjeto, rolarExpressao, mensagemDeRolagem, mensagemDeFala, lerCorDoDado } from "../mesa.js";
@@ -292,6 +292,88 @@ function EditarHabilidade({ h, onSalvar, onCancelar }) {
   );
 }
 
+// 09/12: escolhas do livro. Onde a ficha fala de uma escolha (Talento
+// Adquirido, Estilo de Combate, Façanhas, Especialidade, Tradição, Talento de
+// Legado, listas da trilha…), um botão abre as opções; escolher põe a
+// habilidade na ficha, e "Tirar" tira.
+function EscolhaDoLivro({ f, muda, vaga }) {
+  const [aberta, setAberta] = useState(false);
+  const k = vaga.escolhidas.length;
+  const falta = vaga.quantos ? k < vaga.quantos : k === 0;
+  return (
+    <>
+      <button type="button" data-escolha={vaga.id} aria-label={`Escolher: ${vaga.rotulo}`} onClick={() => setAberta(true)}
+        title={falta ? "Clique para ver as opções do livro" : "Ver ou trocar a escolha"}
+        style={{ display: "inline-flex", alignItems: "center", gap: 4, padding: "2px 8px", borderRadius: 12, cursor: "pointer", fontFamily: fM, fontSize: 11,
+          border: `1px solid ${falta ? C.vela : C.linha}`, background: falta ? `${C.vela}26` : "transparent", color: falta ? C.vela : C.ossoSuave }}>
+        {falta ? <Plus size={11} /> : <Check size={11} />} {vaga.rotulo.replace(/ \(.*\)$/, "")}{vaga.quantos ? ` ${k}/${vaga.quantos}` : k ? ` (${k})` : ""}
+      </button>
+      {aberta && <PainelDeEscolha f={f} muda={muda} vaga={vaga} onFechar={() => setAberta(false)} />}
+    </>
+  );
+}
+function PainelDeEscolha({ f, muda, vaga, onFechar }) {
+  const [busca, setBusca] = useState("");
+  const lista = f.habilidades || [];
+  const naFicha = new Set(lista.map((x) => x.catalogo).filter(Boolean));
+  const sem = (x) => String(x || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const q = sem(busca.trim());
+  const opcoes = vaga.opcoes.filter((o) => !q || sem(`${o.h.nome} ${o.h.efeito || ""} ${o.h.acerto || ""}`).includes(q));
+  const origem = (h) => (h.trilha ? `${h.trilha} · ${h.grupo}` : h.legado ? `${h.legado} · ${h.grupo}` : CLASSES_DO_CATALOGO.find((c) => c.id === h.classe)?.nome ? `${CLASSES_DO_CATALOGO.find((c) => c.id === h.classe).nome} · ${h.grupo}` : h.grupo);
+  const k = vaga.escolhidas.length;
+  const cheia = vaga.quantos && k >= vaga.quantos;
+  const por = (o) => muda({ habilidades: [...lista, o.paraFicha(o.h, novoId)] });
+  const tirar = (o) => muda({ habilidades: lista.filter((x) => x.catalogo !== o.h.id) });
+  return (
+    <div onClick={onFechar} style={{ position: "fixed", inset: 0, zIndex: 950, background: "#0009", display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
+      <div role="dialog" aria-label={vaga.rotulo} data-painel-escolha={vaga.id} onClick={(e) => e.stopPropagation()}
+        style={{ width: "min(640px, 100%)", maxHeight: "86vh", display: "flex", flexDirection: "column", gap: 8, background: C.noite2, border: `1px solid ${C.vela}`, borderRadius: 12, padding: 12, boxSizing: "border-box", boxShadow: "0 18px 50px #000a" }}>
+        <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+          <strong style={{ fontFamily: fT, fontSize: 14, color: C.vela, letterSpacing: 0.8, flex: 1 }}>{vaga.rotulo}</strong>
+          <span style={{ fontFamily: fM, fontSize: 11.5, color: cheia ? C.vela : C.ossoSuave }}>{vaga.quantos ? `${k} de ${vaga.quantos}` : `${k} escolhida${k === 1 ? "" : "s"}`}</span>
+          <Botao cor={C.ossoSuave} onClick={onFechar}>Fechar</Botao>
+        </div>
+        {vaga.opcoes.length > 6 && (
+          <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+            <Search size={14} color={C.ossoSuave} />
+            <input aria-label="Buscar opção" autoFocus value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar…" style={{ ...pequeno, flex: 1 }} />
+          </div>
+        )}
+        <div style={{ display: "grid", gap: 5, overflowY: "auto", minHeight: 0 }}>
+          {opcoes.map((o) => {
+            const h = o.h;
+            const tem = naFicha.has(h.id);
+            const prereq = /Pré-requisito[^.]*\./.exec(h.especial || "")?.[0];
+            return (
+              <div key={h.id} data-opcao={h.id} style={{ display: "flex", gap: 8, alignItems: "flex-start", padding: "6px 8px", borderRadius: 8, border: `1px solid ${tem ? C.vela : C.linha}`, background: tem ? `${C.vela}14` : "transparent" }}>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ fontFamily: fT, fontSize: 13, color: C.osso }}>{h.nome} <span style={{ fontFamily: fM, fontSize: 10.5, color: C.vela }}>{h.passiva ? "passiva" : `${h.custo} PE${h.execucao ? ` · ${(EXECUCOES.find((e) => e[0] === h.execucao) || [])[1]}` : ""}`} · p. {h.pagina}</span></div>
+                  <div style={{ fontFamily: fM, fontSize: 10, color: C.ossoSuave, marginTop: 1 }}>{origem(h)}</div>
+                  <div style={{ fontFamily: fX, fontSize: 12.5, color: C.ossoSuave, marginTop: 2, lineHeight: 1.4 }}>{h.efeito || [h.ataqueTexto, h.acerto].filter(Boolean).join(": ")}</div>
+                  {prereq && <div style={{ fontFamily: fX, fontSize: 12, color: C.sangue, marginTop: 2 }}>{prereq}</div>}
+                </div>
+                {tem
+                  ? <Botao cor={C.ossoSuave} onClick={() => tirar(o)} title="Tirar da ficha"><Trash2 size={12} /> Tirar</Botao>
+                  : <Botao cheio={!cheia} onClick={() => por(o)} title={cheia ? "A vaga já está completa, mas dá para pôr mesmo assim" : "Pôr na ficha"}><Plus size={12} /> Escolher</Botao>}
+              </div>
+            );
+          })}
+          {opcoes.length === 0 && <div style={{ fontFamily: fX, fontStyle: "italic", color: C.ossoSuave, fontSize: 13 }}>Nenhuma opção com essa busca.</div>}
+        </div>
+      </div>
+    </div>
+  );
+}
+function EscolhasDoLivro({ f, muda, filtro = () => true, vazio = null }) {
+  const vagas = escolhasDaFicha(f).filter(filtro);
+  if (!vagas.length) return vazio;
+  return (
+    <span data-escolhas style={{ display: "inline-flex", flexWrap: "wrap", gap: 5, alignItems: "center" }}>
+      {vagas.map((v) => <EscolhaDoLivro key={v.id} f={f} muda={muda} vaga={v} />)}
+    </span>
+  );
+}
+
 function CartaoHabilidade({ f, h, muda, rolarNoChat, falarNoChat, gm, vantagem, onResultado }) {
   const [editando, setEditando] = useState(!h.nome || h._nova);
   const auto = modsAutomaticas(f, h);
@@ -356,6 +438,7 @@ function CartaoHabilidade({ f, h, muda, rolarNoChat, falarNoChat, gm, vantagem, 
           )}
           {h.efeito && <div style={{ fontFamily: fX, fontSize: 13.5, color: C.ossoSuave, marginTop: 4, whiteSpace: "pre-wrap" }}><strong style={{ fontFamily: fM, fontSize: 10.5, letterSpacing: 0.5 }}>EFEITO:</strong> {h.efeito}</div>}
           {h.especial && <div style={{ fontFamily: fX, fontSize: 13, color: C.ossoSuave, marginTop: 2 }}><strong style={{ fontFamily: fM, fontSize: 10.5, letterSpacing: 0.5 }}>ESPECIAL:</strong> {h.especial}</div>}
+          {h.catalogo && <div style={{ marginTop: 4 }}><EscolhasDoLivro f={f} muda={muda} filtro={(v) => v.de === h.catalogo} /></div>}
           {h.pagina && <div style={{ fontFamily: fM, fontSize: 10, color: C.ossoSuave, textAlign: "right" }}>pág. {h.pagina}</div>}
           {(h.modificacoes || []).length > 0 && (
             <div role="group" aria-label={`Modificações de ${h.nome}`} style={{ display: "grid", gap: 3, marginTop: 6 }}>
@@ -1056,7 +1139,7 @@ function CampoHeranca({ f, muda, aria }) {
   if (!f.legado) return <div style={{ ...campo, color: C.ossoSuave, fontStyle: "italic" }}>escolha o legado</div>;
   if (!lista.length) {
     return f.legado === "Gnomo"
-      ? <div style={{ ...campo, color: C.ossoSuave, fontSize: 12 }}>maior e menores em “+ Habilidade” › Legados</div>
+      ? <div style={{ ...campo, padding: "4px 6px" }}><EscolhasDoLivro f={f} muda={muda} filtro={(v) => v.id === "herancas-gnomicas"} /></div>
       : <Linha f={f} muda={muda} k="heranca" rot={aria} />;
   }
   return (
@@ -1086,6 +1169,7 @@ function FolhaOrigem({ f, muda }) {
             <Campo rot="Desloc."><Linha f={f} muda={muda} k="deslocamento" rot="Deslocamento (origem)" /></Campo>
           </div>
           <Texto f={f} muda={muda} k="legadoDetalhe" rot="Características do legado" linhas={6} />
+          <div style={{ marginTop: 6 }}><EscolhasDoLivro f={f} muda={muda} filtro={(v) => v.origem === "legado" && v.id !== "herancas-gnomicas"} /></div>
         </Bloco>
         <Bloco titulo="Herança" extra="detalhes de criação, benefícios e habilidades">
           <Campo rot="Nome / escolha" style={{ marginBottom: 8 }}><CampoHeranca f={f} muda={muda} aria="Herança (origem)" /></Campo>
@@ -1133,9 +1217,13 @@ function HabilidadesAutomaticas({ f, muda }) {
         </div>
         <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
           <span style={{ fontFamily: fX, fontSize: 12.5, fontStyle: "italic", color: C.ossoSuave }}>
-            Já estão em Habilidades & Magias. Estilo, façanhas, especialidade, tradição, talentos e as escolhas da trilha e do legado ficam no “+ Habilidade”.
+            Já estão em Habilidades & Magias. As escolhas do livro estão logo abaixo: clique para ver as opções.
           </span>
           {faltam.length > 0 && <Botao onClick={refazer} title="Põe de novo as que faltam na ficha"><Plus size={12} /> Pôr as que faltam ({faltam.length})</Botao>}
+        </div>
+        <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
+          <span style={{ fontFamily: fM, fontSize: 10.5, letterSpacing: 1, color: C.ossoSuave }}>ESCOLHAS DO LIVRO</span>
+          <EscolhasDoLivro f={f} muda={muda} vazio={<span style={{ fontFamily: fX, fontSize: 12.5, fontStyle: "italic", color: C.ossoSuave }}>nenhuma por enquanto</span>} />
         </div>
       </div>
     </Bloco>
@@ -1183,7 +1271,8 @@ function FolhaClasse({ f, muda }) {
                     <td style={{ padding: "2px 4px", fontFamily: fM, color: p.nivel <= n ? C.vela : C.ossoSuave }}>{p.nivel}º</td>
                     <td style={{ padding: "2px 4px", fontFamily: fM, color: C.ossoSuave }}>{sinal(p.prof)}</td>
                     <td style={{ padding: "2px 4px", fontFamily: fM, color: C.ossoSuave }}>{p.pe}</td>
-                    <td style={{ padding: 2 }}><input aria-label={`Característica do ${p.nivel}º nível`} value={prog[p.nivel] || ganhoDoNivel(f, p.nivel)} onChange={(e) => muda({ progressaoTexto: { ...prog, [p.nivel]: e.target.value } })} style={{ ...pequeno, padding: "3px 6px", color: prog[p.nivel] ? C.osso : p.nivel <= n ? C.osso : C.ossoSuave }} /></td>
+                    <td style={{ padding: 2 }}><input aria-label={`Característica do ${p.nivel}º nível`} value={prog[p.nivel] || ganhoDoNivel(f, p.nivel)} onChange={(e) => muda({ progressaoTexto: { ...prog, [p.nivel]: e.target.value } })} style={{ ...pequeno, padding: "3px 6px", color: prog[p.nivel] ? C.osso : p.nivel <= n ? C.osso : C.ossoSuave }} />
+                      {p.nivel <= n && <div style={{ margin: "2px 0 3px" }}><EscolhasDoLivro f={f} muda={muda} filtro={(v) => v.origem !== "legado" && v.niveis.includes(p.nivel)} /></div>}</td>
                   </tr>
                 ))}
               </tbody>
@@ -1204,6 +1293,7 @@ function FolhaClasse({ f, muda }) {
           <Texto f={f} muda={muda} k="trilhaAvancada" rot="Trilha avançada" linhas={3} placeholder={resumoAutomatico(f).avancada.join(", ")} />
         </Bloco>
         <Bloco titulo="Talentos adquiridos" extra="4º, 6º, 8º, 10º, 12º + especializados">
+          <div style={{ marginBottom: 6 }}><EscolhasDoLivro f={f} muda={muda} filtro={(v) => /talento/.test(v.id)} vazio={<span style={{ fontFamily: fX, fontSize: 12.5, fontStyle: "italic", color: C.ossoSuave }}>Os talentos chegam no 4º nível (o de legado, já no 1º).</span>} /></div>
           <TabelaEditavel rot="Talentos" linhas={f.talentos} onMudar={(l) => muda({ talentos: l })} novo={{ nivel: "", nome: "", efeito: "" }}
             colunas={[{ k: "nivel", rotulo: "Nv", largura: 50 }, { k: "nome", rotulo: "Talento" }, { k: "efeito", rotulo: "Efeito resumido" }]} />
         </Bloco>

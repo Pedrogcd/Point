@@ -170,12 +170,13 @@ t("troca de turno desliga os efeitos curtos na hora certa", () => {
   assert.equal(expirarEfeitos({ id: "a" }, { entra: "a" }), null);
 });
 
-t("fim do combate desliga os efeitos de cena e de turno, não as posturas", () => {
+t("fim do combate desliga os efeitos de cena, de turno e as posturas de luta, não o equipamento", () => {
   const FL = "tri-guerreiro-koi-estado-de-fluidez", GK = "tri-guerreiro-koi-guarda-koi-de-honra", FH = "tri-protetor-dos-ermos-forma-hibrida";
   const f = { situacoes: [FL, GK, FH, "tri-protetor-dos-ermos-forma-hibrida:ataque", "ben-a-mare-forca-equivalente", "tri-magitecnico-dispositivo-de-protecao-avancado:reducao",
-    "ben-a-terra-o-imovel-e-eterno", "comando-recebido:protecao", "cls-trajado", "cls-combate-com-uma-arma"] };
+    "ben-a-terra-o-imovel-e-eterno", "comando-recebido:protecao", "cls-trajado", "cls-combate-com-uma-arma", "cls-pinaculo-defensivo", "cls-direto-no-peito", "cls-armadurado-da-cabeca-aos-pes"] };
   const r = fimDaCena(f);
-  assert.deepEqual(r.situacoes, ["cls-trajado", "cls-combate-com-uma-arma"]);
+  assert.deepEqual(r.situacoes, ["cls-trajado", "cls-armadurado-da-cabeca-aos-pes"]);
+  assert.ok(r.nomes.includes("Combate com uma Arma") && r.nomes.includes("Pináculo Defensivo") && r.nomes.includes("Direto no Peito"));
   assert.ok(r.nomes.includes("Estado de Fluidez") && r.nomes.includes("Guarda Koi de Honra") && r.nomes.includes("Força Equivalente"));
   assert.equal(fimDaCena({ situacoes: ["cls-trajado"] }), null);
   assert.equal(fimDaCena({}), null);

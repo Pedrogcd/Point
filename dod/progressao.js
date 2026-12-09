@@ -139,6 +139,11 @@ export function escolhasDaFicha(f) {
     const esp = ate(niveisCom(/Talento Especializado/));
     if (esp.length) vagas.push({ id: "talento-especializado", rotulo: "Talento Especializado (talento de trilha)", quantos: esp.length, niveis: niveisCom(/Talento Especializado/), de: "cls-talento-especializado", origem: "trilha", opcoes: daTrilha((g) => g === "Talento") });
   }
+  // Estilo Marcial (Elfe, Corte do Inverno): um Estilo de Combate do Combatente.
+  if ((f?.habilidades || []).some((x) => x.catalogo === "leg-elfe-estilo-marcial")) {
+    vagas.push({ id: "estilo-marcial", rotulo: "Estilo Marcial (Estilo de Combate)", quantos: 1, niveis: [1], de: "leg-elfe-estilo-marcial", origem: "legado",
+      opcoes: HABILIDADES_DE_CLASSE.filter((h) => h.classe === "combatente" && h.grupo === "Estilo de combate").map((h) => ({ h, paraFicha: habilidadeParaFicha })) });
+  }
   if (c === "ocultista") vagas.push({ id: "tradicao", rotulo: "Tradição Ocultista", quantos: 1, niveis: [1], de: "cls-ocultismo", origem: "classe", opcoes: daClasse((g) => g === "Tradição ocultista") });
   if (f?.trilha && n >= NIVEL_DA_TRILHA) {
     const extras = [...new Set(HABILIDADES_DE_TRILHA.filter((h) => h.trilha === f.trilha && !["Inicial", "Avançada", "Talento"].includes(h.grupo)).map((h) => h.grupo))];

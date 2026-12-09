@@ -76,8 +76,13 @@ export function periciasAutomaticas(f) {
 // O que a habilidade guardou em h.escolhas para os pedidos de um tipo:
 // [[valor, pedido], ...].
 function escolhasDe(h, tipo) {
-  return (ESCOLHAS_DE_PROFICIENCIA[h?.catalogo] || []).filter((p) => p.tipo === tipo)
+  const pedidos = ESCOLHAS_DE_PROFICIENCIA[h?.catalogo] || [];
+  const doTipo = pedidos.filter((p) => p.tipo === tipo)
     .flatMap((p) => (Array.isArray(h.escolhas?.[p.id]) ? h.escolhas[p.id] : []).map((v) => [v, p]));
+  // Segredos Guardados: [{ tipo, valor }] — perícia, Proteção e arma contam aqui.
+  const segredos = pedidos.filter((p) => p.tipo === "segredo")
+    .flatMap((p) => (Array.isArray(h.escolhas?.[p.id]) ? h.escolhas[p.id] : []).filter((s) => s?.tipo === tipo && s.valor).map((s) => [s.valor, { grau: "prof" }]));
+  return [...doTipo, ...segredos];
 }
 export function protecoesAutomaticas(f) {
   const out = {};

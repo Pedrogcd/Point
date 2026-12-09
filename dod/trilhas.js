@@ -25,7 +25,7 @@ function tr(nome, trilha, grupo, pagina, d = {}) {
   };
 }
 const passiva = (nome, trilha, grupo, pagina, efeito, extra = {}) => tr(nome, trilha, grupo, pagina, { passiva: true, efeito, ...extra });
-const heroi = (trilha, pagina) => passiva("Herói Avançado", trilha, "Avançada", pagina, "+1 num atributo à sua escolha (máximo +5).", { especial: "Aumente o atributo na Face da ficha." });
+const heroi = (trilha, pagina) => passiva("Herói Avançado", trilha, "Avançada", pagina, "+1 num atributo à sua escolha (máximo +5).", { especial: "Escolha o atributo no botão deste cartão: a Face soma sozinha." });
 
 const ALQ = "Alquimista", ART = "Artesão de Guilda", ASS = "Assassino", TOP = "Cavaleiro Tóptero", COM = "Comandante",
   DEV = "Devoto", ELE = "Elementalista", KOI = "Guerreiro Koi", HER = "Herdeiro Ancestral", MAG = "Magitécnico",

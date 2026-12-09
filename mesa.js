@@ -824,6 +824,7 @@ export function normalizarMostrar(m) {
   return {
     id: String(m.id || "").slice(0, 40) || `m-${Date.now()}`, url, nome: String(m.nome || "").slice(0, 80), autor: String(m.autor || "").slice(0, 40),
     ...(c && (c.linha || c.descricao) ? { cartao: c } : {}),
+    ...(m.origem === "colada" ? { origem: "colada" } : {}),
   };
 }
 

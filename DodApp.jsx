@@ -4,8 +4,8 @@
 // criada (aba Fichas mostra o esqueleto), a aba Sistema resume as regras com
 // as nossas palavras (o livro é comercial: nada de texto copiado dele aqui,
 // o site é público) e a aba Plano lista o que falta decidir e construir.
-import React, { useEffect, useState } from "react";
-import { Music, Sun, Moon, Skull, ScrollText, BookOpen, ListChecks, Swords, Heart, Sparkles, Flame, Shield, Users, Feather, ArrowLeftRight, Eye, EyeOff, Lock, Map as MapIcon, X as XIcon } from "lucide-react";
+import React, { useEffect, useMemo, useState } from "react";
+import { Music, Images, Sun, Moon, Skull, ScrollText, BookOpen, ListChecks, Swords, Heart, Sparkles, Flame, Shield, Users, Feather, ArrowLeftRight, Eye, EyeOff, Lock, Map as MapIcon, X as XIcon } from "lucide-react";
 import MesaView, { CampoConta } from "./MesaView.jsx";
 import { SISTEMA_DOD, resumirDescricao } from "./mesa.js";
 import { supabase } from "./supabaseClient.js";
@@ -16,6 +16,8 @@ import { C, aplicarTema, lerTemaDod, salvarTemaDod } from "./dod/tema.js";
 import { ATRIBUTOS as ATR_SKY, valorDoAtributo, protecao, pvAtual, pvMaximo, peAtual, peMaximo, CLASSES as CLASSES_SKY, CATARSE_MAX, iniciativaDaFicha, expressaoDoTeste } from "./dod/skyfall.js";
 import { expirarEfeitos, fimDaCena } from "./dod/efeitos.js";
 import GestaoDeMusica, { coresGestaoDod } from "./GestaoDeMusica.jsx";
+import GestaoDeBiblioteca from "./GestaoDeBiblioteca.jsx";
+import { useBiblioteca, npcsParaMesa } from "./biblioteca.js";
 import { EVENTO_ABRIR_ABA } from "./trilhaLista.js";
 
 // Paleta: noite, osso, vela e sangue — "fantasia trágica".
@@ -288,10 +290,13 @@ export default function DodApp({ onTrocarSite }) {
   aplicarTema(tema); // antes de desenhar os filhos, que leem a paleta
   const trocarTema = () => { const t = tema === "claro" ? "escuro" : "claro"; salvarTemaDod(t); setTemaState(t); };
   const setModo = (m) => { setModoState(m); try { localStorage.setItem(CHAVE_MODO_DOD, m); } catch (e) { /* ok */ } };
+  // 09/12: NPCs da biblioteca (a mesma do Point) entram na Mesa do DoD.
+  const { dados: biblioteca } = useBiblioteca();
+  const npcsDaMesa = useMemo(() => npcsParaMesa(biblioteca.npcs), [biblioteca.npcs]);
   // 09/12: aba "Música" só para o GM; o painel da trilha pode abri-la.
-  useEffect(() => { if (modo !== "gm" && aba === "musica") setAba("inicio"); }, [modo, aba]);
+  useEffect(() => { if (modo !== "gm" && (aba === "musica" || aba === "biblioteca")) setAba("inicio"); }, [modo, aba]);
   useEffect(() => {
-    const abrir = (e) => { if (e.detail?.aba === "musica" && modo === "gm") { setAba("musica"); window.scrollTo(0, 0); } };
+    const abrir = (e) => { const a = e.detail?.aba; if (a === "mesa" || ((a === "musica" || a === "biblioteca") && modo === "gm")) { setAba(a); window.scrollTo(0, 0); } };
     window.addEventListener(EVENTO_ABRIR_ABA, abrir);
     return () => window.removeEventListener(EVENTO_ABRIR_ABA, abrir);
   }, [modo]);
@@ -312,7 +317,7 @@ export default function DodApp({ onTrocarSite }) {
           )}
         </div>
         <nav aria-label="Seções do DoD" style={{ display: "flex", gap: 4, flexWrap: "wrap", alignItems: "center" }}>
-          {[...ABAS, ...(modo === "gm" ? [{ id: "musica", label: "Música", icon: Music }] : [])].map((a) => {
+          {[...ABAS, ...(modo === "gm" ? [{ id: "musica", label: "Música", icon: Music }, { id: "biblioteca", label: "NPCs e imagens", icon: Images }] : [])].map((a) => {
             const ativa = aba === a.id;
             return (
               <button key={a.id} type="button" onClick={() => setAba(a.id)} aria-pressed={ativa}
@@ -330,7 +335,7 @@ export default function DodApp({ onTrocarSite }) {
       </header>
       {aba === "mesa" && (
         <main style={{ padding: "16px 16px 12px" }}>
-          <MesaView cartaoPublico={cartaoPublicoDod} gm={modo === "gm"} personagens={personagensMesa} npcs={[]} supabase={supabase} resolverImagem={(u) => u} sistema={SISTEMA_DOD}
+          <MesaView cartaoPublico={cartaoPublicoDod} gm={modo === "gm"} personagens={personagensMesa} npcs={npcsDaMesa} supabase={supabase} resolverImagem={(u) => u} sistema={SISTEMA_DOD}
             ResumoFicha={ResumoFichaDod} onAbrirFicha={(id) => setFichaPopupId(id)}
             onAtualizarFicha={(id, patch) => { const f = dadosFichas.fichas.find((x) => x.id === id); if (f) dadosFichas.salvar({ ...f, ...patch }); }}
             aoPassarTurno={({ sai, entra }) => dadosFichas.fichas.forEach((f) => { const situacoes = expirarEfeitos(f, { sai, entra }); if (situacoes) dadosFichas.salvar({ ...f, situacoes }); })}
@@ -346,6 +351,7 @@ export default function DodApp({ onTrocarSite }) {
         {aba === "compendio" && <CompendioDod fichas={dadosFichas.fichas} salvar={dadosFichas.salvar} />}
         {aba === "plano" && <Plano />}
         {aba === "musica" && modo === "gm" && <GestaoDeMusica site="dod" cor={coresGestaoDod(DOD)} />}
+        {aba === "biblioteca" && modo === "gm" && <GestaoDeBiblioteca cor={coresGestaoDod(DOD)} />}
       </main>
     </div>
   );

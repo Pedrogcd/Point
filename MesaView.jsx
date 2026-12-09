@@ -14,7 +14,7 @@ import {
   CloudFog, Cloud, CloudOff, Eye, Square, Circle, Pentagon, Magnet, Undo2, Check, X as XIcon, Users, Layers,
   UserPlus, UserRound, ExternalLink, Lock, Reply, ScrollText, Flag, PencilLine,
   Copy, EyeOff, Focus, ChevronLeft, ChevronRight, Ruler, Swords, SkipForward, SkipBack, Tag,
-  Type, Triangle, BookOpen, ListOrdered, MapPin,
+  Type, Triangle, BookOpen, ListOrdered, MapPin, Images, History,
 } from "lucide-react";
 import {
   tamanhoEmQuadrados, CORES_DESENHO, ALVO_PADRAO, MAX_DADOS, AUTOR_MESTRE, ALVOS_DE_ROLAGEM,
@@ -38,8 +38,10 @@ import {
   TAMANHOS_DE_TOKEN, modelosDeToken, nomeNumerado, tokenPersonalizado,
   objetoDeTexto, objetoDeArea, caminhoDaArea, FORMAS_DE_AREA, handoutsVisiveis, itensDaTabelaDeTexto, sortearTabela,
   fracaoDePv, rolarIniciativaD20, textoDaIniciativaD20, iniciativaDaFichaNaOrdem, CORES_DE_DADO, lerCorDoDado, salvarCorDoDado, corDoTextoNoDado, pingsVivos, DURACAO_PING, medirDistancia as medirDistanciaArea,
-  normalizarMostrar, cartaoPublicoPoint,
+  normalizarMostrar, cartaoPublicoPoint, resumirDescricao,
 } from "./mesa.js";
+import { useBiblioteca, registrarImagem, tirarImagem, podeApagarDoSite, npcsComImagem, cartaoDoNpc, pegarPedidoDeMostrar, temPedidoDeMostrar, EVENTO_MOSTRAR_NA_MESA, recarregarBiblioteca } from "./biblioteca.js";
+import { abrirAba } from "./trilhaLista.js";
 import { DESCRITORES, DESCRITORES_POR_ID, TIPOS_DESCRITOR } from "./data/descritores.js";
 import { ATRIBUTOS_GERAIS_LIST, PROFICIENCIAS_LIST, grauNumero } from "./engine.js";
 import { comGrausEfetivos } from "./racasCatalogo.js";
@@ -51,7 +53,7 @@ function FormaNevoa({ n, ...props }) {
   if (forma === "poligono") return <polygon points={(n.pontos || []).map((p) => p.join(",")).join(" ")} {...props} />;
   return <rect x={n.x} y={n.y} width={n.w} height={n.h} {...props} />;
 }
-import { uploadImagemMesa } from "./imageUpload.js";
+import { uploadImagemMesa, removerImagemMesa } from "./imageUpload.js";
 
 // Mesma paleta do app (point-amaranth-app.jsx).
 const PANEL = "#F3E9D2";
@@ -679,6 +681,54 @@ function Mensagem({ m, rotuloPara, onResponder, animar, onRerrolar, ui }) {
 // ficha resumida (retrato, recursos, atributos e proficiências de combate,
 // com os bônus já aplicados) e um botão pra abrir a ficha completa. NPC:
 // só o que é público. Ficha "só GM" de outra pessoa: jogador vê só o nome.
+// 09/12: histórico das imagens mostradas, só para o Mestre. Um clique mostra
+// de novo para todos; as coladas podem ser apagadas do site.
+function PainelImagens({ imagens, aoMostrar, aoTirar, aoApagar, aoFechar, aoGerenciar }) {
+  const [filtro, setFiltro] = useState("todas");
+  const lista = filtro === "coladas" ? imagens.filter(podeApagarDoSite) : imagens;
+  const aba = (id, rotulo) => (
+    <button type="button" onClick={() => setFiltro(id)} aria-pressed={filtro === id}
+      style={{ fontSize: 11, border: `1px solid ${filtro === id ? PURPLE : LINE}`, background: filtro === id ? `${PURPLE}22` : "transparent", color: PARCHMENT, borderRadius: 6, padding: "2px 8px", cursor: "pointer" }}>{rotulo}</button>
+  );
+  return (
+    <div data-painel-imagens style={{ borderBottom: `1px solid ${LINE}`, padding: "8px 10px", maxHeight: 300, overflowY: "auto", background: PANEL_2 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap", marginBottom: 6 }}>
+        <span style={{ fontFamily: "'Cinzel', serif", fontSize: 12, color: PURPLE, fontWeight: 700, display: "inline-flex", alignItems: "center", gap: 4 }}><History size={13} /> Imagens mostradas</span>
+        {aba("todas", `Todas (${imagens.length})`)}
+        {aba("coladas", `Coladas (${imagens.filter(podeApagarDoSite).length})`)}
+        <button type="button" onClick={aoGerenciar} style={{ fontSize: 11, color: PURPLE, background: "transparent", border: "none", cursor: "pointer", marginLeft: "auto" }}>Gerenciar…</button>
+        <button type="button" onClick={aoFechar} aria-label="Fechar imagens" style={{ border: "none", background: "transparent", cursor: "pointer", color: MUTED, padding: 0, display: "inline-flex" }}><XIcon size={14} /></button>
+      </div>
+      {lista.length === 0 ? (
+        <div style={{ fontSize: 11.5, color: MUTED, fontStyle: "italic" }}>
+          {filtro === "coladas" ? "Nenhuma imagem colada." : "Nada ainda. Ctrl + clique numa imagem ou Ctrl + V com a Mesa aberta mostra para todos e guarda aqui."}
+        </div>
+      ) : (
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(84px, 1fr))", gap: 6 }}>
+          {lista.map((i) => (
+            <div key={i.id} data-imagem-historico={i.id} style={{ position: "relative", borderRadius: 8, overflow: "hidden", border: `1px solid ${LINE}`, background: PANEL }}>
+              <button type="button" onClick={() => aoMostrar(i)} title={`Mostrar de novo para todos${i.nome ? `: ${i.nome}` : ""}`} aria-label={`Mostrar ${i.nome || "imagem"} para todos`}
+                style={{ display: "block", width: "100%", padding: 0, border: "none", cursor: "pointer", background: "transparent" }}>
+                <img src={i.url} alt="" loading="lazy" style={{ width: "100%", height: 64, objectFit: "cover", display: "block" }} />
+                <div style={{ fontSize: 10.5, color: PARCHMENT, padding: "2px 4px", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", textAlign: "left" }}>
+                  {i.nome || (i.origem === "colada" ? "Colada" : "Imagem")}{i.vezes > 1 ? ` · ${i.vezes}×` : ""}
+                </div>
+              </button>
+              {podeApagarDoSite(i) ? (
+                <button type="button" onClick={() => aoApagar(i)} title="Apagar do site" aria-label={`Apagar ${i.nome || "imagem colada"} do site`}
+                  style={{ position: "absolute", top: 3, right: 3, border: "none", borderRadius: 6, background: "#000000AA", color: "#F3B4A8", cursor: "pointer", padding: 3, display: "inline-flex" }}><Trash2 size={12} /></button>
+              ) : (
+                <button type="button" onClick={() => aoTirar(i)} title="Tirar do histórico" aria-label={`Tirar ${i.nome || "imagem"} do histórico`}
+                  style={{ position: "absolute", top: 3, right: 3, border: "none", borderRadius: 6, background: "#000000AA", color: "#FFF", cursor: "pointer", padding: 3, display: "inline-flex" }}><XIcon size={12} /></button>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 // 09/12 (estilo Roll20): imagem mostrada a todos com Ctrl + clique. Cada um
 // fecha a sua clicando fora da imagem (ou Esc).
 function ImagemMostrada({ m, onFechar }) {
@@ -743,7 +793,7 @@ function PopupToken({ token, personagens, npcs, gm, minhas, resolverImagem, onAb
       <div style={{ width: "min(520px, 100%)", background: PANEL, borderRadius: 12, border: `1px solid ${LINE}`, boxShadow: "0 12px 40px #00000055", padding: 16, boxSizing: "border-box" }}>
         <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
           <span title={onMostrar && img ? "Ctrl + clique: mostrar para todos" : undefined} data-avatar-popup
-            onClick={(e) => { if (onMostrar && img && (e.ctrlKey || e.metaKey)) { e.preventDefault(); onMostrar(img, nome, ficha?.id || null); } }}>
+            onClick={(e) => { if (onMostrar && img && (e.ctrlKey || e.metaKey)) { e.preventDefault(); onMostrar(img, nome, ficha?.id || null, { npcId: npc?.id || null }); } }}>
             <Avatar autor={{ nome, img, tipo: npc ? "npc" : "ficha" }} tamanho={64} />
           </span>
           <div style={{ flex: 1, minWidth: 0 }}>
@@ -1041,6 +1091,7 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
   // 09/12 (estilo Roll20): Ctrl + clique num token ou imagem mostra ela
   // grande para todos; cada um fecha a sua clicando fora.
   const [mostrando, setMostrando] = useState(null);
+  const meusMostrarRef = useRef(new Set()); // ids que esta aba mostrou
   const [relogio, setRelogio] = useState(0);
   useEffect(() => {
     if (!pings.length) return undefined;
@@ -1076,7 +1127,8 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
       aoStatus: (s) => setStatus(s),
       aoReconectar: () => recarregar(),
       aoPing: (p) => setPings((l) => (l.some((x) => x.id && x.id === p.id) ? l : [...pingsVivos(l), { ...p, t: Date.now() }])),
-      aoMostrar: (m) => setMostrando(m),
+      // (no modo local o canal devolve o que esta aba mesma enviou: não conta duas vezes)
+      aoMostrar: (m) => { setMostrando(m); if (gmRef.current && !meusMostrarRef.current.has(m.id)) registrarRef.current?.(m); },
     });
     return () => { vivo = false; parar(); };
   }, [conexao]);
@@ -1752,13 +1804,53 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
     );
   }
 
-  function mostrarParaTodos(url, nome, fichaId = null) {
+  // 09/12: histórico das imagens mostradas (só o Mestre grava: as dele e as
+  // que os jogadores mostram). Fica na biblioteca, a mesma do Point e do DoD.
+  const { dados: biblioteca, mudar: mudarBiblioteca } = useBiblioteca();
+  const gmRef = useRef(gm);
+  gmRef.current = gm;
+  function registrarMostrada(m, extra = {}) {
+    mudarBiblioteca((d) => registrarImagem(d, { url: m.url, nome: m.cartao?.nome || m.nome, origem: m.origem === "colada" ? "colada" : "mesa", ...extra }));
+  }
+  const registrarRef = useRef(null);
+  registrarRef.current = registrarMostrada;
+  useEffect(() => { if (gm) recarregarBiblioteca(); }, [gm]);
+  // "Mostrar na Mesa" pedido pela aba "NPCs e imagens": mostra assim que a
+  // Mesa estiver conectada.
+  const [pedidoMostrar, setPedidoMostrar] = useState(() => temPedidoDeMostrar());
+  useEffect(() => {
+    const ouvir = () => setPedidoMostrar(temPedidoDeMostrar());
+    window.addEventListener(EVENTO_MOSTRAR_NA_MESA, ouvir);
+    return () => window.removeEventListener(EVENTO_MOSTRAR_NA_MESA, ouvir);
+  }, []);
+  useEffect(() => {
+    if (!pedidoMostrar || !gm || !(status === "SUBSCRIBED" || status === "LOCAL")) return;
+    setPedidoMostrar(false);
+    const p = pegarPedidoDeMostrar();
+    if (p?.url) mostrarParaTodos(p.url, p.nome || "", p.fichaId || null, { npcId: p.npcId || null, origem: p.origem === "colada" ? "colada" : null });
+  }, [pedidoMostrar, gm, status]); // eslint-disable-line react-hooks/exhaustive-deps
+  async function apagarImagemDoSite(img) {
+    const noTabuleiro = objetos.filter((o) => o.url === img.url).length;
+    const donos = npcsComImagem(biblioteca, img.url);
+    if (donos.length) { window.alert(`Esta imagem é o retrato de ${donos.map((n) => n.nome).join(", ")}. Troque o retrato antes de apagar.`); return; }
+    if (noTabuleiro) { window.alert(`Esta imagem está no tabuleiro (${noTabuleiro}×). Tire de lá antes de apagar do site.`); return; }
+    if (!window.confirm(`Apagar "${img.nome || "imagem colada"}" do site? Não dá para desfazer.`)) return;
+    try { await removerImagemMesa(img.url); } catch (e) { setErro("Não deu pra apagar a imagem do site."); return; }
+    mudarBiblioteca((d) => tirarImagem(d, img.id));
+  }
+
+  // fichaId: cartão público da ficha; npcId: cartão do NPC (papel, local e
+  // texto público); origem "colada" marca as imagens que podem ser apagadas.
+  function mostrarParaTodos(url, nome, fichaId = null, { npcId = null, origem = null } = {}) {
     const p = fichaId ? personagens.find((x) => x.id === fichaId) : null;
+    const n = !p && npcId ? (npcs || []).find((x) => x.id === npcId) : null;
     let cartao = null;
-    try { cartao = p && cartaoPublico ? cartaoPublico(p) : null; } catch (e) { cartao = null; }
-    const m = normalizarMostrar({ id: novoId("m"), url, nome, autor: gm ? "Mestre" : (euValido ? eu : ""), cartao });
+    try { cartao = p && cartaoPublico ? cartaoPublico(p) : n ? cartaoDoNpc(n, resumirDescricao) : null; } catch (e) { cartao = null; }
+    const m = normalizarMostrar({ id: novoId("m"), url, nome: nome || n?.nome || "", autor: gm ? "Mestre" : (euValido ? eu : ""), cartao, origem });
     if (!m) return;
     setMostrando(m);
+    meusMostrarRef.current.add(m.id);
+    if (gm) registrarMostrada(m, { fichaId: p?.id || null, npcId: n?.id || null });
     tentar(conexao.enviarMostrar(m));
   }
   function mandarPing(x, y) {
@@ -1866,7 +1958,7 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
     if (ev.button === 0 && (ev.ctrlKey || ev.metaKey) && o.url) {
       ev.stopPropagation();
       ev.preventDefault();
-      mostrarParaTodos(o.url, o.nome || (o.fichaId ? personagens.find((p) => p.id === o.fichaId)?.name : "") || "", o.fichaId || null);
+      mostrarParaTodos(o.url, o.nome || (o.fichaId ? personagens.find((p) => p.id === o.fichaId)?.name : "") || "", o.fichaId || null, { npcId: o.npcId || null });
       return;
     }
     if (ferramenta !== "mover" || ev.button !== 0) return;
@@ -2028,7 +2120,7 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
     setEnviando(true);
     try {
       const { url } = await uploadImagemMesa(arquivo);
-      mostrarParaTodos(url, "");
+      mostrarParaTodos(url, "", null, { origem: "colada" });
     } catch (e) {
       setErro("Não deu pra enviar a imagem colada.");
     } finally {
@@ -3059,6 +3151,12 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
               style={{ display: "inline-flex", alignItems: "center", gap: 3, fontSize: 10.5, color: PURPLE, background: "transparent", border: "none", cursor: "pointer", fontFamily: "'Cinzel', serif", fontWeight: painelChat === "tabelas" ? 700 : 400 }}>
               <ListOrdered size={12} /> Tabelas
             </button>
+            {gm && (
+              <button type="button" onClick={() => setPainelChat((v) => (v === "imagens" ? null : "imagens"))} title="Imagens mostradas (histórico)" aria-label="Imagens mostradas" aria-pressed={painelChat === "imagens"}
+                style={{ display: "inline-flex", alignItems: "center", gap: 3, fontSize: 10.5, color: PURPLE, background: "transparent", border: "none", cursor: "pointer", fontFamily: "'Cinzel', serif", fontWeight: painelChat === "imagens" ? 700 : 400 }}>
+                <Images size={12} /> Imagens
+              </button>
+            )}
           </span>
           {(gm || minhasDaIniciativa.length > 0) && (
             <button type="button" onClick={() => setMostrarTurnos((v) => !v)} title="Ordem de turno (iniciativa)" aria-label="Ordem de turno"
@@ -3085,6 +3183,11 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
         {painelChat === "diario" && (
           <PainelDiario objetos={objetos} gm={gm} aoSalvar={salvar} aoApagar={apagar} aoFechar={() => setPainelChat(null)}
             aoMostrarNoChat={(h) => publicar(mensagemDeFala(AUTOR_MESTRE, `Novo no Diário: ${h.titulo}`, { ...opcoesMsg(""), tipo: "desc" }))} />
+        )}
+        {painelChat === "imagens" && gm && (
+          <PainelImagens imagens={biblioteca.imagens} aoFechar={() => setPainelChat(null)}
+            aoMostrar={(i) => mostrarParaTodos(i.url, i.nome, i.fichaId, { npcId: i.npcId, origem: i.origem === "colada" ? "colada" : null })}
+            aoTirar={(i) => mudarBiblioteca((d) => tirarImagem(d, i.id))} aoApagar={apagarImagemDoSite} aoGerenciar={() => abrirAba("biblioteca")} />
         )}
         {painelChat === "tabelas" && (
           <PainelTabelas objetos={objetos} gm={gm} aoSalvar={salvar} aoApagar={apagar} aoFechar={() => setPainelChat(null)}

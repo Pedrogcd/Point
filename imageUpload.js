@@ -112,3 +112,15 @@ function dimensoesDoBlob(blob) {
     img.src = url;
   });
 }
+
+// Apaga do Storage uma imagem da Mesa (09/12: imagens coladas que não servem
+// mais). Só mexe na pasta "mesa/" do bucket; data: URL (modo local) não tem
+// arquivo para apagar.
+export async function removerImagemMesa(publicUrl) {
+  if (!supabase || !publicUrl) return false;
+  const path = pathFromPublicUrl(String(publicUrl));
+  if (!path || !path.startsWith("mesa/")) return false;
+  const { error } = await supabase.storage.from(BUCKET).remove([path]);
+  if (error) throw error;
+  return true;
+}

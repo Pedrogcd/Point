@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { ANTECEDENTES_DO_LIVRO, HABILIDADES_DE_ANTECEDENTE, ESCOLHAS_DO_ANTECEDENTE, antecedentePorNome } from "./antecedentes.js";
 import { PERICIAS, grauNaPericia, protecoesAutomaticas, idiomasAutomaticos } from "./skyfall.js";
 import { sincronizarHabilidades } from "./progressao.js";
-import { pacoteInicial, porPacoteNaFicha, EQUIPAMENTO_DA_CLASSE } from "./equipamento.js";
+import { pacoteInicial, porPacoteNaFicha, EQUIPAMENTO_DA_CLASSE, escolhaDoItem, ataqueDaArma } from "./equipamento.js";
 import { rolarExpressao } from "../mesa.js";
 
 let n = 0;
@@ -51,6 +51,28 @@ t("equipamento inicial da classe e do antecedente vai para o inventário", () =>
   const dev = porPacoteNaFicha({}, pacoteInicial({ antecedente: "Devedor" }, "antecedente"), {}, 70, novoId);
   assert.deepEqual([dev.moedas.t, dev.itens[0].nome], ["70", "Dívida: T$ 700"]);
   assert.equal(pacoteInicial({ antecedente: "inventado" }, "antecedente"), null);
+});
+
+t("itens à escolha saem do compêndio e armas viram ataques", () => {
+  assert.equal(escolhaDoItem("Kit de curandeiro"), null);
+  assert.deepEqual(escolhaDoItem("Escudo leve ou pesado (à escolha)").opcoes[0].itens, ["Escudo leve", "Escudo pesado"]);
+  const ate20 = escolhaDoItem("Arma simples (até T$ 20)").opcoes[0].itens;
+  assert.ok(ate20.includes("Adaga") && !ate20.includes("Besta leve") && !ate20.includes("Ataque desarmado"));
+  assert.deepEqual(escolhaDoItem("Arma simples ou marcial (à escolha)").opcoes.map((g) => g.grupo), ["Armas simples", "Armas marciais"]);
+  let i = 0;
+  const novoId = () => `x${i++}`;
+  const adaga = ataqueDaArma({ classe: "ocultista" }, "Adaga", novoId);
+  assert.deepEqual([adaga.atributo, adaga.dano, adaga.tipoDano, adaga.alcance, adaga.proficiente], ["for", "1d4", "Perfurante", "1,5 m / 9 m", true]);
+  assert.equal(ataqueDaArma({ classe: "ocultista" }, "Espada longa", novoId).proficiente, false);
+  assert.equal(ataqueDaArma({ classe: "combatente" }, "Arco longo", novoId).atributo, "for");
+  assert.equal(ataqueDaArma({}, "Besta leve", novoId).atributo, "des");
+  const p = pacoteInicial({ classe: "combatente" }, "classe");
+  const r = porPacoteNaFicha({ classe: "combatente", ataques: [{ nome: "Besta leve" }] }, p, { 1: 1 }, null, novoId, { 1: "Espada longa", 2: "Montante" });
+  assert.deepEqual(r.ataques.map((a) => a.nome), ["Besta leve", "Espada longa", "Montante"]);
+  assert.deepEqual([r.armadura, r.armaduraRd], ["Cota de malha", "3"]);
+  assert.ok(r.itens.some((x) => x.nome === "Montante" && x.vol === "5" || x.nome === "Montante"));
+  const jur = porPacoteNaFicha({ antecedente: "Juramentado" }, pacoteInicial({ antecedente: "Juramentado" }, "antecedente"), {}, null, novoId, { 0: "Escudo pesado" });
+  assert.deepEqual([jur.escudo, jur.escudoBonus, jur.ataques], ["Escudo pesado", "2", undefined]);
 });
 
 console.log(`antecedentes.test.js: ${n} ok`);

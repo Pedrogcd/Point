@@ -12,11 +12,31 @@ export const TEMAS = {
     vela: "#9A6410", sangue: "#9E2F3C", espectro: "#2C7266", vermelho: "#B23A48", lavanda: "#6A5A98",
     cabecalho: "#E6DAC1", realce: "#0000000a", heroi: "#E2D3EE", veu: "#2A2233CC",
   },
+  // 09/12: só para o PDF "versão clara" (papel, sem gastar tinta): fundo
+  // branco, painéis brancos com borda cinza e texto quase preto.
+  papel: {
+    noite: "#FFFFFF", noite2: "#FFFFFF", painel: "#FFFFFF", linha: "#B8B8B8", osso: "#111111", ossoSuave: "#4A4A4A",
+    vela: "#6E4A08", sangue: "#8A1F2C", espectro: "#1D5A50", vermelho: "#9B1C2C", lavanda: "#4B3D78",
+    cabecalho: "#FFFFFF", realce: "#00000008", heroi: "#FFFFFF", veu: "#111111CC",
+  },
 };
 export const TEMA_PADRAO = "escuro";
 export const CHAVE_TEMA_DOD = "dod-tema";
 export const C = { ...TEMAS[TEMA_PADRAO] };
-export function aplicarTema(nome) { Object.assign(C, TEMAS[nome] || TEMAS[TEMA_PADRAO]); return C; }
+// Tema forçado (09/12, PDF claro): enquanto houver, vale por cima do escolhido,
+// mesmo que o app redesenhe e chame aplicarTema com o tema do site.
+let temaForcado = null;
+let temaEscolhido = TEMA_PADRAO;
+export function aplicarTema(nome) {
+  if (TEMAS[nome] && nome !== temaForcado) temaEscolhido = nome;
+  Object.assign(C, TEMAS[temaForcado || nome] || TEMAS[TEMA_PADRAO]);
+  return C;
+}
+export function forcarTema(nome) {
+  temaForcado = TEMAS[nome] ? nome : null;
+  Object.assign(C, TEMAS[temaForcado || temaEscolhido] || TEMAS[TEMA_PADRAO]);
+  return C;
+}
 export function lerTemaDod() {
   try { const t = localStorage.getItem(CHAVE_TEMA_DOD); return TEMAS[t] ? t : TEMA_PADRAO; } catch (e) { return TEMA_PADRAO; }
 }

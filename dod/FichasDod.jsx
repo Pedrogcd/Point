@@ -26,7 +26,7 @@ import { magiasPrincipais, paraFicha, CAMADAS_DE_MAGIA } from "./magias.js";
 import { uploadPortrait } from "../imageUpload.js";
 import { CONDICOES_SKYFALL, criarConexaoMesa, ESPACO_DOD, novoId, juntarObjeto, tirarObjeto, rolarExpressao, mensagemDeRolagem, mensagemDeFala, lerCorDoDado } from "../mesa.js";
 
-import { C } from "./tema.js";
+import { C, forcarTema } from "./tema.js";
 const fT = "'Cinzel', serif";
 const fX = "'Spectral', serif";
 const fM = "'IBM Plex Mono', monospace";
@@ -1876,8 +1876,14 @@ export function Ficha({ f, salvar, rolarNoChat, falarNoChat, onVoltar, gm, rotul
   const [folha, setFolha] = useState("face");
   const [teste, setTeste] = useState({ atributo: "des", vantagem: "" });
   // 09/12: PDF contínuo — todas as folhas, uma embaixo da outra, numa página só.
-  const [pdf, setPdf] = useState(false);
+  const [pdf, setPdf] = useState(false); // false | "escuro" | "claro"
   const noDaFicha = useRef(null);
+  // PDF claro: tema "papel" forçado só enquanto o PDF existe (antes de
+  // desenhar os filhos, que leem a paleta); depois volta o tema do site.
+  const papel = useRef(false);
+  if (pdf === "claro" && !papel.current) { papel.current = true; forcarTema("papel"); }
+  if (pdf !== "claro" && papel.current) { papel.current = false; forcarTema(null); }
+  useEffect(() => () => { if (papel.current) { papel.current = false; forcarTema(null); } }, []);
   useEffect(() => {
     if (!pdf || !noDaFicha.current) return undefined;
     let pronto = null;
@@ -1939,13 +1945,18 @@ export function Ficha({ f, salvar, rolarNoChat, falarNoChat, onVoltar, gm, rotul
   const habilidades = <Habilidades f={f} muda={muda} rolarNoChat={rolarNoChat} falarNoChat={falarNoChat} gm={gm} vantagem={teste.vantagem} onResultado={resultado} />;
   const classe = classeDaFicha(f);
   return (
-    <div ref={noDaFicha} data-ficha-aberta={f.nome} data-ficha-pdf={pdf ? "sim" : undefined} style={{ display: "grid", gap: 12, ...(pdf ? { background: C.noite, padding: 16 } : {}) }}>
+    // key: ao entrar/sair do PDF claro a ficha remonta, senão os campos com
+    // style={campo} (mesmo objeto) não releem a paleta.
+    <div key={pdf === "claro" ? "papel" : "tema"} ref={noDaFicha} data-ficha-aberta={f.nome} data-ficha-pdf={pdf ? "sim" : undefined} style={{ display: "grid", gap: 12, ...(pdf ? { background: C.noite, padding: 16 } : {}) }}>
       <div data-so-na-tela style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
         <Botao onClick={onVoltar} cor={C.ossoSuave}><ArrowLeft size={14} /> {rotuloVoltar}</Botao>
         <span style={{ fontFamily: fM, fontSize: 11, color: C.ossoSuave }}>{[classe?.nome, `nível ${nivelDaFicha(f)}`, f.jogador].filter(Boolean).join(" · ")}</span>
         {pdf
           ? <Botao onClick={() => setPdf(false)} cor={C.vela} style={{ marginLeft: "auto" }}><X size={14} /> Fechar o PDF</Botao>
-          : <Botao onClick={() => setPdf(true)} cor={C.vela} style={{ marginLeft: "auto" }} title="Baixar a ficha inteira em PDF, numa página contínua (escolha “Salvar como PDF” na janela de impressão)"><FileDown size={14} /> PDF</Botao>}
+          : <span style={{ marginLeft: "auto", display: "flex", gap: 6 }}>
+              <Botao onClick={() => setPdf("escuro")} cor={C.vela} title="Baixar a ficha inteira em PDF, numa página contínua, nas cores do app (escolha “Salvar como PDF” na janela de impressão)"><FileDown size={14} /> PDF</Botao>
+              <Botao onClick={() => setPdf("claro")} cor={C.ossoSuave} title="PDF em versão clara: fundo branco e texto escuro, para imprimir em papel sem gastar tinta"><FileDown size={14} /> PDF claro</Botao>
+            </span>}
       </div>
       {pdf && <div style={{ fontFamily: fM, fontSize: 11, color: C.ossoSuave }}>{[classe?.nome, `nível ${nivelDaFicha(f)}`, f.jogador].filter(Boolean).join(" · ")}</div>}
       <Cabecalho f={f} muda={muda} />

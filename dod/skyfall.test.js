@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {
   bonusDeProficiencia, protecao, pvMaximo, peMaximo, pvAtual, peAtual, bonusDaPericia, expressaoDoTeste, rotuloDoTeste,
   fichaNova, normalizarFicha, PERICIAS, LEGADOS, CLASSES, SOMBRA_INICIAL,
-  atributoDoAtaqueComMotivo, ehLeve, ehDistancia, descritoresDeTroca, textoDoAtributoNoChat, modoDoAtaque, textoDoDanoNoChat,
+  atributoDoAtaqueComMotivo, ehLeve, ehDistancia, descritoresDeTroca, textoDoAtributoNoChat, modoDoAtaque, textoDoDanoNoChat, partesDoDano, parcelasDoDano, textoDasParcelas,
 } from "./skyfall.js";
 
 const ficha = (extra = {}) => normalizarFicha({ ...fichaNova("ficha:t"), ...extra });
@@ -152,5 +152,25 @@ describe("Ficha no formato da folha em PDF (08/12)", () => {
     assert.equal(textoDoDanoNoChat(f, { ...adaga, atributoManual: true, atributo: "des" }), "soma DES +0 (manual)");
     assert.equal(textoDoDanoNoChat(f, { atributo: "des", descritores: "Composto, Disparável", alcance: "18 m", dano: "1d8", arma: true }), "soma FOR +3 (COMPOSTO)");
     assert.equal(textoDoDanoNoChat(f, { ...adaga, somaAtributo: false }), "");
+  });
+  it("chat da Mesa: parcelas do dano com extras", async () => {
+    const { rolarExpressao } = await import("../mesa.js");
+    const f = ficha({ nivel: 1, atributos: { for: 3, des: 0 } });
+    const espada = { atributo: "for", descritores: "Cortante", alcance: "1,5 m", dano: "1d8", arma: true };
+    const extras = [{ dados: "1d6", rotulo: "Ataque Poderoso (Ampliar 15+)" }, { dados: "1d4", rotulo: "Fúria" }];
+    const partes = partesDoDano(f, espada, extras);
+    assert.deepEqual(partes.map((p) => p.rotulo), ["arma", "FOR", "Ataque Poderoso", "Fúria"]);
+    const seq = [0.5, 0.0, 0.99]; let i = 0;
+    const r = rolarExpressao("1d8+3+1d6+1d4", () => seq[i++]);
+    const lista = parcelasDoDano(partes, r);
+    assert.deepEqual(lista.map((x) => x.valor), [5, 3, 1, 4]);
+    assert.equal(textoDasParcelas(lista), "5 arma + 3 FOR + 1 Ataque Poderoso + 4 Fúria");
+    // crítico dobra os dados de cada parte
+    const crit = partesDoDano(f, espada, extras, { critico: true });
+    assert.deepEqual(crit.map((p) => p.expr), ["2d8", "3", "2d6", "2d4"]);
+    const rc = rolarExpressao("2d8+3+2d6+2d4", () => 0);
+    assert.equal(textoDasParcelas(parcelasDoDano(crit, rc)), "2 arma + 3 FOR + 2 Ataque Poderoso + 2 Fúria");
+    // expressão que não bate com as partes: sem resumo
+    assert.equal(parcelasDoDano(partes, rolarExpressao("1d8+3", () => 0)), null);
   });
 });

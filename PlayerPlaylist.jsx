@@ -9,6 +9,7 @@ import { Music, X, Trash2, Star, ChevronDown, Radio, FolderUp, Pencil, GripVerti
 import { GerenciadorDeArquivos, PlayerLocalArquivos, PlayerDoGmArquivos, PlayerSeguidorArquivos, CampoDeNome, TIPO_FAIXA, lerArrasto, temArrasto } from "./TrilhaArquivos.jsx";
 import { MotorDeAudio } from "./motorDeAudio.js";
 import { useTrilhaAoVivo, idDestaAba, convitePendente } from "./TrilhaAoVivo.jsx";
+import { posicaoAgora } from "./trilhaAoVivo.js";
 import { gmLiberadoNoNavegador } from "./gmSenha.js";
 import { useListaDeMusicas, lerDados, EVENTO_TRILHA, TRANSMITINDO, comandarTrilha, abrirAba } from "./trilhaLista.js";
 import { chaveDasPlaylists, renomearPlaylist, renomearFaixa, moverFaixa, moverPlaylist } from "./playlist.js";
@@ -46,10 +47,32 @@ export default function PlayerPlaylist({ site = "point" }) {
   // Um motor de áudio por aba, destravado dentro do toque.
   const motorRef = useRef(null);
   const motor = () => { if (!motorRef.current) motorRef.current = new MotorDeAudio(); return motorRef.current; };
-  function tocarParaTodos(playlist, inicio = 0) {
+  function tocarParaTodos(playlist, inicio = 0, posicao = 0) {
     motor().destravar();
     setSeguindo(false);
-    setGmTocando({ ...playlist, inicio, vez: Date.now() });
+    setGmTocando({ ...playlist, inicio, posicao, vez: Date.now() });
+  }
+  // Trilha de combate (09/12): ao começar os Turnos, toca a playlist de
+  // combate para todos; ao encerrar, volta ao que tocava antes (mesma
+  // faixa e ponto). Lembrado no navegador, caso a página recarregue.
+  const chaveAntes = `${chave}-antes-do-combate`;
+  function combate(ativo) {
+    const comb = dados.lista.find((p) => p.id === dados.combate);
+    if (ativo) {
+      if (!comb?.faixas?.length || gmTocando?.id === comb.id) return;
+      const antes = gmTocando && estado.ativo && estado.dono === dono
+        ? { id: gmTocando.id, indice: estado.indice, posicao: posicaoAgora(estado, Date.now()) } : null;
+      try { localStorage.setItem(chaveAntes, JSON.stringify(antes)); } catch (e) { /* ok */ }
+      tocarParaTodos(comb, 0);
+      return;
+    }
+    let antes = null;
+    try { antes = JSON.parse(localStorage.getItem(chaveAntes) || "null"); localStorage.removeItem(chaveAntes); } catch (e) { /* ok */ }
+    // O GM trocou a música no meio do combate: deixa como está.
+    if (!comb || gmTocando?.id !== comb.id) return;
+    const volta = antes && dados.lista.find((p) => p.id === antes.id);
+    if (volta?.faixas?.length) tocarParaTodos(volta, antes.indice || 0, antes.posicao || 0);
+    else pararParaTodos();
   }
   function pararParaTodos() {
     setGmTocando(null);
@@ -63,7 +86,8 @@ export default function PlayerPlaylist({ site = "point" }) {
   // Comandos da aba "Música" (mesma página): tocar para todos e parar.
   const comandoRef = useRef(null);
   comandoRef.current = (d) => {
-    if (!d || d.site !== site || !gm) return;
+    if (!d || (d.site && d.site !== site) || !gm) return;
+    if (d.acao === "combate") { combate(Boolean(d.ativo)); return; }
     if (d.acao === "tocar") { const p = dados.lista.find((x) => x.id === d.playlistId); if (p?.faixas?.length) tocarParaTodos(p, d.indice || 0); }
     if (d.acao === "parar") pararParaTodos();
   };
@@ -178,7 +202,7 @@ export default function PlayerPlaylist({ site = "point" }) {
           </div>
         )}
 
-        {gmPlaylist && <PlayerDoGmArquivos key={gmTocando.vez} inicio={gmTocando.inicio || 0} onApagar={apagarDaLista} playlist={gmPlaylist} motor={motor()} dono={dono} publicar={publicar} onParar={pararParaTodos} cor={cor} />}
+        {gmPlaylist && <PlayerDoGmArquivos key={gmTocando.vez} inicio={gmTocando.inicio || 0} posicaoInicial={gmTocando.posicao || 0} onApagar={apagarDaLista} playlist={gmPlaylist} motor={motor()} dono={dono} publicar={publicar} onParar={pararParaTodos} cor={cor} />}
         {aoVivo && seguindo && <PlayerSeguidorArquivos estado={estado} motor={motor()} cor={cor} onDesativar={() => setSeguindo(false)} />}
         {aoVivo && !seguindo && (
           <button type="button" onClick={ativarSom} data-ativar-som

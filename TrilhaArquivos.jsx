@@ -5,7 +5,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Upload, Trash2, Play, Pause, SkipBack, SkipForward, Repeat, Repeat1, Radio, Square, Volume2, ArrowUp, ArrowDown, HardDrive, Loader2, Pencil, Shuffle, GripVertical, ChevronDown, ChevronRight, LayoutList } from "lucide-react";
 import { supabase } from "./supabaseClient.js";
-import { BUCKET_TRILHAS, ACCEPT, conferirArquivo, caminhoDoArquivo, nomeDaFaixa, pastaDoSite, formatarTamanho, formatarTempo, proximaFaixa, proximaAleatoria, decidirAudio } from "./audioTrilha.js";
+import { BUCKET_TRILHAS, ACCEPT, conferirArquivo, caminhoDoArquivo, nomeDaFaixa, pastaDoSite, formatarTamanho, formatarTempo, proximaFaixa, proximaAleatoria, decidirAudio, duracaoTotal, formatarTotal } from "./audioTrilha.js";
 import { BATIDA_MS } from "./trilhaAoVivo.js";
 import { urlTocavel, guardarNoAparelho, apagarDoAparelho, estaNoAparelho, SUAVE_MS as SUAVE } from "./motorDeAudio.js";
 
@@ -43,6 +43,26 @@ export async function espacoUsado(site) {
   return { bytes: itens.reduce((s, o) => s + (Number(o.metadata?.size) || 0), 0), arquivos: itens.length };
 }
 
+// Duração de um áudio (segundos) só pelos metadados; null se não der.
+export function medirDuracao(src, limiteMs = 10000) {
+  return new Promise((resolve) => {
+    let a;
+    try { a = new Audio(); } catch (e) { resolve(null); return; }
+    let feito = false;
+    const fim = (v) => { if (feito) return; feito = true; clearTimeout(t); try { a.removeAttribute("src"); a.load(); } catch (e) { /* ok */ } resolve(v); };
+    const t = setTimeout(() => fim(null), limiteMs);
+    a.preload = "metadata";
+    a.crossOrigin = "anonymous";
+    a.addEventListener("loadedmetadata", () => fim(Number.isFinite(a.duration) && a.duration > 0 ? a.duration : null));
+    a.addEventListener("error", () => fim(null));
+    a.src = src;
+  });
+}
+async function duracaoDoArquivo(arq) {
+  let url = null;
+  try { url = URL.createObjectURL(arq); return await medirDuracao(url, 6000); } catch (e) { return null; } finally { if (url) URL.revokeObjectURL(url); }
+}
+
 export async function apagarArquivoDoSite(faixa) {
   if (faixa.path && supabase) await supabase.storage.from(BUCKET_TRILHAS).remove([faixa.path]);
   await apagarDoAparelho(faixa.url);
@@ -52,6 +72,8 @@ export async function apagarArquivoDoSite(faixa) {
 export function GerenciadorDeArquivos({ site, playlist, atualizar, urlEmUsoFora, cor, outras = [], onMover, onRenomearFaixa, onApagar, recolhido = false, onAlternar, onAbrirGestao, completo = false, acoesExtras }) {
   const [editando, setEditando] = useState(null); // id da faixa em edição
   const [alvo, setAlvo] = useState(null); // faixa sobre a qual se arrasta
+  const [soltando, setSoltando] = useState(false); // arquivos do computador por cima
+  const total = duracaoTotal(playlist.faixas);
   const inputRef = useRef(null);
   const [enviando, setEnviando] = useState([]); // [{ nome, estado }]
   const [erros, setErros] = useState([]);
@@ -73,12 +95,13 @@ export function GerenciadorDeArquivos({ site, playlist, atualizar, urlEmUsoFora,
         const { error } = await supabase.storage.from(BUCKET_TRILHAS).upload(path, arq, { contentType: c.tipo, cacheControl: "31536000", upsert: false });
         if (error) throw error;
         const url = supabase.storage.from(BUCKET_TRILHAS).getPublicUrl(path).data.publicUrl;
-        const faixa = { id: `f-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`, nome: nomeDaFaixa(arq.name), url, path, tamanho: arq.size };
+        const duracao = await duracaoDoArquivo(arq);
+        const faixa = { id: `f-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`, nome: nomeDaFaixa(arq.name), url, path, tamanho: arq.size, ...(duracao ? { duracao: Math.round(duracao) } : {}) };
         atualizar(playlist.id, (p) => ({ ...p, faixas: [...(p.faixas || []), faixa] }));
         // Quem subiu já fica com a música no aparelho.
         try { const cache = await caches.open("point-trilhas-v1"); await cache.put(url, new Response(arq, { headers: { "Content-Type": c.tipo } })); } catch (e) { /* ok */ }
       } catch (e) {
-        problemas.push(`"${arq.name}": ${e.message || "falhou ao enviar"}.`);
+        problemas.push(`"${arq.name}": ${String(e.message || "falhou ao enviar").replace(/\.$/, "")}.`);
       } finally {
         setEnviando((e) => e.filter((x) => x.nome !== arq.name));
       }
@@ -107,16 +130,25 @@ export function GerenciadorDeArquivos({ site, playlist, atualizar, urlEmUsoFora,
   }
 
   return (
-    <div data-gerenciador-arquivos style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 6, padding: 8, borderRadius: 10, border: `1px dashed ${cor.borda}` }}>
+    <div data-gerenciador-arquivos
+      onDragOver={(e) => { if (temArrasto(e, "Files")) { e.preventDefault(); e.dataTransfer.dropEffect = "copy"; setSoltando(true); } }}
+      onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setSoltando(false); }}
+      onDrop={(e) => { if (e.dataTransfer?.files?.length) { e.preventDefault(); setSoltando(false); enviar(e.dataTransfer.files); } }}
+      style={{ position: "relative", display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 6, padding: 8, borderRadius: 10, border: `${soltando ? 2 : 1}px dashed ${soltando ? cor.destaque : cor.borda}`, background: soltando ? `${cor.destaque}1F` : "transparent" }}>
+      {soltando && <div data-soltar-aqui style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", borderRadius: 10, background: `${cor.fundo}E6`, color: cor.destaque, fontWeight: 700, fontSize: 14, pointerEvents: "none", zIndex: 2, textAlign: "center", padding: 8 }}>Solte para enviar para {playlist.nome}</div>}
       <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
         {onAlternar ? (
           <button type="button" onClick={onAlternar} aria-expanded={!recolhido} aria-label={recolhido ? "Mostrar faixas enviadas" : "Esconder faixas enviadas"} title={recolhido ? "Mostrar as faixas" : "Esconder as faixas"}
             style={{ flex: 1, minWidth: 0, display: "flex", alignItems: "center", gap: 4, background: "none", border: "none", color: cor.texto, cursor: "pointer", padding: 0, textAlign: "left" }}>
             {recolhido ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
             <strong style={{ fontSize: 12.5, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>Faixas de {playlist.nome}</strong>
-            <span style={{ fontSize: 11, color: cor.suave, flex: "none" }}>({(playlist.faixas || []).length})</span>
+            <span style={{ fontSize: 11, color: cor.suave, flex: "none" }}>({(playlist.faixas || []).length}{total.segundos ? ` · ${formatarTotal(total.segundos)}` : ""})</span>
           </button>
-        ) : <strong style={{ fontSize: 12.5, flex: 1 }}>Faixas de {playlist.nome}</strong>}
+        ) : (
+          <strong style={{ fontSize: 12.5, flex: 1 }}>Faixas de {playlist.nome}
+            <span data-tempo-total style={{ fontWeight: 400, fontSize: 11.5, color: cor.suave }}> · {(playlist.faixas || []).length} faixa{(playlist.faixas || []).length === 1 ? "" : "s"}{total.segundos ? ` · ${formatarTotal(total.segundos)}${total.faltam ? ` (+${total.faltam} sem duração)` : ""}` : ""}</span>
+          </strong>
+        )}
         {onAbrirGestao && <button type="button" onClick={onAbrirGestao} aria-label="Abrir a gestão de música" title="Gestão de música (aba)" style={icone(cor)}><LayoutList size={14} /></button>}
         <button type="button" onClick={() => inputRef.current?.click()} style={btn(cor, { background: cor.destaque, color: cor.botaoTexto, border: "none", fontWeight: 700 })} aria-label="Enviar músicas">
           <Upload size={13} /> Enviar músicas
@@ -124,7 +156,7 @@ export function GerenciadorDeArquivos({ site, playlist, atualizar, urlEmUsoFora,
         <input ref={inputRef} type="file" accept={ACCEPT} multiple hidden aria-label="Arquivos de música" data-input-musicas
           onChange={(e) => { const f = e.target.files; if (f?.length) enviar(f); e.target.value = ""; }} />
       </div>
-      {!recolhido && <div style={{ fontSize: 11, color: cor.suave }}>MP3, OGG ou M4A, até 15 MB cada. Use músicas livres para uso: os arquivos ficam públicos.</div>}
+      {!recolhido && <div style={{ fontSize: 11, color: cor.suave }}>MP3, OGG ou M4A, até 15 MB cada{completo ? " — ou arraste os arquivos do computador para cá" : ""}. Use músicas livres para uso: os arquivos ficam públicos.</div>}
       {recolhido ? null : (playlist.faixas || []).length > 1 || outras.length ? <div style={{ fontSize: 11, color: cor.suave }}>Arraste pela alça para reordenar ou solte sobre outra playlist acima para mover. No celular, use o seletor ⇄.</div> : null}
       {!recolhido && (playlist.faixas || []).map((f, i) => (
         <div key={f.id} data-faixa-gerenciador={f.id} draggable={editando !== f.id}
@@ -141,6 +173,7 @@ export function GerenciadorDeArquivos({ site, playlist, atualizar, urlEmUsoFora,
           ) : (
             <span onDoubleClick={() => setEditando(f.id)} title="Dois cliques para renomear" style={{ flex: completo ? "1 1 150px" : 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{f.nome}</span>
           )}
+          {completo && editando !== f.id ? <span data-duracao style={{ fontSize: 10.5, color: cor.suave, width: 34, textAlign: "right" }}>{f.duracao ? formatarTempo(f.duracao) : "—"}</span> : null}
           {completo && f.tamanho && editando !== f.id ? <span style={{ fontSize: 10.5, color: cor.suave }}>{formatarTamanho(f.tamanho)}</span> : null}
           {acoesExtras && editando !== f.id ? acoesExtras(f, i) : null}
           <button type="button" onClick={() => setEditando(f.id)} aria-label={`Renomear ${f.nome}`} title="Renomear" style={icone(cor)}><Pencil size={12} /></button>
@@ -263,7 +296,7 @@ function BarraDeTempo({ motor, cor, onBuscar }) {
 }
 
 // ---- GM toca para todos ----
-export function PlayerDoGmArquivos({ playlist, motor, dono, publicar, onParar, cor, inicio = 0, onApagar }) {
+export function PlayerDoGmArquivos({ playlist, motor, dono, publicar, onParar, cor, inicio = 0, posicaoInicial = 0, onApagar }) {
   const faixas = playlist.faixas || [];
   const [indice, setIndice] = useState(0);
   const [tocando, setTocando] = useState(false);
@@ -287,7 +320,7 @@ export function PlayerDoGmArquivos({ playlist, motor, dono, publicar, onParar, c
   }
   function enviar() { clearTimeout(adiado.current); adiado.current = setTimeout(enviarAgora, 350); }
 
-  async function irPara(i, tocar = true) {
+  async function irPara(i, tocar = true, posicao = 0) {
     const fs = est.current.faixas;
     if (!fs[i]) return;
     // Desce o volume da faixa que estava tocando antes de trocar.
@@ -298,7 +331,7 @@ export function PlayerDoGmArquivos({ playlist, motor, dono, publicar, onParar, c
     faixaAtualId.current = fs[i].id;
     if (!tocadas.current.includes(i)) tocadas.current = [...tocadas.current, i];
     setCarregando(true);
-    await motor.carregar(fs[i], 0, tocar);
+    await motor.carregar(fs[i], posicao, tocar);
     setCarregando(false);
     enviar();
     const prox = fs[proximaFaixa(i, fs.length, "playlist")];
@@ -307,7 +340,8 @@ export function PlayerDoGmArquivos({ playlist, motor, dono, publicar, onParar, c
 
   useEffect(() => {
     motor.setVolume({ gm: 1 });
-    irPara(Math.min(Math.max(0, inicio), Math.max(0, faixas.length - 1)), true);
+    // Se a música anterior ainda está descendo (troca de playlist), espera.
+    motor.esperarSaida().then(() => irPara(Math.min(Math.max(0, inicio), Math.max(0, faixas.length - 1)), true, posicaoInicial));
     const tirar = [
       motor.on("play", () => { setTocando(true); enviar(); }),
       motor.on("pause", () => { setTocando(false); enviar(); }),

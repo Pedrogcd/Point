@@ -786,10 +786,15 @@ function conexaoSupabase(supabase, espaco) {
     async enviarPing(ping) {
       if (canalAtual) await canalAtual.send({ type: "broadcast", event: "ping", payload: ping });
     },
-    assinar({ aoMensagem, aoApagarMensagem, aoObjeto, aoApagarObjeto, aoStatus, aoReconectar, aoPing }) {
+    // 09/12: Ctrl + clique mostra uma imagem a todos (efêmero, como o ping).
+    async enviarMostrar(m) {
+      if (canalAtual) await canalAtual.send({ type: "broadcast", event: "mostrar", payload: m });
+    },
+    assinar({ aoMensagem, aoApagarMensagem, aoObjeto, aoApagarObjeto, aoStatus, aoReconectar, aoPing, aoMostrar }) {
       const canal = supabase
         .channel(espaco.canal, { config: { broadcast: { self: false } } })
         .on("broadcast", { event: "ping" }, ({ payload }) => { if (payload) aoPing?.(payload); })
+        .on("broadcast", { event: "mostrar" }, ({ payload }) => { const m = normalizarMostrar(payload); if (m) aoMostrar?.(m); })
         .on("postgres_changes", { event: "*", schema: "public", table: TABELA_MENSAGENS }, (payload) => {
           if (payload.eventType === "DELETE") { if (payload.old?.id) aoApagarMensagem?.(payload.old.id); }
           else { const msg = linhaParaMensagem(payload.new); if (msg) aoMensagem?.(msg); }
@@ -806,6 +811,15 @@ function conexaoSupabase(supabase, espaco) {
       return () => { if (canalAtual === canal) canalAtual = null; supabase.removeChannel(canal); };
     },
   };
+}
+
+// Imagem mostrada a todos (09/12): { id, url, nome, autor }. Só aceita
+// imagem http(s), data: de imagem ou blob: — nada de javascript: etc.
+export function normalizarMostrar(m) {
+  if (!m || typeof m !== "object") return null;
+  const url = String(m.url || "");
+  if (!/^(https?:\/\/|data:image\/|blob:)/i.test(url) || url.length > 3000000) return null;
+  return { id: String(m.id || "").slice(0, 40) || `m-${Date.now()}`, url, nome: String(m.nome || "").slice(0, 80), autor: String(m.autor || "").slice(0, 40) };
 }
 
 function conexaoLocal(espaco) {
@@ -841,7 +855,8 @@ function conexaoLocal(espaco) {
       avisar({ tipo: "apagarObjeto", id });
     },
     async enviarPing(ping) { avisar({ tipo: "ping", ping }); },
-    assinar({ aoMensagem, aoApagarMensagem, aoObjeto, aoApagarObjeto, aoStatus, aoPing }) {
+    async enviarMostrar(m) { avisar({ tipo: "mostrar", m }); },
+    assinar({ aoMensagem, aoApagarMensagem, aoObjeto, aoApagarObjeto, aoStatus, aoPing, aoMostrar }) {
       aoStatus?.("LOCAL");
       if (!temCanal) return () => {};
       const canal = new BroadcastChannel(espaco.canal);
@@ -852,6 +867,7 @@ function conexaoLocal(espaco) {
         else if (ev.tipo === "objeto") aoObjeto?.(ev.obj);
         else if (ev.tipo === "apagarObjeto") aoApagarObjeto?.(ev.id);
         else if (ev.tipo === "ping") aoPing?.(ev.ping);
+        else if (ev.tipo === "mostrar") { const m = normalizarMostrar(ev.m); if (m) aoMostrar?.(m); }
       };
       canal.addEventListener("message", ouvir);
       return () => { canal.removeEventListener("message", ouvir); canal.close(); };

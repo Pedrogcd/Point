@@ -8,8 +8,11 @@ import {
   ChevronUp, UserPlus, Skull, Play, StopCircle, Network, Tags, Search,
   Lock,
   Music as MusicIcon,
+  Images as ImagesIcon,
 } from "lucide-react";
 import GestaoDeMusica, { CORES_GESTAO_POINT } from "./GestaoDeMusica.jsx";
+import GestaoDeBiblioteca from "./GestaoDeBiblioteca.jsx";
+import { useBiblioteca, npcsParaMesa } from "./biblioteca.js";
 import { EVENTO_ABRIR_ABA } from "./trilhaLista.js";
 import {
   GRADE_VALUE, GRADE_ORDER, grauNumero, LETRAS_GRAU,
@@ -14763,16 +14766,17 @@ export default function App({ onTrocarSite = null } = {}) {
 
   // A aba Jogadores só existe na visão de Mestre: trocando pra Jogador com
   // ela aberta, volta pra Mesa.
-  useEffect(() => { if (!gm && (tab === "jogadores" || tab === "musica")) setTab("mesa"); }, [gm, tab]);
+  useEffect(() => { if (!gm && (tab === "jogadores" || tab === "musica" || tab === "biblioteca")) setTab("mesa"); }, [gm, tab]);
   // O painel da trilha abre a aba "Música" (só para o Mestre).
   useEffect(() => {
-    const abrir = (e) => { if (e.detail?.aba === "musica" && gm) { setTab("musica"); window.scrollTo(0, 0); } };
+    const abrir = (e) => { const a = e.detail?.aba; if (a === "mesa" || ((a === "musica" || a === "biblioteca") && gm)) { setTab(a); window.scrollTo(0, 0); } };
     window.addEventListener(EVENTO_ABRIR_ABA, abrir);
     return () => window.removeEventListener(EVENTO_ABRIR_ABA, abrir);
   }, [gm]);
 
   // Mesa (07/11): NPCs do mundo pro "falar como" do Mestre — só nome e
   // retrato (com as edições do Mestre por cima), nada de segredo.
+  const { dados: biblioteca } = useBiblioteca();
   const npcsDaMesa = useMemo(
     () => NPCS.map((n) => {
       // Local do NPC pro separador do "Falar como": "Cidade (Reino)".
@@ -14784,8 +14788,8 @@ export default function App({ onTrocarSite = null } = {}) {
       // da visão de jogador), nunca o segredo.
       const publico = npcVisivel({ ...n, ...(npcsOverrides?.[n.id] || {}) }, false) || {};
       return { id: n.id, nome: npcsOverrides?.[n.id]?.nome || n.nome, img: npcsOverrides?.[n.id]?.img ?? n.img, local, papel: publico.papel || "", texto: publico.texto || "" };
-    }),
-    [npcsOverrides, kingdoms],
+    }).concat(npcsParaMesa(biblioteca.npcs)), // 09/12: + NPCs da biblioteca (Point e DoD)
+    [npcsOverrides, kingdoms, biblioteca.npcs],
   );
 
   const TABS = [
@@ -14798,6 +14802,8 @@ export default function App({ onTrocarSite = null } = {}) {
     ...(gm ? [{ id: "jogadores", label: "Jogadores", icon: UserCog }] : []),
     // 09/12: gestão da trilha sonora — só na visão de Mestre.
     ...(gm ? [{ id: "musica", label: "Música", icon: MusicIcon }] : []),
+    // 09/12: NPCs e imagens (a mesma biblioteca do DoD) — só na visão de Mestre.
+    ...(gm ? [{ id: "biblioteca", label: "NPCs e imagens", icon: ImagesIcon }] : []),
     { id: "abilities", label: "Habilidades", icon: BookOpen },
     { id: "rules", label: "Regras", icon: ScrollText },
     { id: "descritores", label: "Descritores", icon: Tags },
@@ -15239,6 +15245,7 @@ export default function App({ onTrocarSite = null } = {}) {
         })()}
         {tab === "jogadores" && gm && <JogadoresView supabase={supabase} personagens={characters} />}
         {tab === "musica" && gm && <GestaoDeMusica site="point" cor={CORES_GESTAO_POINT} />}
+        {tab === "biblioteca" && gm && <GestaoDeBiblioteca cor={CORES_GESTAO_POINT} />}
         {tab === "abilities" && <AbilitiesCatalogView gm={gm} edicoes={edicoesHabilidades} onMudarEdicoes={setEdicoesHabilidades} />}
         {tab === "rules" && <RulesView />}
         {tab === "descritores" && <DescritoresView focoId={focoDescritorId} />}

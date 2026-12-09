@@ -722,3 +722,11 @@ it("cartão público do mostrar a todos", async () => {
   assert.equal(m.cartao.descricao.length, 400);
   assert.equal(normalizarMostrar({ url: "https://a/b.png", cartao: { nome: "A" } }).cartao, undefined);
 });
+
+describe("normalizarMostrar: origem (09/12)", () => {
+  it("só guarda a origem \"colada\"", async () => {
+    const { normalizarMostrar } = await import("./mesa.js");
+    assert.equal(normalizarMostrar({ url: "https://e.com/a.png", origem: "colada" }).origem, "colada");
+    assert.equal(normalizarMostrar({ url: "https://e.com/a.png", origem: "javascript" }).origem, undefined);
+  });
+});

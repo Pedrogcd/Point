@@ -3,11 +3,33 @@
 // PlayerLocalArquivos (ouvir sozinho), PlayerDoGmArquivos (toca para todos)
 // e PlayerSeguidorArquivos (segue o GM). Lógica pura em audioTrilha.js.
 import React, { useEffect, useRef, useState } from "react";
-import { Upload, Trash2, Play, Pause, SkipBack, SkipForward, Repeat, Repeat1, Radio, Square, Volume2, ArrowUp, ArrowDown, HardDrive, Loader2 } from "lucide-react";
+import { Upload, Trash2, Play, Pause, SkipBack, SkipForward, Repeat, Repeat1, Radio, Square, Volume2, ArrowUp, ArrowDown, HardDrive, Loader2, Pencil, Shuffle, GripVertical } from "lucide-react";
 import { supabase } from "./supabaseClient.js";
-import { BUCKET_TRILHAS, ACCEPT, conferirArquivo, caminhoDoArquivo, nomeDaFaixa, pastaDoSite, formatarTamanho, formatarTempo, proximaFaixa, decidirAudio } from "./audioTrilha.js";
+import { BUCKET_TRILHAS, ACCEPT, conferirArquivo, caminhoDoArquivo, nomeDaFaixa, pastaDoSite, formatarTamanho, formatarTempo, proximaFaixa, proximaAleatoria, decidirAudio } from "./audioTrilha.js";
 import { BATIDA_MS } from "./trilhaAoVivo.js";
-import { urlTocavel, guardarNoAparelho, apagarDoAparelho, estaNoAparelho } from "./motorDeAudio.js";
+import { urlTocavel, guardarNoAparelho, apagarDoAparelho, estaNoAparelho, SUAVE_MS as SUAVE } from "./motorDeAudio.js";
+
+// Arrastar faixas (09/12): o tipo leva { de, faixaId } em JSON.
+export const TIPO_FAIXA = "text/x-point-faixa";
+export function lerArrasto(ev, tipo) {
+  try { return JSON.parse(ev.dataTransfer.getData(tipo) || "null"); } catch (e) { return null; }
+}
+export function temArrasto(ev, tipo) {
+  return [...(ev.dataTransfer?.types || [])].includes(tipo);
+}
+
+// Campo de nome que salva no Enter ou ao sair, e cancela no Esc.
+export function CampoDeNome({ valor, onSalvar, onCancelar, rotulo, cor, max = 80 }) {
+  const [t, setT] = useState(valor);
+  const feito = useRef(false);
+  const fim = (salvar) => { if (feito.current) return; feito.current = true; if (salvar && t.trim() && t.trim() !== valor) onSalvar(t); else onCancelar(); };
+  return (
+    <input autoFocus value={t} maxLength={max} aria-label={rotulo} onChange={(e) => setT(e.target.value)} onFocus={(e) => e.target.select()}
+      onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); fim(true); } if (e.key === "Escape") { e.preventDefault(); fim(false); } }}
+      onBlur={() => fim(true)}
+      style={{ flex: 1, minWidth: 0, padding: "3px 6px", borderRadius: 6, border: `1px solid ${cor.destaque}`, background: "#00000044", color: cor.texto, fontSize: 12.5, outline: "none" }} />
+  );
+}
 
 const btn = (cor, extra = {}) => ({ display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 5, padding: "6px 9px", borderRadius: 8, border: `1px solid ${cor.borda}`, background: "transparent", color: cor.texto, cursor: "pointer", fontSize: 12, ...extra });
 const icone = (cor, ativo) => ({ background: "none", border: "none", cursor: "pointer", padding: 3, color: ativo ? cor.destaque : cor.suave, display: "inline-flex" });
@@ -27,7 +49,9 @@ export async function apagarArquivoDoSite(faixa) {
 }
 
 // ---- GM: subir, ordenar e remover faixas ----
-export function GerenciadorDeArquivos({ site, playlist, atualizar, urlEmUsoFora, cor }) {
+export function GerenciadorDeArquivos({ site, playlist, atualizar, urlEmUsoFora, cor, outras = [], onMover, onRenomearFaixa }) {
+  const [editando, setEditando] = useState(null); // id da faixa em edição
+  const [alvo, setAlvo] = useState(null); // faixa sobre a qual se arrasta
   const inputRef = useRef(null);
   const [enviando, setEnviando] = useState([]); // [{ nome, estado }]
   const [erros, setErros] = useState([]);
@@ -92,16 +116,42 @@ export function GerenciadorDeArquivos({ site, playlist, atualizar, urlEmUsoFora,
           onChange={(e) => { const f = e.target.files; if (f?.length) enviar(f); e.target.value = ""; }} />
       </div>
       <div style={{ fontSize: 11, color: cor.suave }}>MP3, OGG ou M4A, até 15 MB cada. Use músicas livres para uso: os arquivos ficam públicos.</div>
+      {(playlist.faixas || []).length > 1 || outras.length ? <div style={{ fontSize: 11, color: cor.suave }}>Arraste pela alça para reordenar ou solte sobre outra playlist acima para mover. No celular, use o seletor ⇄.</div> : null}
       {(playlist.faixas || []).map((f, i) => (
-        <div key={f.id} style={{ display: "flex", alignItems: "center", gap: 4, fontSize: 12.5 }}>
+        <div key={f.id} data-faixa-gerenciador={f.id} draggable={editando !== f.id}
+          onDragStart={(e) => { e.dataTransfer.setData(TIPO_FAIXA, JSON.stringify({ de: playlist.id, faixaId: f.id })); e.dataTransfer.effectAllowed = "move"; }}
+          onDragOver={(e) => { if (temArrasto(e, TIPO_FAIXA)) { e.preventDefault(); setAlvo(f.id); } }}
+          onDragLeave={() => setAlvo((a) => (a === f.id ? null : a))}
+          onDrop={(e) => { const d = lerArrasto(e, TIPO_FAIXA); setAlvo(null); if (d) { e.preventDefault(); onMover?.(d.de, d.faixaId, playlist.id, f.id); } }}
+          onDragEnd={() => setAlvo(null)}
+          style={{ display: "flex", alignItems: "center", gap: 4, fontSize: 12.5, borderTop: `2px solid ${alvo === f.id ? cor.destaque : "transparent"}`, cursor: "grab" }}>
+          <GripVertical size={12} color={cor.suave} aria-hidden="true" style={{ flex: "none" }} />
           <span style={{ color: cor.suave, width: 18, textAlign: "right" }}>{i + 1}</span>
-          <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{f.nome}</span>
-          {f.tamanho ? <span style={{ fontSize: 10.5, color: cor.suave }}>{formatarTamanho(f.tamanho)}</span> : null}
+          {editando === f.id ? (
+            <CampoDeNome valor={f.nome} rotulo={`Novo nome de ${f.nome}`} cor={cor} onSalvar={(n) => { onRenomearFaixa?.(playlist.id, f.id, n); setEditando(null); }} onCancelar={() => setEditando(null)} />
+          ) : (
+            <span onDoubleClick={() => setEditando(f.id)} title="Dois cliques para renomear" style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{f.nome}</span>
+          )}
+          {f.tamanho && editando !== f.id ? <span style={{ fontSize: 10.5, color: cor.suave }}>{formatarTamanho(f.tamanho)}</span> : null}
+          <button type="button" onClick={() => setEditando(f.id)} aria-label={`Renomear ${f.nome}`} title="Renomear" style={icone(cor)}><Pencil size={12} /></button>
+          {outras.length > 0 && (
+            <select value="" aria-label={`Mover ${f.nome} para outra playlist`} title="Mover para outra playlist"
+              onChange={(e) => { if (e.target.value) onMover?.(playlist.id, f.id, e.target.value, null); }}
+              style={{ width: 30, padding: 0, border: "none", background: "transparent", color: cor.suave, cursor: "pointer", fontSize: 12, appearance: "none", textAlign: "center" }}>
+              <option value="">⇄</option>
+              {outras.map((p) => <option key={p.id} value={p.id} style={{ color: "#000" }}>Mover para {p.nome}</option>)}
+            </select>
+          )}
           <button type="button" onClick={() => mover(i, -1)} aria-label={`Subir ${f.nome}`} style={icone(cor)}><ArrowUp size={12} /></button>
           <button type="button" onClick={() => mover(i, 1)} aria-label={`Descer ${f.nome}`} style={icone(cor)}><ArrowDown size={12} /></button>
           <button type="button" onClick={() => remover(f)} aria-label={`Apagar ${f.nome}`} style={icone(cor)}><Trash2 size={12} /></button>
         </div>
       ))}
+      {(playlist.faixas || []).length > 0 && (
+        <div aria-hidden="true" onDragOver={(e) => { if (temArrasto(e, TIPO_FAIXA)) { e.preventDefault(); setAlvo("fim"); } }} onDragLeave={() => setAlvo(null)}
+          onDrop={(e) => { const d = lerArrasto(e, TIPO_FAIXA); setAlvo(null); if (d) { e.preventDefault(); onMover?.(d.de, d.faixaId, playlist.id, null); } }}
+          style={{ height: 8, borderTop: `2px solid ${alvo === "fim" ? cor.destaque : "transparent"}` }} />
+      )}
       {enviando.map((e) => (
         <div key={e.nome} style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, color: cor.suave }}>
           <Loader2 size={12} className="girar" /> Enviando {e.nome}…
@@ -199,8 +249,11 @@ export function PlayerDoGmArquivos({ playlist, motor, dono, publicar, onParar, c
   const [carregando, setCarregando] = useState(true);
   const [repetir, setRepetir] = useState("playlist");
   const [volumeGm, setVolumeGm] = useState(1);
+  const [aleatorio, setAleatorio] = useState(false);
+  const tocadas = useRef([]); // índices já tocados nesta volta (aleatório)
+  const faixaAtualId = useRef(null);
   const est = useRef({});
-  est.current = { indice, repetir, volumeGm, faixas };
+  est.current = { ...est.current, indice, repetir, volumeGm, faixas, aleatorio };
   const adiado = useRef(null);
 
   function enviarAgora() {
@@ -208,7 +261,7 @@ export function PlayerDoGmArquivos({ playlist, motor, dono, publicar, onParar, c
     publicar({
       ativo: true, fonte: "arquivos", dono, nome: playlist.nome, playlistId: playlist.id,
       faixas: fs.map(({ id, nome, url }) => ({ id, nome, url })),
-      indice: i, posicao: motor.tempo(), tocando: motor.tocando(), t: Date.now(), repetir: r, volumeGm: v,
+      indice: i, posicao: motor.tempo(), tocando: motor.tocando() && !est.current.pausando, t: Date.now(), repetir: r, volumeGm: v,
     });
   }
   function enviar() { clearTimeout(adiado.current); adiado.current = setTimeout(enviarAgora, 350); }
@@ -216,8 +269,13 @@ export function PlayerDoGmArquivos({ playlist, motor, dono, publicar, onParar, c
   async function irPara(i, tocar = true) {
     const fs = est.current.faixas;
     if (!fs[i]) return;
+    // Desce o volume da faixa que estava tocando antes de trocar.
+    if (motor.tocando()) { est.current.pausando = true; enviarAgora(); await motor.rampa(0, 350); }
+    est.current.pausando = false;
     setIndice(i);
     est.current.indice = i;
+    faixaAtualId.current = fs[i].id;
+    if (!tocadas.current.includes(i)) tocadas.current = [...tocadas.current, i];
     setCarregando(true);
     await motor.carregar(fs[i], 0, tocar);
     setCarregando(false);
@@ -234,20 +292,41 @@ export function PlayerDoGmArquivos({ playlist, motor, dono, publicar, onParar, c
       motor.on("pause", () => { setTocando(false); enviar(); }),
       motor.on("seeked", () => enviar()),
       motor.on("ended", () => {
-        const { indice: i, repetir: r, faixas: fs } = est.current;
+        const { indice: i, repetir: r, faixas: fs, aleatorio: al } = est.current;
         if (r === "faixa") { motor.buscar(0); motor.tocar(); enviar(); return; }
-        const n = proximaFaixa(i, fs.length, r);
+        const n = seguinte(i, fs.length, r, al);
         if (n == null) { setTocando(false); enviar(); } else irPara(n, true);
       }),
     ];
     const batida = setInterval(() => { if (motor.tocando()) enviarAgora(); }, BATIDA_MS);
-    return () => { tirar.forEach((f) => f()); clearInterval(batida); clearTimeout(adiado.current); motor.parar(); };
+    return () => { tirar.forEach((f) => f()); clearInterval(batida); clearTimeout(adiado.current); motor.pararSuave(); };
   }, [playlist.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Faixas adicionadas/removidas durante a transmissão vão para todos.
-  useEffect(() => { enviar(); }, [faixas.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Próxima faixa no fim ou no botão: em ordem ou sorteada.
+  function seguinte(i, total, r, al) {
+    if (!al) return proximaFaixa(i, total, r);
+    const n = proximaAleatoria(i, total, tocadas.current, r);
+    if (n != null && tocadas.current.length >= total) tocadas.current = [];
+    return n;
+  }
+
+  // Faixas adicionadas, removidas, movidas ou renomeadas durante a
+  // transmissão vão para todos; a faixa que toca continua a mesma.
+  const assinatura = faixas.map((f) => `${f.id}:${f.nome}`).join("|");
+  useEffect(() => {
+    const j = faixas.findIndex((f) => f.id === faixaAtualId.current);
+    if (j >= 0 && j !== est.current.indice) { setIndice(j); est.current.indice = j; }
+    tocadas.current = tocadas.current.filter((k) => k < faixas.length);
+    enviar();
+  }, [assinatura, playlist.nome]); // eslint-disable-line react-hooks/exhaustive-deps
 
   function mudarVolume(v) { setVolumeGm(v); est.current.volumeGm = v; motor.setVolume({ gm: v }); enviar(); }
+  function pausar() {
+    est.current.pausando = true;
+    enviarAgora(); // quem segue começa a baixar o volume junto
+    motor.pausarSuave().finally(() => { est.current.pausando = false; });
+  }
+  function mudarAleatorio() { const a = !aleatorio; setAleatorio(a); est.current.aleatorio = a; tocadas.current = [indice]; }
   function mudarRepetir() {
     const r = repetir === "playlist" ? "faixa" : repetir === "faixa" ? "nao" : "playlist";
     setRepetir(r); est.current.repetir = r; enviar();
@@ -265,9 +344,11 @@ export function PlayerDoGmArquivos({ playlist, motor, dono, publicar, onParar, c
       <BarraDeTempo motor={motor} cor={cor} onBuscar={(s) => motor.buscar(s)} />
       <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 8 }}>
         <button type="button" aria-label="Faixa anterior" onClick={() => irPara(proximaFaixa(indice, faixas.length, "playlist", -1) ?? 0, true)} style={btn(cor)}><SkipBack size={14} /></button>
-        <button type="button" aria-label={tocando ? "Pausar para todos" : "Tocar para todos"} onClick={() => (tocando ? motor.pausar() : motor.tocar())}
+        <button type="button" aria-label={tocando ? "Pausar para todos" : "Tocar para todos"} onClick={() => (tocando ? pausar() : motor.tocar(SUAVE))}
           style={btn(cor, { background: cor.destaque, color: cor.botaoTexto, border: "none", padding: "8px 16px" })}>{tocando ? <Pause size={16} /> : <Play size={16} />}</button>
-        <button type="button" aria-label="Próxima faixa" onClick={() => irPara(proximaFaixa(indice, faixas.length, "playlist") ?? 0, true)} style={btn(cor)}><SkipForward size={14} /></button>
+        <button type="button" aria-label="Próxima faixa" onClick={() => irPara(seguinte(indice, faixas.length, "playlist", aleatorio) ?? 0, true)} style={btn(cor)}><SkipForward size={14} /></button>
+        <button type="button" aria-label={aleatorio ? "Aleatório: ligado" : "Aleatório: desligado"} aria-pressed={aleatorio} title={aleatorio ? "Ordem aleatória" : "Em ordem"} onClick={mudarAleatorio}
+          style={btn(cor, { color: aleatorio ? cor.destaque : cor.suave })}><Shuffle size={14} /></button>
         <button type="button" aria-label={`Repetir: ${repetir}`} title={repetir === "playlist" ? "Repetir a playlist" : repetir === "faixa" ? "Repetir esta faixa" : "Sem repetir"} onClick={mudarRepetir}
           style={btn(cor, { color: repetir === "nao" ? cor.suave : cor.destaque })}>{repetir === "faixa" ? <Repeat1 size={14} /> : <Repeat size={14} />}</button>
       </div>
@@ -318,8 +399,8 @@ export function PlayerSeguidorArquivos({ estado, motor, cor, onDesativar }) {
       if (a.tocar && !motor.tocando() && !(await motor.tocar())) setBloqueado(true);
       if (!a.tocar) motor.pausar();
     } else if (a.tipo === "tocar") {
-      if (!(await motor.tocar())) setBloqueado(true);
-    } else if (a.tipo === "pausar") motor.pausar();
+      if (!(await motor.tocar(SUAVE))) setBloqueado(true);
+    } else if (a.tipo === "pausar") motor.pausarSuave();
   }
 
   useEffect(() => {
@@ -330,7 +411,7 @@ export function PlayerSeguidorArquivos({ estado, motor, cor, onDesativar }) {
       const e = estadoRef.current;
       if (e.tocando && !motor.carregando && motor.faixaId && (!motor.tocando() || motor.semSom())) setBloqueado(true);
     }, 3000);
-    return () => { tirar(); clearInterval(ciclo); motor.parar(); };
+    return () => { tirar(); clearInterval(ciclo); motor.pararSuave(); };
   }, [motor]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { sincronizar(); }, [estado]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { motor.setVolume({ gm: estado.volumeGm ?? 1, meu: meuVolume / 100 }); }, [estado.volumeGm, meuVolume, motor]);

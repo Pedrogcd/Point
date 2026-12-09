@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { conferirArquivo, caminhoDoArquivo, urlDeTrilhaValida, normalizarFaixas, proximaFaixa, decidirAudio, formatarTamanho, formatarTempo, nomeDaFaixa, pastaDoSite } from "./audioTrilha.js";
+import { conferirArquivo, caminhoDoArquivo, urlDeTrilhaValida, normalizarFaixas, proximaFaixa, decidirAudio, formatarTamanho, formatarTempo, nomeDaFaixa, pastaDoSite, proximaAleatoria } from "./audioTrilha.js";
 import { VELHO_MS } from "./trilhaAoVivo.js";
 
 const URL1 = "https://ucadqfozmsflcrudnfee.supabase.co/storage/v1/object/public/retratos/trilha-dod/mx1-taverna.mp3";
@@ -56,4 +56,14 @@ test("formatos", () => {
   assert.equal(formatarTamanho(512 * 1024), "512 KB");
   assert.equal(formatarTamanho(23.4 * 1024 * 1024), "23,4 MB");
   assert.equal(formatarTempo(125.9), "2:05");
+});
+
+test("aleatório: não repete na volta e recomeça ou para", () => {
+  assert.equal(proximaAleatoria(0, 0), null);
+  assert.equal(proximaAleatoria(0, 1, [], "nao"), null);
+  assert.equal(proximaAleatoria(0, 1), 0);
+  assert.equal(proximaAleatoria(0, 3, [0, 1], "playlist", () => 0), 2);
+  assert.equal(proximaAleatoria(2, 3, [0, 1, 2], "nao"), null);
+  const r = proximaAleatoria(2, 3, [0, 1, 2], "playlist", () => 0.99);
+  assert.ok(r === 0 || r === 1);
 });

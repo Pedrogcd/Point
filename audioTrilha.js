@@ -94,3 +94,17 @@ export function decidirAudio(estado, snap, agora) {
   if (!estado.tocando && snap.tocando) return { tipo: "pausar" };
   return { tipo: "nada" };
 }
+
+// Modo aleatório (09/12): sorteia uma faixa ainda não tocada nesta volta.
+// Quando todas já tocaram, recomeça a volta (ou para, com repetir "nao").
+export function proximaAleatoria(indice, total, tocadas = [], repetir = "playlist", rnd = Math.random) {
+  if (total <= 0) return null;
+  if (total === 1) return repetir === "nao" ? null : 0;
+  const todas = [...Array(total).keys()].filter((i) => i !== indice);
+  let livres = todas.filter((i) => !tocadas.includes(i));
+  if (!livres.length) {
+    if (repetir === "nao") return null;
+    livres = todas;
+  }
+  return livres[Math.min(livres.length - 1, Math.floor(rnd() * livres.length))];
+}

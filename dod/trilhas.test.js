@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { HABILIDADES_DE_TRILHA, gruposDaTrilha, trilhaParaFicha, PAGINA_DA_TRILHA, CATEGORIAS_DE_TRILHA } from "./trilhas.js";
 import { TRILHAS } from "./skyfall.js";
-import { sincronizarHabilidades, habilidadesAutomaticas, ganhoDoNivel, recursosDaClasse , escolhasDaFicha } from "./progressao.js";
+import { sincronizarHabilidades, habilidadesAutomaticas, ganhoDoNivel, recursosDaClasse , escolhasDaFicha, PERICIA_DA_ARTIMANHA, travaDaOpcao } from "./progressao.js";
+import { HABILIDADES_DE_CLASSE } from "./habilidades.js";
+import { PERICIAS } from "./skyfall.js";
 
 let n = 0;
 const t = (nome, fn) => { fn(); n++; };
@@ -106,6 +108,17 @@ t("escolhas do livro: vagas, quantidades e opções", () => {
   assert.equal(e["talento-especializado"].quantos, 2);
   assert.equal(e["especialidade"].quantos, 1);
   assert.equal(escolhasDaFicha({ classe: "ocultista", nivel: 1 })[0].id, "tradicao");
+});
+
+t("Artimanhas travam fora das perícias em que a ficha é expert", () => {
+  const arts = HABILIDADES_DE_CLASSE.filter((h) => h.grupo === "Artimanha");
+  assert.equal(Object.keys(PERICIA_DA_ARTIMANHA).length, arts.length);
+  assert.ok(arts.every((h) => PERICIAS.includes(PERICIA_DA_ARTIMANHA[h.id])));
+  const f = { classe: "especialista", nivel: 1, pericias: { "Furtividade": "expert", "Cultura": "prof" } };
+  assert.equal(travaDaOpcao(f, { id: "cls-artimanha-de-furtividade" }), null);
+  assert.match(travaDaOpcao(f, { id: "cls-artimanha-de-cultura" }), /expert em Cultura.*proficiente/);
+  assert.match(travaDaOpcao(f, { id: "cls-amedrontar" }), /Intimidação.*sem proficiência/);
+  assert.equal(travaDaOpcao(f, { id: "cls-ataque-especializado" }), null);
 });
 
 console.log(`trilhas.test.js: ${n} ok`);

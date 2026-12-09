@@ -170,7 +170,7 @@ async function rolarAtaqueCompleto({ f, atk, nome, vantagem, rolarNoChat, gm, me
   let dano = null;
   if (expr) {
     const rot = `${nome}: dano${tipo ? ` ${tipo.toLowerCase()}` : ""}${extras.length ? ` + ${extras.map((x) => x.rotulo).join(" + ")}` : ""}${nat === "critico" ? " (crítico, dados dobrados)" : ""}${metadeNoErro ? " — se errar, metade" : ""}${textoDoDanoNoChat(f, atk) ? ` — ${textoDoDanoNoChat(f, atk)}` : ""}`;
-    const partes = extras.length ? partesDoDano(f, atk, extras, { critico: nat === "critico" }) : null;
+    const partes = extras.length || atk.partesDano ? partesDoDano(f, atk, extras, { critico: nat === "critico" }) : null;
     dano = await rolarNoChat(f, expr, rot, { gm, parcelas: partes ? (rr) => textoDasParcelas(parcelasDoDano(partes, rr)) : null });
   }
   return { acerto: r.total, nat, dano: dano?.total ?? null };
@@ -579,7 +579,7 @@ function CartaoHabilidade({ f, h, muda, rolarNoChat, falarNoChat, gm, vantagem, 
     if (fixo != null) await falarNoChat(f, `${h.nome}${rol.rotulo ? `: ${rol.rotulo}` : ""} = ${fixo}`, { gm });
     else if (rol && dadosValidos(rol.expressao)) {
       for (let i = 0; i < rol.vezes; i++) {
-        const r = await rolarNoChat(f, rol.expressao, `${h.nome}${rol.rotulo ? `: ${rol.rotulo}` : ""}${rol.vezes > 1 ? ` (${i + 1}/${rol.vezes})` : ""}`, { gm });
+        const r = await rolarNoChat(f, rol.expressao, `${h.nome}${rol.rotulo ? `: ${rol.rotulo}` : ""}${rol.vezes > 1 ? ` (${i + 1}/${rol.vezes})` : ""}`, { gm, parcelas: rol.partes ? (rr) => textoDasParcelas(parcelasDoDano(rol.partes, rr)) : null });
         if (!res && r) res = { dano: r.total };
       }
     }

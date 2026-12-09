@@ -6,7 +6,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Plus, Trash2, Dices, ArrowLeft, Heart, Flame, Moon, Sparkles, Shield, ScrollText, Feather, Swords, Wand2, Pencil, Check, Camera, BookOpen, Minus, Search } from "lucide-react";
 import {
   ATRIBUTOS, PERICIAS, LEGADOS, MALDICOES, CLASSES, TRILHAS, NIVEL_MIN, NIVEL_MAX, ATRIBUTO_MIN, ATRIBUTO_MAX, CATARSE_MAX,
-  bonusDeProficiencia, protecao, tipoDoDano, reducaoTotal, bonusDeReducao, deslocamentoTotal, iniciativaDaFicha, pvMaximo, peMaximo, pvAtual, peAtual, grauNaPericia, bonusDaPericia, expressaoDoTeste,
+  bonusDeProficiencia, protecao, tipoDoDano, reducaoTotal, bonusDeReducao, deslocamentoTotal, iniciativaDaFicha, pvMaximo, peMaximo, pvAtual, peAtual, grauNaPericia, bonusDaPericia, expressaoDoTeste, atributoBase, aumentosDoAtributo, ehAumentoDeAtributo, periciasAutomaticas, idiomasAutomaticos, ATRIBUTO_MAX_COM_AUMENTO,
   rotuloDoTeste, fichaNova, normalizarFicha, nivelDaFicha, valorDoAtributo, PROTECOES_DA_CLASSE,
   pvCalculado, classeDaFicha, aptidoesDaFicha, bonusDaAptidao, dadoDeVida, progressao,
   TIPOS_DE_DANO, CAMADAS, TIPOS_DE_MODIFICACAO, ATRIBUTOS_DE_CONJURACAO, dadosValidos, bonusDeAtaque, expressaoDoAtaque, expressaoDoDano,
@@ -439,6 +439,21 @@ function CartaoHabilidade({ f, h, muda, rolarNoChat, falarNoChat, gm, vantagem, 
           {h.efeito && <div style={{ fontFamily: fX, fontSize: 13.5, color: C.ossoSuave, marginTop: 4, whiteSpace: "pre-wrap" }}><strong style={{ fontFamily: fM, fontSize: 10.5, letterSpacing: 0.5 }}>EFEITO:</strong> {h.efeito}</div>}
           {h.especial && <div style={{ fontFamily: fX, fontSize: 13, color: C.ossoSuave, marginTop: 2 }}><strong style={{ fontFamily: fM, fontSize: 10.5, letterSpacing: 0.5 }}>ESPECIAL:</strong> {h.especial}</div>}
           {h.catalogo && <div style={{ marginTop: 4 }}><EscolhasDoLivro f={f} muda={muda} filtro={(v) => v.de === h.catalogo} /></div>}
+          {ehAumentoDeAtributo(h) && (
+            <div data-escolha-atributo={h.id} style={{ display: "flex", gap: 4, flexWrap: "wrap", alignItems: "center", marginTop: 5 }}>
+              <span style={{ fontFamily: fM, fontSize: 10.5, color: h.atributoEscolhido ? C.ossoSuave : C.vela }}>{h.atributoEscolhido ? "+1 em:" : "Escolha o atributo:"}</span>
+              {ATRIBUTOS.map((a) => {
+                const marcado = h.atributoEscolhido === a.id;
+                const cheio = !marcado && valorDoAtributo(f, a.id) >= ATRIBUTO_MAX_COM_AUMENTO;
+                return (
+                  <button key={a.id} type="button" aria-pressed={marcado} disabled={cheio} aria-label={`${h.nome}: +1 em ${a.nome}`} title={cheio ? "Já está em +5" : marcado ? "Clique para desfazer" : `+1 em ${a.nome}`}
+                    onClick={() => muda({ habilidades: lista.map((x) => (x.id === h.id ? { ...x, atributoEscolhido: marcado ? "" : a.id } : x)) })}
+                    style={{ padding: "2px 7px", borderRadius: 6, fontFamily: fM, fontSize: 11, cursor: cheio ? "not-allowed" : "pointer", opacity: cheio ? 0.4 : 1,
+                      border: `1px solid ${marcado ? C.vela : C.linha}`, background: marcado ? C.vela : "transparent", color: marcado ? C.noite : C.osso }}>{a.sigla}</button>
+                );
+              })}
+            </div>
+          )}
           {h.pagina && <div style={{ fontFamily: fM, fontSize: 10, color: C.ossoSuave, textAlign: "right" }}>pág. {h.pagina}</div>}
           {(h.modificacoes || []).length > 0 && (
             <div role="group" aria-label={`Modificações de ${h.nome}`} style={{ display: "grid", gap: 3, marginTop: 6 }}>
@@ -822,16 +837,19 @@ function Atributos({ f, muda, rolar }) {
       </div>
       {ATRIBUTOS.map((a) => {
         const v = valorDoAtributo(f, a.id);
+        const base = atributoBase(f, a.id);
+        const aumentos = aumentosDoAtributo(f, a.id);
         const temProt = (f.protecoes || []).includes(a.id);
         return (
           <div key={a.id} data-atributo={a.id} style={{ background: C.painel, border: `1px solid ${C.linha}`, borderRadius: 10, padding: "8px 6px", textAlign: "center" }}>
             <div style={{ fontFamily: fT, fontSize: 16, letterSpacing: 2, color: C.osso }}>{a.sigla}</div>
             <div style={{ fontFamily: fM, fontSize: 9.5, color: C.ossoSuave, letterSpacing: 1 }}>{a.nome.toUpperCase()}</div>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 2 }}>
-              <button type="button" aria-label={`${a.nome} −1`} disabled={v <= ATRIBUTO_MIN} onClick={() => muda({ atributos: { ...f.atributos, [a.id]: v - 1 } })} style={{ border: "none", background: "transparent", color: C.ossoSuave, cursor: "pointer", fontSize: 18 }}>−</button>
+              <button type="button" aria-label={`${a.nome} −1`} disabled={base <= ATRIBUTO_MIN} onClick={() => muda({ atributos: { ...f.atributos, [a.id]: base - 1 } })} style={{ border: "none", background: "transparent", color: C.ossoSuave, cursor: "pointer", fontSize: 18 }}>−</button>
               <button type="button" title={`Teste de ${a.nome}`} onClick={() => rolar({ atributo: a.id })} style={{ border: "none", background: "transparent", cursor: "pointer", fontFamily: fT, fontSize: 28, color: C.osso, minWidth: 44 }}>{sinal(v)}</button>
-              <button type="button" aria-label={`${a.nome} +1`} disabled={v >= ATRIBUTO_MAX} onClick={() => muda({ atributos: { ...f.atributos, [a.id]: v + 1 } })} style={{ border: "none", background: "transparent", color: C.ossoSuave, cursor: "pointer", fontSize: 18 }}>+</button>
+              <button type="button" aria-label={`${a.nome} +1`} disabled={base >= ATRIBUTO_MAX} onClick={() => muda({ atributos: { ...f.atributos, [a.id]: base + 1 } })} style={{ border: "none", background: "transparent", color: C.ossoSuave, cursor: "pointer", fontSize: 18 }}>+</button>
             </div>
+            {aumentos.length > 0 && <div data-aumento-atributo={a.id} title={aumentos.join(", ")} style={{ fontFamily: fM, fontSize: 9.5, color: C.vela, marginBottom: 3 }}>base {sinal(base)} · +{aumentos.length} {aumentos.length === 1 ? aumentos[0] : "aumentos"}</div>}
             <button type="button" aria-label={`Proficiente na Proteção de ${a.nome}`} aria-pressed={temProt}
               onClick={() => muda({ protecoes: temProt ? f.protecoes.filter((x) => x !== a.id) : [...(f.protecoes || []), a.id] })}
               style={{ display: "inline-flex", alignItems: "center", gap: 5, border: `1px solid ${temProt ? C.vela : C.linha}`, borderRadius: 999, background: "transparent", padding: "2px 8px", cursor: "pointer", color: temProt ? C.vela : C.ossoSuave, fontFamily: fM, fontSize: 10.5 }}>
@@ -856,6 +874,7 @@ function BotaoGrau({ g, onClick, rot }) {
 const proximoGrau = (g) => (g === "" ? "prof" : g === "prof" ? "expert" : "");
 
 function Pericias({ f, muda, rolar, atributoTeste }) {
+  const autoPericias = periciasAutomaticas(f);
   const aptidoes = aptidoesDaFicha(f);
   const mudaApt = (i, p) => muda({ aptidoesLista: aptidoes.map((a, j) => (j === i ? { ...a, ...p } : a)) });
   const total = (b) => sinal(valorDoAtributo(f, atributoTeste) + b);
@@ -876,10 +895,11 @@ function Pericias({ f, muda, rolar, atributoTeste }) {
       return;
     }
     const g = grauNaPericia(f, p);
+    const doLegado = autoPericias[p];
     linhas.push(
       <div key={p} data-pericia={p} style={linha}>
         <BotaoGrau g={g} rot={p} onClick={() => muda({ pericias: { ...f.pericias, [p]: proximoGrau(g) || undefined } })} />
-        <span style={{ flex: 1, fontFamily: fX, fontSize: 13.5, color: g ? C.osso : C.ossoSuave, textTransform: "uppercase", letterSpacing: 0.5 }}>{p}</span>
+        <span style={{ flex: 1, fontFamily: fX, fontSize: 13.5, color: g ? C.osso : C.ossoSuave, textTransform: "uppercase", letterSpacing: 0.5 }}>{p}{doLegado && <span data-pericia-auto={p} title={`${doLegado.grau === "expert" ? "Expert" : "Proficiente"} por: ${doLegado.fontes.join(", ")}`} style={{ fontFamily: fM, fontSize: 9.5, color: C.vela, textTransform: "none", marginLeft: 6 }}>· {doLegado.fontes[0]}</span>}</span>
         <input aria-label={`${p}: outro`} type="number" value={f.periciaOutros?.[p] || ""} onChange={(e) => muda({ periciaOutros: { ...(f.periciaOutros || {}), [p]: e.target.value } })} style={numero} />
         <span style={{ fontFamily: fM, fontSize: 12, color: C.osso, width: 30, textAlign: "right" }}>{total(bonusDaPericia(f, p))}</span>
         <button type="button" aria-label={`Testar ${p}`} onClick={() => rolar({ atributo: atributoTeste, pericia: p })} style={{ border: "none", background: "transparent", color: C.vela, cursor: "pointer", padding: 0 }}><Dices size={14} /></button>
@@ -1111,7 +1131,7 @@ function FolhaFace({ f, fichas, muda, rolar, passarTurno, ataques, irPara, atrib
     <div style={grade(300)}>
       <div style={{ display: "grid", gap: 10 }}>
         <Pericias f={f} muda={muda} rolar={rolar} atributoTeste={atributoTeste} />
-        <Bloco titulo="Idiomas"><Texto f={f} muda={muda} k="idiomas" rot="Idiomas" linhas={2} /></Bloco>
+        <Bloco titulo="Idiomas" extra={idiomasAutomaticos(f).length ? `do legado: ${idiomasAutomaticos(f).join(", ")}` : undefined}><Texto f={f} muda={muda} k="idiomas" rot="Idiomas" linhas={2} /></Bloco>
         <Bloco titulo="Proficiências">
           <div style={{ display: "grid", gap: 6 }}>
             <Campo rot="Armas"><Linha f={f} muda={muda} k="profArmas" rot="Proficiência: armas" /></Campo>
@@ -1418,6 +1438,12 @@ export function Ficha({ f, salvar, rolarNoChat, falarNoChat, onVoltar, gm, rotul
     if (["classe", "trilha", "nivel", "legado", "heranca", "maldicao", "deusa", "bencaos"].some((k) => k in p && p[k] !== f[k])) {
       const habilidades = sincronizarHabilidades(nova, novoId);
       if (habilidades) nova.habilidades = habilidades;
+    }
+    // 09/12: idiomas que o legado dá entram sozinhos no campo Idiomas.
+    if ("habilidades" in p || nova.habilidades !== f.habilidades) {
+      const atual = String(nova.idiomas || "");
+      const faltam = idiomasAutomaticos(nova).filter((x) => !atual.toLowerCase().includes(x.toLowerCase()));
+      if (faltam.length) nova.idiomas = [atual.trim(), ...faltam].filter(Boolean).join(", ");
     }
     salvar(nova);
   };

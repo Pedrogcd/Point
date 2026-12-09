@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { HABILIDADES_DE_LEGADO, MALDICOES_DO_CATALOGO, PAGINA_DO_LEGADO, herancasDoLegado, gruposDoLegado, legadoParaFicha, origemDaFicha, preencherOrigem, TRACOS_DO_LEGADO } from "./legados.js";
-import { LEGADOS, MALDICOES } from "./skyfall.js";
+import { LEGADOS, MALDICOES, grauNaPericia, periciasAutomaticas, idiomasAutomaticos, valorDoAtributo, atributoBase, ehAumentoDeAtributo } from "./skyfall.js";
 import { sincronizarHabilidades, habilidadesAutomaticas, resumoAutomatico } from "./progressao.js";
 
 let n = 0;
@@ -99,6 +99,24 @@ t("legado e herança do livro preenchem a folha Origem", () => {
   assert.equal(q.deslocamento, "9 m (6 q)");
   assert.equal(q.tamanho, "Médio");
   assert.match(q.melancolia, /^Sede por Poder/);
+});
+
+t("legado dá perícias e idiomas; Herói Avançado soma no atributo até +5", () => {
+  const f = sincronizarHabilidades({ legado: "Draco", habilidades: [] }, novoId);
+  assert.deepEqual(idiomasAutomaticos({ habilidades: f }), ["dracônico"]);
+  const anuro = { legado: "Anuro", pericias: {}, habilidades: sincronizarHabilidades({ legado: "Anuro", habilidades: [] }, novoId) };
+  assert.equal(grauNaPericia(anuro, "Preparo Físico"), "prof");
+  assert.equal(grauNaPericia({ ...anuro, pericias: { "Preparo Físico": "expert" } }, "Preparo Físico"), "expert");
+  assert.equal(grauNaPericia(anuro, "Furtividade"), "");
+  const kishin = { habilidades: [{ catalogo: "leg-kishin-conhecimento-arcano-elevado", nome: "Conhecimento Arcano Elevado" }] };
+  assert.equal(grauNaPericia(kishin, "Arcanismo"), "expert");
+  assert.deepEqual(periciasAutomaticas(kishin).Arcanismo.fontes, ["Conhecimento Arcano Elevado"]);
+  const heroi = { nome: "Herói Avançado", efeito: "+1 num atributo à sua escolha (máximo +5).", atributoEscolhido: "for" };
+  assert.ok(ehAumentoDeAtributo(heroi));
+  const g = { atributos: { for: 4 }, habilidades: [heroi, { ...heroi }] };
+  assert.equal(atributoBase(g, "for"), 4);
+  assert.equal(valorDoAtributo(g, "for"), 5);
+  assert.equal(valorDoAtributo({ atributos: { des: 2 }, habilidades: [{ ...heroi, atributoEscolhido: "des" }] }, "des"), 3);
 });
 
 console.log(`legados.test.js: ${n} ok`);

@@ -354,3 +354,15 @@ export function preencherOrigem(antes, depois) {
   }
   return patch;
 }
+
+// 09/12: proficiências de perícia e idiomas que vêm sozinhos com uma
+// habilidade de legado/herança (ou talento) na ficha. Só o que é fixo; o que
+// é "à sua escolha" (ex.: Arcanum de Khulan) continua manual.
+export const PROFICIENCIAS_DO_LEGADO = {
+  "leg-anuro-anfibio": { pericias: { "Preparo Físico": "prof" } },
+  "leg-draco-sopro-draconico": { idiomas: ["dracônico"] },
+  "leg-kishin-conhecimento-arcano-elevado": { pericias: { Arcanismo: "expert" } },
+  "leg-tatsunoko-agir-para-nao-reagir": { pericias: { "Percepção": "prof" } },
+  "leg-humani-mauna-polvo": { pericias: { Furtividade: "prof" } },
+  "leg-humani-mauna-tubarao": { pericias: { "Percepção": "prof" } },
+};

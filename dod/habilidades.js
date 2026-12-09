@@ -75,7 +75,7 @@ const RAW = [
   passiva("Combate Megacrítico", C, "Estilo de combate avançado", 136, "Seus ATAQUES fazem crítico com 18–20."),
   // Talentos
   passiva("Armadurado da Cabeça aos Pés", C, "Talento de Combatente", 138, "Com armadura pesada, +2 na redução dela."),
-  passiva("Aumento de Atributo (Combatente)", C, "Talento de Combatente", 138, "+1 num atributo (máximo +5). Pode repetir para atributos diferentes."),
+  passiva("Aumento de Atributo (Combatente)", C, "Talento de Combatente", 138, "+1 num atributo à sua escolha (máximo +5). Pode repetir para atributos diferentes."),
   passiva("Direto no Peito", C, "Talento de Combatente", 138, "Sem armadura, redução de dano igual à sua CON."),
   passiva("Especialização em Arma", C, "Talento de Combatente", 138, "+2 nos ATAQUES com uma arma escolhida. Repetível para outras armas; troca no começo de um Arco de Aventura."),
   passiva("Façanha Adicional", C, "Talento de Combatente", 138, "Mais uma Façanha de Combate."),
@@ -135,7 +135,7 @@ const RAW = [
   passiva("Talento Especializado", E, "Nível 5", 144, "Um talento de trilha a mais no 5º, 9º e 11º nível."),
   // Talentos
   passiva("Armeiro", E, "Talento de Especialista", 146, "Proficiência com armas marciais e armaduras pesadas."),
-  passiva("Aumento de Atributo (Especialista)", E, "Talento de Especialista", 146, "+1 num atributo (máximo +5). Pode repetir para atributos diferentes."),
+  passiva("Aumento de Atributo (Especialista)", E, "Talento de Especialista", 146, "+1 num atributo à sua escolha (máximo +5). Pode repetir para atributos diferentes."),
   passiva("Audacioso", E, "Talento de Especialista", 146, "Escalada e natação iguais ao deslocamento; +1d6 de dano nos ATAQUES num turno em que usou deslocamento especial."),
   passiva("Dado Especializado", E, "Talento de Especialista", 146, "Quando você ou um aliado tira 1 ou 2 no dado de Ataque Especializado, rerrola (fica com o segundo)."),
   passiva("Expert de Verdade", E, "Talento de Especialista", 146, "Expert em mais duas perícias em que é proficiente. Repetível."),
@@ -160,7 +160,7 @@ const RAW = [
     rolagem: { dados: "{prof}", rotulo: "PE temporários" },
     mods: [mod(0, "MUDA", "Convergência Galáctica (talento): o dobro do bônus de proficiência.", { dano: "{prof}" })] }),
   // Talentos
-  passiva("Aumento de Atributo (Ocultista)", O, "Talento de Ocultista", 152, "+1 num atributo (máximo +5). Pode repetir para atributos diferentes."),
+  passiva("Aumento de Atributo (Ocultista)", O, "Talento de Ocultista", 152, "+1 num atributo à sua escolha (máximo +5). Pode repetir para atributos diferentes."),
   passiva("Cadência Mágica de Combate", O, "Talento de Ocultista", 152, "Depois de conjurar com ação bônus, livre ou reação, usa o atributo de conjuração no ataque e dano com ARMA até o fim do turno."),
   passiva("Conhecimento Oculto", O, "Talento de Ocultista", 152, "Aprende duas magias de camadas que conjura. Repetível."),
   passiva("Convergência Galáctica", O, "Talento de Ocultista", 152, "Convergência Estelar dá PE temporários iguais ao dobro do bônus de proficiência (marque a modificação dela)."),

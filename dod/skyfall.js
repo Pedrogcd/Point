@@ -8,6 +8,7 @@
 //   - teste: 1d20 + atributo + proficiência (proficiente) ou 2× (expert);
 //   - catarse até 5; sombra começa com 5.
 import { efeitosDaFicha, somaDeEfeitos, atributoDeEfeito, danoCondicional, FISICAS, MENTAIS } from "./efeitos.js";
+import { PROFICIENCIAS_DO_LEGADO } from "./legados.js";
 
 export const ATRIBUTOS = [
   { id: "for", sigla: "FOR", nome: "Força" },
@@ -47,7 +48,33 @@ export function bonusDeProficiencia(nivel) {
   const n = limitar(nivel, NIVEL_MIN, NIVEL_MAX);
   return n <= 4 ? 2 : n <= 8 ? 3 : 4;
 }
-export function valorDoAtributo(f, id) { return limitar(f?.atributos?.[id] ?? 0, ATRIBUTO_MIN, ATRIBUTO_MAX); }
+// 09/12: "+1 num atributo à sua escolha (máximo +5)" (Herói Avançado,
+// Aumento de Atributo): a habilidade guarda o atributo escolhido
+// (atributoEscolhido) e o valor soma sozinho, até +5.
+export const ATRIBUTO_MAX_COM_AUMENTO = 5;
+export const ehAumentoDeAtributo = (h) => /^\+1 num atributo/.test(h?.efeito || "");
+export function atributoBase(f, id) { return limitar(f?.atributos?.[id] ?? 0, ATRIBUTO_MIN, ATRIBUTO_MAX); }
+export function aumentosDoAtributo(f, id) { return (f?.habilidades || []).filter((h) => h.atributoEscolhido === id && ehAumentoDeAtributo(h)).map((h) => h.nome); }
+export function valorDoAtributo(f, id) {
+  const b = atributoBase(f, id);
+  const n = aumentosDoAtributo(f, id).length;
+  return n ? Math.min(ATRIBUTO_MAX_COM_AUMENTO, b + n) : b;
+}
+// 09/12: perícias e idiomas que vêm do legado/herança (habilidades na ficha).
+export function periciasAutomaticas(f) {
+  const out = {};
+  for (const h of f?.habilidades || []) {
+    const d = PROFICIENCIAS_DO_LEGADO[h.catalogo];
+    for (const [p, g] of Object.entries(d?.pericias || {})) {
+      const a = out[p] || { grau: "prof", fontes: [] };
+      out[p] = { grau: g === "expert" || a.grau === "expert" ? "expert" : "prof", fontes: [...a.fontes, h.nome] };
+    }
+  }
+  return out;
+}
+export function idiomasAutomaticos(f) {
+  return [...new Set((f?.habilidades || []).flatMap((h) => PROFICIENCIAS_DO_LEGADO[h.catalogo]?.idiomas || []))];
+}
 export function protecao(f, id) {
   const prof = (f?.protecoes || []).includes(id) ? bonusDeProficiencia(nivelDaFicha(f)) : 0;
   // Empoderamento Ancestral: Proteções mentais vão contra o atributo-chave.
@@ -114,7 +141,9 @@ export function peMaximo(f) { return 3 * nivelDaFicha(f); }
 // Grau na perícia: "" (sem), "prof" (proficiente) ou "expert".
 export function grauNaPericia(f, pericia) {
   const g = f?.pericias?.[pericia];
-  return g === "prof" || g === "expert" ? g : "";
+  const a = periciasAutomaticas(f)[pericia]?.grau;
+  if (g === "expert" || a === "expert") return "expert";
+  return g === "prof" || a === "prof" ? "prof" : "";
 }
 export function bonusDoGrau(f, g) {
   const b = bonusDeProficiencia(nivelDaFicha(f));

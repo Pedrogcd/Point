@@ -10,7 +10,7 @@ import {
   rotuloDoTeste, fichaNova, normalizarFicha, nivelDaFicha, valorDoAtributo, PROTECOES_DA_CLASSE,
   pvCalculado, classeDaFicha, aptidoesDaFicha, bonusDaAptidao, dadoDeVida, progressao,
   TIPOS_DE_DANO, CAMADAS, TIPOS_DE_MODIFICACAO, ATRIBUTOS_DE_CONJURACAO, dadosValidos, bonusDeAtaque, expressaoDoAtaque, expressaoDoDano,
-  atributoDoAtaqueComMotivo, textoDoAtributoNoChat, textoDoDanoNoChat, partesDoDano, parcelasDoDano, textoDasParcelas, previaDasParcelas, descritoresDeTroca, temDoisModos, ehDistancia, resultadoNatural, custoTotal, motivoParaNaoUsar, textoDoUso, ataqueComMods, rolagemComMods, ampliacoesAtivas, extrasDoAtaque, modsAutomaticas, valorFixo, camadaDaFicha, dobrarDados,
+  atributoDoAtaqueComMotivo, textoDoAtributoNoChat, textoDoDanoNoChat, partesDoDano, parcelasDoDano, textoDasParcelas, previaDasParcelas, textoDaMedia, descritoresDeTroca, temDoisModos, ehDistancia, resultadoNatural, custoTotal, motivoParaNaoUsar, textoDoUso, ataqueComMods, rolagemComMods, ampliacoesAtivas, extrasDoAtaque, modsAutomaticas, valorFixo, camadaDaFicha, dobrarDados,
 } from "./skyfall.js";
 import { imprimirContinuo } from "./pdfDaFicha.js";
 import { HABILIDADES_DE_CLASSE, CLASSES_DO_CATALOGO, gruposDaClasse, habilidadeParaFicha } from "./habilidades.js";
@@ -670,12 +670,12 @@ function CartaoHabilidade({ f, h, muda, rolarNoChat, falarNoChat, gm, vantagem, 
             const atkM = ataqueComMods(h, mods);
             const rolM = rolagemComMods(f, h, mods);
             const linhas = [
-              atkM?.partesDano && ["dano", previaDasParcelas(partesDoDano(f, atkM))],
-              rolM?.partes && [h.rolagem?.rotulo || "rolagem", `${previaDasParcelas(rolM.partes)}${rolM.vezes > 1 ? ` (${rolM.vezes}×)` : ""}`],
+              atkM?.partesDano && ["dano", previaDasParcelas(partesDoDano(f, atkM)), textoDaMedia(partesDoDano(f, atkM), partesDoDano(f, atkM, [], { critico: true }))],
+              rolM?.partes && [h.rolagem?.rotulo || "rolagem", `${previaDasParcelas(rolM.partes)}${rolM.vezes > 1 ? ` (${rolM.vezes}×)` : ""}`, `${textoDaMedia(rolM.partes)}${rolM.vezes > 1 ? " cada" : ""}`],
             ].filter((x) => x && x[1]);
             return linhas.length ? (
               <div data-previa-do-dano style={{ marginTop: 6, fontFamily: fM, fontSize: 11.5, color: C.osso, display: "grid", gap: 2 }}>
-                {linhas.map(([t, v]) => <div key={t}><strong style={{ fontSize: 10.5, color: C.ossoSuave, letterSpacing: 0.5 }}>PRÉVIA ({t.toUpperCase()}):</strong> {v}</div>)}
+                {linhas.map(([t, v, med]) => <div key={t}><strong style={{ fontSize: 10.5, color: C.ossoSuave, letterSpacing: 0.5 }}>PRÉVIA ({t.toUpperCase()}):</strong> {v}{med && !/^\s*cada$/.test(med) ? <span data-media-do-dano style={{ color: C.ossoSuave }}> — {med}</span> : null}</div>)}
               </div>
             ) : null;
           })()}

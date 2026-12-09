@@ -407,6 +407,31 @@ export function previaDasParcelas(partes) {
     return `${i === 0 ? (neg ? "−" : "") : neg ? "− " : "+ "}${e}${rot}`;
   }).join(" ");
 }
+// 09/12: média e máximo de uma lista de partes (só NdX e números; senão null).
+export function mediaEMaximo(partes) {
+  let media = 0;
+  let maximo = 0;
+  for (const p of partes || []) {
+    const termos = String(p.expr || "").replace(/\s+/g, "").match(/[+-]?[^+-]+/g) || [];
+    for (const t of termos) {
+      const sinal = t.startsWith("-") ? -1 : 1;
+      const corpo = t.replace(/^[+-]/, "");
+      const m = /^(\d*)d(\d+)$/i.exec(corpo);
+      if (/^\d+$/.test(corpo)) { media += sinal * Number(corpo); maximo += sinal * Number(corpo); }
+      else if (m) { const n = m[1] === "" ? 1 : Number(m[1]); const l = Number(m[2]); media += sinal * n * (l + 1) / 2; maximo += sinal * (sinal > 0 ? n * l : n); }
+      else return null;
+    }
+  }
+  return { media, maximo };
+}
+const numeroCurto = (n) => (Number.isInteger(n) ? String(n) : n.toFixed(1).replace(".", ","));
+// "média 35, máx. 60" (e "crítico: média 70" quando passar as partes do crítico).
+export function textoDaMedia(partes, partesDoCritico = null) {
+  const e = mediaEMaximo(partes);
+  if (!e) return "";
+  const c = partesDoCritico ? mediaEMaximo(partesDoCritico) : null;
+  return `média ${numeroCurto(e.media)}, máx. ${numeroCurto(e.maximo)}${c ? ` · crítico: média ${numeroCurto(c.media)}, máx. ${numeroCurto(c.maximo)}` : ""}`;
+}
 // Partes do dano do ataque, na mesma ordem de expressaoDoDano + extras.
 export function partesDoDano(f, atk, extras = [], { critico = false } = {}) {
   if (!dadosValidos(atk?.dano)) return [];

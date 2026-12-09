@@ -6,12 +6,12 @@
 // point_kv (chave por site), então vale em todos os aparelhos.
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Music, X, Trash2, Star, ChevronDown, Radio, FolderUp, Pencil, GripVertical } from "lucide-react";
-import { GerenciadorDeArquivos, PlayerLocalArquivos, PlayerDoGmArquivos, PlayerSeguidorArquivos, apagarArquivoDoSite, CampoDeNome, TIPO_FAIXA, lerArrasto, temArrasto } from "./TrilhaArquivos.jsx";
+import { GerenciadorDeArquivos, PlayerLocalArquivos, PlayerDoGmArquivos, PlayerSeguidorArquivos, CampoDeNome, TIPO_FAIXA, lerArrasto, temArrasto } from "./TrilhaArquivos.jsx";
 import { MotorDeAudio } from "./motorDeAudio.js";
 import { useTrilhaAoVivo, idDestaAba, convitePendente } from "./TrilhaAoVivo.jsx";
-import { storage } from "./storage.js";
 import { gmLiberadoNoNavegador } from "./gmSenha.js";
-import { normalizarPlaylists, chaveDasPlaylists, renomearPlaylist, renomearFaixa, moverFaixa, moverPlaylist } from "./playlist.js";
+import { useListaDeMusicas, lerDados, EVENTO_TRILHA, TRANSMITINDO, comandarTrilha, abrirAba } from "./trilhaLista.js";
+import { chaveDasPlaylists, renomearPlaylist, renomearFaixa, moverFaixa, moverPlaylist } from "./playlist.js";
 
 const TIPO_PLAYLIST = "text/x-point-playlist";
 
@@ -20,22 +20,12 @@ const CORES = {
   dod: { fundo: "#1B1724", borda: "#4A3F5E", texto: "#ECE4D3", suave: "#B9AF9C", destaque: "#D9A441", botaoTexto: "#15121C" },
 };
 
-function lerDados(texto) {
-  let bruto = null;
-  try { bruto = JSON.parse(texto); } catch (e) { bruto = null; }
-  if (Array.isArray(bruto)) return { lista: normalizarPlaylists(bruto), padrao: null };
-  return { lista: normalizarPlaylists(bruto?.lista), padrao: bruto?.padrao ? String(bruto.padrao) : null };
-}
-
 export default function PlayerPlaylist({ site = "point" }) {
   const cor = CORES[site] || CORES.point;
   const chave = chaveDasPlaylists(site);
   const chaveLocal = `${chave}-escolhida`;
   const [aberto, setAberto] = useState(false);
-  const [dados, setDados] = useState(() => {
-    const local = storage.getLocal(chave);
-    return local ? lerDados(local.value) : { lista: [], padrao: null };
-  });
+  const { dados, setDados, acoes } = useListaDeMusicas(site);
   const [escolhida, setEscolhida] = useState(() => { try { return localStorage.getItem(chaveLocal); } catch (e) { return null; } });
   const [nome, setNome] = useState("");
   const [renomeando, setRenomeando] = useState(null); // id da playlist em edição
@@ -44,7 +34,7 @@ export default function PlayerPlaylist({ site = "point" }) {
 
   // Ao vivo: o GM toca para todos; quem tocou em "Ativar som" segue.
   const dono = useMemo(() => idDestaAba(), []);
-  const { estado, publicar } = useTrilhaAoVivo(site, [chave], (k, valor) => { if (valor != null) setDados(lerDados(JSON.stringify(valor))); });
+  const { estado, publicar } = useTrilhaAoVivo(site, [chave], (k, valor) => { if (valor != null) setDados(lerDados(valor), { salvar: false }); });
   const [gmTocando, setGmTocando] = useState(null); // playlist que esta aba transmite
   const [seguindo, setSeguindo] = useState(false);
   const aoVivo = !gmTocando && convitePendente(estado, Date.now());
@@ -56,10 +46,10 @@ export default function PlayerPlaylist({ site = "point" }) {
   // Um motor de áudio por aba, destravado dentro do toque.
   const motorRef = useRef(null);
   const motor = () => { if (!motorRef.current) motorRef.current = new MotorDeAudio(); return motorRef.current; };
-  function tocarParaTodos(playlist) {
+  function tocarParaTodos(playlist, inicio = 0) {
     motor().destravar();
     setSeguindo(false);
-    setGmTocando(playlist);
+    setGmTocando({ ...playlist, inicio, vez: Date.now() });
   }
   function pararParaTodos() {
     setGmTocando(null);
@@ -70,53 +60,31 @@ export default function PlayerPlaylist({ site = "point" }) {
     setSeguindo(true);
   }
 
+  // Comandos da aba "Música" (mesma página): tocar para todos e parar.
+  const comandoRef = useRef(null);
+  comandoRef.current = (d) => {
+    if (!d || d.site !== site || !gm) return;
+    if (d.acao === "tocar") { const p = dados.lista.find((x) => x.id === d.playlistId); if (p?.faixas?.length) tocarParaTodos(p, d.indice || 0); }
+    if (d.acao === "parar") pararParaTodos();
+  };
   useEffect(() => {
-    let vivo = true;
-    storage.get(chave).then((r) => { if (vivo && r) setDados(lerDados(r.value)); }).catch(() => {});
-    return () => { vivo = false; };
-  }, [chave]);
+    const ouvir = (e) => comandoRef.current?.(e.detail);
+    window.addEventListener(EVENTO_TRILHA, ouvir);
+    return () => window.removeEventListener(EVENTO_TRILHA, ouvir);
+  }, []);
+  // A aba "Música" sabe o que esta aba está transmitindo.
+  useEffect(() => { TRANSMITINDO[site] = gmTocando?.id || null; comandarTrilha({ site, acao: "estado", tocando: gmTocando?.id || null }); }, [gmTocando?.id, site]);
 
   const atual = useMemo(() => {
     const { lista, padrao } = dados;
     return lista.find((p) => p.id === escolhida) || lista.find((p) => p.id === padrao) || lista[0] || null;
   }, [dados, escolhida]);
 
-  function gravar(novo) {
-    setDados(novo);
-    storage.set(chave, JSON.stringify(novo));
-  }
   function escolher(id) {
     setEscolhida(id);
     try { localStorage.setItem(chaveLocal, id); } catch (e) { /* ok */ }
   }
-  function remover(id) {
-    const alvo = dados.lista.find((p) => p.id === id);
-    if (alvo?.faixas?.length && !window.confirm(`Apagar a playlist "${alvo.nome}" e as ${alvo.faixas.length} músicas dela do site?`)) return;
-    const lista = dados.lista.filter((p) => p.id !== id);
-    gravar({ lista, padrao: dados.padrao === id ? (lista[0]?.id || null) : dados.padrao });
-    if (alvo) {
-      const emUso = new Set(lista.flatMap((p) => (p.faixas || []).map((f) => f.url)));
-      alvo.faixas.filter((f) => !emUso.has(f.url)).forEach((f) => apagarArquivoDoSite(f).catch(() => {}));
-    }
-  }
-  // Altera uma playlist a partir do estado mais recente (uploads em série).
-  function atualizar(id, fn) {
-    setDados((d) => {
-      const novo = { ...d, lista: d.lista.map((p) => (p.id === id ? fn(p) : p)) };
-      storage.set(chave, JSON.stringify(novo));
-      return novo;
-    });
-  }
-  // Muda a lista inteira a partir do estado mais recente (09/12).
-  function mudarLista(fn) {
-    setDados((d) => {
-      const lista = fn(d.lista);
-      if (lista === d.lista) return d;
-      const novo = { ...d, lista };
-      storage.set(chave, JSON.stringify(novo));
-      return novo;
-    });
-  }
+  const { mudarLista, atualizar, urlEmUsoFora } = acoes;
   const moverFaixaPara = (de, faixaId, para, antesDe) => mudarLista((l) => moverFaixa(l, de, faixaId, para, antesDe));
   function soltarNaPlaylist(ev, p) {
     setAlvoDrop(null);
@@ -125,16 +93,19 @@ export default function PlayerPlaylist({ site = "point" }) {
     const pl = lerArrasto(ev, TIPO_PLAYLIST);
     if (pl) { ev.preventDefault(); mudarLista((l) => moverPlaylist(l, pl.id, p.id)); }
   }
-  function urlEmUsoFora(url, playlistId, faixaId) {
-    return dados.lista.some((p) => (p.faixas || []).some((f) => f.url === url && !(p.id === playlistId && f.id === faixaId)));
-  }
   function novaPlaylist(ev) {
     ev?.preventDefault();
-    const id = `pl-${Date.now().toString(36)}`;
-    const nomeFinal = nome.trim() || `Playlist ${dados.lista.length + 1}`;
-    gravar({ lista: [...dados.lista, { id, nome: nomeFinal, tipo: "arquivos", faixas: [] }], padrao: dados.padrao || id });
+    escolher(acoes.novaPlaylist(nome));
     setNome("");
-    escolher(id);
+  }
+  // GM: lixeira na própria faixa (lista do player).
+  const apagarDaLista = gm ? (playlistId, faixa) => acoes.apagarFaixa(playlistId, faixa) : null;
+  // Gerenciador do painel recolhido ou aberto (lembrado neste navegador).
+  const [gerAberto, setGerAberto] = useState(() => { try { return localStorage.getItem("point-trilha-gerenciador") !== "fechado"; } catch (e) { return true; } });
+  function alternarGerenciador() {
+    const novo = !gerAberto;
+    setGerAberto(novo);
+    try { localStorage.setItem("point-trilha-gerenciador", novo ? "aberto" : "fechado"); } catch (e) { /* ok */ }
   }
   const gmPlaylist = gmTocando ? (dados.lista.find((p) => p.id === gmTocando.id) || gmTocando) : null;
 
@@ -195,9 +166,9 @@ export default function PlayerPlaylist({ site = "point" }) {
                     <>
                       <button type="button" onClick={() => setRenomeando(p.id)} aria-label={`Renomear ${p.nome}`} title="Renomear"
                         style={{ background: "none", border: "none", cursor: "pointer", padding: 2, color: cor.suave }}><Pencil size={13} /></button>
-                      <button type="button" onClick={() => gravar({ ...dados, padrao: p.id })} aria-label={`Deixar ${p.nome} como padrão`} title="Padrão para todos"
+                      <button type="button" onClick={() => acoes.definirPadrao(p.id)} aria-label={`Deixar ${p.nome} como padrão`} title="Padrão para todos"
                         style={{ background: "none", border: "none", cursor: "pointer", padding: 2, color: dados.padrao === p.id ? cor.destaque : cor.suave }}><Star size={14} fill={dados.padrao === p.id ? cor.destaque : "none"} /></button>
-                      <button type="button" onClick={() => remover(p.id)} aria-label={`Remover ${p.nome}`} title="Remover"
+                      <button type="button" onClick={() => acoes.removerPlaylist(p.id)} aria-label={`Remover ${p.nome}`} title="Remover"
                         style={{ background: "none", border: "none", cursor: "pointer", padding: 2, color: cor.suave }}><Trash2 size={14} /></button>
                     </>
                   )}
@@ -207,7 +178,7 @@ export default function PlayerPlaylist({ site = "point" }) {
           </div>
         )}
 
-        {gmPlaylist && <PlayerDoGmArquivos playlist={gmPlaylist} motor={motor()} dono={dono} publicar={publicar} onParar={pararParaTodos} cor={cor} />}
+        {gmPlaylist && <PlayerDoGmArquivos key={gmTocando.vez} inicio={gmTocando.inicio || 0} onApagar={apagarDaLista} playlist={gmPlaylist} motor={motor()} dono={dono} publicar={publicar} onParar={pararParaTodos} cor={cor} />}
         {aoVivo && seguindo && <PlayerSeguidorArquivos estado={estado} motor={motor()} cor={cor} onDesativar={() => setSeguindo(false)} />}
         {aoVivo && !seguindo && (
           <button type="button" onClick={ativarSom} data-ativar-som
@@ -216,8 +187,9 @@ export default function PlayerPlaylist({ site = "point" }) {
           </button>
         )}
 
-        {atual && !gmTocando && !(aoVivo && seguindo) && <PlayerLocalArquivos key={atual.id} playlist={atual} cor={cor} />}
+        {atual && !gmTocando && !(aoVivo && seguindo) && <PlayerLocalArquivos key={atual.id} playlist={atual} cor={cor} onApagar={apagarDaLista} />}
         {gm && atual && <GerenciadorDeArquivos key={`g-${atual.id}`} site={site} playlist={atual} atualizar={atualizar} urlEmUsoFora={urlEmUsoFora} cor={cor}
+          recolhido={!gerAberto} onAlternar={alternarGerenciador} onApagar={(faixa) => acoes.apagarFaixa(atual.id, faixa)} onAbrirGestao={() => { abrirAba("musica"); setAberto(false); }}
           outras={dados.lista.filter((p) => p.id !== atual.id)} onMover={moverFaixaPara} onRenomearFaixa={(pl, fx, n) => mudarLista((l) => renomearFaixa(l, pl, fx, n))} />}
 
         {gm && (

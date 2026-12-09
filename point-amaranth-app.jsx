@@ -7,7 +7,10 @@ import {
   Upload, Download, ExternalLink, Eye, EyeOff, Route, RefreshCw,
   ChevronUp, UserPlus, Skull, Play, StopCircle, Network, Tags, Search,
   Lock,
+  Music as MusicIcon,
 } from "lucide-react";
+import GestaoDeMusica, { CORES_GESTAO_POINT } from "./GestaoDeMusica.jsx";
+import { EVENTO_ABRIR_ABA } from "./trilhaLista.js";
 import {
   GRADE_VALUE, GRADE_ORDER, grauNumero, LETRAS_GRAU,
   ATTR_LIST, ATRIBUTOS_GERAIS_LIST, ATRIBUTOS_GERAIS_DEFAULT, ATRIBUTOS_GERAIS_KEYS, getAttrGrade,
@@ -14760,7 +14763,13 @@ export default function App({ onTrocarSite = null } = {}) {
 
   // A aba Jogadores só existe na visão de Mestre: trocando pra Jogador com
   // ela aberta, volta pra Mesa.
-  useEffect(() => { if (!gm && tab === "jogadores") setTab("mesa"); }, [gm, tab]);
+  useEffect(() => { if (!gm && (tab === "jogadores" || tab === "musica")) setTab("mesa"); }, [gm, tab]);
+  // O painel da trilha abre a aba "Música" (só para o Mestre).
+  useEffect(() => {
+    const abrir = (e) => { if (e.detail?.aba === "musica" && gm) { setTab("musica"); window.scrollTo(0, 0); } };
+    window.addEventListener(EVENTO_ABRIR_ABA, abrir);
+    return () => window.removeEventListener(EVENTO_ABRIR_ABA, abrir);
+  }, [gm]);
 
   // Mesa (07/11): NPCs do mundo pro "falar como" do Mestre — só nome e
   // retrato (com as edições do Mestre por cima), nada de segredo.
@@ -14787,6 +14796,8 @@ export default function App({ onTrocarSite = null } = {}) {
     { id: "mesa", label: "Mesa", icon: Dices },
     // 07/11: administração dos jogadores da Mesa — só na visão de Mestre.
     ...(gm ? [{ id: "jogadores", label: "Jogadores", icon: UserCog }] : []),
+    // 09/12: gestão da trilha sonora — só na visão de Mestre.
+    ...(gm ? [{ id: "musica", label: "Música", icon: MusicIcon }] : []),
     { id: "abilities", label: "Habilidades", icon: BookOpen },
     { id: "rules", label: "Regras", icon: ScrollText },
     { id: "descritores", label: "Descritores", icon: Tags },
@@ -15227,6 +15238,7 @@ export default function App({ onTrocarSite = null } = {}) {
           );
         })()}
         {tab === "jogadores" && gm && <JogadoresView supabase={supabase} personagens={characters} />}
+        {tab === "musica" && gm && <GestaoDeMusica site="point" cor={CORES_GESTAO_POINT} />}
         {tab === "abilities" && <AbilitiesCatalogView gm={gm} edicoes={edicoesHabilidades} onMudarEdicoes={setEdicoesHabilidades} />}
         {tab === "rules" && <RulesView />}
         {tab === "descritores" && <DescritoresView focoId={focoDescritorId} />}

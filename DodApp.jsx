@@ -5,7 +5,7 @@
 // as nossas palavras (o livro é comercial: nada de texto copiado dele aqui,
 // o site é público) e a aba Plano lista o que falta decidir e construir.
 import React, { useEffect, useState } from "react";
-import { Sun, Moon, Skull, ScrollText, BookOpen, ListChecks, Swords, Heart, Sparkles, Flame, Shield, Users, Feather, ArrowLeftRight, Eye, EyeOff, Lock, Map as MapIcon, X as XIcon } from "lucide-react";
+import { Music, Sun, Moon, Skull, ScrollText, BookOpen, ListChecks, Swords, Heart, Sparkles, Flame, Shield, Users, Feather, ArrowLeftRight, Eye, EyeOff, Lock, Map as MapIcon, X as XIcon } from "lucide-react";
 import MesaView, { CampoConta } from "./MesaView.jsx";
 import { SISTEMA_DOD } from "./mesa.js";
 import { supabase } from "./supabaseClient.js";
@@ -15,6 +15,8 @@ import CompendioDod from "./dod/CompendioDod.jsx";
 import { C, aplicarTema, lerTemaDod, salvarTemaDod } from "./dod/tema.js";
 import { ATRIBUTOS as ATR_SKY, valorDoAtributo, protecao, pvAtual, pvMaximo, peAtual, peMaximo, CLASSES as CLASSES_SKY, CATARSE_MAX, iniciativaDaFicha, expressaoDoTeste } from "./dod/skyfall.js";
 import { expirarEfeitos, fimDaCena } from "./dod/efeitos.js";
+import GestaoDeMusica, { coresGestaoDod } from "./GestaoDeMusica.jsx";
+import { EVENTO_ABRIR_ABA } from "./trilhaLista.js";
 
 // Paleta: noite, osso, vela e sangue — "fantasia trágica".
 const DOD = C; // paleta do tema ativo (dod/tema.js)
@@ -274,6 +276,13 @@ export default function DodApp({ onTrocarSite }) {
   aplicarTema(tema); // antes de desenhar os filhos, que leem a paleta
   const trocarTema = () => { const t = tema === "claro" ? "escuro" : "claro"; salvarTemaDod(t); setTemaState(t); };
   const setModo = (m) => { setModoState(m); try { localStorage.setItem(CHAVE_MODO_DOD, m); } catch (e) { /* ok */ } };
+  // 09/12: aba "Música" só para o GM; o painel da trilha pode abri-la.
+  useEffect(() => { if (modo !== "gm" && aba === "musica") setAba("inicio"); }, [modo, aba]);
+  useEffect(() => {
+    const abrir = (e) => { if (e.detail?.aba === "musica" && modo === "gm") { setAba("musica"); window.scrollTo(0, 0); } };
+    window.addEventListener(EVENTO_ABRIR_ABA, abrir);
+    return () => window.removeEventListener(EVENTO_ABRIR_ABA, abrir);
+  }, [modo]);
   return (
     <div data-site="dod" data-tema={tema} style={{ minHeight: "100vh", background: `linear-gradient(180deg, ${DOD.noite} 0%, ${DOD.noite2} 100%)`, color: DOD.osso }}>
       <style>{`@import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Spectral:ital,wght@0,400;0,500;1,400&family=IBM+Plex+Mono:wght@400;500&display=swap'); body { margin: 0; background: ${DOD.noite}; }`}</style>
@@ -291,7 +300,7 @@ export default function DodApp({ onTrocarSite }) {
           )}
         </div>
         <nav aria-label="Seções do DoD" style={{ display: "flex", gap: 4, flexWrap: "wrap", alignItems: "center" }}>
-          {ABAS.map((a) => {
+          {[...ABAS, ...(modo === "gm" ? [{ id: "musica", label: "Música", icon: Music }] : [])].map((a) => {
             const ativa = aba === a.id;
             return (
               <button key={a.id} type="button" onClick={() => setAba(a.id)} aria-pressed={ativa}
@@ -324,6 +333,7 @@ export default function DodApp({ onTrocarSite }) {
         {aba === "sistema" && <Sistema />}
         {aba === "compendio" && <CompendioDod fichas={dadosFichas.fichas} salvar={dadosFichas.salvar} />}
         {aba === "plano" && <Plano />}
+        {aba === "musica" && modo === "gm" && <GestaoDeMusica site="dod" cor={coresGestaoDod(DOD)} />}
       </main>
     </div>
   );

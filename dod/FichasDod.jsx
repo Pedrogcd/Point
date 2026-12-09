@@ -1481,6 +1481,73 @@ function TrilhaDoLivro({ f, muda }) {
   );
 }
 
+// 09/12: o mesmo para a classe — habilidades por nível (até o nível da
+// ficha abertas, as próximas recolhidas), escolhas com botão e talentos.
+function ClasseDoLivro({ f, muda }) {
+  const c = f.classe;
+  const nomeDaClasse = CLASSES_DO_CATALOGO.find((x) => x.id === c)?.nome;
+  if (!nomeDaClasse) return null;
+  const n = nivelDaFicha(f);
+  const naFicha = new Set((f.habilidades || []).map((x) => x.catalogo).filter(Boolean));
+  const vagas = escolhasDaFicha(f).filter((v) => v.origem === "classe");
+  const grupos = gruposDaClasse(c);
+  const itensDe = (g) => HABILIDADES_DE_CLASSE.filter((h) => h.classe === c && h.grupo === g);
+  const nivelDe = (g) => { const m = /^Nível (\d+)/.exec(g); return m ? Number(m[1]) : null; };
+  const titulo = (txt, quando, ok) => (
+    <div style={{ display: "flex", gap: 6, alignItems: "baseline", flexWrap: "wrap", margin: "8px 0 4px" }}>
+      <span style={{ ...rotulo, marginBottom: 0, color: ok ? C.vela : C.ossoSuave }}>{txt}</span>
+      {quando && <span style={{ fontFamily: fX, fontSize: 12, fontStyle: "italic", color: C.ossoSuave }}>{quando}</span>}
+    </div>
+  );
+  const porNivel = grupos.filter((g) => nivelDe(g) != null);
+  const ja = porNivel.filter((g) => nivelDe(g) <= n);
+  const proximos = porNivel.filter((g) => nivelDe(g) > n);
+  return (
+    <div data-classe-livro={c} style={{ marginBottom: 10 }}>
+      {ja.map((g) => (
+        <div key={g} data-grupo-classe={g}>
+          {titulo(`${nivelDe(g)}º nível`, "na ficha, em Habilidades & Magias", true)}
+          <div style={{ display: "grid", gap: 4 }}>{itensDe(g).map((h) => <ItemDaTrilha key={h.id} h={h} tem={naFicha.has(h.id)} aberto />)}</div>
+        </div>
+      ))}
+      {grupos.filter((g) => nivelDe(g) == null && !/^Talento de /.test(g)).map((g) => {
+        const itens = itensDe(g);
+        const vaga = vagas.find((v) => v.opcoes.some((o) => o.h.grupo === g && o.h.classe === c));
+        const esc = itens.filter((h) => naFicha.has(h.id));
+        const quando = vaga ? (esc.length ? `${esc.length}${vaga.quantos ? ` de ${vaga.quantos}` : ""} escolhida${esc.length > 1 ? "s" : ""}` : "clique para escolher") : ({ "Estilo de combate avançado": "a partir do 9º nível" }[g] || "ainda não neste nível");
+        return (
+          <div key={g} data-grupo-classe={g}>
+            {titulo(`${g} — à escolha`, quando, !!vaga)}
+            {vaga && <div style={{ marginBottom: 4 }}><EscolhasDoLivro f={f} muda={muda} filtro={(v) => v.id === vaga.id} /></div>}
+            <div style={{ display: "grid", gap: 4 }}>{[...esc, ...itens.filter((h) => !naFicha.has(h.id))].map((h) => <ItemDaTrilha key={h.id} h={h} tem={naFicha.has(h.id)} />)}</div>
+          </div>
+        );
+      })}
+      {grupos.filter((g) => /^Talento de /.test(g)).map((g) => {
+        const itens = itensDe(g);
+        const esc = itens.filter((h) => naFicha.has(h.id)).length;
+        return (
+          <details key={g} data-grupo-classe={g} style={{ marginTop: 8 }}>
+            <summary style={{ cursor: "pointer", ...rotulo, marginBottom: 0 }}>{g} ({itens.length}{esc ? ` · ${esc} na ficha` : ""}) — escolha em Talentos adquiridos</summary>
+            <div style={{ display: "grid", gap: 4, marginTop: 4 }}>{itens.map((h) => <ItemDaTrilha key={h.id} h={h} tem={naFicha.has(h.id)} />)}</div>
+          </details>
+        );
+      })}
+      {proximos.length > 0 && (
+        <details data-grupo-classe="proximos" style={{ marginTop: 8 }}>
+          <summary style={{ cursor: "pointer", ...rotulo, marginBottom: 0 }}>Próximos níveis ({proximos.map((g) => `${nivelDe(g)}º`).join(", ")})</summary>
+          {proximos.map((g) => (
+            <div key={g}>
+              {titulo(`${nivelDe(g)}º nível`, `chega sozinha no ${nivelDe(g)}º nível`, false)}
+              <div style={{ display: "grid", gap: 4 }}>{itensDe(g).map((h) => <ItemDaTrilha key={h.id} h={h} tem={false} aberto />)}</div>
+            </div>
+          ))}
+        </details>
+      )}
+    </div>
+  );
+}
+
 function FolhaClasse({ f, muda }) {
   const classe = classeDaFicha(f);
   const n = nivelDaFicha(f);
@@ -1530,7 +1597,11 @@ function FolhaClasse({ f, muda }) {
             </table>
           </div>
         </Bloco>
-        <Bloco titulo="Características de classe" extra="estilo, tradição, especialidade…"><Texto f={f} muda={muda} k="caracteristicasClasse" rot="Características de classe" linhas={16} placeholder={resumoAutomatico(f).classe.join(", ")} /></Bloco>
+        <Bloco titulo="Características de classe" extra="estilo, tradição, especialidade…">
+          <ClasseDoLivro f={f} muda={muda} />
+          {classe && <div style={{ ...rotulo, marginTop: 10 }}>Anotações da classe</div>}
+          <Texto f={f} muda={muda} k="caracteristicasClasse" rot="Características de classe" linhas={classe ? 3 : 16} placeholder={classe ? "anotações livres" : resumoAutomatico(f).classe.join(", ")} />
+        </Bloco>
       </div>
       <div style={grade(320)}>
         <Bloco titulo="Trilha" extra="a partir do 2º nível">

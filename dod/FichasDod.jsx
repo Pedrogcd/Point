@@ -6,7 +6,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Plus, Trash2, Dices, ArrowLeft, Heart, Flame, Moon, Sparkles, Shield, ScrollText, Feather, Swords, Wand2, Pencil, Check, Camera, BookOpen, Minus, Search } from "lucide-react";
 import {
   ATRIBUTOS, PERICIAS, LEGADOS, MALDICOES, CLASSES, TRILHAS, NIVEL_MIN, NIVEL_MAX, ATRIBUTO_MIN, ATRIBUTO_MAX, CATARSE_MAX,
-  bonusDeProficiencia, protecao, tipoDoDano, reducaoTotal, bonusDeReducao, deslocamentoTotal, iniciativaDaFicha, pvMaximo, peMaximo, pvAtual, peAtual, grauNaPericia, bonusDaPericia, expressaoDoTeste, atributoBase, aumentosDoAtributo, ehAumentoDeAtributo, periciasAutomaticas, idiomasAutomaticos, ATRIBUTO_MAX_COM_AUMENTO, protecoesAutomaticas, armasAutomaticas,
+  ESCOLHAS_DE_PROFICIENCIA, bonusDeProficiencia, protecao, tipoDoDano, reducaoTotal, bonusDeReducao, deslocamentoTotal, iniciativaDaFicha, pvMaximo, peMaximo, pvAtual, peAtual, grauNaPericia, bonusDaPericia, expressaoDoTeste, atributoBase, aumentosDoAtributo, ehAumentoDeAtributo, periciasAutomaticas, idiomasAutomaticos, ATRIBUTO_MAX_COM_AUMENTO, protecoesAutomaticas, armasAutomaticas,
   rotuloDoTeste, fichaNova, normalizarFicha, nivelDaFicha, valorDoAtributo, PROTECOES_DA_CLASSE,
   pvCalculado, classeDaFicha, aptidoesDaFicha, bonusDaAptidao, dadoDeVida, progressao,
   TIPOS_DE_DANO, CAMADAS, TIPOS_DE_MODIFICACAO, ATRIBUTOS_DE_CONJURACAO, dadosValidos, bonusDeAtaque, expressaoDoAtaque, expressaoDoDano,
@@ -14,8 +14,9 @@ import {
 } from "./skyfall.js";
 import { HABILIDADES_DE_CLASSE, CLASSES_DO_CATALOGO, gruposDaClasse, habilidadeParaFicha } from "./habilidades.js";
 import { HABILIDADES_DE_TRILHA, gruposDaTrilha, trilhaParaFicha, CATEGORIAS_DE_TRILHA, PAGINA_DA_TRILHA } from "./trilhas.js";
-import { HABILIDADES_DE_LEGADO, MALDICOES_DO_CATALOGO, gruposDoLegado, herancasDoLegado, legadoParaFicha, preencherOrigem, ESCOLHAS_DE_PROFICIENCIA, podeEscolherArma, TIPOS_DE_SEGREDO, porAptidaoNaFicha, tirarAptidaoDaFicha } from "./legados.js";
+import { HABILIDADES_DE_LEGADO, MALDICOES_DO_CATALOGO, gruposDoLegado, herancasDoLegado, legadoParaFicha, preencherOrigem, podeEscolherArma, TIPOS_DE_SEGREDO, porAptidaoNaFicha, tirarAptidaoDaFicha } from "./legados.js";
 import { ARMAS as ARMAS_DO_LIVRO } from "./compendio.js";
+import { NOMES_DOS_ANTECEDENTES, antecedentePorNome, habilidadesDoAntecedente } from "./antecedentes.js";
 import { HABILIDADES_DE_BENCAO, NOMES_DAS_DEUSAS, bencaosDaDeusa, bencaoParaFicha } from "./bencaos.js";
 import { efeitosDaFicha, alternarSituacao, expirarEfeitos, EFEITOS_RECEBIDOS, quemDa } from "./efeitos.js";
 import { ganhoDoNivel, recursosDaClasse, resumoAutomatico, sincronizarHabilidades, escolhasDaFicha, travaDaOpcao } from "./progressao.js";
@@ -353,7 +354,7 @@ function PainelDeEscolha({ f, muda, vaga, onFechar }) {
                   <div style={{ fontFamily: fT, fontSize: 13, color: C.osso }}>{h.nome} <span style={{ fontFamily: fM, fontSize: 10.5, color: C.vela }}>{h.passiva ? "passiva" : `${h.custo} PE${h.execucao ? ` · ${(EXECUCOES.find((e) => e[0] === h.execucao) || [])[1]}` : ""}`} · p. {h.pagina}</span></div>
                   <div style={{ fontFamily: fM, fontSize: 10, color: C.ossoSuave, marginTop: 1 }}>{origem(h)}</div>
                   <div style={{ fontFamily: fX, fontSize: 12.5, color: C.ossoSuave, marginTop: 2, lineHeight: 1.4 }}>{h.efeito || [h.ataqueTexto, h.acerto].filter(Boolean).join(": ")}</div>
-                  {prereq && <div style={{ fontFamily: fX, fontSize: 12, color: C.sangue, marginTop: 2 }}>{prereq}</div>}
+                  {prereq && !trava && <div style={{ fontFamily: fX, fontSize: 12, color: C.ossoSuave, marginTop: 2 }}>✓ {prereq}</div>}
                   {trava && <div data-motivo-trava style={{ fontFamily: fX, fontSize: 12, color: C.sangue, marginTop: 2 }}>🔒 {trava}</div>}
                 </div>
                 {trava && !tem
@@ -942,7 +943,7 @@ function Cabecalho({ f, muda }) {
         <Campo rot="Trilha">{select(f.trilha, TRILHAS, (v) => muda({ trilha: v }), "Trilha")}</Campo>
         <Campo rot="Legado">{select(f.legado, LEGADOS, (v) => muda({ legado: v }), "Legado")}</Campo>
         <Campo rot="Herança"><CampoHeranca f={f} muda={muda} aria="Herança" /></Campo>
-        <Campo rot="Antecedente"><Linha f={f} muda={muda} k="antecedente" rot="Antecedente" /></Campo>
+        <Campo rot="Antecedente"><CampoAntecedente f={f} muda={muda} aria="Antecedente" /></Campo>
         <Campo rot="Maldição">{select(f.maldicao, MALDICOES, (v) => muda({ maldicao: v }), "Maldição")}</Campo>
         <Campo rot="Deusa">{select(f.deusa, NOMES_DAS_DEUSAS, (v) => muda({ deusa: v, bencaos: [] }), "Deusa")}</Campo>
         {f.deusa && <Bencaos f={f} muda={muda} />}
@@ -1346,7 +1347,7 @@ function FolhaOrigem({ f, muda }) {
           </div>
           <Texto f={f} muda={muda} k="legadoDetalhe" rot="Características do legado" linhas={6} />
           <div style={{ marginTop: 6 }}><EscolhasDoLivro f={f} muda={muda} filtro={(v) => v.origem === "legado" && v.id !== "herancas-gnomicas"} /></div>
-          {(f.habilidades || []).filter((h) => ESCOLHAS_DE_PROFICIENCIA[h.catalogo]).map((h) => <EscolhasDeProficiencia key={h.id} f={f} muda={muda} h={h} />)}
+          {(f.habilidades || []).filter((h) => ESCOLHAS_DE_PROFICIENCIA[h.catalogo] && h.origem !== "ANT").map((h) => <EscolhasDeProficiencia key={h.id} f={f} muda={muda} h={h} />)}
         </Bloco>
         <Bloco titulo="Herança" extra="detalhes de criação, benefícios e habilidades">
           <Campo rot="Nome / escolha" style={{ marginBottom: 8 }}><CampoHeranca f={f} muda={muda} aria="Herança (origem)" /></Campo>
@@ -1356,10 +1357,12 @@ function FolhaOrigem({ f, muda }) {
       </div>
       <div style={{ display: "grid", gap: 10 }}>
         <Bloco titulo="Antecedente" extra="proficiências, habilidades, idiomas e equipamento">
-          <Campo rot="Nome / escolha" style={{ marginBottom: 8 }}><Linha f={f} muda={muda} k="antecedente" rot="Antecedente (origem)" /></Campo>
-          <Texto f={f} muda={muda} k="antecedenteDetalhe" rot="Detalhes do antecedente" linhas={5} />
+          <Campo rot="Nome / escolha" style={{ marginBottom: 8 }}><CampoAntecedente f={f} muda={muda} aria="Antecedente (origem)" /></Campo>
+          <AntecedenteDoLivro f={f} muda={muda} />
+          {antecedentePorNome(f.antecedente) && <div style={{ ...rotulo, marginTop: 4 }}>Anotações do antecedente</div>}
+          <Texto f={f} muda={muda} k="antecedenteDetalhe" rot="Detalhes do antecedente" linhas={antecedentePorNome(f.antecedente) ? 3 : 5} placeholder={antecedentePorNome(f.antecedente) ? "anotações livres (o que você ganhou, quem é seu contato…)" : undefined} />
         </Bloco>
-        <Bloco titulo="Evento marcante" cor={C.vela} extra="do antecedente · é assim que você ganha catarse"><Texto f={f} muda={muda} k="eventoMarcante" rot="Evento marcante" linhas={3} /></Bloco>
+        <Bloco titulo="Evento marcante" cor={C.vela} extra="do antecedente · é assim que você ganha catarse"><Texto f={f} muda={muda} k="eventoMarcante" rot="Evento marcante" linhas={3} placeholder={antecedentePorNome(f.antecedente)?.evento} /></Bloco>
         <Bloco titulo="Maldição" cor={C.sangue} extra="Aetherídeo, Górgon, Retornado, Sombrio… (se houver)">
           <Campo rot="Maldição" style={{ marginBottom: 8 }}>
             <select aria-label="Maldição (origem)" value={f.maldicao || ""} onChange={(e) => muda({ maldicao: e.target.value })} style={campo}>
@@ -1384,7 +1387,7 @@ function HabilidadesAutomaticas({ f, muda }) {
     const habilidades = sincronizarHabilidades(semRecusa, novoId);
     muda({ autoRemovidas: [], ...(habilidades ? { habilidades } : {}) });
   };
-  if (!f.classe && !f.trilha && !f.legado && !f.maldicao && !f.deusa) return null;
+  if (!f.classe && !f.trilha && !f.legado && !f.maldicao && !f.deusa && !f.antecedente) return null;
   return (
     <Bloco titulo="Habilidades automáticas" extra="legado, herança, maldição e bênçãos · classe até o nível · trilha no 2º e no 7º">
       <div data-habilidades-auto style={{ display: "grid", gap: 6 }}>
@@ -1424,7 +1427,7 @@ function ItemDaTrilha({ h, tem, aberto, trava }) {
       {(h.alcance || h.alvo || h.duracao) && <div style={{ fontFamily: fM, fontSize: 10.5 }}>{[h.alcance && `alcance ${h.alcance}`, h.alvo && `alvo ${h.alvo}`, h.duracao && `duração ${h.duracao}`].filter(Boolean).join(" · ")}</div>}
       <div>{h.efeito || h.acerto}</div>
       {h.especial && <div style={{ fontStyle: "italic" }}>{h.especial}</div>}
-      {h.prereq && <div style={{ color: C.sangue }}>Pré-requisito: {CLASSES_DO_CATALOGO.find((c) => c.id === h.prereq)?.nome || h.prereq}.</div>}
+      {h.prereq && !trava && <div>✓ Pré-requisito: {CLASSES_DO_CATALOGO.find((c) => c.id === h.prereq)?.nome || h.prereq}.</div>}
       {trava && <div data-motivo-trava style={{ color: C.sangue }}>🔒 {trava}</div>}
     </div>
   );
@@ -1468,7 +1471,7 @@ function TrilhaDoLivro({ f, muda }) {
           return (
             <details key={g} data-grupo-trilha={g} style={{ marginTop: 8 }}>
               <summary style={{ cursor: "pointer", ...rotulo, marginBottom: 0 }}>Talentos da trilha ({itens.length}{esc ? ` · ${esc} na ficha` : ""}) — escolha em Talentos adquiridos</summary>
-              <div style={{ display: "grid", gap: 4, marginTop: 4 }}>{itens.map((h) => <ItemDaTrilha key={h.id} h={h} tem={naFicha.has(h.id)} />)}</div>
+              <div style={{ display: "grid", gap: 4, marginTop: 4 }}>{itens.map((h) => <ItemDaTrilha key={h.id} h={h} tem={naFicha.has(h.id)} trava={travaDaOpcao(f, h)} />)}</div>
             </details>
           );
         }
@@ -1479,7 +1482,7 @@ function TrilhaDoLivro({ f, muda }) {
           <div key={g} data-grupo-trilha={g}>
             {titulo(`${g} — à escolha`, n >= nv ? (esc.length ? `${esc.length} escolhida${esc.length > 1 ? "s" : ""}` : "clique para escolher") : `a partir do ${nv}º nível`, n >= nv)}
             {n >= nv && <div style={{ marginBottom: 4 }}><EscolhasDoLivro f={f} muda={muda} filtro={(v) => v.id === `trilha-${g}`} /></div>}
-            <div style={{ display: "grid", gap: 4 }}>{[...esc, ...itens.filter((h) => !naFicha.has(h.id))].map((h) => <ItemDaTrilha key={h.id} h={h} tem={naFicha.has(h.id)} />)}</div>
+            <div style={{ display: "grid", gap: 4 }}>{[...esc, ...itens.filter((h) => !naFicha.has(h.id))].map((h) => <ItemDaTrilha key={h.id} h={h} tem={naFicha.has(h.id)} trava={travaDaOpcao(f, h)} />)}</div>
           </div>
         );
       })}
@@ -1536,7 +1539,7 @@ function ClasseDoLivro({ f, muda }) {
         return (
           <details key={g} data-grupo-classe={g} style={{ marginTop: 8 }}>
             <summary style={{ cursor: "pointer", ...rotulo, marginBottom: 0 }}>{g} ({itens.length}{esc ? ` · ${esc} na ficha` : ""}) — escolha em Talentos adquiridos</summary>
-            <div style={{ display: "grid", gap: 4, marginTop: 4 }}>{itens.map((h) => <ItemDaTrilha key={h.id} h={h} tem={naFicha.has(h.id)} />)}</div>
+            <div style={{ display: "grid", gap: 4, marginTop: 4 }}>{itens.map((h) => <ItemDaTrilha key={h.id} h={h} tem={naFicha.has(h.id)} trava={travaDaOpcao(f, h)} />)}</div>
           </details>
         );
       })}
@@ -1551,6 +1554,43 @@ function ClasseDoLivro({ f, muda }) {
           ))}
         </details>
       )}
+    </div>
+  );
+}
+
+// 09/12: antecedente do livro — escolher na lista preenche a característica
+// (e as habilidades) na ficha; perícia/Proteção à escolha em botões.
+function CampoAntecedente({ f, muda, aria }) {
+  const v = f.antecedente || "";
+  const livre = v && !antecedentePorNome(v);
+  return (
+    <select aria-label={aria} value={livre ? v : antecedentePorNome(v)?.nome || ""} onChange={(e) => muda({ antecedente: e.target.value })} style={campo}>
+      <option value="">—</option>
+      {livre && <option value={v}>{v} (fora do livro)</option>}
+      {NOMES_DOS_ANTECEDENTES.map((n) => <option key={n} value={n}>{n}</option>)}
+    </select>
+  );
+}
+function AntecedenteDoLivro({ f, muda }) {
+  const a = antecedentePorNome(f.antecedente);
+  if (!a) return null;
+  const lista = f.habilidades || [];
+  const naFicha = new Set(lista.map((x) => x.catalogo).filter(Boolean));
+  const car = lista.find((x) => x.catalogo === a.id);
+  const linha = (rot, txt) => (
+    <div style={{ fontFamily: fX, fontSize: 13, color: C.osso, lineHeight: 1.45 }}><span style={{ ...rotulo, display: "inline", marginRight: 6 }}>{rot}</span>{txt}</div>
+  );
+  return (
+    <div data-antecedente-livro={a.id} style={{ display: "grid", gap: 6, marginBottom: 8 }}>
+      <div style={{ fontFamily: fX, fontSize: 12.5, fontStyle: "italic", color: C.ossoSuave }}>Livro Básico p. {a.pagina}</div>
+      {car ? <EscolhasDeProficiencia f={f} muda={muda} h={car} />
+        : <div style={{ fontFamily: fX, fontSize: 12.5, color: C.sangue }}>A característica do antecedente foi tirada da ficha: ponha de volta em "Habilidades automáticas" para escolher a perícia.</div>}
+      {linha("Idiomas", a.idiomas)}
+      {linha("Equipamento inicial", a.equipamento)}
+      {linha("Evento marcante", a.evento)}
+      <div style={{ display: "grid", gap: 4 }}>
+        {habilidadesDoAntecedente(a.nome).map((h) => <ItemDaTrilha key={h.id} h={h} tem={naFicha.has(h.id)} aberto />)}
+      </div>
     </div>
   );
 }
@@ -1746,7 +1786,7 @@ export function Ficha({ f, salvar, rolarNoChat, falarNoChat, onVoltar, gm, rotul
       if ("legado" in p && p.legado !== f.legado && nova.heranca && !herancasDoLegado(p.legado).includes(nova.heranca)) nova.heranca = "";
       Object.assign(nova, preencherOrigem(f, nova));
     }
-    if (["classe", "trilha", "nivel", "legado", "heranca", "maldicao", "deusa", "bencaos"].some((k) => k in p && p[k] !== f[k])) {
+    if (["classe", "trilha", "nivel", "legado", "heranca", "maldicao", "deusa", "bencaos", "antecedente"].some((k) => k in p && p[k] !== f[k])) {
       const habilidades = sincronizarHabilidades(nova, novoId);
       if (habilidades) nova.habilidades = habilidades;
     }

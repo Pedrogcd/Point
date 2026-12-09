@@ -8,7 +8,12 @@
 //   - teste: 1d20 + atributo + proficiência (proficiente) ou 2× (expert);
 //   - catarse até 5; sombra começa com 5.
 import { efeitosDaFicha, somaDeEfeitos, atributoDeEfeito, danoCondicional, FISICAS, MENTAIS } from "./efeitos.js";
-import { PROFICIENCIAS_DO_LEGADO, ESCOLHAS_DE_PROFICIENCIA } from "./legados.js";
+import { PROFICIENCIAS_DO_LEGADO as PROF_LEG, ESCOLHAS_DE_PROFICIENCIA as ESC_LEG } from "./legados.js";
+import { PROFICIENCIAS_DO_ANTECEDENTE, ESCOLHAS_DO_ANTECEDENTE } from "./antecedentes.js";
+
+// Proficiências fixas e "à sua escolha" do legado, herança, talento e antecedente.
+export const PROFICIENCIAS_DO_LEGADO = { ...PROF_LEG, ...PROFICIENCIAS_DO_ANTECEDENTE };
+export const ESCOLHAS_DE_PROFICIENCIA = { ...ESC_LEG, ...ESCOLHAS_DO_ANTECEDENTE };
 
 export const ATRIBUTOS = [
   { id: "for", sigla: "FOR", nome: "Força" },

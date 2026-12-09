@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {
   bonusDeProficiencia, protecao, pvMaximo, peMaximo, pvAtual, peAtual, bonusDaPericia, expressaoDoTeste, rotuloDoTeste,
   fichaNova, normalizarFicha, PERICIAS, LEGADOS, CLASSES, SOMBRA_INICIAL,
-  atributoDoAtaqueComMotivo, ehLeve, ehDistancia, descritoresDeTroca, textoDoAtributoNoChat, modoDoAtaque, textoDoDanoNoChat, partesDoDano, parcelasDoDano, textoDasParcelas, previaDasParcelas,
+  atributoDoAtaqueComMotivo, ehLeve, ehDistancia, descritoresDeTroca, textoDoAtributoNoChat, modoDoAtaque, textoDoDanoNoChat, partesDoDano, parcelasDoDano, textoDasParcelas, previaDasParcelas, mediaEMaximo, textoDaMedia,
 } from "./skyfall.js";
 
 const ficha = (extra = {}) => normalizarFicha({ ...fichaNova("ficha:t"), ...extra });
@@ -180,6 +180,14 @@ describe("Ficha no formato da folha em PDF (08/12)", () => {
     assert.equal(previaDasParcelas([{ rotulo: "dados", expr: "8d6" }, { rotulo: "mod. +1 PE", expr: "1d6" }, { rotulo: "mod. +1 PE", expr: "1d6" }]), "8d6 + 2d6 mod. +1 PE ×2");
     assert.equal(previaDasParcelas([{ rotulo: "dados", expr: "1d8" }, { rotulo: "mod. +2 PE", expr: "1d8+1" }, { rotulo: "INT", expr: "3" }, { rotulo: "CON", expr: "0" }]), "1d8 + 1d8+1 mod. +2 PE + 3 INT");
     assert.equal(previaDasParcelas([{ rotulo: "dados", expr: "1d4" }, { rotulo: "FOR", expr: "-1" }]), "1d4 − 1 FOR");
+    // média e máximo (crítico com dados dobrados; número fixo não dobra)
+    const bola = [{ rotulo: "dados", expr: "8d6" }, { rotulo: "mod. +1 PE", expr: "1d6" }, { rotulo: "mod. +1 PE", expr: "1d6" }];
+    assert.deepEqual(mediaEMaximo(bola), { media: 35, maximo: 60 });
+    assert.equal(textoDaMedia(bola, [{ expr: "16d6" }, { expr: "2d6" }, { expr: "2d6" }]), "média 35, máx. 60 · crítico: média 70, máx. 120");
+    assert.equal(textoDaMedia([{ expr: "1d8" }, { expr: "1d8+1" }, { expr: "3" }]), "média 13, máx. 20");
+    assert.equal(textoDaMedia([{ expr: "1d8" }]), "média 4,5, máx. 8");
+    assert.equal(textoDaMedia([{ expr: "2d20kh1" }]), "");
+    assert.deepEqual(mediaEMaximo([{ expr: "1d4-1" }]), { media: 1.5, maximo: 3 });
     // expressão que não bate com as partes: sem resumo
     assert.equal(parcelasDoDano(partes, rolarExpressao("1d8+3", () => 0)), null);
   });

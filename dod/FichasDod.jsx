@@ -16,7 +16,8 @@ import { HABILIDADES_DE_CLASSE, CLASSES_DO_CATALOGO, gruposDaClasse, habilidadeP
 import { HABILIDADES_DE_TRILHA, gruposDaTrilha, trilhaParaFicha, CATEGORIAS_DE_TRILHA, PAGINA_DA_TRILHA } from "./trilhas.js";
 import { HABILIDADES_DE_LEGADO, MALDICOES_DO_CATALOGO, gruposDoLegado, herancasDoLegado, legadoParaFicha, preencherOrigem, podeEscolherArma, TIPOS_DE_SEGREDO, porAptidaoNaFicha, tirarAptidaoDaFicha } from "./legados.js";
 import { ARMAS as ARMAS_DO_LIVRO } from "./compendio.js";
-import { NOMES_DOS_ANTECEDENTES, antecedentePorNome, habilidadesDoAntecedente } from "./antecedentes.js";
+import { NOMES_DOS_ANTECEDENTES, antecedentePorNome, habilidadesDoAntecedente, NOTA_DO_DINHEIRO } from "./antecedentes.js";
+import { pacoteInicial, porPacoteNaFicha } from "./equipamento.js";
 import { HABILIDADES_DE_BENCAO, NOMES_DAS_DEUSAS, bencaosDaDeusa, bencaoParaFicha } from "./bencaos.js";
 import { efeitosDaFicha, alternarSituacao, expirarEfeitos, EFEITOS_RECEBIDOS, quemDa } from "./efeitos.js";
 import { ganhoDoNivel, recursosDaClasse, resumoAutomatico, sincronizarHabilidades, escolhasDaFicha, travaDaOpcao } from "./progressao.js";
@@ -1328,7 +1329,7 @@ function CampoHeranca({ f, muda, aria }) {
   );
 }
 
-function FolhaOrigem({ f, muda }) {
+function FolhaOrigem({ f, muda, rolarNoChat, gm }) {
   return (
     <div style={grade(320)}>
       <div style={{ display: "grid", gap: 10 }}>
@@ -1359,6 +1360,7 @@ function FolhaOrigem({ f, muda }) {
         <Bloco titulo="Antecedente" extra="proficiências, habilidades, idiomas e equipamento">
           <Campo rot="Nome / escolha" style={{ marginBottom: 8 }}><CampoAntecedente f={f} muda={muda} aria="Antecedente (origem)" /></Campo>
           <AntecedenteDoLivro f={f} muda={muda} />
+          {antecedentePorNome(f.antecedente) && <div style={{ marginBottom: 8 }}><EquipamentoInicial f={f} muda={muda} rolarNoChat={rolarNoChat} gm={gm} fonte="antecedente" /></div>}
           {antecedentePorNome(f.antecedente) && <div style={{ ...rotulo, marginTop: 4 }}>Anotações do antecedente</div>}
           <Texto f={f} muda={muda} k="antecedenteDetalhe" rot="Detalhes do antecedente" linhas={antecedentePorNome(f.antecedente) ? 3 : 5} placeholder={antecedentePorNome(f.antecedente) ? "anotações livres (o que você ganhou, quem é seu contato…)" : undefined} />
         </Bloco>
@@ -1595,7 +1597,45 @@ function AntecedenteDoLivro({ f, muda }) {
   );
 }
 
-function FolhaClasse({ f, muda }) {
+// 09/12: equipamento inicial da classe e do antecedente vai para o
+// Inventário num clique; os trocados (T$) são rolados no chat e somados.
+function EquipamentoInicial({ f, muda, rolarNoChat, gm, fonte }) {
+  const pacote = pacoteInicial(f, fonte);
+  const [escolhas, setEscolhas] = useState({});
+  const [rolando, setRolando] = useState(false);
+  if (!pacote) return null;
+  const posto = f.equipamentoInicial?.[fonte] === pacote.nome;
+  async function por() {
+    if (posto && !confirm("Esse equipamento inicial já foi posto no inventário. Pôr de novo (e rolar os trocados outra vez)?")) return;
+    setRolando(true);
+    const r = pacote.dinheiro && rolarNoChat ? await rolarNoChat(f, pacote.dinheiro, `Trocados iniciais — ${pacote.rotulo}`, { gm }) : null;
+    setRolando(false);
+    muda(porPacoteNaFicha(f, pacote, escolhas, r ? r.total : null, novoId));
+  }
+  const chip = (on) => ({ padding: "2px 7px", borderRadius: 6, fontFamily: fM, fontSize: 11, cursor: "pointer", border: `1px solid ${on ? C.vela : C.linha}`, background: on ? C.vela : "transparent", color: on ? C.noite : C.osso, textAlign: "left" });
+  return (
+    <div data-equip-inicial={fonte} style={{ display: "grid", gap: 5, padding: "6px 8px", borderRadius: 8, border: `1px dashed ${posto ? C.linha : C.vela}` }}>
+      <div style={{ display: "flex", gap: 6, alignItems: "baseline", flexWrap: "wrap" }}>
+        <span style={{ ...rotulo, marginBottom: 0 }}>Equipamento inicial — {pacote.rotulo}</span>
+        <span style={{ fontFamily: fX, fontSize: 12, fontStyle: "italic", color: C.ossoSuave }}>p. {pacote.pagina}</span>
+      </div>
+      {pacote.linhas.map((op, i) => (
+        <div key={i} style={{ display: "flex", gap: 4, flexWrap: "wrap", alignItems: "center", fontFamily: fX, fontSize: 13, color: C.osso }}>
+          {op.length === 1 ? <span>• {op[0].join(", ")}</span> : op.map((itens, k) => (
+            <button key={k} type="button" aria-pressed={(escolhas[i] || 0) === k} aria-label={`Opção ${"ab"[k]}: ${itens.join(", ")}`} onClick={() => setEscolhas({ ...escolhas, [i]: k })} style={chip((escolhas[i] || 0) === k)}>({"ab"[k]}) {itens.join(", ")}</button>
+          ))}
+        </div>
+      ))}
+      {pacote.dinheiro && <div style={{ fontFamily: fX, fontSize: 13, color: C.osso }}>• T$ {pacote.dinheiro}{NOTA_DO_DINHEIRO[pacote.nome] ? ` (${NOTA_DO_DINHEIRO[pacote.nome]})` : ""} — rolado no chat e somado aos trocados</div>}
+      <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+        <Botao cheio={!posto} disabled={rolando} onClick={por} title="Põe os itens no Equipamento do Inventário e rola os trocados no chat"><Plus size={12} /> {posto ? "Pôr de novo" : "Pôr no inventário"}</Botao>
+        {posto && <span style={{ fontFamily: fX, fontSize: 12.5, fontStyle: "italic", color: C.ossoSuave }}>✓ já está no Inventário</span>}
+      </div>
+    </div>
+  );
+}
+
+function FolhaClasse({ f, muda, rolarNoChat, gm }) {
   const classe = classeDaFicha(f);
   const n = nivelDaFicha(f);
   const recursos = Array.isArray(f.recursosClasse) ? f.recursosClasse : [];
@@ -1611,6 +1651,7 @@ function FolhaClasse({ f, muda }) {
           <Campo rot="PE por nível"><div style={campo}>3</div></Campo>
           <Campo rot="Multiclasse"><Linha f={f} muda={muda} k="multiclasse" rot="Multiclasse" /></Campo>
         </div>
+        {f.classe && <div style={{ marginTop: 8 }}><EquipamentoInicial f={f} muda={muda} rolarNoChat={rolarNoChat} gm={gm} fonte="classe" /></div>}
       </Bloco>
       <Bloco titulo="Recursos de classe" extra="ex.: Ataque Especializado · Artimanhas · Façanhas · Truques conhecidos">
         {recursosDaClasse(f).length > 0 && (
@@ -1705,7 +1746,7 @@ function FolhaHabilidades({ f, muda, habilidades }) {
   );
 }
 
-function FolhaInventario({ f, muda }) {
+function FolhaInventario({ f, muda, rolarNoChat, gm }) {
   const moedas = f.moedas || {};
   const car = valorDoAtributo(f, "car");
   const prof = bonusDeProficiencia(nivelDaFicha(f));
@@ -1745,6 +1786,12 @@ function FolhaInventario({ f, muda }) {
         </div>
       </Bloco>
       <Bloco titulo="Equipamento">
+        {(pacoteInicial(f, "classe") || pacoteInicial(f, "antecedente")) && !(f.equipamentoInicial?.classe === f.classe && f.equipamentoInicial?.antecedente === antecedentePorNome(f.antecedente)?.nome) && (
+          <div style={{ display: "grid", gap: 6, marginBottom: 8, gridTemplateColumns: "repeat(auto-fit, minmax(min(280px, 100%), 1fr))" }}>
+            <EquipamentoInicial f={f} muda={muda} rolarNoChat={rolarNoChat} gm={gm} fonte="classe" />
+            <EquipamentoInicial f={f} muda={muda} rolarNoChat={rolarNoChat} gm={gm} fonte="antecedente" />
+          </div>
+        )}
         <TabelaEditavel rot="Equipamento" linhas={f.itens} onMudar={(l) => muda({ itens: l })} novo={{ nome: "", qtd: "1", vol: "", frag: "", descritores: "" }}
           colunas={[{ k: "nome", rotulo: "Item" }, { k: "qtd", rotulo: "Qtd", largura: 50 }, { k: "vol", rotulo: "Vol", largura: 50 }, { k: "frag", rotulo: "Frag", largura: 50 }, { k: "descritores", rotulo: "Descritores" }]} />
         {f.equipamento ? <div style={{ marginTop: 8 }}><span style={rotulo}>Notas de equipamento</span><Texto f={f} muda={muda} k="equipamento" rot="Notas de equipamento" linhas={3} /></div> : null}
@@ -1864,10 +1911,10 @@ export function Ficha({ f, salvar, rolarNoChat, falarNoChat, onVoltar, gm, rotul
           <FolhaFace f={f} fichas={fichas} muda={muda} rolar={rolar} passarTurno={passarTurno} ataques={ataques} irPara={() => setFolha("habilidades")} atributoTeste={teste.atributo} />
         </>
       )}
-      {folha === "origem" && <FolhaOrigem f={f} muda={muda} />}
-      {folha === "classe" && <FolhaClasse f={f} muda={muda} />}
+      {folha === "origem" && <FolhaOrigem f={f} muda={muda} rolarNoChat={rolarNoChat} gm={gm} />}
+      {folha === "classe" && <FolhaClasse f={f} muda={muda} rolarNoChat={rolarNoChat} gm={gm} />}
       {folha === "habilidades" && <FolhaHabilidades f={f} muda={muda} habilidades={habilidades} />}
-      {folha === "inventario" && <FolhaInventario f={f} muda={muda} />}
+      {folha === "inventario" && <FolhaInventario f={f} muda={muda} rolarNoChat={rolarNoChat} gm={gm} />}
     </div>
   );
 }

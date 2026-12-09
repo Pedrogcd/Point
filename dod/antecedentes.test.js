@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { ANTECEDENTES_DO_LIVRO, HABILIDADES_DE_ANTECEDENTE, ESCOLHAS_DO_ANTECEDENTE, antecedentePorNome } from "./antecedentes.js";
 import { PERICIAS, grauNaPericia, protecoesAutomaticas, idiomasAutomaticos } from "./skyfall.js";
 import { sincronizarHabilidades } from "./progressao.js";
+import { pacoteInicial, porPacoteNaFicha, EQUIPAMENTO_DA_CLASSE } from "./equipamento.js";
+import { rolarExpressao } from "../mesa.js";
 
 let n = 0;
 const t = (nome, fn) => { fn(); n++; };
@@ -33,6 +35,22 @@ t("escolher o antecedente põe a característica; perícia, Proteção e idioma 
   assert.deepEqual(ag, ["Sobrevivente", "Marcas Terríveis"]);
   const troca = sincronizarHabilidades({ antecedente: "Caçador", habilidades: sincronizarHabilidades({ antecedente: "Agouro", habilidades: [] }, novoId) }, novoId).map((h) => h.nome);
   assert.deepEqual(troca, ["Dia de Caçador"]);
+});
+
+t("equipamento inicial da classe e do antecedente vai para o inventário", () => {
+  for (const a of ANTECEDENTES_DO_LIVRO) assert.ok(rolarExpressao(a.dinheiro), a.nome);
+  for (const e of Object.values(EQUIPAMENTO_DA_CLASSE)) assert.ok(rolarExpressao(e.dinheiro));
+  let i = 0;
+  const novoId = () => `i${i++}`;
+  const cls = pacoteInicial({ classe: "combatente" }, "classe");
+  const r1 = porPacoteNaFicha({ moedas: { t: "5" }, itens: [{ id: "x", nome: "Corda" }] }, cls, { 0: 1, 1: 1 }, 12, novoId);
+  assert.deepEqual(r1.itens.map((x) => [x.nome, x.qtd]), [["Corda", undefined], ["Armadura de couro batido", "1"], ["Arco longo", "1"], ["Aljava com flechas", "1"], ["Arma marcial (à escolha)", "2"], ["Besta leve", "1"], ["Bolsa com virotes", "1"]]);
+  assert.equal(r1.itens.find((x) => x.nome === "Besta leve").vol, "2");
+  assert.equal(r1.moedas.t, "17");
+  assert.deepEqual(r1.equipamentoInicial, { classe: "combatente" });
+  const dev = porPacoteNaFicha({}, pacoteInicial({ antecedente: "Devedor" }, "antecedente"), {}, 70, novoId);
+  assert.deepEqual([dev.moedas.t, dev.itens[0].nome], ["70", "Dívida: T$ 700"]);
+  assert.equal(pacoteInicial({ antecedente: "inventado" }, "antecedente"), null);
 });
 
 console.log(`antecedentes.test.js: ${n} ok`);

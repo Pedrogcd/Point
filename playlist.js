@@ -14,8 +14,10 @@ export function normalizarPlaylists(bruto) {
     .map((p, i) => ({ id: String(p.id || `pl-${i}`), nome: String(p.nome || "").trim() || "Playlist", tipo: "arquivos", faixas: normalizarFaixas(p.faixas) }));
 }
 
-export function chaveDasPlaylists(site) {
-  return site === "dod" ? "point-dod-playlists" : "point-playlists";
+// 09/12 (pedido do Pedro): Point e DoD usam as mesmas playlists e músicas.
+// Só o "tocar para todos" continua separado por site (trilhaAoVivo.js).
+export function chaveDasPlaylists() {
+  return "point-playlists";
 }
 
 // ---- edição pelo GM (09/12) ----

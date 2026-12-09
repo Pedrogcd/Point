@@ -11,8 +11,10 @@ const EXTENSOES = { mp3: "audio/mpeg", ogg: "audio/ogg", oga: "audio/ogg", opus:
 export const ACCEPT = ".mp3,.ogg,.oga,.opus,.m4a,.aac,.wav,.webm,audio/*";
 export const REPETIR = ["playlist", "faixa", "nao"];
 
-export function pastaDoSite(site) {
-  return site === "dod" ? "trilha-dod" : "trilha-point";
+// 09/12: as músicas são as mesmas no Point e no DoD; novas vão para uma
+// pasta só. (A URL de "trilha-dod/" continua aceita: nenhum arquivo lá hoje.)
+export function pastaDoSite() {
+  return "trilha-point";
 }
 
 // Só aceita áudio do próprio Storage do app, nas pastas de trilha.

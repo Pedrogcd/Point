@@ -709,3 +709,16 @@ it("mostrar a todos: só imagem segura passa", async () => {
   assert.deepEqual(m, { id: "m1", url: "https://x.supabase.co/a.png", nome: "Akira", autor: "Mestre" });
   assert.ok(normalizarMostrar({ url: "data:image/png;base64,AAA" }));
 });
+
+it("cartão público do mostrar a todos", async () => {
+  const { cartaoPublicoPoint, resumirDescricao, normalizarMostrar } = await import("./mesa.js");
+  assert.equal(cartaoPublicoPoint({ name: "X", race: "Elfo", visivelJogador: false, traits: "segredo" }), null);
+  assert.deepEqual(cartaoPublicoPoint({ name: "Akira", race: "Ookami", epithet: "—", visivelJogador: true, traits: "Ruiva, sorriso largo." }), { nome: "Akira", linha: "Ookami", descricao: "Ruiva, sorriso largo." });
+  assert.equal(cartaoPublicoPoint({ name: "Y", visivelJogador: true }), null);
+  const longo = "Frase um curta. ".repeat(40);
+  const r = resumirDescricao(longo, 100);
+  assert.ok(r.length <= 101 && r.endsWith("…"));
+  const m = normalizarMostrar({ url: "https://a/b.png", cartao: { nome: "A", linha: "L", descricao: "D".repeat(900) } });
+  assert.equal(m.cartao.descricao.length, 400);
+  assert.equal(normalizarMostrar({ url: "https://a/b.png", cartao: { nome: "A" } }).cartao, undefined);
+});

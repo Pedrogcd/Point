@@ -7,7 +7,7 @@
 import React, { useEffect, useState } from "react";
 import { Music, Sun, Moon, Skull, ScrollText, BookOpen, ListChecks, Swords, Heart, Sparkles, Flame, Shield, Users, Feather, ArrowLeftRight, Eye, EyeOff, Lock, Map as MapIcon, X as XIcon } from "lucide-react";
 import MesaView, { CampoConta } from "./MesaView.jsx";
-import { SISTEMA_DOD } from "./mesa.js";
+import { SISTEMA_DOD, resumirDescricao } from "./mesa.js";
 import { supabase } from "./supabaseClient.js";
 import { senhaGmConfere, gmLiberadoNoNavegador, liberarGmNoNavegador, bloquearGmNoNavegador } from "./gmSenha.js";
 import FichasDod, { useFichasDod, Ficha as FichaDod } from "./dod/FichasDod.jsx";
@@ -23,6 +23,18 @@ const DOD = C; // paleta do tema ativo (dod/tema.js)
 const fonteTitulo = "'Cinzel', serif";
 const fonteTexto = "'Spectral', serif";
 const fonteMono = "'IBM Plex Mono', monospace";
+
+// 09/12: cartão do "mostrar a todos" da Mesa (Ctrl + clique): legado,
+// classe, trilha e a Apresentação da ficha (todas as fichas do DoD são
+// visíveis aos jogadores).
+function cartaoPublicoDod(p) {
+  const f = p?.original;
+  if (!f) return null;
+  const classe = CLASSES_SKY.find((c) => c.id === f.classe)?.nome;
+  const linha = [f.legado, classe, f.trilha].filter(Boolean).join(" · ");
+  const descricao = resumirDescricao(f.notas);
+  return linha || descricao ? { nome: f.nome || "", linha, descricao } : null;
+}
 
 const ABAS = [
   { id: "inicio", label: "Início", icon: Moon },
@@ -318,7 +330,7 @@ export default function DodApp({ onTrocarSite }) {
       </header>
       {aba === "mesa" && (
         <main style={{ padding: "16px 16px 12px" }}>
-          <MesaView gm={modo === "gm"} personagens={personagensMesa} npcs={[]} supabase={supabase} resolverImagem={(u) => u} sistema={SISTEMA_DOD}
+          <MesaView cartaoPublico={cartaoPublicoDod} gm={modo === "gm"} personagens={personagensMesa} npcs={[]} supabase={supabase} resolverImagem={(u) => u} sistema={SISTEMA_DOD}
             ResumoFicha={ResumoFichaDod} onAbrirFicha={(id) => setFichaPopupId(id)}
             onAtualizarFicha={(id, patch) => { const f = dadosFichas.fichas.find((x) => x.id === id); if (f) dadosFichas.salvar({ ...f, ...patch }); }}
             aoPassarTurno={({ sai, entra }) => dadosFichas.fichas.forEach((f) => { const situacoes = expirarEfeitos(f, { sai, entra }); if (situacoes) dadosFichas.salvar({ ...f, situacoes }); })}

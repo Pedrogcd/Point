@@ -819,7 +819,29 @@ export function normalizarMostrar(m) {
   if (!m || typeof m !== "object") return null;
   const url = String(m.url || "");
   if (!/^(https?:\/\/|data:image\/|blob:)/i.test(url) || url.length > 3000000) return null;
-  return { id: String(m.id || "").slice(0, 40) || `m-${Date.now()}`, url, nome: String(m.nome || "").slice(0, 80), autor: String(m.autor || "").slice(0, 40) };
+  const texto = (v, n) => String(v || "").replace(/\s+/g, " ").trim().slice(0, n);
+  const c = m.cartao && typeof m.cartao === "object" ? { nome: texto(m.cartao.nome, 80), linha: texto(m.cartao.linha, 160), descricao: texto(m.cartao.descricao, 400) } : null;
+  return {
+    id: String(m.id || "").slice(0, 40) || `m-${Date.now()}`, url, nome: String(m.nome || "").slice(0, 80), autor: String(m.autor || "").slice(0, 40),
+    ...(c && (c.linha || c.descricao) ? { cartao: c } : {}),
+  };
+}
+
+// Cartão público da ficha (09/12) para o "mostrar a todos": só o que os
+// jogadores já veem. Point: ficha visível aos jogadores (raça, epíteto e
+// traços marcantes). DoD: legado, classe, trilha e a Apresentação.
+export function resumirDescricao(texto, max = 280) {
+  const t = String(texto || "").replace(/\s+/g, " ").trim();
+  if (t.length <= max) return t;
+  const corte = t.slice(0, max);
+  const fim = Math.max(corte.lastIndexOf(". "), corte.lastIndexOf(" "));
+  return `${corte.slice(0, fim > max * 0.6 ? fim + (corte[fim] === "." ? 1 : 0) : max).trim()}…`;
+}
+export function cartaoPublicoPoint(p) {
+  if (!p || !p.visivelJogador) return null;
+  const linha = [p.race, p.epithet].filter((x) => x && x !== "—").join(" · ");
+  const descricao = resumirDescricao(p.traits);
+  return linha || descricao ? { nome: p.name || "", linha, descricao } : null;
 }
 
 function conexaoLocal(espaco) {

@@ -10,7 +10,7 @@ import {
   rotuloDoTeste, fichaNova, normalizarFicha, nivelDaFicha, valorDoAtributo, PROTECOES_DA_CLASSE,
   pvCalculado, classeDaFicha, aptidoesDaFicha, bonusDaAptidao, dadoDeVida, progressao,
   TIPOS_DE_DANO, CAMADAS, TIPOS_DE_MODIFICACAO, ATRIBUTOS_DE_CONJURACAO, dadosValidos, bonusDeAtaque, expressaoDoAtaque, expressaoDoDano,
-  atributoDoAtaqueComMotivo, descritoresDeTroca, temDoisModos, ehDistancia, resultadoNatural, custoTotal, motivoParaNaoUsar, textoDoUso, ataqueComMods, rolagemComMods, ampliacoesAtivas, extrasDoAtaque, modsAutomaticas, valorFixo, camadaDaFicha, dobrarDados,
+  atributoDoAtaqueComMotivo, textoDoAtributoNoChat, descritoresDeTroca, temDoisModos, ehDistancia, resultadoNatural, custoTotal, motivoParaNaoUsar, textoDoUso, ataqueComMods, rolagemComMods, ampliacoesAtivas, extrasDoAtaque, modsAutomaticas, valorFixo, camadaDaFicha, dobrarDados,
 } from "./skyfall.js";
 import { HABILIDADES_DE_CLASSE, CLASSES_DO_CATALOGO, gruposDaClasse, habilidadeParaFicha } from "./habilidades.js";
 import { HABILIDADES_DE_TRILHA, gruposDaTrilha, trilhaParaFicha, CATEGORIAS_DE_TRILHA, PAGINA_DA_TRILHA } from "./trilhas.js";
@@ -156,7 +156,7 @@ const pequeno = { width: "100%", boxSizing: "border-box", borderRadius: 8, get b
 // Rola acerto e dano no chat: 20 natural = crítico (dados dobrados), 1
 // natural = erro crítico (sem dano). Magia com "metade no erro" avisa no rótulo.
 async function rolarAtaqueCompleto({ f, atk, nome, vantagem, rolarNoChat, gm, metadeNoErro = false, arma = false }) {
-  const r = await rolarNoChat(f, expressaoDoAtaque(f, atk, vantagem), `${nome}: acerto contra a Proteção${vantagem ? ` (${vantagem})` : ""}`, { gm });
+  const r = await rolarNoChat(f, expressaoDoAtaque(f, atk, vantagem), `${nome}: acerto contra a Proteção${vantagem ? ` (${vantagem})` : ""} — ${textoDoAtributoNoChat(f, atk)}`, { gm });
   if (!r) return null;
   const nat = resultadoNatural(r.natural);
   if (nat === "erro") return { acerto: r.total, nat };

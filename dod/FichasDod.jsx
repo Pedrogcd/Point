@@ -10,7 +10,7 @@ import {
   rotuloDoTeste, fichaNova, normalizarFicha, nivelDaFicha, valorDoAtributo, PROTECOES_DA_CLASSE,
   pvCalculado, classeDaFicha, aptidoesDaFicha, bonusDaAptidao, dadoDeVida, progressao,
   TIPOS_DE_DANO, CAMADAS, TIPOS_DE_MODIFICACAO, ATRIBUTOS_DE_CONJURACAO, dadosValidos, bonusDeAtaque, expressaoDoAtaque, expressaoDoDano,
-  atributoDoAtaqueComMotivo, textoDoAtributoNoChat, textoDoDanoNoChat, partesDoDano, parcelasDoDano, textoDasParcelas, descritoresDeTroca, temDoisModos, ehDistancia, resultadoNatural, custoTotal, motivoParaNaoUsar, textoDoUso, ataqueComMods, rolagemComMods, ampliacoesAtivas, extrasDoAtaque, modsAutomaticas, valorFixo, camadaDaFicha, dobrarDados,
+  atributoDoAtaqueComMotivo, textoDoAtributoNoChat, textoDoDanoNoChat, partesDoDano, parcelasDoDano, textoDasParcelas, previaDasParcelas, descritoresDeTroca, temDoisModos, ehDistancia, resultadoNatural, custoTotal, motivoParaNaoUsar, textoDoUso, ataqueComMods, rolagemComMods, ampliacoesAtivas, extrasDoAtaque, modsAutomaticas, valorFixo, camadaDaFicha, dobrarDados,
 } from "./skyfall.js";
 import { HABILIDADES_DE_CLASSE, CLASSES_DO_CATALOGO, gruposDaClasse, habilidadeParaFicha } from "./habilidades.js";
 import { HABILIDADES_DE_TRILHA, gruposDaTrilha, trilhaParaFicha, CATEGORIAS_DE_TRILHA, PAGINA_DA_TRILHA } from "./trilhas.js";
@@ -664,6 +664,20 @@ function CartaoHabilidade({ f, h, muda, rolarNoChat, falarNoChat, gm, vantagem, 
               })}
             </div>
           )}
+          {!h.passiva && (() => {
+            // 09/12: prévia do dano com as modificações marcadas, em parcelas.
+            const atkM = ataqueComMods(h, mods);
+            const rolM = rolagemComMods(f, h, mods);
+            const linhas = [
+              atkM?.partesDano && ["dano", previaDasParcelas(partesDoDano(f, atkM))],
+              rolM?.partes && [h.rolagem?.rotulo || "rolagem", `${previaDasParcelas(rolM.partes)}${rolM.vezes > 1 ? ` (${rolM.vezes}×)` : ""}`],
+            ].filter((x) => x && x[1]);
+            return linhas.length ? (
+              <div data-previa-do-dano style={{ marginTop: 6, fontFamily: fM, fontSize: 11.5, color: C.osso, display: "grid", gap: 2 }}>
+                {linhas.map(([t, v]) => <div key={t}><strong style={{ fontSize: 10.5, color: C.ossoSuave, letterSpacing: 0.5 }}>PRÉVIA ({t.toUpperCase()}):</strong> {v}</div>)}
+              </div>
+            ) : null;
+          })()}
           <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 8, flexWrap: "wrap" }}>
             {h.passiva
               ? <Botao cor={C.ossoSuave} onClick={() => falarNoChat(f, `${h.nome} (passiva): ${h.efeito || ""}`, { gm })}>Mostrar no chat</Botao>
@@ -680,7 +694,6 @@ function CartaoHabilidade({ f, h, muda, rolarNoChat, falarNoChat, gm, vantagem, 
 export function SeletorDeMagias({ jaTem = [], onEscolher, onFechar, onCriarDoZero }) {
   const [busca, setBusca] = useState("");
   const [camada, setCamada] = useState("");
-  const [deusa, setDeusa] = useState(NOMES_DAS_DEUSAS.includes(deusaInicial) ? deusaInicial : NOMES_DAS_DEUSAS[0]);
   const sem = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
   const q = sem(busca.trim());
   const lista = magiasPrincipais().filter((m) => (!camada || m.camada === camada) && (!q || sem(`${m.nome} ${m.descritores} ${m.efeito || ""} ${m.acerto || ""}`).includes(q)));

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {
   bonusDeProficiencia, protecao, pvMaximo, peMaximo, pvAtual, peAtual, bonusDaPericia, expressaoDoTeste, rotuloDoTeste,
   fichaNova, normalizarFicha, PERICIAS, LEGADOS, CLASSES, SOMBRA_INICIAL,
-  atributoDoAtaqueComMotivo, ehLeve, ehDistancia, descritoresDeTroca, textoDoAtributoNoChat, modoDoAtaque, textoDoDanoNoChat, partesDoDano, parcelasDoDano, textoDasParcelas,
+  atributoDoAtaqueComMotivo, ehLeve, ehDistancia, descritoresDeTroca, textoDoAtributoNoChat, modoDoAtaque, textoDoDanoNoChat, partesDoDano, parcelasDoDano, textoDasParcelas, previaDasParcelas,
 } from "./skyfall.js";
 
 const ficha = (extra = {}) => normalizarFicha({ ...fichaNova("ficha:t"), ...extra });
@@ -176,6 +176,10 @@ describe("Ficha no formato da folha em PDF (08/12)", () => {
     // magia de ataque: partesDano no lugar dos dados da arma, dobradas no crítico
     const raio = { atributo: "int", dano: "8d6+1d6", partesDano: [{ rotulo: "dados", expr: "8d6" }, { rotulo: "mod. +1 PE", expr: "1d6" }], somaAtributo: false };
     assert.deepEqual(partesDoDano(f, raio, [], { critico: true }), [{ rotulo: "dados", expr: "16d6" }, { rotulo: "mod. +1 PE", expr: "2d6" }]);
+    // prévia antes de rolar
+    assert.equal(previaDasParcelas([{ rotulo: "dados", expr: "8d6" }, { rotulo: "mod. +1 PE", expr: "1d6" }, { rotulo: "mod. +1 PE", expr: "1d6" }]), "8d6 + 2d6 mod. +1 PE ×2");
+    assert.equal(previaDasParcelas([{ rotulo: "dados", expr: "1d8" }, { rotulo: "mod. +2 PE", expr: "1d8+1" }, { rotulo: "INT", expr: "3" }, { rotulo: "CON", expr: "0" }]), "1d8 + 1d8+1 mod. +2 PE + 3 INT");
+    assert.equal(previaDasParcelas([{ rotulo: "dados", expr: "1d4" }, { rotulo: "FOR", expr: "-1" }]), "1d4 − 1 FOR");
     // expressão que não bate com as partes: sem resumo
     assert.equal(parcelasDoDano(partes, rolarExpressao("1d8+3", () => 0)), null);
   });

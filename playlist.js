@@ -66,3 +66,12 @@ export function moverPlaylist(lista, id, antesDe = null) {
   const i = antesDe ? resto.findIndex((x) => x.id === antesDe) : -1;
   return i < 0 ? [...resto, p] : [...resto.slice(0, i), p, ...resto.slice(i)];
 }
+
+// Arquivos da pasta do site que nenhuma playlist usa (09/12). `arquivos`:
+// [{ path, url, tamanho, nome }] do Storage. Devolve com `nomeFaixa`.
+export function arquivosSemPlaylist(arquivos, lista) {
+  const usados = new Set((lista || []).flatMap((p) => (p.faixas || []).flatMap((f) => [f.url, f.path].filter(Boolean))));
+  return (arquivos || [])
+    .filter((a) => a && !usados.has(a.url) && !usados.has(a.path))
+    .map((a) => ({ ...a, nomeFaixa: String(a.nome || "").replace(/\.[^.]+$/, "").replace(/^[a-z0-9]{6,10}-/, "").replace(/-+/g, " ").trim() || "Faixa" }));
+}

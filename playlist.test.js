@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { normalizarPlaylists, chaveDasPlaylists, renomearPlaylist, renomearFaixa, moverFaixa, moverPlaylist } from "./playlist.js";
+import { normalizarPlaylists, chaveDasPlaylists, renomearPlaylist, renomearFaixa, moverFaixa, moverPlaylist, arquivosSemPlaylist } from "./playlist.js";
 
 const url = "https://ucadqfozmsflcrudnfee.supabase.co/storage/v1/object/public/retratos/trilha-dod/a1-taverna.mp3";
 
@@ -57,4 +57,15 @@ test("mover faixa entre playlists e dentro da mesma", () => {
 test("reordenar playlists", () => {
   assert.deepEqual(moverPlaylist(base(), "b", "a").map((p) => p.id), ["b", "a"]);
   assert.deepEqual(moverPlaylist(base(), "a").map((p) => p.id), ["b", "a"]);
+});
+
+test("arquivos do site sem playlist", () => {
+  const l = base();
+  const soltos = arquivosSemPlaylist([
+    { path: "trilha-dod/1.mp3", url: u("1"), tamanho: 10, nome: "1.mp3" },
+    { path: "trilha-dod/mj4k2x9a-combate-final.mp3", url: u("cf"), tamanho: 20, nome: "mj4k2x9a-combate-final.mp3" },
+  ], l);
+  assert.equal(soltos.length, 1);
+  assert.equal(soltos[0].nomeFaixa, "combate final");
+  assert.deepEqual(arquivosSemPlaylist(null, l), []);
 });

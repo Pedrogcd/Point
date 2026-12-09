@@ -3,7 +3,7 @@
 // PlayerLocalArquivos (ouvir sozinho), PlayerDoGmArquivos (toca para todos)
 // e PlayerSeguidorArquivos (segue o GM). Lógica pura em audioTrilha.js.
 import React, { useEffect, useRef, useState } from "react";
-import { Upload, Trash2, Play, Pause, SkipBack, SkipForward, Repeat, Repeat1, Radio, Square, Volume2, ArrowUp, ArrowDown, HardDrive, Loader2, Pencil, Shuffle, GripVertical } from "lucide-react";
+import { Upload, Trash2, Play, Pause, SkipBack, SkipForward, Repeat, Repeat1, Radio, Square, Volume2, ArrowUp, ArrowDown, HardDrive, Loader2, Pencil, Shuffle, GripVertical, ChevronDown, ChevronRight, LayoutList } from "lucide-react";
 import { supabase } from "./supabaseClient.js";
 import { BUCKET_TRILHAS, ACCEPT, conferirArquivo, caminhoDoArquivo, nomeDaFaixa, pastaDoSite, formatarTamanho, formatarTempo, proximaFaixa, proximaAleatoria, decidirAudio } from "./audioTrilha.js";
 import { BATIDA_MS } from "./trilhaAoVivo.js";
@@ -24,10 +24,10 @@ export function CampoDeNome({ valor, onSalvar, onCancelar, rotulo, cor, max = 80
   const feito = useRef(false);
   const fim = (salvar) => { if (feito.current) return; feito.current = true; if (salvar && t.trim() && t.trim() !== valor) onSalvar(t); else onCancelar(); };
   return (
-    <input autoFocus value={t} maxLength={max} aria-label={rotulo} onChange={(e) => setT(e.target.value)} onFocus={(e) => e.target.select()}
+    <input autoFocus value={t} data-campo-nome maxLength={max} aria-label={rotulo} onChange={(e) => setT(e.target.value)} onFocus={(e) => e.target.select()}
       onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); fim(true); } if (e.key === "Escape") { e.preventDefault(); fim(false); } }}
       onBlur={() => fim(true)}
-      style={{ flex: 1, minWidth: 0, padding: "3px 6px", borderRadius: 6, border: `1px solid ${cor.destaque}`, background: "#00000044", color: cor.texto, fontSize: 12.5, outline: "none" }} />
+      style={{ flex: 1, minWidth: 0, padding: "3px 6px", borderRadius: 6, border: `1px solid ${cor.destaque}`, background: cor.campo || "#00000044", color: cor.texto, fontSize: 12.5, outline: "none" }} />
   );
 }
 
@@ -49,7 +49,7 @@ export async function apagarArquivoDoSite(faixa) {
 }
 
 // ---- GM: subir, ordenar e remover faixas ----
-export function GerenciadorDeArquivos({ site, playlist, atualizar, urlEmUsoFora, cor, outras = [], onMover, onRenomearFaixa }) {
+export function GerenciadorDeArquivos({ site, playlist, atualizar, urlEmUsoFora, cor, outras = [], onMover, onRenomearFaixa, onApagar, recolhido = false, onAlternar, onAbrirGestao, completo = false, acoesExtras }) {
   const [editando, setEditando] = useState(null); // id da faixa em edição
   const [alvo, setAlvo] = useState(null); // faixa sobre a qual se arrasta
   const inputRef = useRef(null);
@@ -88,6 +88,7 @@ export function GerenciadorDeArquivos({ site, playlist, atualizar, urlEmUsoFora,
   }
 
   async function remover(faixa) {
+    if (onApagar) { if (await onApagar(faixa)) recarregarEspaco(); return; }
     if (!window.confirm(`Apagar "${faixa.nome}" desta playlist?`)) return;
     atualizar(playlist.id, (p) => ({ ...p, faixas: p.faixas.filter((f) => f.id !== faixa.id) }));
     if (!urlEmUsoFora(faixa.url, playlist.id, faixa.id)) {
@@ -106,33 +107,42 @@ export function GerenciadorDeArquivos({ site, playlist, atualizar, urlEmUsoFora,
   }
 
   return (
-    <div data-gerenciador-arquivos style={{ display: "grid", gap: 6, padding: 8, borderRadius: 10, border: `1px dashed ${cor.borda}` }}>
+    <div data-gerenciador-arquivos style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 6, padding: 8, borderRadius: 10, border: `1px dashed ${cor.borda}` }}>
       <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-        <strong style={{ fontSize: 12.5, flex: 1 }}>Faixas de {playlist.nome}</strong>
+        {onAlternar ? (
+          <button type="button" onClick={onAlternar} aria-expanded={!recolhido} aria-label={recolhido ? "Mostrar faixas enviadas" : "Esconder faixas enviadas"} title={recolhido ? "Mostrar as faixas" : "Esconder as faixas"}
+            style={{ flex: 1, minWidth: 0, display: "flex", alignItems: "center", gap: 4, background: "none", border: "none", color: cor.texto, cursor: "pointer", padding: 0, textAlign: "left" }}>
+            {recolhido ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
+            <strong style={{ fontSize: 12.5, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>Faixas de {playlist.nome}</strong>
+            <span style={{ fontSize: 11, color: cor.suave, flex: "none" }}>({(playlist.faixas || []).length})</span>
+          </button>
+        ) : <strong style={{ fontSize: 12.5, flex: 1 }}>Faixas de {playlist.nome}</strong>}
+        {onAbrirGestao && <button type="button" onClick={onAbrirGestao} aria-label="Abrir a gestão de música" title="Gestão de música (aba)" style={icone(cor)}><LayoutList size={14} /></button>}
         <button type="button" onClick={() => inputRef.current?.click()} style={btn(cor, { background: cor.destaque, color: cor.botaoTexto, border: "none", fontWeight: 700 })} aria-label="Enviar músicas">
           <Upload size={13} /> Enviar músicas
         </button>
         <input ref={inputRef} type="file" accept={ACCEPT} multiple hidden aria-label="Arquivos de música" data-input-musicas
           onChange={(e) => { const f = e.target.files; if (f?.length) enviar(f); e.target.value = ""; }} />
       </div>
-      <div style={{ fontSize: 11, color: cor.suave }}>MP3, OGG ou M4A, até 15 MB cada. Use músicas livres para uso: os arquivos ficam públicos.</div>
-      {(playlist.faixas || []).length > 1 || outras.length ? <div style={{ fontSize: 11, color: cor.suave }}>Arraste pela alça para reordenar ou solte sobre outra playlist acima para mover. No celular, use o seletor ⇄.</div> : null}
-      {(playlist.faixas || []).map((f, i) => (
+      {!recolhido && <div style={{ fontSize: 11, color: cor.suave }}>MP3, OGG ou M4A, até 15 MB cada. Use músicas livres para uso: os arquivos ficam públicos.</div>}
+      {recolhido ? null : (playlist.faixas || []).length > 1 || outras.length ? <div style={{ fontSize: 11, color: cor.suave }}>Arraste pela alça para reordenar ou solte sobre outra playlist acima para mover. No celular, use o seletor ⇄.</div> : null}
+      {!recolhido && (playlist.faixas || []).map((f, i) => (
         <div key={f.id} data-faixa-gerenciador={f.id} draggable={editando !== f.id}
           onDragStart={(e) => { e.dataTransfer.setData(TIPO_FAIXA, JSON.stringify({ de: playlist.id, faixaId: f.id })); e.dataTransfer.effectAllowed = "move"; }}
           onDragOver={(e) => { if (temArrasto(e, TIPO_FAIXA)) { e.preventDefault(); setAlvo(f.id); } }}
           onDragLeave={() => setAlvo((a) => (a === f.id ? null : a))}
           onDrop={(e) => { const d = lerArrasto(e, TIPO_FAIXA); setAlvo(null); if (d) { e.preventDefault(); onMover?.(d.de, d.faixaId, playlist.id, f.id); } }}
           onDragEnd={() => setAlvo(null)}
-          style={{ display: "flex", alignItems: "center", gap: 4, fontSize: 12.5, borderTop: `2px solid ${alvo === f.id ? cor.destaque : "transparent"}`, cursor: "grab" }}>
+          style={{ display: "flex", flexWrap: completo ? "wrap" : undefined, alignItems: "center", gap: 4, fontSize: 12.5, borderTop: `2px solid ${alvo === f.id ? cor.destaque : "transparent"}`, cursor: "grab" }}>
           <GripVertical size={12} color={cor.suave} aria-hidden="true" style={{ flex: "none" }} />
           <span style={{ color: cor.suave, width: 18, textAlign: "right" }}>{i + 1}</span>
           {editando === f.id ? (
             <CampoDeNome valor={f.nome} rotulo={`Novo nome de ${f.nome}`} cor={cor} onSalvar={(n) => { onRenomearFaixa?.(playlist.id, f.id, n); setEditando(null); }} onCancelar={() => setEditando(null)} />
           ) : (
-            <span onDoubleClick={() => setEditando(f.id)} title="Dois cliques para renomear" style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{f.nome}</span>
+            <span onDoubleClick={() => setEditando(f.id)} title="Dois cliques para renomear" style={{ flex: completo ? "1 1 150px" : 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{f.nome}</span>
           )}
-          {f.tamanho && editando !== f.id ? <span style={{ fontSize: 10.5, color: cor.suave }}>{formatarTamanho(f.tamanho)}</span> : null}
+          {completo && f.tamanho && editando !== f.id ? <span style={{ fontSize: 10.5, color: cor.suave }}>{formatarTamanho(f.tamanho)}</span> : null}
+          {acoesExtras && editando !== f.id ? acoesExtras(f, i) : null}
           <button type="button" onClick={() => setEditando(f.id)} aria-label={`Renomear ${f.nome}`} title="Renomear" style={icone(cor)}><Pencil size={12} /></button>
           {outras.length > 0 && (
             <select value="" aria-label={`Mover ${f.nome} para outra playlist`} title="Mover para outra playlist"
@@ -142,12 +152,12 @@ export function GerenciadorDeArquivos({ site, playlist, atualizar, urlEmUsoFora,
               {outras.map((p) => <option key={p.id} value={p.id} style={{ color: "#000" }}>Mover para {p.nome}</option>)}
             </select>
           )}
-          <button type="button" onClick={() => mover(i, -1)} aria-label={`Subir ${f.nome}`} style={icone(cor)}><ArrowUp size={12} /></button>
-          <button type="button" onClick={() => mover(i, 1)} aria-label={`Descer ${f.nome}`} style={icone(cor)}><ArrowDown size={12} /></button>
+          {completo && <button type="button" onClick={() => mover(i, -1)} aria-label={`Subir ${f.nome}`} style={icone(cor)}><ArrowUp size={12} /></button>}
+          {completo && <button type="button" onClick={() => mover(i, 1)} aria-label={`Descer ${f.nome}`} style={icone(cor)}><ArrowDown size={12} /></button>}
           <button type="button" onClick={() => remover(f)} aria-label={`Apagar ${f.nome}`} style={icone(cor)}><Trash2 size={12} /></button>
         </div>
       ))}
-      {(playlist.faixas || []).length > 0 && (
+      {!recolhido && (playlist.faixas || []).length > 0 && (
         <div aria-hidden="true" onDragOver={(e) => { if (temArrasto(e, TIPO_FAIXA)) { e.preventDefault(); setAlvo("fim"); } }} onDragLeave={() => setAlvo(null)}
           onDrop={(e) => { const d = lerArrasto(e, TIPO_FAIXA); setAlvo(null); if (d) { e.preventDefault(); onMover?.(d.de, d.faixaId, playlist.id, null); } }}
           style={{ height: 8, borderTop: `2px solid ${alvo === "fim" ? cor.destaque : "transparent"}` }} />
@@ -158,17 +168,30 @@ export function GerenciadorDeArquivos({ site, playlist, atualizar, urlEmUsoFora,
         </div>
       ))}
       {erros.map((e) => <div key={e} role="alert" style={{ color: "#F2A0A8", fontSize: 12 }}>{e}</div>)}
-      <div data-espaco-usado style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 11.5, color: cor.suave }}>
+      {!recolhido && <div data-espaco-usado style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 11.5, color: cor.suave }}>
         <HardDrive size={12} />
         {espaco ? `Espaço usado pelas músicas deste site: ${formatarTamanho(espaco.bytes)} (${espaco.arquivos} arquivo${espaco.arquivos === 1 ? "" : "s"})` : "Espaço usado: indisponível"}
-      </div>
+      </div>}
       <style>{"@keyframes girar{to{transform:rotate(360deg)}} .girar{animation:girar 1s linear infinite}"}</style>
     </div>
   );
 }
 
 // ---- ouvir sozinho (sem sincronia) ----
-export function PlayerLocalArquivos({ playlist, cor }) {
+// Linha de faixa nas listas dos players; com onApagar (GM), lixeira ao lado.
+function LinhaDaFaixa({ f, i, ativa, onTocar, onApagar, cor, rotulo }) {
+  return (
+    <div role="listitem" data-linha-faixa={f.id} style={{ display: "flex", alignItems: "center", gap: 2, borderRadius: 6, background: ativa ? "#ffffff14" : "none" }}>
+      <button type="button" onClick={onTocar} aria-label={rotulo}
+        style={{ flex: 1, minWidth: 0, textAlign: "left", background: "none", border: "none", color: cor.texto, cursor: "pointer", fontSize: 12.5, padding: "3px 6px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+        {i + 1}. {f.nome}
+      </button>
+      {onApagar && <button type="button" onClick={onApagar} aria-label={`Apagar ${f.nome} da playlist`} title="Apagar da playlist" style={icone(cor)}><Trash2 size={12} /></button>}
+    </div>
+  );
+}
+
+export function PlayerLocalArquivos({ playlist, cor, onApagar }) {
   const audioRef = useRef(null);
   const [indice, setIndice] = useState(0);
   const [src, setSrc] = useState(null);
@@ -208,10 +231,8 @@ export function PlayerLocalArquivos({ playlist, cor }) {
       )}
       <div role="list" style={{ display: "grid", gap: 2, maxHeight: 150, overflowY: "auto" }}>
         {faixas.map((f, i) => (
-          <button type="button" role="listitem" key={f.id} onClick={() => { setComecou(true); setIndice(i); }}
-            style={{ textAlign: "left", background: i === indice && comecou ? "#ffffff14" : "none", border: "none", color: cor.texto, cursor: "pointer", fontSize: 12.5, padding: "3px 6px", borderRadius: 6 }}>
-            {i + 1}. {f.nome}
-          </button>
+          <LinhaDaFaixa key={f.id} f={f} i={i} cor={cor} ativa={i === indice && comecou} onTocar={() => { setComecou(true); setIndice(i); }}
+            onApagar={onApagar ? () => onApagar(playlist.id, f) : null} />
         ))}
       </div>
     </div>
@@ -242,7 +263,7 @@ function BarraDeTempo({ motor, cor, onBuscar }) {
 }
 
 // ---- GM toca para todos ----
-export function PlayerDoGmArquivos({ playlist, motor, dono, publicar, onParar, cor }) {
+export function PlayerDoGmArquivos({ playlist, motor, dono, publicar, onParar, cor, inicio = 0, onApagar }) {
   const faixas = playlist.faixas || [];
   const [indice, setIndice] = useState(0);
   const [tocando, setTocando] = useState(false);
@@ -286,7 +307,7 @@ export function PlayerDoGmArquivos({ playlist, motor, dono, publicar, onParar, c
 
   useEffect(() => {
     motor.setVolume({ gm: 1 });
-    irPara(0, true);
+    irPara(Math.min(Math.max(0, inicio), Math.max(0, faixas.length - 1)), true);
     const tirar = [
       motor.on("play", () => { setTocando(true); enviar(); }),
       motor.on("pause", () => { setTocando(false); enviar(); }),
@@ -358,10 +379,8 @@ export function PlayerDoGmArquivos({ playlist, motor, dono, publicar, onParar, c
       </label>
       <div role="list" style={{ display: "grid", gap: 2, maxHeight: 140, overflowY: "auto" }}>
         {faixas.map((f, i) => (
-          <button type="button" role="listitem" key={f.id} onClick={() => irPara(i, true)} aria-label={`Tocar faixa ${f.nome} para todos`}
-            style={{ textAlign: "left", background: i === indice ? "#ffffff14" : "none", border: "none", color: cor.texto, cursor: "pointer", fontSize: 12.5, padding: "3px 6px", borderRadius: 6 }}>
-            {i + 1}. {f.nome}
-          </button>
+          <LinhaDaFaixa key={f.id} f={f} i={i} cor={cor} ativa={i === indice} onTocar={() => irPara(i, true)} rotulo={`Tocar faixa ${f.nome} para todos`}
+            onApagar={onApagar && i !== indice ? () => onApagar(playlist.id, f) : null} />
         ))}
       </div>
     </div>

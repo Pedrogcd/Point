@@ -36,6 +36,21 @@ export function ignorarNoPdf(el) {
   return !!pai && pai.tagName === "DETAILS" && !pai.open && el.tagName !== "SUMMARY";
 }
 
+// Esconde os irmãos de cada ancestral do nó até o <body> (a ficha fica
+// sozinha no topo da página: a posição dela não depende da largura da
+// janela que o html2canvas usa para copiar a página). Devolve o desfazer.
+export function isolarNo(no) {
+  const escondidos = [];
+  for (let atual = no; atual && atual.parentElement && atual !== document.body; atual = atual.parentElement) {
+    for (const irmao of atual.parentElement.children) {
+      if (irmao === atual || /^(SCRIPT|STYLE|LINK)$/.test(irmao.tagName) || irmao.hasAttribute("data-so-na-tela")) continue;
+      escondidos.push([irmao, irmao.style.display]);
+      irmao.style.display = "none";
+    }
+  }
+  return () => { for (const [el, d] of escondidos) el.style.display = d; };
+}
+
 // Abre os <details> fechados dentro do nó; devolve o desfazer (fecha só os
 // que abriu).
 export function abrirRecolhidos(no) {
@@ -44,14 +59,76 @@ export function abrirRecolhidos(no) {
   return () => { for (const d of abertos) d.open = false; };
 }
 
-export async function baixarPdfContinuo(no, { nome = "Ficha", fundo = "#ffffff", escala = 2, resumido = false } = {}) {
+// ---- Ficha limpa no PDF (09/12) --------------------------------------
+// Fica só o que a personagem tem: somem controles de edição, campos vazios,
+// opções do catálogo não escolhidas e painéis que ficaram sem nada.
+const RE_CONTROLE = /^([+\u2212-]|Linha|Ataque|Habilidade|Magia|Mostrar no chat|Pôr no inventário|Fechar|Cancelar)$|^(Usar|Escolher|Rolar|automático|Travada|Criar)/i;
+const RE_MANTER = /proficiên|^Catarse|testes de morte/i;
+// Botão que é só ferramenta (true = some do PDF).
+export function ehControleDeEdicao(b) {
+  const texto = String(b.innerText ?? b.textContent ?? "").trim();
+  const aria = b.getAttribute?.("aria-label") || "";
+  if (RE_MANTER.test(aria) || /PROTEÇÃO/i.test(texto)) return false;
+  const pressed = b.getAttribute?.("aria-pressed");
+  if (pressed === "true") return false;
+  if (pressed === "false") return true; // opção não marcada (condição, chave…)
+  if (/^Escolher/i.test(aria)) return true;
+  if (!texto) return true; // só ícone: editar, remover, rolar…
+  return RE_CONTROLE.test(texto);
+}
+// Campo sem nada (input/select/textarea).
+export function campoVazio(el) {
+  const v = String(el.value ?? "").trim();
+  if (el.tagName === "SELECT") return !v || /^[—-]$/.test(el.selectedOptions?.[0]?.textContent?.trim() || "");
+  if (el.type === "checkbox" || el.type === "radio") return !el.checked;
+  return !v;
+}
+// Seções de preencher: somem do PDF quando ficam sem nada. As outras
+// (atributos, perícias, PV, progressão, características…) ficam sempre.
+export const SECOES_DE_PREENCHER = /^(Idiomas|Proficiências|Condições|Ataques|Anotações de cena|Legado|Herança|Melancolia|Antecedente|Evento marcante|Maldição|Recursos de classe|Trilha|Talentos adquiridos|Conjuração|Armadura & escudo|Equipamento|Sigilos & itens encantados|Apresentação|Motivação|Medos|Aliados, laços & guilda|Corredor da morte)$/i;
+
+export function limparParaPdf(no) {
+  const escondidos = [];
+  const esconder = (el) => { if (!el || el.style.display === "none") return; escondidos.push([el, el.style.display]); el.style.display = "none"; };
+  const visivel = (el) => el.getClientRects().length > 0;
+  // 1. controles de edição e blocos que só servem para montar a ficha
+  no.querySelectorAll("button").forEach((b) => { if (ehControleDeEdicao(b)) esconder(b); });
+  no.querySelectorAll("[data-equip-inicial], [data-grupo-classe='proximos']").forEach(esconder);
+  // 2. opções do catálogo que a ficha não tem, e grupos que ficaram vazios
+  no.querySelectorAll("[data-item-trilha][data-tem='nao']").forEach(esconder);
+  no.querySelectorAll("[data-grupo-classe], [data-grupo-trilha]").forEach((g) => { if (![...g.querySelectorAll("[data-item-trilha]")].some(visivel)) esconder(g); });
+  // 3. campos vazios (e o rótulo deles)
+  no.querySelectorAll("input, select, textarea").forEach((c) => {
+    if (!campoVazio(c)) return;
+    esconder(c);
+    const rot = c.closest("label");
+    if (rot && no.contains(rot) && ![...rot.querySelectorAll("input, select, textarea, button")].some(visivel)) esconder(rot);
+  });
+  // 4. painéis que ficaram sem nada da personagem
+  no.querySelectorAll("section").forEach((sec) => {
+    const nome = (sec.getAttribute("aria-label") || sec.querySelector("h2,h3,h4")?.textContent || "").trim();
+    if (!SECOES_DE_PREENCHER.test(nome)) return;
+    const temDado = [...sec.querySelectorAll("input, select, textarea, button, [data-item-trilha], [data-habilidade], [data-ataque], img")].some(visivel);
+    if (!temDado) esconder(sec);
+  });
+  return () => { for (let i = escondidos.length - 1; i >= 0; i--) { const [el, d] = escondidos[i]; el.style.display = d; } };
+}
+
+export async function baixarPdfContinuo(no, { nome = "Ficha", fundo = "#ffffff", escala = 2, resumido = false, limpo = true } = {}) {
   const [{ default: html2canvas }, { jsPDF }] = await Promise.all([import("html2canvas"), import("jspdf")]);
   // 09/12: completo = descrições recolhidas abertas; resumido = como na tela.
   const fechar = resumido ? () => {} : abrirRecolhidos(no);
+  const sujar = limpo ? limparParaPdf(no) : () => {};
+  const soltar = isolarNo(no);
+  const rolagem = [window.scrollX, window.scrollY];
+  window.scrollTo(0, 0);
   try {
     await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
     await gerar(no, { html2canvas, jsPDF, nome, fundo, escala });
   } finally {
+    soltar();
+    window.scrollTo(rolagem[0], rolagem[1]);
+    sujar();
     fechar();
   }
 }

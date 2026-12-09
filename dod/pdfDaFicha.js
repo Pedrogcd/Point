@@ -97,12 +97,25 @@ export function limparParaPdf(no) {
   // 2. opções do catálogo que a ficha não tem, e grupos que ficaram vazios
   no.querySelectorAll("[data-item-trilha][data-tem='nao']").forEach(esconder);
   no.querySelectorAll("[data-grupo-classe], [data-grupo-trilha]").forEach((g) => { if (![...g.querySelectorAll("[data-item-trilha]")].some(visivel)) esconder(g); });
+  // 2b. linhas da Progressão acima do nível da ficha e textos de "nada ainda"
+  no.querySelectorAll("[data-nivel-futuro], [data-pdf-vazio]").forEach(esconder);
   // 3. campos vazios (e o rótulo deles)
   no.querySelectorAll("input, select, textarea").forEach((c) => {
     if (!campoVazio(c)) return;
     esconder(c);
     const rot = c.closest("label");
     if (rot && no.contains(rot) && ![...rot.querySelectorAll("input, select, textarea, button")].some(visivel)) esconder(rot);
+  });
+  // 3b. rótulos soltos: [data-pdf-rotulo] some quando nada visível vem depois
+  // dele no mesmo bloco; e o bloco some se ficar sem nada visível
+  no.querySelectorAll("[data-pdf-rotulo]").forEach((r) => {
+    const depois = [];
+    for (let e = r.nextElementSibling; e; e = e.nextElementSibling) depois.push(e);
+    // conta só o que mostra algo (um contêiner de botões escondidos não conta)
+    if (depois.some((e) => visivel(e) && (String(e.innerText || "").trim() || [...e.querySelectorAll("input, select, textarea, img")].some(visivel)))) return;
+    esconder(r);
+    const pai = r.parentElement;
+    if (pai && pai !== no && ![...pai.children].some(visivel)) esconder(pai);
   });
   // 4. painéis que ficaram sem nada da personagem
   no.querySelectorAll("section").forEach((sec) => {

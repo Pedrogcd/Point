@@ -1253,7 +1253,7 @@ function Combate({ f, fichas, muda, rolar, passarTurno }) {
         <div style={{ display: "grid", gap: 8, gridTemplateColumns: "auto 1fr auto", alignItems: "center" }}>
           <div style={{ ...caixa }}><div style={rotulo}>Máximo</div><div style={{ fontFamily: fT, fontSize: 20, color: C.osso }}>{peMaximo(f)}</div></div>
           <div style={{ ...caixa, display: "grid", justifyItems: "center" }}><div style={rotulo}>Atuais</div><Contador rot="PE atuais" grande valor={peAtual(f)} min={0} max={peMaximo(f)} onMudar={(v) => muda({ pe: v })} /></div>
-          <div style={{ ...caixa }}><div style={rotulo}>Temp.</div><input aria-label="PE temporários" type="number" value={f.peTemp ?? ""} onChange={(e) => muda({ peTemp: e.target.value })} style={{ ...campo, width: 56, textAlign: "center" }} /></div>
+          <div style={{ ...caixa }}><div data-pdf-rotulo style={rotulo}>Temp.</div><input aria-label="PE temporários" type="number" value={f.peTemp ?? ""} onChange={(e) => muda({ peTemp: e.target.value })} style={{ ...campo, width: 56, textAlign: "center" }} /></div>
         </div>
         <div style={{ fontFamily: fM, fontSize: 10, color: C.ossoSuave, marginTop: 6 }}>Recupera em Cena de Descanso.</div>
       </Bloco>
@@ -1443,8 +1443,8 @@ function HabilidadesAutomaticas({ f, muda }) {
           {faltam.length > 0 && <Botao onClick={refazer} title="Põe de novo as que faltam na ficha"><Plus size={12} /> Pôr as que faltam ({faltam.length})</Botao>}
         </div>
         <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
-          <span style={{ fontFamily: fM, fontSize: 10.5, letterSpacing: 1, color: C.ossoSuave }}>ESCOLHAS DO LIVRO</span>
-          <EscolhasDoLivro f={f} muda={muda} vazio={<span style={{ fontFamily: fX, fontSize: 12.5, fontStyle: "italic", color: C.ossoSuave }}>nenhuma por enquanto</span>} />
+          <span data-pdf-rotulo style={{ fontFamily: fM, fontSize: 10.5, letterSpacing: 1, color: C.ossoSuave }}>ESCOLHAS DO LIVRO</span>
+          <EscolhasDoLivro f={f} muda={muda} vazio={<span data-pdf-vazio style={{ fontFamily: fX, fontSize: 12.5, fontStyle: "italic", color: C.ossoSuave }}>nenhuma por enquanto</span>} />
         </div>
       </div>
     </Bloco>
@@ -1726,7 +1726,7 @@ function FolhaClasse({ f, muda, rolarNoChat, gm }) {
               <thead><tr>{["Nv", "Prof", "PE", "Característica ganha"].map((t) => <th key={t} style={{ ...rotulo, display: "table-cell", textAlign: "left", padding: "0 4px 3px" }}>{t}</th>)}</tr></thead>
               <tbody>
                 {progressao().map((p) => (
-                  <tr key={p.nivel} style={{ background: p.nivel === n ? `${C.vela}22` : "transparent", borderTop: `1px solid ${C.linha}55` }}>
+                  <tr key={p.nivel} data-nivel-futuro={p.nivel > n ? "" : undefined} style={{ background: p.nivel === n ? `${C.vela}22` : "transparent", borderTop: `1px solid ${C.linha}55` }}>
                     <td style={{ padding: "2px 4px", fontFamily: fM, color: p.nivel <= n ? C.vela : C.ossoSuave }}>{p.nivel}º</td>
                     <td style={{ padding: "2px 4px", fontFamily: fM, color: C.ossoSuave }}>{sinal(p.prof)}</td>
                     <td style={{ padding: "2px 4px", fontFamily: fM, color: C.ossoSuave }}>{p.pe}</td>
@@ -1740,7 +1740,7 @@ function FolhaClasse({ f, muda, rolarNoChat, gm }) {
         </Bloco>
         <Bloco titulo="Características de classe" extra="estilo, tradição, especialidade…">
           <ClasseDoLivro f={f} muda={muda} />
-          {classe && <div style={{ ...rotulo, marginTop: 10 }}>Anotações da classe</div>}
+          {classe && <div data-pdf-rotulo style={{ ...rotulo, marginTop: 10 }}>Anotações da classe</div>}
           <Texto f={f} muda={muda} k="caracteristicasClasse" rot="Características de classe" linhas={classe ? 3 : 16} placeholder={classe ? "anotações livres" : resumoAutomatico(f).classe.join(", ")} />
         </Bloco>
       </div>

@@ -53,7 +53,7 @@ export function ataqueDaArma(f, nome, novoId) {
   const a = ARMA_DO_COMPENDIO.get(String(nome).toLowerCase());
   if (!a || NAO_E_ESCOLHA.has(a.nome)) return null;
   const desc = a.descritores || "";
-  const distancia = /Disparável/i.test(desc) && !/Composto/i.test(desc);
+  const distancia = /Disparável/i.test(desc);
   const prof = a.grupo === "Armas simples" || (a.grupo === "Armas marciais" && f?.classe === "combatente")
     || armasAutomaticas(f).some((x) => x.nome.toLowerCase() === a.nome.toLowerCase());
   return { id: novoId("atk"), nome: a.nome, atributo: distancia ? "des" : "for", proficiente: prof, dano: String(a.dano).split("/")[0],

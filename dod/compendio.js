@@ -195,7 +195,7 @@ export const ARMADURAS = { pagina: 227, nota: "Armaduras e escudos reduzem o dan
 ] };
 export const DESCRITORES_DE_EQUIPAMENTO = [
   ["Alongada", "Alcança um espaço adicional."], ["Arremessável", "Pode ser arremessada, usando FOR no ataque à distância."],
-  ["Barulhenta", "Atrapalha quem tenta ser furtivo."], ["Composto", "Ataques à distância com ela usam FOR."],
+  ["Barulhenta", "Atrapalha quem tenta ser furtivo."], ["Composto", "Ataques à distância com ela podem somar FOR no dano."],
   ["Contundente / Cortante / Perfurante", "Tipo de dano físico da arma."], ["Disparável", "Usa munição e precisa ser recarregada."],
   ["Dupla", "Permite o ataque com duas armas."], ["Eficiente", "Vantagem no teste da perícia indicada."],
   ["Espalhafatosa", "Chama atenção ao ser usada."], ["Leve", "Arma pequena e ágil."],

@@ -19,7 +19,7 @@ test("só playlists de músicas do site; links de plataforma são ignorados", ()
 test("entrada inválida e chaves por site", () => {
   assert.deepEqual(normalizarPlaylists("lixo"), []);
   assert.deepEqual(normalizarPlaylists({}), []);
-  assert.equal(chaveDasPlaylists("dod"), "point-dod-playlists");
+  assert.equal(chaveDasPlaylists("dod"), "point-playlists"); // compartilhadas desde 09/12
   assert.equal(chaveDasPlaylists("point"), "point-playlists");
 });
 

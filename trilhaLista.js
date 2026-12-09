@@ -17,8 +17,9 @@ export function lerDados(texto) {
 
 const lojas = new Map();
 function loja(site) {
-  if (lojas.has(site)) return lojas.get(site);
+  // Uma loja por chave: Point e DoD dividem a mesma lista (09/12).
   const chave = chaveDasPlaylists(site);
+  if (lojas.has(chave)) return lojas.get(chave);
   const local = storage.getLocal(chave);
   const l = { chave, dados: local ? lerDados(local.value) : { lista: [], padrao: null }, ouvintes: new Set() };
   l.avisar = () => l.ouvintes.forEach((f) => f());
@@ -29,7 +30,7 @@ function loja(site) {
     if (salvar) storage.set(chave, JSON.stringify(novo));
     l.avisar();
   };
-  lojas.set(site, l);
+  lojas.set(chave, l);
   storage.get(chave).then((r) => { if (r) l.mudar(lerDados(r.value), { salvar: false }); }).catch(() => {});
   return l;
 }

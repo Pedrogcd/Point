@@ -15,10 +15,10 @@ test("conferirArquivo: tipo, extensão e limite de 15 MB", () => {
 });
 
 test("caminho, nome e pasta por site", () => {
-  assert.equal(caminhoDoArquivo("dod", "Taverna do Dragão (loop).MP3", 36 ** 3), "trilha-dod/1000-taverna-do-dragao-loop.mp3");
+  assert.equal(caminhoDoArquivo("dod", "Taverna do Dragão (loop).MP3", 36 ** 3), "trilha-point/1000-taverna-do-dragao-loop.mp3");
   assert.equal(caminhoDoArquivo("point", "x.ogg", 1).startsWith("trilha-point/"), true);
   assert.equal(nomeDaFaixa("01_Combate__final.mp3"), "01 Combate final");
-  assert.equal(pastaDoSite("dod"), "trilha-dod");
+  assert.equal(pastaDoSite("dod"), "trilha-point"); // compartilhada desde 09/12
 });
 
 test("só URLs das pastas de trilha do próprio Storage", () => {

@@ -38,7 +38,7 @@ import {
   TAMANHOS_DE_TOKEN, modelosDeToken, nomeNumerado, tokenPersonalizado,
   objetoDeTexto, objetoDeArea, caminhoDaArea, FORMAS_DE_AREA, handoutsVisiveis, itensDaTabelaDeTexto, sortearTabela,
   fracaoDePv, rolarIniciativaD20, textoDaIniciativaD20, iniciativaDaFichaNaOrdem, CORES_DE_DADO, lerCorDoDado, salvarCorDoDado, corDoTextoNoDado, pingsVivos, DURACAO_PING, medirDistancia as medirDistanciaArea,
-  normalizarMostrar,
+  normalizarMostrar, cartaoPublicoPoint,
 } from "./mesa.js";
 import { DESCRITORES, DESCRITORES_POR_ID, TIPOS_DESCRITOR } from "./data/descritores.js";
 import { ATRIBUTOS_GERAIS_LIST, PROFICIENCIAS_LIST, grauNumero } from "./engine.js";
@@ -690,10 +690,20 @@ function ImagemMostrada({ m, onFechar }) {
   return (
     <div role="dialog" aria-label={`Imagem mostrada: ${m.nome || "imagem"}`} data-imagem-mostrada onPointerDown={(e) => { e.stopPropagation(); if (e.target === e.currentTarget) onFechar(); }}
       style={{ position: "fixed", inset: 0, zIndex: 1000, background: "#0B0810D9", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 10, padding: 16, boxSizing: "border-box", cursor: "zoom-out" }}>
-      <img src={m.url} alt={m.nome || "Imagem mostrada"} onPointerDown={(e) => e.stopPropagation()} draggable={false}
-        style={{ maxWidth: "min(92vw, 1100px)", maxHeight: "80vh", objectFit: "contain", borderRadius: 10, boxShadow: "0 18px 60px #000000AA", background: "#00000033", cursor: "default" }} />
+      <div onPointerDown={(e) => { if (e.target === e.currentTarget) onFechar(); }} style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "center", gap: 18, maxWidth: "100%" }}>
+        <img src={m.url} alt={m.nome || "Imagem mostrada"} onPointerDown={(e) => e.stopPropagation()} draggable={false}
+          style={{ maxWidth: m.cartao ? "min(92vw, 700px)" : "min(92vw, 1100px)", maxHeight: m.cartao ? "70vh" : "80vh", objectFit: "contain", borderRadius: 10, boxShadow: "0 18px 60px #000000AA", background: "#00000033", cursor: "default" }} />
+        {m.cartao && (
+          <div data-cartao-mostrado onPointerDown={(e) => e.stopPropagation()}
+            style={{ width: "min(92vw, 340px)", background: "#F3E9D2", color: "#2B2116", borderRadius: 12, padding: "16px 18px", boxShadow: "0 18px 60px #000000AA", border: "1px solid #C9B78E", cursor: "default", boxSizing: "border-box" }}>
+            <div style={{ fontFamily: "'Cinzel', serif", fontSize: 20, fontWeight: 700, lineHeight: 1.2 }}>{m.cartao.nome || m.nome}</div>
+            {m.cartao.linha && <div style={{ fontFamily: "'Spectral', serif", fontStyle: "italic", fontSize: 13.5, color: "#6B5D45", marginTop: 4 }}>{m.cartao.linha}</div>}
+            {m.cartao.descricao && <p style={{ fontFamily: "'Spectral', serif", fontSize: 14, lineHeight: 1.55, margin: "10px 0 0", borderTop: "1px solid #C9B78E", paddingTop: 10 }}>{m.cartao.descricao}</p>}
+          </div>
+        )}
+      </div>
       <div onPointerDown={(e) => e.stopPropagation()} style={{ color: "#F3E9D2", fontFamily: "'Cinzel', serif", fontSize: 16, textAlign: "center", cursor: "default" }}>
-        {m.nome && <div style={{ fontSize: 20, fontWeight: 700 }}>{m.nome}</div>}
+        {m.nome && !m.cartao && <div style={{ fontSize: 20, fontWeight: 700 }}>{m.nome}</div>}
         <div style={{ fontFamily: "'Spectral', serif", fontSize: 13, opacity: 0.8 }}>{m.autor ? `Mostrado por ${m.autor}` : "Mostrado para todos"} · clique fora da imagem para fechar</div>
       </div>
     </div>
@@ -733,7 +743,7 @@ function PopupToken({ token, personagens, npcs, gm, minhas, resolverImagem, onAb
       <div style={{ width: "min(520px, 100%)", background: PANEL, borderRadius: 12, border: `1px solid ${LINE}`, boxShadow: "0 12px 40px #00000055", padding: 16, boxSizing: "border-box" }}>
         <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
           <span title={onMostrar && img ? "Ctrl + clique: mostrar para todos" : undefined} data-avatar-popup
-            onClick={(e) => { if (onMostrar && img && (e.ctrlKey || e.metaKey)) { e.preventDefault(); onMostrar(img, nome); } }}>
+            onClick={(e) => { if (onMostrar && img && (e.ctrlKey || e.metaKey)) { e.preventDefault(); onMostrar(img, nome, ficha?.id || null); } }}>
             <Avatar autor={{ nome, img, tipo: npc ? "npc" : "ficha" }} tamanho={64} />
           </span>
           <div style={{ flex: 1, minWidth: 0 }}>
@@ -1014,7 +1024,7 @@ function BarraDePlanos({ gm, cenas, cenaAtual, cenaJogadores, objetos, jogadores
   );
 }
 
-export default function MesaView({ gm, personagens, npcs, resolverImagem, supabase, onAbrirFicha, onAtualizarFicha, aoPassarTurno = null, aoFimDoCombate = null, iniciativaDe = null, Descritor = null, TextoComDescritores = null, PainelAtaque = null, sistema = SISTEMA_POINT, ResumoFicha = null }) {
+export default function MesaView({ gm, personagens, npcs, resolverImagem, supabase, onAbrirFicha, onAtualizarFicha, aoPassarTurno = null, aoFimDoCombate = null, iniciativaDe = null, Descritor = null, TextoComDescritores = null, PainelAtaque = null, sistema = SISTEMA_POINT, ResumoFicha = null, cartaoPublico = cartaoPublicoPoint }) {
   // 07/12: a mesma Mesa serve ao Point (3d10 por sucessos) e ao Dance of the
   // Dead (Skyfall, d20) — `sistema` (mesa.js) escolhe o banco, os dados, as
   // condições e se há descritores do Point.
@@ -1742,8 +1752,11 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
     );
   }
 
-  function mostrarParaTodos(url, nome) {
-    const m = normalizarMostrar({ id: novoId("m"), url, nome, autor: gm ? "Mestre" : (euValido ? eu : "") });
+  function mostrarParaTodos(url, nome, fichaId = null) {
+    const p = fichaId ? personagens.find((x) => x.id === fichaId) : null;
+    let cartao = null;
+    try { cartao = p && cartaoPublico ? cartaoPublico(p) : null; } catch (e) { cartao = null; }
+    const m = normalizarMostrar({ id: novoId("m"), url, nome, autor: gm ? "Mestre" : (euValido ? eu : ""), cartao });
     if (!m) return;
     setMostrando(m);
     tentar(conexao.enviarMostrar(m));
@@ -1853,7 +1866,7 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
     if (ev.button === 0 && (ev.ctrlKey || ev.metaKey) && o.url) {
       ev.stopPropagation();
       ev.preventDefault();
-      mostrarParaTodos(o.url, o.nome || (o.fichaId ? personagens.find((p) => p.id === o.fichaId)?.name : "") || "");
+      mostrarParaTodos(o.url, o.nome || (o.fichaId ? personagens.find((p) => p.id === o.fichaId)?.name : "") || "", o.fichaId || null);
       return;
     }
     if (ferramenta !== "mover" || ev.button !== 0) return;
@@ -2002,6 +2015,31 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
   const arquivoRef = useRef(null);
   const camadaNovaRef = useRef("token");
   const [enviando, setEnviando] = useState(false);
+  // 09/12: Ctrl + V com uma imagem copiada mostra ela para todos, sem pôr no
+  // tabuleiro (a imagem é enviada como as outras da Mesa).
+  const colarRef = useRef(null);
+  colarRef.current = async (ev) => {
+    const alvo = ev.target;
+    if (alvo && (alvo.tagName === "INPUT" || alvo.tagName === "TEXTAREA" || alvo.isContentEditable)) return;
+    const item = [...(ev.clipboardData?.items || [])].find((i) => i.kind === "file" && /^image\//.test(i.type));
+    const arquivo = item?.getAsFile();
+    if (!arquivo) return;
+    ev.preventDefault();
+    setEnviando(true);
+    try {
+      const { url } = await uploadImagemMesa(arquivo);
+      mostrarParaTodos(url, "");
+    } catch (e) {
+      setErro("Não deu pra enviar a imagem colada.");
+    } finally {
+      setEnviando(false);
+    }
+  };
+  useEffect(() => {
+    const colar = (ev) => colarRef.current?.(ev);
+    window.addEventListener("paste", colar);
+    return () => window.removeEventListener("paste", colar);
+  }, []);
   function pedirImagem(camada) {
     camadaNovaRef.current = camada;
     arquivoRef.current?.click();
@@ -2607,7 +2645,7 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
         {/* 02/12: em tela baixa a barra não passa do tabuleiro — fica acima
             do aviso "Ao vivo" e rola (todos os botões continuam alcançáveis). */}
         <div ref={barraEsqRef} className="mesa-barra-ferramentas mesa-hud" style={{ ...barraFlutuante, top: 10, left: 10, flexDirection: "column", maxHeight: "calc(100% - 64px)", overflowY: "auto", overflowX: "hidden", scrollbarWidth: "thin", overscrollBehavior: "contain" }} onPointerDown={(e) => e.stopPropagation()}>
-          <BotaoFerramenta titulo="Selecionar e mover (arraste o fundo pra mover a tela). Ctrl + clique num token ou imagem mostra ela para todos" ativo={ferramenta === "mover"} onClick={() => setFerramenta("mover")}><MousePointer2 size={18} /></BotaoFerramenta>
+          <BotaoFerramenta titulo="Selecionar e mover (arraste o fundo pra mover a tela). Ctrl + clique num token ou imagem mostra ela para todos; Ctrl + V mostra uma imagem copiada" ativo={ferramenta === "mover"} onClick={() => setFerramenta("mover")}><MousePointer2 size={18} /></BotaoFerramenta>
           <BotaoFerramenta titulo="Mover a tela" ativo={ferramenta === "mao"} onClick={() => setFerramenta("mao")}><Hand size={18} /></BotaoFerramenta>
           <BotaoFerramenta titulo="Régua: arraste para medir a distância" ativo={ferramenta === "regua"} onClick={() => setFerramenta("regua")}><Ruler size={18} /></BotaoFerramenta>
           <BotaoFerramenta titulo="Desenhar" ativo={ferramenta === "lapis"} onClick={() => setFerramenta("lapis")}><Pencil size={18} /></BotaoFerramenta>

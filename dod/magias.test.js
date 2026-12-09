@@ -45,6 +45,8 @@ describe("usar magia com modificações", () => {
     assert.deepEqual(custoTotal(bola, [m1, m1]), { base: 4, extra: 2, total: 6, catarse: 0 });
     assert.equal(ataqueComMods(bola, [m1, m1]).dano, "8d6+1d6+1d6");
     assert.equal(expressaoDoDano(f, ataqueComMods(bola, [m1, m1])), "8d6+1d6+1d6");
+    assert.deepEqual(ataqueComMods(bola, [m1, m1]).partesDano.map((p) => p.rotulo), ["dados", "mod. +1 PE", "mod. +1 PE"]);
+    assert.equal(ataqueComMods(bola, []).partesDano, undefined);
     assert.equal(expressaoDoDano(f, ataqueComMods(bola, [bola.modificacoes[1].id])), "12d6");
     assert.match(textoDoUso(bola, [m1, m1]), /\+1 PE \[ADICIONA\] ×2/);
   });
@@ -61,7 +63,10 @@ describe("usar magia com modificações", () => {
   });
   it("cura e dardos rolam sem ataque", () => {
     const cura = magiaPorNome("Curar Ferimentos");
-    assert.deepEqual(rolagemComMods(f, cura, [cura.modificacoes[0].id]), { expressao: "1d8+1d8+1+3", vezes: 1, rotulo: "cura" });
+    const rc = rolagemComMods(f, cura, [cura.modificacoes[0].id]);
+    assert.deepEqual({ ...rc, partes: undefined }, { expressao: "1d8+1d8+1+3", vezes: 1, rotulo: "cura", partes: undefined });
+    assert.deepEqual(rc.partes, [{ rotulo: "dados", expr: "1d8" }, { rotulo: "mod. +2 PE", expr: "1d8+1" }, { rotulo: "INT", expr: "3" }]);
+    assert.equal(rolagemComMods(f, cura, []).partes, undefined);
     const mm = magiaPorNome("Mísseis Mágicos de Clebinho");
     assert.equal(rolagemComMods(f, mm, [mm.modificacoes[0].id]).vezes, 5);
   });

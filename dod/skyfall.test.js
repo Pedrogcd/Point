@@ -170,6 +170,12 @@ describe("Ficha no formato da folha em PDF (08/12)", () => {
     assert.deepEqual(crit.map((p) => p.expr), ["2d8", "3", "2d6", "2d4"]);
     const rc = rolarExpressao("2d8+3+2d6+2d4", () => 0);
     assert.equal(textoDasParcelas(parcelasDoDano(crit, rc)), "2 arma + 3 FOR + 2 Ataque Poderoso + 2 Fúria");
+    // modificação repetida soma numa parcela só (×2); fixo 0 some
+    const rep = parcelasDoDano([{ rotulo: "dados", expr: "1d6" }, { rotulo: "mod. +1 PE", expr: "1d6" }, { rotulo: "mod. +1 PE", expr: "1d6" }, { rotulo: "INT", expr: "0" }], rolarExpressao("1d6+1d6+1d6", () => 0));
+    assert.equal(textoDasParcelas(rep), "1 dados + 2 mod. +1 PE ×2");
+    // magia de ataque: partesDano no lugar dos dados da arma, dobradas no crítico
+    const raio = { atributo: "int", dano: "8d6+1d6", partesDano: [{ rotulo: "dados", expr: "8d6" }, { rotulo: "mod. +1 PE", expr: "1d6" }], somaAtributo: false };
+    assert.deepEqual(partesDoDano(f, raio, [], { critico: true }), [{ rotulo: "dados", expr: "16d6" }, { rotulo: "mod. +1 PE", expr: "2d6" }]);
     // expressão que não bate com as partes: sem resumo
     assert.equal(parcelasDoDano(partes, rolarExpressao("1d8+3", () => 0)), null);
   });

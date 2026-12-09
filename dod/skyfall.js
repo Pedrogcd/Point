@@ -371,19 +371,25 @@ export function parcelasDoDano(partes, r) {
       if (!g) return null;
       valor += sinal * g.subtotal;
     }
-    if (termos.length) lista.push({ rotulo: p.rotulo, valor });
+    const soFixo = termos.every((t) => /^[+-]?\d+$/.test(t));
+    if (!termos.length || (soFixo && valor === 0)) continue;
+    const ja = lista.find((x) => x.rotulo === p.rotulo);
+    if (ja) { ja.valor += valor; ja.vezes += 1; } else lista.push({ rotulo: p.rotulo, valor, vezes: 1 });
   }
   if (gi !== r.grupos.length || lista.reduce((a, x) => a + x.valor, 0) !== r.total) return null;
   return lista;
 }
 export function textoDasParcelas(lista) {
-  return (lista || []).map((x, i) => `${i === 0 ? (x.valor < 0 ? "−" : "") : x.valor < 0 ? "− " : "+ "}${Math.abs(x.valor)} ${x.rotulo}`).join(" ");
+  return (lista || []).map((x, i) => `${i === 0 ? (x.valor < 0 ? "−" : "") : x.valor < 0 ? "− " : "+ "}${Math.abs(x.valor)} ${x.rotulo}${x.vezes > 1 ? ` ×${x.vezes}` : ""}`).join(" ");
 }
 // Partes do dano do ataque, na mesma ordem de expressaoDoDano + extras.
 export function partesDoDano(f, atk, extras = [], { critico = false } = {}) {
   if (!dadosValidos(atk?.dano)) return [];
   const base = String(atk.dano).replace(/\s+/g, "");
-  const partes = [{ rotulo: atk?.arma ? "arma" : "dados", expr: critico ? dobrarDados(base) : base }];
+  const dobra = (e) => (critico ? dobrarDados(e) : e);
+  const partes = Array.isArray(atk.partesDano) && atk.partesDano.length
+    ? atk.partesDano.map((p) => ({ rotulo: p.rotulo, expr: dobra(String(p.expr).replace(/\s+/g, "")) }))
+    : [{ rotulo: atk?.arma ? "arma" : "dados", expr: dobra(base) }];
   if (atk.somaAtributo !== false) {
     const id = atributoDoAtaqueComMotivo(f, atk, { dano: true }).atributo;
     const v = valorDoAtributo(f, id);
@@ -399,6 +405,8 @@ export function resultadoNatural(natural) {
 
 // modIds pode repetir o mesmo id (modificação aplicada mais de uma vez).
 // Modificação de catarse (PC) não conta no limite de PE.
+// Nome curto da modificação no resumo: "+2 PE" vira "mod. +2 PE".
+const rotuloDaMod = (m) => (/^\+?\d+\s*PE$/i.test(String(m?.nome || "").trim()) ? `mod. ${m.nome}` : m?.nome || "mod.");
 function modsEscolhidas(hab, modIds = []) {
   const porId = new Map((hab?.modificacoes || []).map((m) => [m.id, m]));
   return modIds.map((id) => porId.get(id)).filter(Boolean);
@@ -428,7 +436,9 @@ export function ataqueComMods(hab, modIds = []) {
   const extras = mods.filter((m) => m.dano).map((m) => m.dano);
   const base = troca ? troca.danoBase : hab.ataque.dano;
   const dano = [base, ...extras].filter(Boolean).join("+");
-  return { ...hab.ataque, dano, ...(troca?.tipoDano ? { tipoDano: troca.tipoDano } : {}), ...(troca && "somaAtributo" in troca ? { somaAtributo: troca.somaAtributo } : {}) };
+  // 09/12: de onde vem cada pedaço do dano, pro resumo de parcelas no chat.
+  const partesDano = troca || extras.length ? [{ rotulo: troca ? `dados (${rotuloDaMod(troca)})` : "dados", expr: base }, ...mods.filter((m) => m.dano).map((m) => ({ rotulo: rotuloDaMod(m), expr: m.dano }))].filter((p) => p.expr) : null;
+  return { ...hab.ataque, dano, ...(partesDano ? { partesDano } : {}), ...(troca?.tipoDano ? { tipoDano: troca.tipoDano } : {}), ...(troca && "somaAtributo" in troca ? { somaAtributo: troca.somaAtributo } : {}) };
 }
 // ---- Dados que crescem com o nível (10/12) ---------------------------
 // Ataque Poderoso (Combatente, p. 131) e Ataque Especializado (p. 139).
@@ -502,7 +512,13 @@ export function rolagemComMods(f, hab, modIds = []) {
   }
   const vezes = (r.vezes || 1) + mods.reduce((a, m) => a + (Number(m.dardos) || 0), 0);
   const rotulo = [r.rotulo || "", ...bonus.map((b) => `+${b.dados} ${b.nome}`)].filter(Boolean).join(" · ");
-  return { expressao: dados, vezes, rotulo };
+  const comDano = mods.filter((m) => m.dano);
+  let partes = null;
+  if (comDano.length || bonus.length) {
+    partes = [{ rotulo: "dados", expr: resolverDados(f, r.dados) }, ...comDano.map((m) => ({ rotulo: rotuloDaMod(m), expr: resolverDados(f, m.dano) })), ...bonus.map((b) => ({ rotulo: b.nome, expr: resolverDados(f, b.dados) }))];
+    if (r.somaAtributo) { const id = f?.atributoConjuracao || "int"; const v = valorDoAtributo(f, id); if (v) partes.push({ rotulo: ATRIBUTOS.find((x) => x.id === id)?.sigla || id.toUpperCase(), expr: String(v) }); }
+  }
+  return { expressao: dados, vezes, rotulo, ...(partes ? { partes } : {}) };
 }
 // Bênçãos que mudam a rolagem de uma habilidade da ficha (valem enquanto a
 // bênção estiver marcada no cabeçalho, venha a magia sozinha ou à mão).

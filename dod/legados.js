@@ -300,3 +300,57 @@ export function legadoParaFicha(h, novoId) {
   const { legado, grupo, heranca, ...resto } = h;
   return JSON.parse(JSON.stringify({ ...resto, id: novoId("hab"), catalogo: h.id, grupo: `${legado} · ${grupo}` }));
 }
+
+// 09/12: traços de cada legado (livro, cap. 2): deslocamento em metros e
+// tamanho; nas heranças que mudam o tamanho, vale o da herança. Todos os
+// legados são do tipo Humanoide (Retornado vira Morto-vivo).
+export const TRACOS_DO_LEGADO = {
+  [ANU]: { desloc: 9, tamanho: "" }, [DRA]: { desloc: 9, tamanho: "Médio" }, [ELF]: { desloc: 9, tamanho: "Médio" },
+  [GNO]: { desloc: 7.5, tamanho: "Pequeno" }, [HUM]: { desloc: 9, tamanho: "Médio" }, [KIS]: { desloc: 9, tamanho: "Médio" },
+  [SAN]: { desloc: 9, tamanho: "Médio" }, [TAT]: { desloc: 7.5, tamanho: "Pequeno" }, [TOR]: { desloc: 7.5, tamanho: "Médio" },
+  [URO]: { desloc: 9, tamanho: "Pequeno" }, [WAL]: { desloc: 7.5, tamanho: "Pequeno" },
+};
+const TAMANHO_DA_HERANCA = { Bufonin: "Médio", Ranin: "Pequeno" };
+const metros = (m) => `${String(m).replace(".", ",")} m (${String(m / 1.5).replace(".", ",")} q)`;
+const ehMelancolia = (h) => h.nome.startsWith("Melancolia: ");
+const linhaDe = (h) => {
+  const custo = h.custo ? ` (${h.custo} PE)` : "";
+  const corpo = h.efeito || [h.ataqueTexto, h.acerto].filter(Boolean).join(": ") || h.especial || "";
+  return `${h.nome}${custo}: ${corpo}${h.efeito || !h.especial || corpo === h.especial ? "" : ` ${h.especial}`}`.trim();
+};
+
+// O que a escolha de legado, herança e maldição preenche na folha Origem.
+export function origemDaFicha(f) {
+  const leg = f?.legado;
+  const t = TRACOS_DO_LEGADO[leg];
+  if (!t) return null;
+  const doLegado = HABILIDADES_DE_LEGADO.filter((h) => h.legado === leg);
+  const her = f.heranca ? doLegado.filter((h) => h.heranca === f.heranca) : [];
+  const mal = MALDICOES_DO_CATALOGO.includes(f.maldicao) ? HABILIDADES_DE_LEGADO.filter((h) => h.legado === f.maldicao && h.grupo === "Maldição") : [];
+  const mel = her.find(ehMelancolia) || doLegado.find((h) => ehMelancolia(h) && h.grupo === "Legado");
+  return {
+    tipoCriatura: mal.some((h) => /Morto-vivo/.test(h.efeito || "")) ? "Morto-vivo" : "Humanoide",
+    tamanho: TAMANHO_DA_HERANCA[f.heranca] || t.tamanho,
+    deslocamento: metros(t.desloc),
+    legadoDetalhe: doLegado.filter((h) => h.grupo === "Legado" && !ehMelancolia(h)).map(linhaDe).join("\n"),
+    herancaDetalhe: her.filter((h) => !ehMelancolia(h)).map(linhaDe).join("\n"),
+    maldicaoDetalhe: mal.map(linhaDe).join("\n"),
+    melancolia: mel ? `${mel.nome.slice(12)} — ${mel.efeito}` : "",
+  };
+}
+// Campos a gravar quando legado/herança/maldição mudam: só os vazios, os que
+// ainda têm o padrão da ficha nova ou o texto que veio da escolha anterior
+// (o que a pessoa escreveu à mão fica).
+export function preencherOrigem(antes, depois) {
+  const nova = origemDaFicha(depois);
+  if (!nova) return {};
+  const velha = origemDaFicha(antes) || {};
+  const padrao = { deslocamento: ["9 m"] };
+  const patch = {};
+  for (const k of Object.keys(nova)) {
+    const atual = antes?.[k];
+    if (nova[k] === atual) continue;
+    if (!atual || atual === velha[k] || (padrao[k] || []).includes(atual)) patch[k] = nova[k];
+  }
+  return patch;
+}

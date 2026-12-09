@@ -12,7 +12,7 @@ import {
   TIPOS_DE_DANO, CAMADAS, TIPOS_DE_MODIFICACAO, ATRIBUTOS_DE_CONJURACAO, dadosValidos, bonusDeAtaque, expressaoDoAtaque, expressaoDoDano,
   atributoDoAtaqueComMotivo, textoDoAtributoNoChat, textoDoDanoNoChat, partesDoDano, parcelasDoDano, textoDasParcelas, previaDasParcelas, textoDaMedia, descritoresDeTroca, temDoisModos, ehDistancia, resultadoNatural, custoTotal, motivoParaNaoUsar, textoDoUso, ataqueComMods, rolagemComMods, ampliacoesAtivas, extrasDoAtaque, modsAutomaticas, valorFixo, camadaDaFicha, dobrarDados,
 } from "./skyfall.js";
-import { imprimirContinuo } from "./pdfDaFicha.js";
+import { baixarPdfContinuo, LARGURA_DO_PDF } from "./pdfDaFicha.js";
 import { HABILIDADES_DE_CLASSE, CLASSES_DO_CATALOGO, gruposDaClasse, habilidadeParaFicha } from "./habilidades.js";
 import { HABILIDADES_DE_TRILHA, gruposDaTrilha, trilhaParaFicha, CATEGORIAS_DE_TRILHA, PAGINA_DA_TRILHA } from "./trilhas.js";
 import { HABILIDADES_DE_LEGADO, MALDICOES_DO_CATALOGO, gruposDoLegado, herancasDoLegado, legadoParaFicha, preencherOrigem, podeEscolherArma, TIPOS_DE_SEGREDO, porAptidaoNaFicha, tirarAptidaoDaFicha } from "./legados.js";
@@ -1884,20 +1884,22 @@ export function Ficha({ f, salvar, rolarNoChat, falarNoChat, onVoltar, gm, rotul
   if (pdf === "claro" && !papel.current) { papel.current = true; forcarTema("papel"); }
   if (pdf !== "claro" && papel.current) { papel.current = false; forcarTema(null); }
   useEffect(() => () => { if (papel.current) { papel.current = false; forcarTema(null); } }, []);
+  const [erroPdf, setErroPdf] = useState("");
   useEffect(() => {
     if (!pdf || !noDaFicha.current) return undefined;
-    let pronto = null;
     let fim = false;
-    const sair = () => { if (fim) return; fim = true; pronto?.desfazer(); setPdf(false); };
     const t = setTimeout(async () => {
       try { await document.fonts?.ready; } catch (e) { /* segue sem esperar as fontes */ }
       if (fim || !noDaFicha.current) return;
-      pronto = imprimirContinuo(noDaFicha.current, { fundo: C.noite });
-      pronto.titulo(`${f.nome || "Ficha"} — Dance of the Dead`);
-      window.addEventListener("afterprint", sair, { once: true });
-      window.print();
-    }, 150);
-    return () => { clearTimeout(t); window.removeEventListener("afterprint", sair); if (!fim) { fim = true; pronto?.desfazer(); } };
+      try {
+        await baixarPdfContinuo(noDaFicha.current, { nome: f.nome || "Ficha", fundo: C.noite });
+        setErroPdf("");
+      } catch (e) {
+        setErroPdf("Não deu para gerar o PDF. Tente de novo.");
+      }
+      if (!fim) setPdf(false);
+    }, 200);
+    return () => { fim = true; clearTimeout(t); };
   }, [pdf]); // eslint-disable-line react-hooks/exhaustive-deps
   const [ultimo, setUltimo] = useState(null);
   // Trocar classe, trilha ou nível põe (ou tira) as habilidades fixas sozinho.
@@ -1947,17 +1949,22 @@ export function Ficha({ f, salvar, rolarNoChat, falarNoChat, onVoltar, gm, rotul
   return (
     // key: ao entrar/sair do PDF claro a ficha remonta, senão os campos com
     // style={campo} (mesmo objeto) não releem a paleta.
-    <div key={pdf === "claro" ? "papel" : "tema"} ref={noDaFicha} data-ficha-aberta={f.nome} data-ficha-pdf={pdf ? "sim" : undefined} style={{ display: "grid", gap: 12, ...(pdf ? { background: C.noite, padding: 16 } : {}) }}>
-      <div data-so-na-tela style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+    <div key={pdf === "claro" ? "papel" : "tema"} ref={noDaFicha} data-ficha-aberta={f.nome} data-ficha-pdf={pdf ? "sim" : undefined} style={{ display: "grid", gap: 12, ...(pdf ? { background: C.noite, padding: 16, width: LARGURA_DO_PDF, maxWidth: "none", boxSizing: "border-box" } : {}) }}>
+      {pdf && (
+        <div data-so-na-tela role="status" style={{ position: "fixed", left: 16, bottom: 16, zIndex: 50, display: "flex", alignItems: "center", gap: 10, padding: "10px 14px", borderRadius: 10, background: C.painel, border: `1px solid ${C.vela}`, color: C.osso, fontFamily: fX, fontSize: 14, boxShadow: "0 6px 20px #0006" }}>
+          <FileDown size={16} color={C.vela} /> Gerando o PDF…
+          <Botao onClick={() => setPdf(false)} cor={C.ossoSuave}><X size={13} /> Cancelar</Botao>
+        </div>
+      )}
+      {!pdf && <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
         <Botao onClick={onVoltar} cor={C.ossoSuave}><ArrowLeft size={14} /> {rotuloVoltar}</Botao>
         <span style={{ fontFamily: fM, fontSize: 11, color: C.ossoSuave }}>{[classe?.nome, `nível ${nivelDaFicha(f)}`, f.jogador].filter(Boolean).join(" · ")}</span>
-        {pdf
-          ? <Botao onClick={() => setPdf(false)} cor={C.vela} style={{ marginLeft: "auto" }}><X size={14} /> Fechar o PDF</Botao>
-          : <span style={{ marginLeft: "auto", display: "flex", gap: 6 }}>
-              <Botao onClick={() => setPdf("escuro")} cor={C.vela} title="Baixar a ficha inteira em PDF, numa página contínua, nas cores do app (escolha “Salvar como PDF” na janela de impressão)"><FileDown size={14} /> PDF</Botao>
+        {erroPdf && <span role="alert" style={{ fontFamily: fM, fontSize: 11, color: C.vermelho }}>{erroPdf}</span>}
+        {<span style={{ marginLeft: "auto", display: "flex", gap: 6 }}>
+              <Botao onClick={() => setPdf("escuro")} cor={C.vela} title="Baixar a ficha inteira em PDF, numa página contínua, nas cores do app"><FileDown size={14} /> PDF</Botao>
               <Botao onClick={() => setPdf("claro")} cor={C.ossoSuave} title="PDF em versão clara: fundo branco e texto escuro, para imprimir em papel sem gastar tinta"><FileDown size={14} /> PDF claro</Botao>
             </span>}
-      </div>
+      </div>}
       {pdf && <div style={{ fontFamily: fM, fontSize: 11, color: C.ossoSuave }}>{[classe?.nome, `nível ${nivelDaFicha(f)}`, f.jogador].filter(Boolean).join(" · ")}</div>}
       <Cabecalho f={f} muda={muda} />
       {pdf ? (

@@ -1,44 +1,77 @@
-// 09/12: ficha em PDF numa página só (contínua, sem quebras). Usa a
-// impressão do navegador ("Salvar como PDF"): esconde tudo que não é a
-// ficha, mede a altura e pede uma página (@page) do tamanho exato dela.
-const ID_DO_ESTILO = "ficha-pdf-pagina";
+// 09/12: ficha em PDF numa página só (contínua, sem quebras), gerado no
+// próprio app e baixado como arquivo. A impressão do navegador não serve:
+// no celular ela força A4 e encolhe a ficha numa tira. Aqui a ficha é
+// fotografada em fatias (html2canvas) e as fatias vão, uma embaixo da
+// outra, numa página do tamanho da ficha (jsPDF). As bibliotecas só
+// carregam quando alguém pede o PDF.
+export const LARGURA_DO_PDF = 1000; // px de layout da ficha no PDF
+const FATIA = 1600; // px por fatia (canvas pequeno: celulares têm limite)
+const LARGURA_PT = 595.28; // largura A4 em pontos
+const ALTURA_MAX_PT = 14400; // limite de página do PDF
 
-// Esconde os irmãos de cada ancestral do nó até o <body>; devolve o desfazer.
-export function isolarNo(no) {
-  const escondidos = [];
-  for (let atual = no; atual && atual.parentElement && atual !== document.body; atual = atual.parentElement) {
-    for (const irmao of atual.parentElement.children) {
-      if (irmao === atual || irmao.tagName === "SCRIPT" || irmao.tagName === "STYLE" || irmao.tagName === "LINK") continue;
-      escondidos.push([irmao, irmao.style.display]);
-      irmao.style.display = "none";
+// Nome de arquivo seguro: "Nova ficha" -> "Nova ficha.pdf".
+export function nomeDoArquivo(nome) {
+  const limpo = String(nome || "Ficha").replace(/[\\/:*?"<>|\u0000-\u001f]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 80);
+  return `${limpo || "Ficha"}.pdf`;
+}
+
+// Fatias [inicio, altura] para cobrir `altura` px.
+export function fatias(altura, passo = FATIA) {
+  const out = [];
+  for (let y = 0; y < altura; y += passo) out.push([y, Math.min(passo, altura - y)]);
+  return out;
+}
+
+// Páginas: tudo numa só, a menos que passe do limite do PDF (aí divide).
+export function paginas(alturaPt, max = ALTURA_MAX_PT) {
+  const n = Math.max(1, Math.ceil(alturaPt / max));
+  return Array.from({ length: n }, (_, i) => Math.min(max, alturaPt - i * max));
+}
+
+// Fora do PDF: o aviso "Gerando…" e o conteúdo de <details> fechados (o
+// html2canvas desenharia o texto escondido por cima do resto).
+export function ignorarNoPdf(el) {
+  if (el?.hasAttribute?.("data-so-na-tela")) return true;
+  const pai = el?.parentElement;
+  return !!pai && pai.tagName === "DETAILS" && !pai.open && el.tagName !== "SUMMARY";
+}
+
+export async function baixarPdfContinuo(no, { nome = "Ficha", fundo = "#ffffff", escala = 2 } = {}) {
+  const [{ default: html2canvas }, { jsPDF }] = await Promise.all([import("html2canvas"), import("jspdf")]);
+  const r = no.getBoundingClientRect();
+  const x = r.left + window.scrollX;
+  const y0 = r.top + window.scrollY;
+  const largura = Math.ceil(r.width);
+  const altura = Math.ceil(no.scrollHeight || r.height);
+  const k = LARGURA_PT / largura; // px -> pt
+  const totalPt = altura * k;
+  const alturas = paginas(totalPt);
+  const doc = new jsPDF({ unit: "pt", format: [LARGURA_PT, alturas[0]], orientation: alturas[0] >= LARGURA_PT ? "portrait" : "landscape", compress: true });
+  let pagina = 0;
+  let topoDaPagina = 0;
+  for (const [ini, alt] of fatias(altura)) {
+    const canvas = await html2canvas(no, {
+      backgroundColor: fundo, scale: escala, useCORS: true, logging: false,
+      ignoreElements: ignorarNoPdf,
+      // o marcador do <summary> sairia como "1.", "2."…: no PDF, sem marcador
+      onclone: (d) => { const st = d.createElement("style"); st.textContent = "summary{list-style:none;display:block}summary::-webkit-details-marker{display:none}"; d.head.appendChild(st); },
+      x, y: y0 + ini, width: largura, height: alt,
+      windowWidth: Math.max(document.documentElement.clientWidth, largura + Math.ceil(r.left) + 40),
+    });
+    const img = canvas.toDataURL("image/jpeg", 0.88);
+    let yPt = ini * k - topoDaPagina;
+    // fatia que começa depois do fim desta página vai para a próxima
+    while (yPt >= alturas[pagina] - 0.5 && pagina < alturas.length - 1) {
+      topoDaPagina += alturas[pagina]; pagina += 1; yPt = ini * k - topoDaPagina;
+      doc.addPage([LARGURA_PT, alturas[pagina]], alturas[pagina] >= LARGURA_PT ? "portrait" : "landscape");
+    }
+    doc.addImage(img, "JPEG", 0, yPt, LARGURA_PT, alt * k, undefined, "FAST");
+    // se a fatia atravessa a quebra, repete o resto no topo da próxima página
+    if (yPt + alt * k > alturas[pagina] + 0.5 && pagina < alturas.length - 1) {
+      topoDaPagina += alturas[pagina]; pagina += 1;
+      doc.addPage([LARGURA_PT, alturas[pagina]], alturas[pagina] >= LARGURA_PT ? "portrait" : "landscape");
+      doc.addImage(img, "JPEG", 0, ini * k - topoDaPagina, LARGURA_PT, alt * k, undefined, "FAST");
     }
   }
-  return () => { for (const [el, d] of escondidos) el.style.display = d; };
-}
-
-// CSS da página contínua: largura e altura em px, sem margem, com as cores.
-export function cssDaPagina(largura, altura, fundo) {
-  const w = Math.max(320, Math.ceil(largura));
-  const h = Math.max(200, Math.ceil(altura) + 2);
-  return `@page { size: ${w}px ${h}px; margin: 0; }
-@media print {
-  html, body { margin: 0 !important; padding: 0 !important; background: ${fundo} !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  [data-so-na-tela] { display: none !important; }
-}`;
-}
-
-// Prepara a página e abre a impressão; devolve o desfazer.
-export function imprimirContinuo(no, { fundo = "#000" } = {}) {
-  const desfazerIsolar = isolarNo(no);
-  window.scrollTo(0, 0);
-  const altura = Math.max(document.documentElement.scrollHeight, document.body.scrollHeight);
-  const largura = Math.max(document.documentElement.scrollWidth, no.getBoundingClientRect().width);
-  let estilo = document.getElementById(ID_DO_ESTILO);
-  if (!estilo) { estilo = document.createElement("style"); estilo.id = ID_DO_ESTILO; document.head.appendChild(estilo); }
-  estilo.textContent = cssDaPagina(largura, altura, fundo);
-  const tituloAntes = document.title;
-  return {
-    titulo: (t) => { document.title = t; },
-    desfazer: () => { desfazerIsolar(); estilo.remove(); document.title = tituloAntes; },
-  };
+  doc.save(nomeDoArquivo(nome));
 }

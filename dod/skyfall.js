@@ -352,6 +352,46 @@ export function expressaoDoDano(f, atk, { critico = false } = {}) {
   const mod = atk.somaAtributo === false ? 0 : valorDoAtributo(f, atributoDoAtaqueComMotivo(f, atk, { dano: true }).atributo);
   return comMod(dados, mod);
 }
+// 09/12: parcelas do dano para o resumo no chat. `partes` na ordem em que
+// a expressão foi montada ([{ rotulo, expr }]); cada grupo de dados da
+// rolagem é atribuído à parte de onde veio, números fixos somam direto.
+// Devolve null se as contas não fecharem com o total (expressão diferente).
+export function parcelasDoDano(partes, r) {
+  if (!r || !Array.isArray(r.grupos)) return null;
+  let gi = 0;
+  const lista = [];
+  for (const p of partes || []) {
+    const termos = String(p.expr || "").replace(/\s+/g, "").match(/[+-]?[^+-]+/g) || [];
+    let valor = 0;
+    for (const t of termos) {
+      const sinal = t.startsWith("-") ? -1 : 1;
+      const corpo = t.replace(/^[+-]/, "");
+      if (/^\d+$/.test(corpo)) { valor += sinal * Number(corpo); continue; }
+      const g = r.grupos[gi++];
+      if (!g) return null;
+      valor += sinal * g.subtotal;
+    }
+    if (termos.length) lista.push({ rotulo: p.rotulo, valor });
+  }
+  if (gi !== r.grupos.length || lista.reduce((a, x) => a + x.valor, 0) !== r.total) return null;
+  return lista;
+}
+export function textoDasParcelas(lista) {
+  return (lista || []).map((x, i) => `${i === 0 ? (x.valor < 0 ? "−" : "") : x.valor < 0 ? "− " : "+ "}${Math.abs(x.valor)} ${x.rotulo}`).join(" ");
+}
+// Partes do dano do ataque, na mesma ordem de expressaoDoDano + extras.
+export function partesDoDano(f, atk, extras = [], { critico = false } = {}) {
+  if (!dadosValidos(atk?.dano)) return [];
+  const base = String(atk.dano).replace(/\s+/g, "");
+  const partes = [{ rotulo: atk?.arma ? "arma" : "dados", expr: critico ? dobrarDados(base) : base }];
+  if (atk.somaAtributo !== false) {
+    const id = atributoDoAtaqueComMotivo(f, atk, { dano: true }).atributo;
+    const v = valorDoAtributo(f, id);
+    if (v) partes.push({ rotulo: ATRIBUTOS.find((x) => x.id === id)?.sigla || String(id).toUpperCase(), expr: String(v) });
+  }
+  for (const x of extras) partes.push({ rotulo: String(x.rotulo || "extra").replace(/\s*\(.*\)\s*$/, ""), expr: critico ? dobrarDados(x.dados) : x.dados });
+  return partes;
+}
 // Resultado do ataque pelo d20 natural (null se não for 1 nem 20).
 export function resultadoNatural(natural) {
   return natural === 20 ? "critico" : natural === 1 ? "erro" : null;

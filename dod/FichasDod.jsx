@@ -10,7 +10,7 @@ import {
   rotuloDoTeste, fichaNova, normalizarFicha, nivelDaFicha, valorDoAtributo, PROTECOES_DA_CLASSE,
   pvCalculado, classeDaFicha, aptidoesDaFicha, bonusDaAptidao, dadoDeVida, progressao,
   TIPOS_DE_DANO, CAMADAS, TIPOS_DE_MODIFICACAO, ATRIBUTOS_DE_CONJURACAO, dadosValidos, bonusDeAtaque, expressaoDoAtaque, expressaoDoDano,
-  atributoDoAtaqueComMotivo, textoDoAtributoNoChat, textoDoDanoNoChat, descritoresDeTroca, temDoisModos, ehDistancia, resultadoNatural, custoTotal, motivoParaNaoUsar, textoDoUso, ataqueComMods, rolagemComMods, ampliacoesAtivas, extrasDoAtaque, modsAutomaticas, valorFixo, camadaDaFicha, dobrarDados,
+  atributoDoAtaqueComMotivo, textoDoAtributoNoChat, textoDoDanoNoChat, partesDoDano, parcelasDoDano, textoDasParcelas, descritoresDeTroca, temDoisModos, ehDistancia, resultadoNatural, custoTotal, motivoParaNaoUsar, textoDoUso, ataqueComMods, rolagemComMods, ampliacoesAtivas, extrasDoAtaque, modsAutomaticas, valorFixo, camadaDaFicha, dobrarDados,
 } from "./skyfall.js";
 import { HABILIDADES_DE_CLASSE, CLASSES_DO_CATALOGO, gruposDaClasse, habilidadeParaFicha } from "./habilidades.js";
 import { HABILIDADES_DE_TRILHA, gruposDaTrilha, trilhaParaFicha, CATEGORIAS_DE_TRILHA, PAGINA_DA_TRILHA } from "./trilhas.js";
@@ -80,9 +80,11 @@ export function useFichasDod(supabase) {
     setFichas((l) => tirarObjeto(l, id));
     try { await conexao.apagarObjeto(id); } catch (e) { setErro("Falhou ao apagar."); }
   }
-  async function rolarNoChat(f, expressao, rot, { gm = false } = {}) {
+  async function rolarNoChat(f, expressao, rot, { gm = false, parcelas = null } = {}) {
     const r = rolarExpressao(expressao);
     if (!r) return null;
+    // 09/12: resumo de onde vem cada parcela ("7 arma + 3 FOR + 4 Ataque Poderoso").
+    if (parcelas) { const t = parcelas(r); if (t) r.parcelas = t.slice(0, 200); }
     const autor = { id: `ficha:${f.id}`, nome: f.nome || "Ficha", img: f.retrato || null, tipo: "ficha" };
     try { await conexao.enviarMensagem(mensagemDeRolagem(autor, r, { rotulo: rot, gm, cor: lerCorDoDado() })); } catch (e) { setErro("A rolagem não chegou ao chat da Mesa."); }
     return r;
@@ -168,7 +170,8 @@ async function rolarAtaqueCompleto({ f, atk, nome, vantagem, rolarNoChat, gm, me
   let dano = null;
   if (expr) {
     const rot = `${nome}: dano${tipo ? ` ${tipo.toLowerCase()}` : ""}${extras.length ? ` + ${extras.map((x) => x.rotulo).join(" + ")}` : ""}${nat === "critico" ? " (crítico, dados dobrados)" : ""}${metadeNoErro ? " — se errar, metade" : ""}${textoDoDanoNoChat(f, atk) ? ` — ${textoDoDanoNoChat(f, atk)}` : ""}`;
-    dano = await rolarNoChat(f, expr, rot, { gm });
+    const partes = extras.length ? partesDoDano(f, atk, extras, { critico: nat === "critico" }) : null;
+    dano = await rolarNoChat(f, expr, rot, { gm, parcelas: partes ? (rr) => textoDasParcelas(parcelasDoDano(partes, rr)) : null });
   }
   return { acerto: r.total, nat, dano: dano?.total ?? null };
 }

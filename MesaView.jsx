@@ -396,11 +396,12 @@ function CartaoSoma({ r }) {
         ))}
         {r.mod !== 0 && <span style={{ fontFamily: "'IBM Plex Mono', monospace", fontSize: 12.5, color: PARCHMENT }}>{r.mod > 0 ? `+ ${r.mod}` : `− ${Math.abs(r.mod)}`}</span>}
       </div>
-      <div style={{ marginTop: 6, display: "flex", alignItems: "baseline", gap: 8 }}>
+      <div style={{ marginTop: 6, display: "flex", alignItems: "baseline", gap: 8, flexWrap: "wrap" }}>
         <span style={{ fontFamily: "'Cinzel', serif", fontSize: 19, fontWeight: 700, color: cor }}>{r.total}</span>
         {r.critico && <span style={{ fontSize: 11, color: cor, fontWeight: 700 }}>20 natural!</span>}
         {r.falhaCritica && <span style={{ fontSize: 11, color: cor, fontWeight: 700 }}>1 natural</span>}
         <span style={{ fontSize: 10.5, color: MUTED, fontFamily: "'IBM Plex Mono', monospace" }}>{r.expressao}</span>
+        {typeof r.parcelas === "string" && r.parcelas && <span data-parcelas-do-dano style={{ fontSize: 11.5, color: PARCHMENT, fontFamily: "'IBM Plex Mono', monospace" }}>= {r.parcelas}</span>}
       </div>
     </div>
   );

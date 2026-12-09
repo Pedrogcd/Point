@@ -13,7 +13,7 @@ import {
   resultadoNatural, custoTotal, motivoParaNaoUsar, textoDoUso, ataqueComMods, rolagemComMods, ampliacoesAtivas, extrasDoAtaque, modsAutomaticas, valorFixo, camadaDaFicha, dobrarDados,
 } from "./skyfall.js";
 import { HABILIDADES_DE_CLASSE, CLASSES_DO_CATALOGO, gruposDaClasse, habilidadeParaFicha } from "./habilidades.js";
-import { HABILIDADES_DE_TRILHA, gruposDaTrilha, trilhaParaFicha } from "./trilhas.js";
+import { HABILIDADES_DE_TRILHA, gruposDaTrilha, trilhaParaFicha, CATEGORIAS_DE_TRILHA, PAGINA_DA_TRILHA } from "./trilhas.js";
 import { HABILIDADES_DE_LEGADO, MALDICOES_DO_CATALOGO, gruposDoLegado, herancasDoLegado, legadoParaFicha, preencherOrigem, ESCOLHAS_DE_PROFICIENCIA, podeEscolherArma, TIPOS_DE_SEGREDO, porAptidaoNaFicha, tirarAptidaoDaFicha } from "./legados.js";
 import { ARMAS as ARMAS_DO_LIVRO } from "./compendio.js";
 import { HABILIDADES_DE_BENCAO, NOMES_DAS_DEUSAS, bencaosDaDeusa, bencaoParaFicha } from "./bencaos.js";
@@ -1402,6 +1402,85 @@ function HabilidadesAutomaticas({ f, muda }) {
   );
 }
 
+// 09/12: a trilha da ficha mostra o que o livro dá — iniciais (2º nível),
+// listas de escolha (com o botão de escolher), Trilha Avançada (7º) e os
+// talentos —, com custo, página e descrição de cada habilidade.
+function ItemDaTrilha({ h, tem, aberto }) {
+  const exec = h.passiva ? "passiva" : `${h.custo} PE${h.execucao ? ` · ${(EXECUCOES.find((e) => e[0] === h.execucao) || [])[1]}` : ""}`;
+  const cab = (
+    <span style={{ fontFamily: fT, fontSize: 13, color: tem ? C.osso : C.ossoSuave }}>
+      {tem ? <Check size={11} color={C.vela} style={{ marginRight: 3 }} /> : null}{h.nome}{" "}
+      <span style={{ fontFamily: fM, fontSize: 10.5, color: C.vela }}>{exec} · p. {h.pagina}</span>
+    </span>
+  );
+  const corpo = (
+    <div style={{ fontFamily: fX, fontSize: 12.5, color: C.ossoSuave, lineHeight: 1.45, margin: "2px 0 0 2px" }}>
+      {h.ataqueTexto && <div style={{ fontFamily: fM, fontSize: 11, color: C.osso }}>{h.ataqueTexto}{h.ataque?.dano ? ` · ${h.ataque.dano}${h.ataque.tipoDano ? ` ${h.ataque.tipoDano}` : ""}` : ""}</div>}
+      {(h.alcance || h.alvo || h.duracao) && <div style={{ fontFamily: fM, fontSize: 10.5 }}>{[h.alcance && `alcance ${h.alcance}`, h.alvo && `alvo ${h.alvo}`, h.duracao && `duração ${h.duracao}`].filter(Boolean).join(" · ")}</div>}
+      <div>{h.efeito || h.acerto}</div>
+      {h.especial && <div style={{ fontStyle: "italic" }}>{h.especial}</div>}
+      {h.prereq && <div style={{ color: C.sangue }}>Pré-requisito: {CLASSES_DO_CATALOGO.find((c) => c.id === h.prereq)?.nome || h.prereq}.</div>}
+    </div>
+  );
+  const borda = { padding: "5px 8px", borderRadius: 8, border: `1px solid ${tem ? C.vela : C.linha}`, background: tem ? `${C.vela}14` : "transparent" };
+  if (aberto) return <div data-item-trilha={h.id} style={borda}>{cab}{corpo}</div>;
+  return (
+    <details data-item-trilha={h.id} style={borda}>
+      <summary style={{ cursor: "pointer", listStyle: "revert" }}>{cab}</summary>
+      {corpo}
+    </details>
+  );
+}
+function TrilhaDoLivro({ f, muda }) {
+  const t = f.trilha;
+  if (!t) return null;
+  const n = nivelDaFicha(f);
+  const naFicha = new Set((f.habilidades || []).map((x) => x.catalogo).filter(Boolean));
+  const categoria = Object.entries(CATEGORIAS_DE_TRILHA).find(([, l]) => l.includes(t))?.[0];
+  const titulo = (txt, quando, ok) => (
+    <div style={{ display: "flex", gap: 6, alignItems: "baseline", flexWrap: "wrap", margin: "8px 0 4px" }}>
+      <span style={{ ...rotulo, marginBottom: 0, color: ok ? C.vela : C.ossoSuave }}>{txt}</span>
+      {quando && <span style={{ fontFamily: fX, fontSize: 12, fontStyle: "italic", color: C.ossoSuave }}>{quando}</span>}
+    </div>
+  );
+  return (
+    <div data-trilha-livro={t} style={{ marginBottom: 10 }}>
+      <div style={{ fontFamily: fX, fontSize: 12.5, fontStyle: "italic", color: C.ossoSuave }}>{categoria || "Trilha"} · Livro Básico p. {PAGINA_DA_TRILHA[t]}</div>
+      {gruposDaTrilha(t).map((g) => {
+        const itens = HABILIDADES_DE_TRILHA.filter((h) => h.trilha === t && h.grupo === g);
+        if (g === "Inicial" || g === "Avançada") {
+          const nv = g === "Inicial" ? 2 : 7;
+          return (
+            <div key={g} data-grupo-trilha={g}>
+              {titulo(g === "Inicial" ? "Habilidades iniciais (2º nível)" : "Trilha Avançada (7º nível)", n >= nv ? "na ficha, em Habilidades & Magias" : `chegam sozinhas no ${nv}º nível`, n >= nv)}
+              <div style={{ display: "grid", gap: 4 }}>{itens.map((h) => <ItemDaTrilha key={h.id} h={h} tem={naFicha.has(h.id)} aberto />)}</div>
+            </div>
+          );
+        }
+        if (g === "Talento") {
+          const esc = itens.filter((h) => naFicha.has(h.id)).length;
+          return (
+            <details key={g} data-grupo-trilha={g} style={{ marginTop: 8 }}>
+              <summary style={{ cursor: "pointer", ...rotulo, marginBottom: 0 }}>Talentos da trilha ({itens.length}{esc ? ` · ${esc} na ficha` : ""}) — escolha em Talentos adquiridos</summary>
+              <div style={{ display: "grid", gap: 4, marginTop: 4 }}>{itens.map((h) => <ItemDaTrilha key={h.id} h={h} tem={naFicha.has(h.id)} />)}</div>
+            </details>
+          );
+        }
+        const avancado = /avançad/i.test(g);
+        const nv = avancado ? 7 : 2;
+        const esc = itens.filter((h) => naFicha.has(h.id));
+        return (
+          <div key={g} data-grupo-trilha={g}>
+            {titulo(`${g} — à escolha`, n >= nv ? (esc.length ? `${esc.length} escolhida${esc.length > 1 ? "s" : ""}` : "clique para escolher") : `a partir do ${nv}º nível`, n >= nv)}
+            {n >= nv && <div style={{ marginBottom: 4 }}><EscolhasDoLivro f={f} muda={muda} filtro={(v) => v.id === `trilha-${g}`} /></div>}
+            <div style={{ display: "grid", gap: 4 }}>{[...esc, ...itens.filter((h) => !naFicha.has(h.id))].map((h) => <ItemDaTrilha key={h.id} h={h} tem={naFicha.has(h.id)} />)}</div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 function FolhaClasse({ f, muda }) {
   const classe = classeDaFicha(f);
   const n = nivelDaFicha(f);
@@ -1460,9 +1539,11 @@ function FolhaClasse({ f, muda }) {
               <option value="">—</option>{TRILHAS.map((t) => <option key={t} value={t}>{t}</option>)}
             </select>
           </Campo>
-          <Texto f={f} muda={muda} k="trilhaDetalhe" rot="Características da trilha" linhas={6} placeholder={resumoAutomatico(f).inicial.join(", ")} />
-          <div style={{ ...rotulo, marginTop: 10 }}>Trilha avançada (7º nível)</div>
-          <Texto f={f} muda={muda} k="trilhaAvancada" rot="Trilha avançada" linhas={3} placeholder={resumoAutomatico(f).avancada.join(", ")} />
+          <TrilhaDoLivro f={f} muda={muda} />
+          <div style={{ ...rotulo, marginTop: 10 }}>Anotações da trilha</div>
+          <Texto f={f} muda={muda} k="trilhaDetalhe" rot="Características da trilha" linhas={f.trilha ? 3 : 6} placeholder={f.trilha ? "anotações livres" : resumoAutomatico(f).inicial.join(", ")} />
+          <div style={{ ...rotulo, marginTop: 10 }}>Anotações da Trilha Avançada (7º nível)</div>
+          <Texto f={f} muda={muda} k="trilhaAvancada" rot="Trilha avançada" linhas={2} placeholder={f.trilha ? "anotações livres" : resumoAutomatico(f).avancada.join(", ")} />
         </Bloco>
         <Bloco titulo="Talentos adquiridos" extra="4º, 6º, 8º, 10º, 12º + especializados">
           <div style={{ marginBottom: 6 }}><EscolhasDoLivro f={f} muda={muda} filtro={(v) => /talento/.test(v.id)} vazio={<span style={{ fontFamily: fX, fontSize: 12.5, fontStyle: "italic", color: C.ossoSuave }}>Os talentos chegam no 4º nível (o de legado, já no 1º).</span>} /></div>

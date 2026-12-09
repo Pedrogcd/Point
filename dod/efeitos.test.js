@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { EFEITOS, EFEITOS_RECEBIDOS, efeitosDaFicha, alternarSituacao, quemDa, expirarEfeitos } from "./efeitos.js";
+import { EFEITOS, EFEITOS_RECEBIDOS, efeitosDaFicha, alternarSituacao, quemDa, expirarEfeitos, fimDaCena } from "./efeitos.js";
 import { HABILIDADES_DE_LEGADO } from "./legados.js";
 import { HABILIDADES_DE_TRILHA } from "./trilhas.js";
 import { HABILIDADES_DE_CLASSE } from "./habilidades.js";
@@ -168,6 +168,17 @@ t("troca de turno desliga os efeitos curtos na hora certa", () => {
   // botão "Próximo turno" da ficha (sai e entra a própria): sobra o que dura a cena
   assert.deepEqual(expirarEfeitos(f, { sai: "a", entra: "a" }), [FLUIDEZ, PROT]);
   assert.equal(expirarEfeitos({ id: "a" }, { entra: "a" }), null);
+});
+
+t("fim do combate desliga os efeitos de cena e de turno, não as posturas", () => {
+  const FL = "tri-guerreiro-koi-estado-de-fluidez", GK = "tri-guerreiro-koi-guarda-koi-de-honra", FH = "tri-protetor-dos-ermos-forma-hibrida";
+  const f = { situacoes: [FL, GK, FH, "tri-protetor-dos-ermos-forma-hibrida:ataque", "ben-a-mare-forca-equivalente", "tri-magitecnico-dispositivo-de-protecao-avancado:reducao",
+    "ben-a-terra-o-imovel-e-eterno", "comando-recebido:protecao", "cls-trajado", "cls-combate-com-uma-arma"] };
+  const r = fimDaCena(f);
+  assert.deepEqual(r.situacoes, ["cls-trajado", "cls-combate-com-uma-arma"]);
+  assert.ok(r.nomes.includes("Estado de Fluidez") && r.nomes.includes("Guarda Koi de Honra") && r.nomes.includes("Força Equivalente"));
+  assert.equal(fimDaCena({ situacoes: ["cls-trajado"] }), null);
+  assert.equal(fimDaCena({}), null);
 });
 
 console.log(`efeitos.test.js: ${n} ok`);

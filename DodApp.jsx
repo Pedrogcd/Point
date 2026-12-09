@@ -13,8 +13,8 @@ import { senhaGmConfere, gmLiberadoNoNavegador, liberarGmNoNavegador, bloquearGm
 import FichasDod, { useFichasDod, Ficha as FichaDod } from "./dod/FichasDod.jsx";
 import CompendioDod from "./dod/CompendioDod.jsx";
 import { C, aplicarTema, lerTemaDod, salvarTemaDod } from "./dod/tema.js";
-import { ATRIBUTOS as ATR_SKY, valorDoAtributo, protecao, pvAtual, pvMaximo, peAtual, peMaximo, CLASSES as CLASSES_SKY, CATARSE_MAX } from "./dod/skyfall.js";
-import { expirarEfeitos } from "./dod/efeitos.js";
+import { ATRIBUTOS as ATR_SKY, valorDoAtributo, protecao, pvAtual, pvMaximo, peAtual, peMaximo, CLASSES as CLASSES_SKY, CATARSE_MAX, iniciativaDaFicha, expressaoDoTeste } from "./dod/skyfall.js";
+import { expirarEfeitos, fimDaCena } from "./dod/efeitos.js";
 
 // Paleta: noite, osso, vela e sangue — "fantasia trágica".
 const DOD = C; // paleta do tema ativo (dod/tema.js)
@@ -245,6 +245,14 @@ function ResumoFichaDod({ ficha, onMudar = null }) {
   );
 }
 
+// 09/12: a iniciativa da ficha como expressão de dados para a Mesa
+// (atributo + outro bônus + dados extras, ex.: Permanecer Vigilante +1d6).
+function expressaoDaIniciativa(f) {
+  const ini = iniciativaDaFicha(f);
+  const expressao = expressaoDoTeste(f, { atributo: ini.atributo, bonus: ini.bonus }) + ini.dados.map((d) => `+${d}`).join("");
+  return { expressao, rotulo: `Iniciativa${ini.dados.length ? ` (+${ini.dados.join("+")})` : ""}` };
+}
+
 export default function DodApp({ onTrocarSite }) {
   const [aba, setAba] = useState("inicio");
   const dadosFichas = useFichasDod(supabase);
@@ -304,7 +312,9 @@ export default function DodApp({ onTrocarSite }) {
           <MesaView gm={modo === "gm"} personagens={personagensMesa} npcs={[]} supabase={supabase} resolverImagem={(u) => u} sistema={SISTEMA_DOD}
             ResumoFicha={ResumoFichaDod} onAbrirFicha={(id) => setFichaPopupId(id)}
             onAtualizarFicha={(id, patch) => { const f = dadosFichas.fichas.find((x) => x.id === id); if (f) dadosFichas.salvar({ ...f, ...patch }); }}
-            aoPassarTurno={({ sai, entra }) => dadosFichas.fichas.forEach((f) => { const situacoes = expirarEfeitos(f, { sai, entra }); if (situacoes) dadosFichas.salvar({ ...f, situacoes }); })} />
+            aoPassarTurno={({ sai, entra }) => dadosFichas.fichas.forEach((f) => { const situacoes = expirarEfeitos(f, { sai, entra }); if (situacoes) dadosFichas.salvar({ ...f, situacoes }); })}
+            aoFimDoCombate={() => dadosFichas.fichas.map((f) => { const r = fimDaCena(f); if (!r) return null; dadosFichas.salvar({ ...f, situacoes: r.situacoes }); return { nome: f.nome || "Ficha", efeitos: r.nomes }; }).filter(Boolean)}
+            iniciativaDe={(id) => { const f = dadosFichas.fichas.find((x) => x.id === id); return f ? expressaoDaIniciativa(f) : null; }} />
         </main>
       )}
       {aba === "mesa" && fichaPopup && <FichaPopup ficha={fichaPopup} dados={dadosFichas} gm={modo === "gm"} onFechar={() => setFichaPopupId(null)} />}

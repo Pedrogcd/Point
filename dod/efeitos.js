@@ -38,6 +38,8 @@
 //             "Próximo turno" da ficha): "inicio" no começo do seu turno,
 //             "fim" no fim do seu turno, "comandante" no começo do turno de
 //             quem deu o efeito (f.comandoDe; sem ele, no começo do seu)
+//             e "cena" no fim do combate (limpar a ordem de turno da Mesa),
+//             que também desliga todos os de turno
 //   recebido  efeito que outra ficha dá (Comando Tático do Comandante): fica
 //             na ficha do alvo, com o bônus do comandante em f.comandoBonus;
 //             o valor é o id do talento do Comandante que permite a opção
@@ -69,7 +71,7 @@ export const EFEITOS = [
 
   // ---- situacionais (botão na folha Face) ----------------------------------
   { id: "ben-a-terra-o-imovel-e-eterno", expira: "inicio", nome: "O Imóvel é Eterno", situacao: "não se deslocou neste turno", reducao: 1 },
-  { id: "ben-a-mare-forca-equivalente", nome: "Força Equivalente", situacao: "contra quem feriu você nesta cena", danoAtaque: "2" },
+  { id: "ben-a-mare-forca-equivalente", expira: "cena", nome: "Força Equivalente", situacao: "contra quem feriu você nesta cena", danoAtaque: "2" },
   { id: "cls-combate-com-uma-arma", nome: "Combate com uma Arma", situacao: "arma numa mão, a outra livre", protFisicas: 1, danoArma: "1" },
   { id: "cls-pinaculo-defensivo", nome: "Pináculo Defensivo", situacao: "vestindo armadura (+1 a mais com escudo: anote na redução)", reducao: 1 },
   { id: "cls-armadurado-da-cabeca-aos-pes", nome: "Armadurado da Cabeça aos Pés", situacao: "com armadura pesada", reducao: 2 },
@@ -77,20 +79,20 @@ export const EFEITOS = [
   { id: "cls-direto-no-peito", nome: "Direto no Peito", situacao: "sem armadura (redução = CON)", reducao: ({ attr }) => Math.max(0, attr("con")) },
   { id: "tri-protetor-dos-ermos-resistencia-natural", nome: "Resistência Natural", situacao: "num dos seus terrenos, sem armadura pesada", reducao: ({ prof }) => prof },
   // Estado de Fluidez (Guerreiro Koi, p. 177) e o que vale com ele.
-  { id: "tri-guerreiro-koi-estado-de-fluidez", nome: "Estado de Fluidez", situacao: "em fluidez (2 PE, uma cena)", atributoArma: "car" },
+  { id: "tri-guerreiro-koi-estado-de-fluidez", expira: "cena", nome: "Estado de Fluidez", situacao: "em fluidez (2 PE, uma cena)", atributoArma: "car" },
   { id: "tri-guerreiro-koi-guarda-koi-de-honra", nome: "Guarda Koi de Honra", situacao: "pagou +1 PE na Fluidez", escolha: "tri-guerreiro-koi-estado-de-fluidez", reducao: 2 },
   { id: "tri-guerreiro-koi-nao-julgue-um-livro-pela-carpa", nome: "Não Julgue um Livro pela Carpa", situacao: "pagou +1 PE na Fluidez", escolha: "tri-guerreiro-koi-estado-de-fluidez", atributoArma: "chave" },
-  { id: "tri-guerreiro-koi-escamas-grossas-de-carpa", nome: "Escamas Grossas de Carpa", situacao: "em fluidez", depende: "tri-guerreiro-koi-estado-de-fluidez", protFisicas: 2 },
-  { id: "tri-guerreiro-koi-velocidade-carpal", nome: "Velocidade Carpal", situacao: "em fluidez", depende: "tri-guerreiro-koi-estado-de-fluidez", desloc: 3 },
+  { id: "tri-guerreiro-koi-escamas-grossas-de-carpa", expira: "cena", nome: "Escamas Grossas de Carpa", situacao: "em fluidez", depende: "tri-guerreiro-koi-estado-de-fluidez", protFisicas: 2 },
+  { id: "tri-guerreiro-koi-velocidade-carpal", expira: "cena", nome: "Velocidade Carpal", situacao: "em fluidez", depende: "tri-guerreiro-koi-estado-de-fluidez", desloc: 3 },
   // Forma Híbrida (Protetor dos Ermos, p. 201): características numéricas.
-  { id: "tri-protetor-dos-ermos-forma-hibrida", nome: "Forma Híbrida", situacao: "forma híbrida (1 PE, uma cena; características = bônus de proficiência)" },
+  { id: "tri-protetor-dos-ermos-forma-hibrida", expira: "cena", nome: "Forma Híbrida", situacao: "forma híbrida (1 PE, uma cena; características = bônus de proficiência)" },
   { id: "tri-protetor-dos-ermos-forma-hibrida:ataque", de: "tri-protetor-dos-ermos-forma-hibrida", nome: "Híbrida: +2 nos ataques", situacao: "característica escolhida", escolha: "tri-protetor-dos-ermos-forma-hibrida", acerto: 2 },
   { id: "tri-protetor-dos-ermos-forma-hibrida:deslocamento", de: "tri-protetor-dos-ermos-forma-hibrida", nome: "Híbrida: deslocamento +3 m", situacao: "característica escolhida", escolha: "tri-protetor-dos-ermos-forma-hibrida", desloc: 3 },
   { id: "tri-protetor-dos-ermos-forma-hibrida:pv", de: "tri-protetor-dos-ermos-forma-hibrida", nome: "Híbrida: +10 PV temporários", situacao: "característica escolhida", escolha: "tri-protetor-dos-ermos-forma-hibrida", pvTemp: 10 },
   { id: "tri-protetor-dos-ermos-conexao-intrinseca", nomeDe: "Conexão Intrínseca", nome: "Conexão Intrínseca: +2 de redução", situacao: "pagou +1 PE na Forma Híbrida", escolha: "tri-protetor-dos-ermos-forma-hibrida", reducao: 2 },
   // Dispositivo de Proteção Avançado (Magitécnico, p. 185): um benefício por vez.
-  { id: "tri-magitecnico-dispositivo-de-protecao-avancado:reducao", de: "tri-magitecnico-dispositivo-de-protecao-avancado", nomeDe: "Dispositivo de Proteção Avançado", nome: "Dispositivo de Proteção: redução +1", situacao: "ativado (ação bônus)", exclusivo: "dispositivo", reducao: 1 },
-  { id: "tri-magitecnico-dispositivo-de-protecao-avancado:protecoes", de: "tri-magitecnico-dispositivo-de-protecao-avancado", nomeDe: "Dispositivo de Proteção Avançado", nome: "Dispositivo de Proteção: +1 nas Proteções físicas", situacao: "ativado (ação bônus)", exclusivo: "dispositivo", protFisicas: 1 },
+  { id: "tri-magitecnico-dispositivo-de-protecao-avancado:reducao", expira: "cena", de: "tri-magitecnico-dispositivo-de-protecao-avancado", nomeDe: "Dispositivo de Proteção Avançado", nome: "Dispositivo de Proteção: redução +1", situacao: "ativado (ação bônus)", exclusivo: "dispositivo", reducao: 1 },
+  { id: "tri-magitecnico-dispositivo-de-protecao-avancado:protecoes", expira: "cena", de: "tri-magitecnico-dispositivo-de-protecao-avancado", nomeDe: "Dispositivo de Proteção Avançado", nome: "Dispositivo de Proteção: +1 nas Proteções físicas", situacao: "ativado (ação bônus)", exclusivo: "dispositivo", protFisicas: 1 },
   // Empoderamento Ancestral (Herdeiro Ancestral, p. 180) e o que vale empoderado.
   { id: "tri-herdeiro-ancestral-empoderamento-ancestral", expira: "inicio", nome: "Empoderamento Ancestral", situacao: "empoderado (1 PE, até seu próximo turno)", atributoAtaques: "chave", atributoTestes: "chave", protMentaisAtributo: "chave" },
   { id: "tri-herdeiro-ancestral-linhagem-draconica:empoderado", de: "tri-herdeiro-ancestral-linhagem-draconica", nome: "Linhagem Dracônica empoderada", situacao: "empoderado", depende: "tri-herdeiro-ancestral-empoderamento-ancestral", protFisicas: 1, protMentais: 1 },
@@ -99,9 +101,9 @@ export const EFEITOS = [
   { id: "tri-herdeiro-ancestral-linhagem-celeste", nome: "Linhagem Celeste: dano RADIANTE", nomeDe: "Linhagem Celeste", situacao: "empoderado, escolheu mudar o dano", escolha: "tri-herdeiro-ancestral-empoderamento-ancestral", tipoDano: "Radiante" },
   { id: "tri-herdeiro-ancestral-poder-desperto", nome: "Poder Desperto", situacao: "empoderado neste turno", depende: "tri-herdeiro-ancestral-empoderamento-ancestral", danoAtaque: ({ prof }) => `${prof - 1}d6` },
   { id: "tri-pugilista-maratonista", nome: "Maratonista", situacao: "sem armadura nem escudo", desloc: ({ prof }) => 3 + 1.5 * (prof - 2) },
-  { id: "leg-gorgon-forca-dos-cardumes", nome: "Força dos Cardumes", situacao: "lutando em maior número", prot: { des: 1 }, acerto: 2 },
+  { id: "leg-gorgon-forca-dos-cardumes", expira: "cena", nome: "Força dos Cardumes", situacao: "lutando em maior número", prot: { des: 1 }, acerto: 2 },
   { id: "leg-gnomo-ataque-feroz", expira: "fim", nome: "Ataque Feroz", situacao: "moveu 6 m ou mais antes do ataque", danoArma: "1d6" },
-  { id: "leg-gnomo-membros-alongados", nome: "Membros Alongados", situacao: "contra criatura Agarrada", danoAtaque: "1d6" },
+  { id: "leg-gnomo-membros-alongados", expira: "cena", nome: "Membros Alongados", situacao: "contra criatura Agarrada", danoAtaque: "1d6" },
   { id: "leg-tatsunoko-agir-para-nao-reagir", expira: "fim", nome: "Agir para não Reagir", situacao: "seu primeiro turno de combate", danoAtaque: "1d6" },
   { id: "cls-audacioso", expira: "fim", nome: "Audacioso", situacao: "usou deslocamento especial neste turno", danoAtaque: "1d6" },
   { id: "tri-mestre-das-armas-saque-aprimorado", expira: "fim", nome: "Saque Aprimorado", situacao: "sacou a arma neste turno", danoArma: "1d6" },
@@ -177,6 +179,17 @@ export function expirarEfeitos(f, { sai = null, entra = null } = {}) {
   EFEITOS.forEach((e) => { if (e.escolha && fora.has(e.escolha)) fora.add(e.id); });
   const resto = atual.filter((x) => !fora.has(x));
   return resto.length === atual.length ? null : resto;
+}
+
+// Fim do combate (limpar a ordem de turno): desliga os efeitos de cena e de
+// turno, e as opções deles. Devolve { situacoes, nomes } ou null.
+export function fimDaCena(f) {
+  const atual = Array.isArray(f?.situacoes) ? f.situacoes : [];
+  const fora = new Set(EFEITOS.filter((e) => atual.includes(e.id) && e.expira).map((e) => e.id));
+  EFEITOS.forEach((e) => { if (e.escolha && fora.has(e.escolha) && atual.includes(e.id)) fora.add(e.id); });
+  if (!fora.size) return null;
+  const nomes = EFEITOS.filter((e) => fora.has(e.id)).map((e) => e.nome);
+  return { situacoes: atual.filter((x) => !fora.has(x)), nomes };
 }
 
 // Soma numérica de um campo nos efeitos ativos.

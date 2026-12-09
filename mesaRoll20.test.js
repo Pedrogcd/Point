@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import {
   rolarExpressao, textoDaExpressao, rolagensNoTexto, parseComandoChat, mensagemDeFala,
   itensDaTabelaDeTexto, sortearTabela, objetoDeArea, caminhoDaArea, objetoDeTexto, fracaoDePv,
-  rolarIniciativaD20, textoDaIniciativaD20, handoutsVisiveis, pingsVivos, DURACAO_PING,
+  rolarIniciativaD20, textoDaIniciativaD20, iniciativaDaFichaNaOrdem, handoutsVisiveis, pingsVivos, DURACAO_PING,
   ESPACO_POINT, ESPACO_DOD, SISTEMA_DOD, SISTEMA_POINT, CONDICOES_SKYFALL, condicoesDoToken, comCena, TIPOS_DO_TABULEIRO,
 } from "./mesa.js";
 
@@ -85,6 +85,16 @@ describe("Ferramentas de mesa", () => {
     assert.deepEqual(ini.entradas.map((e) => [e.nome, e.valor]), [["B", 18], ["A", 12]]);
     assert.match(textoDaIniciativaD20(resumo), /A 12 \[d20 10 \+2\]/);
     assert.equal(pingsVivos([{ t: 0 }, { t: 1000 }], 1000 + DURACAO_PING - 1).length, 1);
+  });
+  it("iniciativa d20 usa a da ficha; jogador põe a sua na ordem", () => {
+    const base = { entradas: [{ id: "a", nome: "A", fichaId: "f1" }, { id: "b", nome: "B", bonus: 1 }] };
+    const { ini, resumo } = rolarIniciativaD20(base, { aleatorio: seq(face(10, 20), face(4, 6), face(5, 20)), expressaoDe: (e) => (e.fichaId ? "1d20+3+1d6" : null) });
+    assert.deepEqual(ini.entradas.map((e) => [e.nome, e.valor]), [["A", 17], ["B", 6]]);
+    assert.match(textoDaIniciativaD20(resumo), /A 17 \[1d20\+3\+1d6\]/);
+    const v1 = iniciativaDaFichaNaOrdem({ entradas: [], vez: null }, { id: "x", fichaId: "f2", nome: "Kael", valor: 14 });
+    assert.deepEqual(v1.entradas.map((e) => [e.nome, e.valor, e.fichaId]), [["Kael", 14, "f2"]]);
+    const v2 = iniciativaDaFichaNaOrdem({ entradas: [{ id: "t", nome: "Tok", tokenId: "tk", valor: 0 }, { id: "y", nome: "Y", valor: 9 }] }, { id: "z", fichaId: "f3", tokenId: "tk", nome: "Kael", valor: "12" });
+    assert.deepEqual(v2.entradas.map((e) => [e.id, e.valor, e.fichaId]), [["t", 12, "f3"], ["y", 9, undefined]]);
   });
   it("Point e DoD têm mesas separadas; DoD usa condições do Skyfall", () => {
     assert.notEqual(ESPACO_POINT.tabelaObjetos, ESPACO_DOD.tabelaObjetos);

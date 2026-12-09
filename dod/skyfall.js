@@ -312,6 +312,21 @@ export function atributoDoAtaqueComMotivo(f, atk, { dano = false } = {}) {
   }
   return { atributo: base, motivo };
 }
+// Texto para o chat da Mesa: modo do ataque e atributo usado com o motivo.
+export function modoDoAtaque(atk) {
+  if (temDoisModos(atk)) return ehDistancia(atk) ? "arremesso" : "corpo a corpo";
+  return ehDistancia(atk) ? "à distância" : /\d\s*m\b/.test(String(atk?.alcance || "")) ? "corpo a corpo" : "";
+}
+const MOTIVO_CURTO = (m) => (!m ? "" : m === "escolha manual" ? "manual" : m === "efeito ligado" ? "efeito" : m.split(":")[0]);
+export function textoDoAtributoNoChat(f, atk) {
+  const sig = (id) => ATRIBUTOS.find((x) => x.id === id)?.sigla || String(id).toUpperCase();
+  const fmt = ({ atributo, motivo }) => { const v = valorDoAtributo(f, atributo); return `${sig(atributo)} ${v >= 0 ? "+" : ""}${v}${motivo ? ` (${MOTIVO_CURTO(motivo)})` : ""}`; };
+  const u = atributoDoAtaqueComMotivo(f, atk);
+  const d = atributoDoAtaqueComMotivo(f, atk, { dano: true });
+  const partes = [modoDoAtaque(atk), fmt(u)].filter(Boolean);
+  if (atk?.somaAtributo !== false && dadosValidos(atk?.dano) && d.atributo !== u.atributo) partes.push(`dano com ${fmt(d)}`);
+  return partes.join(" · ");
+}
 export function atributoDoAtaque(f, atk) { return atributoDoAtaqueComMotivo(f, atk).atributo; }
 export function bonusDeAtaque(f, atk) {
   const prof = atk?.proficiente ? bonusDeProficiencia(nivelDaFicha(f)) : 0;

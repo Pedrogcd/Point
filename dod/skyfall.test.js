@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {
   bonusDeProficiencia, protecao, pvMaximo, peMaximo, pvAtual, peAtual, bonusDaPericia, expressaoDoTeste, rotuloDoTeste,
   fichaNova, normalizarFicha, PERICIAS, LEGADOS, CLASSES, SOMBRA_INICIAL,
-  atributoDoAtaqueComMotivo, ehLeve, ehDistancia, descritoresDeTroca,
+  atributoDoAtaqueComMotivo, ehLeve, ehDistancia, descritoresDeTroca, textoDoAtributoNoChat, modoDoAtaque,
 } from "./skyfall.js";
 
 const ficha = (extra = {}) => normalizarFicha({ ...fichaNova("ficha:t"), ...extra });
@@ -137,5 +137,15 @@ describe("Ficha no formato da folha em PDF (08/12)", () => {
     const adaga = { atributo: "for", descritores: "Perfurante, Arremessável, Leve", alcance: "1,5 m / 9 m" };
     assert.deepEqual(descritoresDeTroca(adaga), ["LEVE"]);
     assert.deepEqual(descritoresDeTroca({ ...adaga, modo: "distancia" }), ["ARREMESSÁVEL"]);
+  });
+  it("chat da Mesa: modo e atributo usado com o motivo", () => {
+    const f = ficha({ nivel: 1, atributos: { for: 3, des: 0 } });
+    const adaga = { atributo: "for", descritores: "Perfurante, Arremessável, Leve", alcance: "1,5 m / 9 m", dano: "1d4", arma: true };
+    assert.equal(textoDoAtributoNoChat(f, adaga), "corpo a corpo · FOR +3 (LEVE)");
+    assert.equal(textoDoAtributoNoChat(f, { ...adaga, modo: "distancia" }), "arremesso · FOR +3 (ARREMESSÁVEL)");
+    assert.equal(textoDoAtributoNoChat(f, { ...adaga, modo: "distancia", atributoManual: true, atributo: "des" }), "arremesso · DES +0 (manual)");
+    assert.equal(textoDoAtributoNoChat(f, { atributo: "des", descritores: "Composto, Disparável", alcance: "18 m", dano: "1d8", arma: true }), "à distância · DES +0 · dano com FOR +3 (COMPOSTO)");
+    assert.equal(textoDoAtributoNoChat(f, { atributo: "for", descritores: "Cortante", alcance: "1,5 m", dano: "1d8" }), "corpo a corpo · FOR +3");
+    assert.equal(modoDoAtaque({ alcance: "pessoal" }), "");
   });
 });

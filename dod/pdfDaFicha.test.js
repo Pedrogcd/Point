@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { nomeDoArquivo, fatias, paginas, ignorarNoPdf } from "./pdfDaFicha.js";
+import { nomeDoArquivo, fatias, paginas, ignorarNoPdf, abrirRecolhidos } from "./pdfDaFicha.js";
 
 describe("PDF contínuo da ficha", () => {
   it("nome do arquivo seguro", () => {
@@ -23,5 +23,13 @@ describe("PDF contínuo da ficha", () => {
     assert.equal(ignorarNoPdf(el("DIV", fechado)), true);
     assert.equal(ignorarNoPdf(el("SUMMARY", fechado)), false);
     assert.equal(ignorarNoPdf(el("DIV", aberto)), false);
+  });
+  it("abre os <details> fechados e, ao desfazer, fecha só os que abriu", () => {
+    const a = { open: false }, b = { open: true }, c = { open: false };
+    const no = { querySelectorAll: () => [a, b, c] };
+    const desfazer = abrirRecolhidos(no);
+    assert.deepEqual([a.open, b.open, c.open], [true, true, true]);
+    desfazer();
+    assert.deepEqual([a.open, b.open, c.open], [false, true, false]);
   });
 });

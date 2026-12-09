@@ -36,8 +36,27 @@ export function ignorarNoPdf(el) {
   return !!pai && pai.tagName === "DETAILS" && !pai.open && el.tagName !== "SUMMARY";
 }
 
-export async function baixarPdfContinuo(no, { nome = "Ficha", fundo = "#ffffff", escala = 2 } = {}) {
+// Abre os <details> fechados dentro do nó; devolve o desfazer (fecha só os
+// que abriu).
+export function abrirRecolhidos(no) {
+  const abertos = [...(no?.querySelectorAll?.("details") || [])].filter((d) => !d.open);
+  for (const d of abertos) d.open = true;
+  return () => { for (const d of abertos) d.open = false; };
+}
+
+export async function baixarPdfContinuo(no, { nome = "Ficha", fundo = "#ffffff", escala = 2, resumido = false } = {}) {
   const [{ default: html2canvas }, { jsPDF }] = await Promise.all([import("html2canvas"), import("jspdf")]);
+  // 09/12: completo = descrições recolhidas abertas; resumido = como na tela.
+  const fechar = resumido ? () => {} : abrirRecolhidos(no);
+  try {
+    await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
+    await gerar(no, { html2canvas, jsPDF, nome, fundo, escala });
+  } finally {
+    fechar();
+  }
+}
+
+async function gerar(no, { html2canvas, jsPDF, nome, fundo, escala }) {
   const r = no.getBoundingClientRect();
   const x = r.left + window.scrollX;
   const y0 = r.top + window.scrollY;

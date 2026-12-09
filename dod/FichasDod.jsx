@@ -6,7 +6,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Plus, Trash2, Dices, ArrowLeft, Heart, Flame, Moon, Sparkles, Shield, ScrollText, Feather, Swords, Wand2, Pencil, Check, Camera, BookOpen, Minus, Search } from "lucide-react";
 import {
   ATRIBUTOS, PERICIAS, LEGADOS, MALDICOES, CLASSES, TRILHAS, NIVEL_MIN, NIVEL_MAX, ATRIBUTO_MIN, ATRIBUTO_MAX, CATARSE_MAX,
-  bonusDeProficiencia, protecao, tipoDoDano, reducaoTotal, bonusDeReducao, deslocamentoTotal, iniciativaDaFicha, pvMaximo, peMaximo, pvAtual, peAtual, grauNaPericia, bonusDaPericia, expressaoDoTeste, atributoBase, aumentosDoAtributo, ehAumentoDeAtributo, periciasAutomaticas, idiomasAutomaticos, ATRIBUTO_MAX_COM_AUMENTO,
+  bonusDeProficiencia, protecao, tipoDoDano, reducaoTotal, bonusDeReducao, deslocamentoTotal, iniciativaDaFicha, pvMaximo, peMaximo, pvAtual, peAtual, grauNaPericia, bonusDaPericia, expressaoDoTeste, atributoBase, aumentosDoAtributo, ehAumentoDeAtributo, periciasAutomaticas, idiomasAutomaticos, ATRIBUTO_MAX_COM_AUMENTO, protecoesAutomaticas, armasAutomaticas,
   rotuloDoTeste, fichaNova, normalizarFicha, nivelDaFicha, valorDoAtributo, PROTECOES_DA_CLASSE,
   pvCalculado, classeDaFicha, aptidoesDaFicha, bonusDaAptidao, dadoDeVida, progressao,
   TIPOS_DE_DANO, CAMADAS, TIPOS_DE_MODIFICACAO, ATRIBUTOS_DE_CONJURACAO, dadosValidos, bonusDeAtaque, expressaoDoAtaque, expressaoDoDano,
@@ -14,7 +14,8 @@ import {
 } from "./skyfall.js";
 import { HABILIDADES_DE_CLASSE, CLASSES_DO_CATALOGO, gruposDaClasse, habilidadeParaFicha } from "./habilidades.js";
 import { HABILIDADES_DE_TRILHA, gruposDaTrilha, trilhaParaFicha } from "./trilhas.js";
-import { HABILIDADES_DE_LEGADO, MALDICOES_DO_CATALOGO, gruposDoLegado, herancasDoLegado, legadoParaFicha, preencherOrigem } from "./legados.js";
+import { HABILIDADES_DE_LEGADO, MALDICOES_DO_CATALOGO, gruposDoLegado, herancasDoLegado, legadoParaFicha, preencherOrigem, ESCOLHAS_DE_PROFICIENCIA, podeEscolherArma } from "./legados.js";
+import { ARMAS as ARMAS_DO_LIVRO } from "./compendio.js";
 import { HABILIDADES_DE_BENCAO, NOMES_DAS_DEUSAS, bencaosDaDeusa, bencaoParaFicha } from "./bencaos.js";
 import { efeitosDaFicha, alternarSituacao, expirarEfeitos, EFEITOS_RECEBIDOS, quemDa } from "./efeitos.js";
 import { ganhoDoNivel, recursosDaClasse, resumoAutomatico, sincronizarHabilidades, escolhasDaFicha } from "./progressao.js";
@@ -374,6 +375,64 @@ function EscolhasDoLivro({ f, muda, filtro = () => true, vazio = null }) {
   );
 }
 
+// 09/12: proficiências "à sua escolha" do legado/herança/talento (Arcanum
+// de Khulan, Conexão com o Ânima, armas marciais…): botões no cartão e na
+// Origem; a escolha fica na habilidade (h.escolhas) e a ficha soma sozinha.
+const NOMES_DE_ARMAS = (grupo) => (ARMAS_DO_LIVRO.find((g) => g.grupo === grupo)?.itens || []).map((a) => a.nome);
+function EscolhasDeProficiencia({ f, muda, h }) {
+  const pedidos = ESCOLHAS_DE_PROFICIENCIA[h.catalogo];
+  if (!pedidos) return null;
+  const lista = f.habilidades || [];
+  const atual = (p) => (Array.isArray(h.escolhas?.[p.id]) ? h.escolhas[p.id] : []);
+  const gravar = (p, valores) => muda({ habilidades: lista.map((x) => (x.id === h.id ? { ...x, escolhas: { ...(x.escolhas || {}), [p.id]: valores } } : x)) });
+  const chip = (marcado, desab) => ({ padding: "2px 7px", borderRadius: 6, fontFamily: fM, fontSize: 11, cursor: desab ? "not-allowed" : "pointer", opacity: desab ? 0.4 : 1,
+    border: `1px solid ${marcado ? C.vela : C.linha}`, background: marcado ? C.vela : "transparent", color: marcado ? C.noite : C.osso });
+  return (
+    <div data-escolhas-prof={h.catalogo} style={{ display: "grid", gap: 5, marginTop: 5 }}>
+      {pedidos.map((p) => {
+        const sel = atual(p);
+        const cheio = p.quantos && sel.length >= p.quantos;
+        const alternar = (v) => gravar(p, sel.includes(v) ? sel.filter((x) => x !== v) : [...sel, v]);
+        let corpo;
+        if (p.tipo === "pericia" || p.tipo === "protecao") {
+          const opcoes = p.tipo === "pericia" ? (p.opcoes || PERICIAS) : (p.opcoes || ATRIBUTOS.map((a) => a.id));
+          corpo = opcoes.map((v) => {
+            const marcado = sel.includes(v);
+            const desab = !marcado && cheio;
+            const nome = p.tipo === "protecao" ? ATRIBUTOS.find((a) => a.id === v)?.sigla : v;
+            return <button key={v} type="button" aria-pressed={marcado} disabled={desab} aria-label={`${p.rotulo}: ${nome}`} onClick={() => alternar(v)} style={chip(marcado, desab)}>{nome}</button>;
+          });
+        } else {
+          const marciais = p.soRegional ? [] : NOMES_DE_ARMAS("Armas marciais");
+          const regionais = NOMES_DE_ARMAS("Armas regionais");
+          const extras = p.extras || [];
+          const grupoDe = (n) => (extras.includes(n) ? "extra" : regionais.includes(n) ? "regional" : "marcial");
+          const livres = [["Armas marciais", marciais], ["Armas regionais", regionais], ["Outras", extras]]
+            .map(([g, nomes]) => [g, nomes.filter((n) => !sel.includes(n) && podeEscolherArma(p, sel, n, grupoDe(n), grupoDe))]).filter(([, nomes]) => nomes.length);
+          corpo = (
+            <>
+              {sel.map((v) => <button key={v} type="button" aria-pressed aria-label={`Tirar ${v}`} title="Clique para tirar" onClick={() => alternar(v)} style={chip(true, false)}>{v} ×</button>)}
+              {livres.length > 0 && (
+                <select aria-label={p.rotulo} value="" onChange={(e) => e.target.value && alternar(e.target.value)} style={{ ...pequeno, width: "auto", padding: "2px 4px" }}>
+                  <option value="">+ escolher…</option>
+                  {livres.map(([g, nomes]) => <optgroup key={g} label={g}>{nomes.map((n) => <option key={n} value={n}>{n}</option>)}</optgroup>)}
+                </select>
+              )}
+            </>
+          );
+        }
+        const falta = p.tipo === "arma" ? sel.length === 0 : !cheio;
+        return (
+          <div key={p.id} data-pedido={`${h.catalogo}:${p.id}`} style={{ display: "flex", gap: 4, flexWrap: "wrap", alignItems: "center" }}>
+            <span style={{ fontFamily: fM, fontSize: 10.5, color: falta ? C.vela : C.ossoSuave }}>{falta ? "Escolha — " : "✓ "}{p.rotulo}{p.quantos ? ` (${sel.length}/${p.quantos})` : ""}:</span>
+            {corpo}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 function CartaoHabilidade({ f, h, muda, rolarNoChat, falarNoChat, gm, vantagem, onResultado }) {
   const [editando, setEditando] = useState(!h.nome || h._nova);
   const auto = modsAutomaticas(f, h);
@@ -439,6 +498,7 @@ function CartaoHabilidade({ f, h, muda, rolarNoChat, falarNoChat, gm, vantagem, 
           {h.efeito && <div style={{ fontFamily: fX, fontSize: 13.5, color: C.ossoSuave, marginTop: 4, whiteSpace: "pre-wrap" }}><strong style={{ fontFamily: fM, fontSize: 10.5, letterSpacing: 0.5 }}>EFEITO:</strong> {h.efeito}</div>}
           {h.especial && <div style={{ fontFamily: fX, fontSize: 13, color: C.ossoSuave, marginTop: 2 }}><strong style={{ fontFamily: fM, fontSize: 10.5, letterSpacing: 0.5 }}>ESPECIAL:</strong> {h.especial}</div>}
           {h.catalogo && <div style={{ marginTop: 4 }}><EscolhasDoLivro f={f} muda={muda} filtro={(v) => v.de === h.catalogo} /></div>}
+          <EscolhasDeProficiencia f={f} muda={muda} h={h} />
           {ehAumentoDeAtributo(h) && (
             <div data-escolha-atributo={h.id} style={{ display: "flex", gap: 4, flexWrap: "wrap", alignItems: "center", marginTop: 5 }}>
               <span style={{ fontFamily: fM, fontSize: 10.5, color: h.atributoEscolhido ? C.ossoSuave : C.vela }}>{h.atributoEscolhido ? "+1 em:" : "Escolha o atributo:"}</span>
@@ -839,7 +899,8 @@ function Atributos({ f, muda, rolar }) {
         const v = valorDoAtributo(f, a.id);
         const base = atributoBase(f, a.id);
         const aumentos = aumentosDoAtributo(f, a.id);
-        const temProt = (f.protecoes || []).includes(a.id);
+        const protAuto = protecoesAutomaticas(f)[a.id];
+        const temProt = (f.protecoes || []).includes(a.id) || !!protAuto;
         return (
           <div key={a.id} data-atributo={a.id} style={{ background: C.painel, border: `1px solid ${C.linha}`, borderRadius: 10, padding: "8px 6px", textAlign: "center" }}>
             <div style={{ fontFamily: fT, fontSize: 16, letterSpacing: 2, color: C.osso }}>{a.sigla}</div>
@@ -851,7 +912,8 @@ function Atributos({ f, muda, rolar }) {
             </div>
             {aumentos.length > 0 && <div data-aumento-atributo={a.id} title={aumentos.join(", ")} style={{ fontFamily: fM, fontSize: 9.5, color: C.vela, marginBottom: 3 }}>base {sinal(base)} · +{aumentos.length} {aumentos.length === 1 ? aumentos[0] : "aumentos"}</div>}
             <button type="button" aria-label={`Proficiente na Proteção de ${a.nome}`} aria-pressed={temProt}
-              onClick={() => muda({ protecoes: temProt ? f.protecoes.filter((x) => x !== a.id) : [...(f.protecoes || []), a.id] })}
+              title={protAuto ? `Proficiente por: ${protAuto.join(", ")}` : undefined}
+              onClick={() => { const salva = (f.protecoes || []).includes(a.id); muda({ protecoes: salva ? f.protecoes.filter((x) => x !== a.id) : [...(f.protecoes || []), a.id] }); }}
               style={{ display: "inline-flex", alignItems: "center", gap: 5, border: `1px solid ${temProt ? C.vela : C.linha}`, borderRadius: 999, background: "transparent", padding: "2px 8px", cursor: "pointer", color: temProt ? C.vela : C.ossoSuave, fontFamily: fM, fontSize: 10.5 }}>
               <span style={{ width: 9, height: 9, borderRadius: "50%", border: `1.5px solid currentColor`, background: temProt ? C.vela : "transparent" }} />
               PROTEÇÃO <strong data-protecao={a.id} style={{ fontFamily: fT, fontSize: 14, color: C.osso }}>{protecao(f, a.id)}</strong>
@@ -1134,10 +1196,11 @@ function FolhaFace({ f, fichas, muda, rolar, passarTurno, ataques, irPara, atrib
         <Bloco titulo="Idiomas" extra={idiomasAutomaticos(f).length ? `do legado: ${idiomasAutomaticos(f).join(", ")}` : undefined}><Texto f={f} muda={muda} k="idiomas" rot="Idiomas" linhas={2} /></Bloco>
         <Bloco titulo="Proficiências">
           <div style={{ display: "grid", gap: 6 }}>
-            <Campo rot="Armas"><Linha f={f} muda={muda} k="profArmas" rot="Proficiência: armas" /></Campo>
+            <Campo rot="Armas"><Linha f={f} muda={muda} k="profArmas" rot="Proficiência: armas" />
+              {armasAutomaticas(f).length > 0 && <div data-armas-auto style={{ fontFamily: fM, fontSize: 10.5, color: C.vela, marginTop: 3 }}>do legado: {armasAutomaticas(f).map((a) => a.nome).join(", ")}</div>}</Campo>
             <Campo rot="Armaduras"><Linha f={f} muda={muda} k="profArmaduras" rot="Proficiência: armaduras" /></Campo>
             <Campo rot="Escudos"><Linha f={f} muda={muda} k="profEscudos" rot="Proficiência: escudos" /></Campo>
-            <Campo rot="Proteções"><div style={{ ...campo, color: C.ossoSuave }}>{(f.protecoes || []).map((p) => ATRIBUTOS.find((a) => a.id === p)?.sigla).join(", ") || "—"}</div></Campo>
+            <Campo rot="Proteções"><div style={{ ...campo, color: C.ossoSuave }}>{[...new Set([...(f.protecoes || []), ...Object.keys(protecoesAutomaticas(f))])].map((p) => ATRIBUTOS.find((a) => a.id === p)?.sigla).join(", ") || "—"}</div></Campo>
             <Campo rot="Outras"><Texto f={f} muda={muda} k="profOutras" rot="Outras proficiências" linhas={2} /></Campo>
           </div>
         </Bloco>
@@ -1190,6 +1253,7 @@ function FolhaOrigem({ f, muda }) {
           </div>
           <Texto f={f} muda={muda} k="legadoDetalhe" rot="Características do legado" linhas={6} />
           <div style={{ marginTop: 6 }}><EscolhasDoLivro f={f} muda={muda} filtro={(v) => v.origem === "legado" && v.id !== "herancas-gnomicas"} /></div>
+          {(f.habilidades || []).filter((h) => ESCOLHAS_DE_PROFICIENCIA[h.catalogo]).map((h) => <EscolhasDeProficiencia key={h.id} f={f} muda={muda} h={h} />)}
         </Bloco>
         <Bloco titulo="Herança" extra="detalhes de criação, benefícios e habilidades">
           <Campo rot="Nome / escolha" style={{ marginBottom: 8 }}><CampoHeranca f={f} muda={muda} aria="Herança (origem)" /></Campo>

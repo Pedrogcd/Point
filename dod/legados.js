@@ -366,3 +366,32 @@ export const PROFICIENCIAS_DO_LEGADO = {
   "leg-humani-mauna-polvo": { pericias: { Furtividade: "prof" } },
   "leg-humani-mauna-tubarao": { pericias: { "Percepção": "prof" } },
 };
+
+// 09/12: escolhas de proficiência "à sua escolha" do legado/herança/talento.
+// A habilidade guarda o que foi escolhido em h.escolhas[pedido.id] e a ficha
+// soma sozinha (perícia, Proteção, arma). tipo "arma": 2 armas marciais, ou
+// 1 arma regional, ou uma das opções extras (sozinha); soRegional: só 1
+// regional ou uma das extras. Sem `opcoes` na perícia, vale qualquer uma.
+export const ESCOLHAS_DE_PROFICIENCIA = {
+  "leg-draco-escamas-brancas": [{ id: "pericias", tipo: "pericia", quantos: 2, opcoes: ["Arcanismo", "Cultura", "Doutrinas", "Diplomacia"], rotulo: "Arcanum de Khulan: 2 perícias" }],
+  "leg-draco-escamas-vermelhas": [{ id: "armas", tipo: "arma", rotulo: "Arcanum de Talyiesin: 2 armas marciais (ou 1 regional)" }],
+  "leg-elfe-adaptavel": [{ id: "pericias", tipo: "pericia", quantos: 2, rotulo: "Adaptável: 2 perícias" }],
+  "leg-elfe-estilo-marcial": [{ id: "armas", tipo: "arma", rotulo: "Estilo Marcial: 2 armas marciais (ou 1 regional)" }],
+  "leg-elfe-treinamento-do-povo-comum": [{ id: "arma", tipo: "arma", soRegional: true, extras: ["Armaduras leves"], rotulo: "Treinamento do Povo Comum: 1 arma regional ou armaduras leves" }],
+  "leg-gnomo-conexao-com-o-anima": [
+    { id: "pericia", tipo: "pericia", quantos: 1, grau: "expert", rotulo: "Conexão com o Ânima: expert numa perícia" },
+    { id: "protecao", tipo: "protecao", quantos: 1, rotulo: "Conexão com o Ânima: uma Proteção" },
+  ],
+  "leg-kishin-arma-d-a-ordem": [{ id: "armas", tipo: "arma", extras: ["Armaduras leves e escudos"], rotulo: "Arma d'A Ordem: 2 armas marciais, ou armaduras leves e escudos, ou 1 regional" }],
+  "leg-sanguir-forca-de-vontade": [
+    { id: "mental", tipo: "protecao", quantos: 1, opcoes: ["int", "sab", "car"], rotulo: "Força de Vontade: Proteção mental" },
+    { id: "fisica", tipo: "protecao", quantos: 1, opcoes: ["for", "des", "con"], rotulo: "Força de Vontade: Proteção física" },
+  ],
+};
+// Pode pôr `nome` (do grupo "marcial", "regional" ou "extra") na escolha?
+export function podeEscolherArma(pedido, atuais, nome, grupo, grupoDe) {
+  if (atuais.includes(nome)) return true;
+  if (pedido.soRegional) return atuais.length === 0 && (grupo === "regional" || grupo === "extra");
+  if (grupo === "regional" || grupo === "extra") return atuais.length === 0;
+  return atuais.length < 2 && atuais.every((a) => grupoDe(a) === "marcial");
+}

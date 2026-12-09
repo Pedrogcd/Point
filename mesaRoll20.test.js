@@ -126,3 +126,20 @@ describe("Tokens personalizados de NPC e monstro (08/12)", () => {
     assert.deepEqual(modelosDeToken([{ tipo: "modelo-token", nome: "Zumbi" }, { tipo: "imagem", nome: "X" }, { tipo: "modelo-token", nome: "Árvore" }]).map((m) => m.nome), ["Árvore", "Zumbi"]);
   });
 });
+
+import { mensagemDeRolagem as msgRol, corDeDadoValida, lerCorDoDado, salvarCorDoDado, corDoTextoNoDado, CORES_DE_DADO } from "./mesa.js";
+describe("Cor do dado (09/12)", () => {
+  it("vai junto na rolagem, guarda no navegador e escolhe texto legível", () => {
+    const m = msgRol({ nome: "A" }, { tipo: "soma", total: 3 }, { cor: "#B3261E" });
+    assert.equal(m.rolagem.cor, "#b3261e");
+    assert.equal(msgRol({ nome: "A" }, { tipo: "soma", total: 3 }, { cor: "vermelho" }).rolagem.cor, undefined);
+    assert.equal(corDeDadoValida("#12345"), null);
+    const mem = new Map(); const st = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v), removeItem: (k) => mem.delete(k) };
+    assert.equal(lerCorDoDado(st), null);
+    salvarCorDoDado("#2F8A57", st); assert.equal(lerCorDoDado(st), "#2f8a57");
+    salvarCorDoDado(null, st); assert.equal(lerCorDoDado(st), null);
+    assert.equal(corDoTextoNoDado("#f4ecd8"), "#231c14");
+    assert.equal(corDoTextoNoDado("#26221f"), "#ffffff");
+    assert.ok(CORES_DE_DADO.every((c) => corDeDadoValida(c.cor) === c.cor));
+  });
+});

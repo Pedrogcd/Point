@@ -37,7 +37,7 @@ import {
   rolarExpressao, textoDaExpressao, rolagensNoTexto, parseComandoChat, SISTEMA_POINT,
   TAMANHOS_DE_TOKEN, modelosDeToken, nomeNumerado, tokenPersonalizado,
   objetoDeTexto, objetoDeArea, caminhoDaArea, FORMAS_DE_AREA, handoutsVisiveis, itensDaTabelaDeTexto, sortearTabela,
-  fracaoDePv, rolarIniciativaD20, textoDaIniciativaD20, iniciativaDaFichaNaOrdem, pingsVivos, DURACAO_PING, medirDistancia as medirDistanciaArea,
+  fracaoDePv, rolarIniciativaD20, textoDaIniciativaD20, iniciativaDaFichaNaOrdem, CORES_DE_DADO, lerCorDoDado, salvarCorDoDado, corDoTextoNoDado, pingsVivos, DURACAO_PING, medirDistancia as medirDistanciaArea,
 } from "./mesa.js";
 import { DESCRITORES, DESCRITORES_POR_ID, TIPOS_DESCRITOR } from "./data/descritores.js";
 import { ATRIBUTOS_GERAIS_LIST, PROFICIENCIAS_LIST, grauNumero } from "./engine.js";
@@ -175,9 +175,9 @@ function CartaoRolagem({ r, animar = false, onRerrolar }) {
           const estilo = {
             width: 26, height: 26, borderRadius: 5, display: "inline-flex", alignItems: "center", justifyContent: "center",
             fontFamily: "'IBM Plex Mono', monospace", fontSize: 12.5, fontWeight: 700, padding: 0,
-            background: d === 10 ? PURPLE : sucesso ? BRASS : "transparent", color: sucesso ? PANEL : MUTED,
-            border: `1px solid ${sucesso ? "transparent" : LINE}`,
-            outline: rerrolado ? `2px dashed ${PURPLE}` : "none", outlineOffset: 2,
+            background: r.cor ? (sucesso ? r.cor : `${r.cor}40`) : d === 10 ? PURPLE : sucesso ? BRASS : "transparent", color: r.cor ? (sucesso ? corDoTextoNoDado(r.cor) : PARCHMENT) : sucesso ? PANEL : MUTED,
+            border: `1px solid ${r.cor ? r.cor : sucesso ? "transparent" : LINE}`,
+            outline: rerrolado ? `2px dashed ${PURPLE}` : r.cor && d === 10 ? `2px solid ${PURPLE}` : "none", outlineOffset: rerrolado ? 2 : 1,
             animation: animar ? "mesaDadoPouso 0.3s ease-out" : undefined,
           };
           const dica = rerrolado ? `Re-rolado (era ${r.rerrolagem.de})` : undefined;
@@ -248,6 +248,26 @@ function RolagemNaMesa({ m }) {
       <div style={{ display: "flex", flexWrap: "wrap", gap: 10, justifyContent: "center", maxWidth: 520 }}>
         {dados.map((d, i) => {
           const cor = rolando ? PARCHMENT : d.max ? PURPLE : d.um ? EMBER : d.sucesso ? BRASS : PARCHMENT;
+          // 09/12: dado na cor de quem rolou; máximo e 1 natural ganham contorno.
+          if (rol.cor) {
+            const fraco = !rolando && rol.tipo !== "soma" && !d.sucesso;
+            const borda = rolando ? rol.cor : d.max ? "#E8C14A" : d.um ? EMBER : rol.cor;
+            return (
+              <span key={i} data-dado-descartado={d.apagado ? "sim" : undefined} data-cor-dado={rol.cor} style={{ display: "inline-flex", opacity: (d.apagado || fraco) && !rolando ? 0.4 : 1, transition: "opacity 0.3s" }}>
+              <svg width={R * 2} height={R * 2} viewBox={`-4 -4 ${R * 2 + 8} ${R * 2 + 8}`} aria-hidden="true"
+                style={{ animation: `mesaRolaEntra 0.9s ${i * 0.08}s cubic-bezier(.2,.7,.3,1) both`, overflow: "visible", filter: "drop-shadow(0 3px 4px #0005)" }}>
+                <polygon points={formaDoDado(d.lados, R)} fill={rol.cor} stroke={borda} strokeWidth={!rolando && (d.max || d.um) ? 5 : 2.5} strokeLinejoin="round" />
+                {d.lados === 20 && (
+                  <polygon points={`${R},${R * 0.38} ${R * 1.55},${R * 1.32} ${R * 0.45},${R * 1.32}`} fill="none" stroke={corDoTextoNoDado(rol.cor)} strokeWidth={1.2} opacity={0.25} strokeLinejoin="round" />
+                )}
+                <text x={R} y={d.lados === 4 ? R * 1.2 : R} textAnchor="middle" dominantBaseline="central" fontFamily="'IBM Plex Mono', monospace" fontWeight={700}
+                  fontSize={R * 0.72} fill={corDoTextoNoDado(rol.cor)} textDecoration={d.apagado && !rolando ? "line-through" : undefined}>
+                  {rolando ? faces[i] : d.valor}
+                </text>
+              </svg>
+              </span>
+            );
+          }
           return (
             <span key={i} data-dado-descartado={d.apagado ? "sim" : undefined} style={{ display: "inline-flex", opacity: d.apagado && !rolando ? 0.35 : 1, transition: "opacity 0.3s" }}>
             <svg width={R * 2} height={R * 2} viewBox={`-2 -2 ${R * 2 + 4} ${R * 2 + 4}`} aria-hidden="true"
@@ -366,8 +386,9 @@ function CartaoSoma({ r }) {
                 <span key={i} title={`d${g.lados}`} style={{
                   minWidth: 26, height: 26, padding: "0 4px", borderRadius: 5, display: "inline-flex", alignItems: "center", justifyContent: "center",
                   fontFamily: "'IBM Plex Mono', monospace", fontSize: 12.5, fontWeight: 700,
-                  background: mantido ? (max ? PURPLE : BRASS) : "transparent", color: mantido ? PANEL : MUTED,
-                  border: `1px solid ${mantido ? "transparent" : LINE}`, textDecoration: mantido ? "none" : "line-through",
+                  background: mantido ? (r.cor || (max ? PURPLE : BRASS)) : "transparent", color: mantido ? (r.cor ? corDoTextoNoDado(r.cor) : PANEL) : MUTED,
+                  border: `1px solid ${mantido ? (r.cor ? r.cor : "transparent") : LINE}`, textDecoration: mantido ? "none" : "line-through",
+                  outline: r.cor && mantido && max ? `2px solid ${PURPLE}` : "none", outlineOffset: 1,
                 }}>{v}</span>
               );
             })}
@@ -393,6 +414,81 @@ function RolagemInline({ r }) {
       style={{ display: "inline-block", padding: "0 6px", margin: "0 1px", borderRadius: 5, border: `1px solid ${cor}`, background: `${cor}1A`, color: PARCHMENT, fontFamily: "'IBM Plex Mono', monospace", fontWeight: 700, fontSize: 12, cursor: "help" }}>
       {r.total}
     </span>
+  );
+}
+
+// 09/12: bandeja de dados, no canto ao lado da música. Cada um escolhe a
+// cor dos seus dados (vale para todas as suas rolagens) e rola qualquer
+// dado; todos veem no chat e na animação por cima da Mesa.
+const DADOS_DA_BANDEJA = [4, 6, 8, 10, 12, 20, 100];
+function BandejaDeDados({ cor, aoMudarCor, aoRolar }) {
+  const [aberta, setAberta] = useState(false);
+  const [qtd, setQtd] = useState(1);
+  const [mod, setMod] = useState(0);
+  const base = cor || BRASS;
+  const textoBase = corDoTextoNoDado(base);
+  const DadoIcone = ({ lados, tam = 34 }) => {
+    const r = tam / 2;
+    return (
+      <svg width={tam} height={tam} viewBox={`-2 -2 ${tam + 4} ${tam + 4}`} aria-hidden="true" style={{ overflow: "visible" }}>
+        <polygon points={formaDoDado(lados, r)} fill={base} stroke={textoBase} strokeOpacity={0.35} strokeWidth={1.5} strokeLinejoin="round" />
+        <text x={r} y={lados === 4 ? r * 1.22 : r} textAnchor="middle" dominantBaseline="central" fontFamily="'IBM Plex Mono', monospace" fontWeight={700} fontSize={lados === 100 ? r * 0.55 : r * 0.7} fill={textoBase}>{lados === 100 ? "%" : lados}</text>
+      </svg>
+    );
+  };
+  const rolar = (lados) => {
+    const expr = `${qtd}d${lados}${mod ? (mod > 0 ? `+${mod}` : `${mod}`) : ""}`;
+    aoRolar(expr);
+  };
+  const bt = { border: `1px solid ${LINE}`, background: "#fff", borderRadius: 6, cursor: "pointer", fontSize: 12, padding: "2px 8px", color: PARCHMENT };
+  return (
+    <>
+      <button type="button" onClick={() => setAberta((v) => !v)} aria-label="Bandeja de dados" aria-expanded={aberta} title="Dados: escolher a cor e rolar"
+        style={{ position: "fixed", left: 70, bottom: 14, zIndex: 900, width: 46, height: 46, borderRadius: "50%", border: `1px solid ${LINE}`, background: PANEL, display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", boxShadow: "0 8px 22px #00000066", padding: 0 }}>
+        <DadoIcone lados={20} tam={28} />
+      </button>
+      {aberta && (
+        <div role="dialog" aria-label="Dados" data-bandeja-dados
+          style={{ position: "fixed", left: 14, bottom: 70, zIndex: 901, width: "min(320px, calc(100vw - 28px))", boxSizing: "border-box", background: PANEL, border: `1px solid ${LINE}`, borderRadius: 14, boxShadow: "0 16px 40px #000000aa", padding: 12, display: "flex", flexDirection: "column", gap: 10, color: PARCHMENT }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+            <Dices size={15} color={PURPLE} />
+            <strong style={{ fontFamily: "'Cinzel', serif", fontSize: 13, color: PURPLE, flex: 1 }}>Dados</strong>
+            <button type="button" aria-label="Fechar a bandeja de dados" onClick={() => setAberta(false)} style={{ border: "none", background: "transparent", cursor: "pointer", color: MUTED, padding: 2 }}><XIcon size={15} /></button>
+          </div>
+          <div>
+            <div style={{ fontSize: 11, color: MUTED, marginBottom: 5 }}>Cor dos seus dados (todos veem):</div>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center" }}>
+              {CORES_DE_DADO.map((c) => (
+                <button key={c.cor} type="button" onClick={() => aoMudarCor(c.cor)} aria-label={`Dado ${c.nome}`} aria-pressed={cor === c.cor} title={c.nome}
+                  style={{ width: 24, height: 24, borderRadius: "50%", background: c.cor, border: cor === c.cor ? `3px solid ${PURPLE}` : `1px solid ${LINE}`, cursor: "pointer", padding: 0, boxSizing: "border-box" }} />
+              ))}
+              <label title="Outra cor" style={{ display: "inline-flex", alignItems: "center", gap: 3, fontSize: 11, color: MUTED, cursor: "pointer" }}>
+                <input type="color" value={cor || "#c9a227"} onChange={(e) => aoMudarCor(e.target.value)} aria-label="Outra cor de dado" style={{ width: 26, height: 24, padding: 0, border: "none", background: "transparent", cursor: "pointer" }} />
+              </label>
+              {cor && <button type="button" onClick={() => aoMudarCor(null)} style={{ ...bt, fontSize: 10.5 }}>padrão</button>}
+            </div>
+          </div>
+          <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12 }}>
+            <span style={{ color: MUTED, fontSize: 11 }}>Quantos</span>
+            <button type="button" aria-label="Menos um dado" onClick={() => setQtd((q) => Math.max(1, q - 1))} style={bt}>−</button>
+            <strong data-qtd-dados={qtd} style={{ fontFamily: "'IBM Plex Mono', monospace", minWidth: 18, textAlign: "center" }}>{qtd}</strong>
+            <button type="button" aria-label="Mais um dado" onClick={() => setQtd((q) => Math.min(10, q + 1))} style={bt}>+</button>
+            <span style={{ color: MUTED, fontSize: 11, marginLeft: "auto" }}>mod</span>
+            <input type="number" value={mod} onChange={(e) => setMod(Math.max(-30, Math.min(30, Number(e.target.value) || 0)))} aria-label="Modificador da bandeja"
+              style={{ width: 46, padding: "3px 4px", borderRadius: 6, border: `1px solid ${LINE}`, background: "#fff", fontSize: 12 }} />
+          </div>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gap: 6 }}>
+            {DADOS_DA_BANDEJA.map((n) => (
+              <button key={n} type="button" onClick={() => rolar(n)} aria-label={`Rolar ${qtd}d${n}`} title={`Rolar ${qtd}d${n}${mod ? (mod > 0 ? `+${mod}` : mod) : ""}`}
+                style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 2, padding: "6px 2px", borderRadius: 10, border: `1px solid ${LINE}`, background: "#fff", cursor: "pointer", fontSize: 11, color: MUTED, fontFamily: "'IBM Plex Mono', monospace" }}>
+                <DadoIcone lados={n} />
+                {qtd > 1 ? `${qtd}d${n}` : `d${n}`}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+    </>
   );
 }
 
@@ -1054,7 +1150,10 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
   const destinos = destinosDeSussurro(jogadores, { gm, eu: euValido ? eu : "" });
   const paraAtual = destinos.some((d) => d.id === paraId) ? paraId : "";
   const opcoesMsg = (para) => ({ gm, para: para || null, jogador: gm ? null : (euValido ? eu : null) });
-  function publicar(msg) {
+  // 09/12: cor do dado deste navegador (bandeja de dados, ao lado da música).
+  const [corDado, setCorDado] = useState(() => lerCorDoDado());
+  function publicar(msg0) {
+    const msg = msg0 && msg0.rolagem && typeof msg0.rolagem === "object" && corDado && !msg0.rolagem.cor ? { ...msg0, rolagem: { ...msg0.rolagem, cor: corDado } } : msg0;
     if (!msg) return;
     setMensagens((l) => juntarMensagem(l, msg));
     tentar(conexao.enviarMensagem(msg));
@@ -2232,6 +2331,8 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
 
   return (
     <div ref={layoutRef} className="mesa-layout" style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) 340px", gap: 12, height: alturaMesa ? `${alturaMesa}px` : "calc(100vh - 210px)", minHeight: 420 }}>
+      <BandejaDeDados cor={corDado} aoMudarCor={(c) => setCorDado(salvarCorDoDado(c))}
+        aoRolar={(expr) => { const r = rolarExpressao(expr); if (r) publicar(mensagemDeRolagem(autor, r, { rotulo: "", ...opcoesMsg("") })); }} />
       <style>{`
         @keyframes mesaEntrada { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
         @keyframes mesaDado { 0% { transform: rotate(0deg) translateY(0); } 30% { transform: rotate(-14deg) translateY(-3px); } 70% { transform: rotate(12deg) translateY(1px); } 100% { transform: rotate(0deg) translateY(0); } }

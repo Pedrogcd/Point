@@ -20,7 +20,7 @@ import { efeitosDaFicha, alternarSituacao, expirarEfeitos, EFEITOS_RECEBIDOS, qu
 import { ganhoDoNivel, recursosDaClasse, resumoAutomatico, sincronizarHabilidades } from "./progressao.js";
 import { magiasPrincipais, paraFicha, CAMADAS_DE_MAGIA } from "./magias.js";
 import { uploadPortrait } from "../imageUpload.js";
-import { CONDICOES_SKYFALL, criarConexaoMesa, ESPACO_DOD, novoId, juntarObjeto, tirarObjeto, rolarExpressao, mensagemDeRolagem, mensagemDeFala } from "../mesa.js";
+import { CONDICOES_SKYFALL, criarConexaoMesa, ESPACO_DOD, novoId, juntarObjeto, tirarObjeto, rolarExpressao, mensagemDeRolagem, mensagemDeFala, lerCorDoDado } from "../mesa.js";
 
 import { C } from "./tema.js";
 const fT = "'Cinzel', serif";
@@ -81,7 +81,7 @@ export function useFichasDod(supabase) {
     const r = rolarExpressao(expressao);
     if (!r) return null;
     const autor = { id: `ficha:${f.id}`, nome: f.nome || "Ficha", img: f.retrato || null, tipo: "ficha" };
-    try { await conexao.enviarMensagem(mensagemDeRolagem(autor, r, { rotulo: rot, gm })); } catch (e) { setErro("A rolagem não chegou ao chat da Mesa."); }
+    try { await conexao.enviarMensagem(mensagemDeRolagem(autor, r, { rotulo: rot, gm, cor: lerCorDoDado() })); } catch (e) { setErro("A rolagem não chegou ao chat da Mesa."); }
     return r;
   }
   async function falarNoChat(f, texto, { gm = false, tipo = "emote" } = {}) {

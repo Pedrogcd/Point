@@ -532,8 +532,40 @@ export function mensagemDeFala(autor, texto, { gm = false, agora = new Date(), p
   return { id: novoId(""), criado_em: agora.toISOString(), tipo: TIPOS_DE_FALA.includes(tipo) ? tipo : "fala", autor: autorResumido(autor, jogador), texto: t.slice(0, 2000), rolagem, gm: !!gm, para: para || null };
 }
 
-export function mensagemDeRolagem(autor, rolagem, { rotulo = "", gm = false, agora = new Date(), para = null, jogador = null } = {}) {
-  return { id: novoId(""), criado_em: agora.toISOString(), tipo: "rolagem", autor: autorResumido(autor, jogador), texto: String(rotulo || "").slice(0, 200), rolagem, gm: !!gm, para: para || null };
+export function mensagemDeRolagem(autor, rolagem, { rotulo = "", gm = false, agora = new Date(), para = null, jogador = null, cor = null } = {}) {
+  const c = corDeDadoValida(cor);
+  const rol = c && rolagem && typeof rolagem === "object" && !rolagem.cor ? { ...rolagem, cor: c } : rolagem;
+  return { id: novoId(""), criado_em: agora.toISOString(), tipo: "rolagem", autor: autorResumido(autor, jogador), texto: String(rotulo || "").slice(0, 200), rolagem: rol, gm: !!gm, para: para || null };
+}
+
+// 09/12: cor do dado de cada um (fica no navegador; vai junto na rolagem,
+// então todos veem os dados na cor de quem rolou).
+export const CHAVE_COR_DADO = "mesa-cor-dado";
+export const CORES_DE_DADO = [
+  { nome: "Marfim", cor: "#f4ecd8" }, { nome: "Ônix", cor: "#26221f" }, { nome: "Rubi", cor: "#b3261e" },
+  { nome: "Âmbar", cor: "#d08a1c" }, { nome: "Ouro", cor: "#c9a227" }, { nome: "Esmeralda", cor: "#2f8a57" },
+  { nome: "Turquesa", cor: "#1f8f8a" }, { nome: "Safira", cor: "#2554a8" }, { nome: "Ametista", cor: "#6f3fa8" },
+  { nome: "Rosa", cor: "#c2457a" }, { nome: "Osso", cor: "#cfc6b4" }, { nome: "Sangue", cor: "#6b0f14" },
+];
+export function corDeDadoValida(cor) {
+  const c = String(cor || "").trim().toLowerCase();
+  return /^#[0-9a-f]{6}$/.test(c) ? c : null;
+}
+export function lerCorDoDado(storage = globalThis.localStorage) {
+  try { return corDeDadoValida(storage?.getItem(CHAVE_COR_DADO)); } catch (e) { return null; }
+}
+export function salvarCorDoDado(cor, storage = globalThis.localStorage) {
+  const c = corDeDadoValida(cor);
+  try { if (c) storage?.setItem(CHAVE_COR_DADO, c); else storage?.removeItem(CHAVE_COR_DADO); } catch (e) { /* sem storage: vale só nesta aba */ }
+  return c;
+}
+// Texto legível sobre a cor do dado (claro sobre escuro e vice-versa).
+export function corDoTextoNoDado(cor) {
+  const c = corDeDadoValida(cor);
+  if (!c) return "#ffffff";
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16) / 255);
+  const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  return lum > 0.55 ? "#231c14" : "#ffffff";
 }
 
 // Quem vê uma mensagem: sem `para`, todo mundo. Sussurro: o Mestre vê

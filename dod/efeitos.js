@@ -72,11 +72,11 @@ export const EFEITOS = [
   // ---- situacionais (botão na folha Face) ----------------------------------
   { id: "ben-a-terra-o-imovel-e-eterno", expira: "inicio", nome: "O Imóvel é Eterno", situacao: "não se deslocou neste turno", reducao: 1 },
   { id: "ben-a-mare-forca-equivalente", expira: "cena", nome: "Força Equivalente", situacao: "contra quem feriu você nesta cena", danoAtaque: "2" },
-  { id: "cls-combate-com-uma-arma", nome: "Combate com uma Arma", situacao: "arma numa mão, a outra livre", protFisicas: 1, danoArma: "1" },
-  { id: "cls-pinaculo-defensivo", nome: "Pináculo Defensivo", situacao: "vestindo armadura (+1 a mais com escudo: anote na redução)", reducao: 1 },
+  { id: "cls-combate-com-uma-arma", expira: "cena", nome: "Combate com uma Arma", situacao: "arma numa mão, a outra livre", protFisicas: 1, danoArma: "1" },
+  { id: "cls-pinaculo-defensivo", expira: "cena", nome: "Pináculo Defensivo", situacao: "vestindo armadura (+1 a mais com escudo: anote na redução)", reducao: 1 },
   { id: "cls-armadurado-da-cabeca-aos-pes", nome: "Armadurado da Cabeça aos Pés", situacao: "com armadura pesada", reducao: 2 },
   { id: "cls-trajado", nome: "Trajado", situacao: "armadura leve, sem escudo", reducao: 2 },
-  { id: "cls-direto-no-peito", nome: "Direto no Peito", situacao: "sem armadura (redução = CON)", reducao: ({ attr }) => Math.max(0, attr("con")) },
+  { id: "cls-direto-no-peito", expira: "cena", nome: "Direto no Peito", situacao: "sem armadura (redução = CON)", reducao: ({ attr }) => Math.max(0, attr("con")) },
   { id: "tri-protetor-dos-ermos-resistencia-natural", nome: "Resistência Natural", situacao: "num dos seus terrenos, sem armadura pesada", reducao: ({ prof }) => prof },
   // Estado de Fluidez (Guerreiro Koi, p. 177) e o que vale com ele.
   { id: "tri-guerreiro-koi-estado-de-fluidez", expira: "cena", nome: "Estado de Fluidez", situacao: "em fluidez (2 PE, uma cena)", atributoArma: "car" },

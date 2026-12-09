@@ -10,7 +10,7 @@ import {
   rotuloDoTeste, fichaNova, normalizarFicha, nivelDaFicha, valorDoAtributo, PROTECOES_DA_CLASSE,
   pvCalculado, classeDaFicha, aptidoesDaFicha, bonusDaAptidao, dadoDeVida, progressao,
   TIPOS_DE_DANO, CAMADAS, TIPOS_DE_MODIFICACAO, ATRIBUTOS_DE_CONJURACAO, dadosValidos, bonusDeAtaque, expressaoDoAtaque, expressaoDoDano,
-  resultadoNatural, custoTotal, motivoParaNaoUsar, textoDoUso, ataqueComMods, rolagemComMods, ampliacoesAtivas, extrasDoAtaque, modsAutomaticas, valorFixo, camadaDaFicha, dobrarDados,
+  atributoDoAtaqueComMotivo, resultadoNatural, custoTotal, motivoParaNaoUsar, textoDoUso, ataqueComMods, rolagemComMods, ampliacoesAtivas, extrasDoAtaque, modsAutomaticas, valorFixo, camadaDaFicha, dobrarDados,
 } from "./skyfall.js";
 import { HABILIDADES_DE_CLASSE, CLASSES_DO_CATALOGO, gruposDaClasse, habilidadeParaFicha } from "./habilidades.js";
 import { HABILIDADES_DE_TRILHA, gruposDaTrilha, trilhaParaFicha, CATEGORIAS_DE_TRILHA, PAGINA_DA_TRILHA } from "./trilhas.js";
@@ -209,6 +209,14 @@ function Ataques({ f, muda, rolarNoChat, gm, vantagem, onResultado }) {
               </select>
               <input aria-label="Alcance" value={a.alcance || ""} onChange={(e) => mudaAtk(a.id, { alcance: e.target.value })} placeholder="alcance" style={pequeno} />
             </div>
+            {(() => {
+              const u = atributoDoAtaqueComMotivo(f, a);
+              const sig = ATRIBUTOS.find((x) => x.id === u.atributo)?.sigla || u.atributo.toUpperCase();
+              const escolhido = a.atributo === "chave" ? (f.atributoConjuracao || "int") : a.atributo;
+              return (u.motivo || u.atributo !== escolhido) && (
+                <div data-atributo-usado={u.atributo} style={{ fontFamily: fM, fontSize: 10.5, color: C.vela }}>usa {sig} ({sinal(valorDoAtributo(f, u.atributo))}){u.motivo ? ` — ${u.motivo}` : ""}</div>
+              );
+            })()}
             <input aria-label={`Descritores de ${a.nome}`} value={a.descritores || ""} onChange={(e) => mudaAtk(a.id, { descritores: e.target.value })} placeholder="descritores" style={{ ...pequeno, fontSize: 12, padding: "3px 7px", color: C.ossoSuave }} />
           </div>
         );

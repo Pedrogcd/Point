@@ -260,19 +260,32 @@ export function dobrarDados(expr) {
 function comMod(base, mod) {
   return `${base}${mod > 0 ? `+${mod}` : mod < 0 ? `${mod}` : ""}`;
 }
-function atributoDoAtaque(f, atk) {
-  const base = atk?.atributo === "chave" ? (f?.atributoConjuracao || "int") : (atk?.atributo || "for");
+// LEVE (p. 229): pode usar DES em vez de FOR no ataque e no dano; a ficha
+// usa sozinha o maior dos dois.
+export function ehLeve(atk) { return /(^|[^\p{L}])leve([^\p{L}]|$)/iu.test(String(atk?.descritores || "")); }
+// Atributo do ataque e o porquê (mostrado no cartão).
+export function atributoDoAtaqueComMotivo(f, atk) {
+  let base = atk?.atributo === "chave" ? (f?.atributoConjuracao || "int") : (atk?.atributo || "for");
+  let motivo = "";
+  if ((base === "for" || base === "des") && ehLeve(atk)) {
+    const fr = valorDoAtributo(f, "for"), de = valorDoAtributo(f, "des");
+    const melhor = de > fr ? "des" : fr > de ? "for" : base;
+    motivo = `LEVE: maior entre FOR (${fr}) e DES (${de})`;
+    base = melhor;
+  }
   // Efeitos de habilidade ligados (dod/efeitos.js): Empoderamento Ancestral
   // vale em todo ATAQUE; Estado de Fluidez troca FOR/DES nos ataques com arma.
   const todos = atributoDeEfeito(f, "atributoAtaques");
-  if (todos) return todos;
+  if (todos) return { atributo: todos, motivo: "efeito ligado" };
   if (atk?.arma && (base === "for" || base === "des")) {
     const chave = efeitosDaFicha(f).some((e) => e.ativo && e.atributoArma === "chave");
-    if (chave) return f?.atributoConjuracao || "int";
-    return atributoDeEfeito(f, "atributoArma") || base;
+    if (chave) return { atributo: f?.atributoConjuracao || "int", motivo: "efeito ligado" };
+    const ef = atributoDeEfeito(f, "atributoArma");
+    if (ef) return { atributo: ef, motivo: "efeito ligado" };
   }
-  return base;
+  return { atributo: base, motivo };
 }
+export function atributoDoAtaque(f, atk) { return atributoDoAtaqueComMotivo(f, atk).atributo; }
 export function bonusDeAtaque(f, atk) {
   const prof = atk?.proficiente ? bonusDeProficiencia(nivelDaFicha(f)) : 0;
   return valorDoAtributo(f, atributoDoAtaque(f, atk)) + prof + somaDeEfeitos(f, "acerto", ctxDosEfeitos(f));

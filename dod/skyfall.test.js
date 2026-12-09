@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   bonusDeProficiencia, protecao, pvMaximo, peMaximo, pvAtual, peAtual, bonusDaPericia, expressaoDoTeste, rotuloDoTeste,
   fichaNova, normalizarFicha, PERICIAS, LEGADOS, CLASSES, SOMBRA_INICIAL,
+  atributoDoAtaqueComMotivo, ehLeve,
 } from "./skyfall.js";
 
 const ficha = (extra = {}) => normalizarFicha({ ...fichaNova("ficha:t"), ...extra });
@@ -103,5 +104,17 @@ describe("Ficha no formato da folha em PDF (08/12)", () => {
     const p = progressao();
     assert.equal(p.length, 12);
     assert.deepEqual([p[0], p[4], p[11]], [{ nivel: 1, prof: 2, pe: 3 }, { nivel: 5, prof: 3, pe: 15 }, { nivel: 12, prof: 4, pe: 36 }]);
+  });
+  it("LEVE usa o maior entre FOR e DES no ataque e no dano (p. 229)", () => {
+    const f = ficha({ nivel: 1, atributos: { for: 1, des: 3 } });
+    const adaga = { atributo: "for", proficiente: true, dano: "1d4", descritores: "Perfurante, Arremessável, Leve", arma: true };
+    assert.ok(ehLeve(adaga) && !ehLeve({ descritores: "Cortante, Pesada" }) && !ehLeve({ descritores: "Levemente" }));
+    assert.deepEqual(atributoDoAtaqueComMotivo(f, adaga), { atributo: "des", motivo: "LEVE: maior entre FOR (1) e DES (3)" });
+    assert.equal(bonusDeAtaque(f, adaga), 5);
+    assert.equal(expressaoDoDano(f, adaga), "1d4+3");
+    const forte = ficha({ nivel: 1, atributos: { for: 3, des: 1 } });
+    assert.equal(atributoDoAtaqueComMotivo(forte, { ...adaga, atributo: "des" }).atributo, "for");
+    assert.equal(atributoDoAtaqueComMotivo(f, { atributo: "for", descritores: "Cortante" }).atributo, "for");
+    assert.equal(atributoDoAtaqueComMotivo(f, { atributo: "sab", descritores: "Leve" }).atributo, "sab");
   });
 });

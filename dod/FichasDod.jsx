@@ -16,7 +16,7 @@ import { HABILIDADES_DE_CLASSE, CLASSES_DO_CATALOGO, gruposDaClasse, habilidadeP
 import { HABILIDADES_DE_TRILHA, gruposDaTrilha, trilhaParaFicha } from "./trilhas.js";
 import { HABILIDADES_DE_LEGADO, MALDICOES_DO_CATALOGO, gruposDoLegado, herancasDoLegado, legadoParaFicha } from "./legados.js";
 import { HABILIDADES_DE_BENCAO, NOMES_DAS_DEUSAS, bencaosDaDeusa, bencaoParaFicha } from "./bencaos.js";
-import { efeitosDaFicha, alternarSituacao, EFEITOS_RECEBIDOS, quemDa } from "./efeitos.js";
+import { efeitosDaFicha, alternarSituacao, expirarEfeitos, EFEITOS_RECEBIDOS, quemDa } from "./efeitos.js";
 import { ganhoDoNivel, recursosDaClasse, resumoAutomatico, sincronizarHabilidades } from "./progressao.js";
 import { magiasPrincipais, paraFicha, CAMADAS_DE_MAGIA } from "./magias.js";
 import { uploadPortrait } from "../imageUpload.js";
@@ -818,11 +818,13 @@ function Pericias({ f, muda, rolar, atributoTeste }) {
 
 // Efeitos numéricos de habilidades (dod/efeitos.js): os fixos já estão nas
 // contas; os situacionais valem enquanto o botão estiver ligado.
-function EfeitosDeHabilidades({ f, fichas = [], muda }) {
+function EfeitosDeHabilidades({ f, fichas = [], muda, passarTurno }) {
   const efeitos = efeitosDaFicha(f);
   // Comando Tático recebido: aparece quando alguma ficha (esta ou outra) tem o talento.
   const todas = [f, ...fichas.filter((x) => x.id !== f.id)];
   const recebidos = EFEITOS_RECEBIDOS.map((e) => ({ ...e, quem: quemDa(e, todas), ativo: (f.situacoes || []).includes(e.id) })).filter((e) => e.quem.length || e.ativo);
+  // Comandos Táticos que esta ficha deu e ainda estão ligados em outras.
+  const deiComando = fichas.some((x) => x.id !== f.id && x.comandoDe === f.id && (x.situacoes || []).some((id) => id.startsWith("comando-recebido:")));
   if (!efeitos.length && !recebidos.length) return null;
   const fixos = efeitos.filter((e) => !e.situacao);
   const sit = efeitos.filter((e) => e.situacao && !e.recebido);
@@ -830,8 +832,9 @@ function EfeitosDeHabilidades({ f, fichas = [], muda }) {
   const alternarRecebido = (e) => {
     const situacoes = alternarSituacao(f, e.id);
     const ligando = situacoes.includes(e.id);
-    const bonus = e.quem.length ? Math.max(...e.quem.map(profDe)) : Number(f.comandoBonus) || profDe(f);
-    muda({ situacoes, ...(ligando ? { comandoBonus: bonus } : {}) });
+    const cmd = [...e.quem].sort((a, b) => profDe(b) - profDe(a))[0];
+    const bonus = cmd ? profDe(cmd) : Number(f.comandoBonus) || profDe(f);
+    muda({ situacoes, ...(ligando ? { comandoBonus: bonus, comandoDe: cmd?.id || null } : {}) });
   };
   const sig = (x) => (x === "chave" ? "atributo-chave" : ATRIBUTOS.find((a) => a.id === x)?.sigla || x);
   const resumo = (e) => [e.pv && "PV", e.pvTemp && `+${e.pvTemp} PV temporários`, e.reducao && "redução", (e.protFisicas || e.protMentais || e.prot) && "Proteções", e.desloc && "deslocamento",
@@ -848,6 +851,11 @@ function EfeitosDeHabilidades({ f, fichas = [], muda }) {
   };
   return (
     <Bloco titulo="Efeitos de habilidades" extra="já somados na ficha e nas rolagens">
+      {passarTurno && ((f.situacoes || []).length > 0 || deiComando) && (
+        <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 6 }}>
+          <Botao onClick={passarTurno} title="Começa o seu próximo turno: desliga o que dura até o fim do turno ou até o começo do próximo (e os Comandos Táticos que você deu)">Próximo turno</Botao>
+        </div>
+      )}
       {fixos.length > 0 && (
         <div data-efeitos-fixos style={{ fontFamily: fX, fontSize: 13, color: C.ossoSuave, marginBottom: sit.length ? 8 : 0 }}>
           Sempre: {fixos.map((e) => `${e.nome} (${resumo(e)})`).join(" · ")}
@@ -895,7 +903,7 @@ function EfeitosDeHabilidades({ f, fichas = [], muda }) {
   );
 }
 
-function Combate({ f, fichas, muda, rolar }) {
+function Combate({ f, fichas, muda, rolar, passarTurno }) {
   const pvMax = pvMaximo(f);
   const calc = pvCalculado(f);
   const dv = f.dadosVida || {};
@@ -921,7 +929,7 @@ function Combate({ f, fichas, muda, rolar }) {
         <div style={caixa}><div style={rotulo}>Red. dano</div><input aria-label="Redução de dano" type="number" value={f.reducaoDano ?? ""} onChange={(e) => muda({ reducaoDano: e.target.value })} style={{ ...campo, textAlign: "center", fontFamily: fT, fontSize: 18 }} />
           {redBonus ? <div data-reducao-total style={notinha}>com habilidades: {reducaoTotal(f)}</div> : null}</div>
       </div>
-      <EfeitosDeHabilidades f={f} fichas={fichas} muda={muda} />
+      <EfeitosDeHabilidades f={f} fichas={fichas} muda={muda} passarTurno={passarTurno} />
 
       <Bloco titulo="Pontos de vida" cor={C.vermelho}>
         <div style={{ display: "grid", gap: 8, gridTemplateColumns: "1fr auto" }}>
@@ -1021,7 +1029,7 @@ function IndiceHabilidades({ f, irPara }) {
   );
 }
 
-function FolhaFace({ f, fichas, muda, rolar, ataques, irPara, atributoTeste }) {
+function FolhaFace({ f, fichas, muda, rolar, passarTurno, ataques, irPara, atributoTeste }) {
   return (
     <div style={grade(300)}>
       <div style={{ display: "grid", gap: 10 }}>
@@ -1037,7 +1045,7 @@ function FolhaFace({ f, fichas, muda, rolar, ataques, irPara, atributoTeste }) {
           </div>
         </Bloco>
       </div>
-      <Combate f={f} fichas={fichas} muda={muda} rolar={rolar} />
+      <Combate f={f} fichas={fichas} muda={muda} rolar={rolar} passarTurno={passarTurno} />
       <div style={{ display: "grid", gap: 10 }}>
         {ataques}
         <IndiceHabilidades f={f} irPara={irPara} />
@@ -1297,6 +1305,17 @@ export function Ficha({ f, salvar, rolarNoChat, falarNoChat, onVoltar, gm, rotul
     }
     salvar(nova);
   };
+  // "Próximo turno" (09/12): o seu turno acabou e o próximo começa — desliga
+  // os efeitos curtos desta ficha e os Comandos Táticos que ela deu a outras.
+  const passarTurno = () => {
+    const minhas = expirarEfeitos(f, { sai: f.id, entra: f.id });
+    if (minhas) muda({ situacoes: minhas });
+    for (const o of fichas) {
+      if (o.id === f.id) continue;
+      const situacoes = expirarEfeitos(o, { entra: f.id });
+      if (situacoes) salvar({ ...o, situacoes });
+    }
+  };
   // Rola no chat da Mesa: teste (atributo + perícia), iniciativa ou expressão pronta.
   async function rolar({ atributo, pericia = null, bonus = null, expressao = null, rotuloExtra = null, depois = null, dadosExtras = [] }) {
     const expr = expressao || [expressaoDoTeste(f, { atributo, pericia, vantagem: teste.vantagem, bonus }), ...dadosExtras].join("+");
@@ -1349,7 +1368,7 @@ export function Ficha({ f, salvar, rolarNoChat, falarNoChat, onVoltar, gm, rotul
       {folha === "face" && (
         <>
           <Atributos f={f} muda={muda} rolar={rolar} />
-          <FolhaFace f={f} fichas={fichas} muda={muda} rolar={rolar} ataques={ataques} irPara={() => setFolha("habilidades")} atributoTeste={teste.atributo} />
+          <FolhaFace f={f} fichas={fichas} muda={muda} rolar={rolar} passarTurno={passarTurno} ataques={ataques} irPara={() => setFolha("habilidades")} atributoTeste={teste.atributo} />
         </>
       )}
       {folha === "origem" && <FolhaOrigem f={f} muda={muda} />}

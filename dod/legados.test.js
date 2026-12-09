@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { HABILIDADES_DE_LEGADO, MALDICOES_DO_CATALOGO, PAGINA_DO_LEGADO, herancasDoLegado, gruposDoLegado, legadoParaFicha } from "./legados.js";
+import { HABILIDADES_DE_LEGADO, MALDICOES_DO_CATALOGO, PAGINA_DO_LEGADO, herancasDoLegado, gruposDoLegado, legadoParaFicha, origemDaFicha, preencherOrigem, TRACOS_DO_LEGADO } from "./legados.js";
 import { LEGADOS, MALDICOES } from "./skyfall.js";
 import { sincronizarHabilidades, habilidadesAutomaticas, resumoAutomatico } from "./progressao.js";
 
@@ -72,6 +72,33 @@ t("removida não volta; sem legado não põe nada", () => {
   const b = sincronizarHabilidades({ ...f, habilidades: a.slice(1), autoRemovidas: [tirada.catalogo] }, novoId);
   assert.equal(b, null);
   assert.equal(habilidadesAutomaticas({ maldicao: "" }).length, 0);
+});
+
+t("legado e herança do livro preenchem a folha Origem", () => {
+  assert.deepEqual(Object.keys(TRACOS_DO_LEGADO).sort(), [...LEGADOS].sort());
+  const o = origemDaFicha({ legado: "Anuro", heranca: "Ranin" });
+  assert.equal(o.tipoCriatura, "Humanoide");
+  assert.equal(o.tamanho, "Pequeno");
+  assert.equal(o.deslocamento, "9 m (6 q)");
+  assert.match(o.legadoDetalhe, /^Língua Versátil:/m);
+  assert.match(o.herancaDetalhe, /Corpo Ágil/);
+  assert.match(o.melancolia, /^O Peso do Coração — /);
+  assert.equal(origemDaFicha({ legado: "Gnomo" }).deslocamento, "7,5 m (5 q)");
+  assert.match(origemDaFicha({ legado: "Humani", heranca: "Maresia" }).melancolia, /^Como a Maré/);
+  assert.equal(origemDaFicha({ legado: "Humani", maldicao: "Retornado" }).tipoCriatura, "Morto-vivo");
+  assert.equal(origemDaFicha({ legado: "" }), null);
+  // ficha nova (desloc. "9 m") ganha tudo; texto escrito à mão fica
+  const antes = { deslocamento: "9 m", melancolia: "minha" };
+  const p = preencherOrigem(antes, { ...antes, legado: "Gnomo" });
+  assert.equal(p.deslocamento, "7,5 m (5 q)");
+  assert.equal(p.tamanho, "Pequeno");
+  assert.equal(p.melancolia, undefined);
+  // trocar de legado troca o que veio do anterior
+  const g = { legado: "Gnomo", ...origemDaFicha({ legado: "Gnomo" }) };
+  const q = preencherOrigem(g, { ...g, legado: "Draco" });
+  assert.equal(q.deslocamento, "9 m (6 q)");
+  assert.equal(q.tamanho, "Médio");
+  assert.match(q.melancolia, /^Sede por Poder/);
 });
 
 console.log(`legados.test.js: ${n} ok`);

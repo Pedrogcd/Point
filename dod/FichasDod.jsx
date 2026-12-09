@@ -14,7 +14,7 @@ import {
 } from "./skyfall.js";
 import { HABILIDADES_DE_CLASSE, CLASSES_DO_CATALOGO, gruposDaClasse, habilidadeParaFicha } from "./habilidades.js";
 import { HABILIDADES_DE_TRILHA, gruposDaTrilha, trilhaParaFicha } from "./trilhas.js";
-import { HABILIDADES_DE_LEGADO, MALDICOES_DO_CATALOGO, gruposDoLegado, herancasDoLegado, legadoParaFicha } from "./legados.js";
+import { HABILIDADES_DE_LEGADO, MALDICOES_DO_CATALOGO, gruposDoLegado, herancasDoLegado, legadoParaFicha, preencherOrigem } from "./legados.js";
 import { HABILIDADES_DE_BENCAO, NOMES_DAS_DEUSAS, bencaosDaDeusa, bencaoParaFicha } from "./bencaos.js";
 import { efeitosDaFicha, alternarSituacao, expirarEfeitos, EFEITOS_RECEBIDOS, quemDa } from "./efeitos.js";
 import { ganhoDoNivel, recursosDaClasse, resumoAutomatico, sincronizarHabilidades } from "./progressao.js";
@@ -690,13 +690,7 @@ function Cabecalho({ f, muda }) {
         <Campo rot="Nível"><input aria-label="Nível" type="number" min={NIVEL_MIN} max={NIVEL_MAX} value={f.nivel} onChange={(e) => muda({ nivel: e.target.value })} style={campo} /></Campo>
         <Campo rot="Trilha">{select(f.trilha, TRILHAS, (v) => muda({ trilha: v }), "Trilha")}</Campo>
         <Campo rot="Legado">{select(f.legado, LEGADOS, (v) => muda({ legado: v }), "Legado")}</Campo>
-        <Campo rot="Herança">{herancasDoLegado(f.legado).length
-          ? <select aria-label="Herança" value={f.heranca || ""} onChange={(e) => muda({ heranca: e.target.value })} style={campo}>
-              <option value="">—</option>
-              {f.heranca && !herancasDoLegado(f.legado).includes(f.heranca) && <option value={f.heranca}>{f.heranca}</option>}
-              {herancasDoLegado(f.legado).map((x) => <option key={x} value={x}>{x}</option>)}
-            </select>
-          : <Linha f={f} muda={muda} k="heranca" rot="Herança" />}</Campo>
+        <Campo rot="Herança"><CampoHeranca f={f} muda={muda} aria="Herança" /></Campo>
         <Campo rot="Antecedente"><Linha f={f} muda={muda} k="antecedente" rot="Antecedente" /></Campo>
         <Campo rot="Maldição">{select(f.maldicao, MALDICOES, (v) => muda({ maldicao: v }), "Maldição")}</Campo>
         <Campo rot="Deusa">{select(f.deusa, NOMES_DAS_DEUSAS, (v) => muda({ deusa: v, bencaos: [] }), "Deusa")}</Campo>
@@ -1055,13 +1049,38 @@ function FolhaFace({ f, fichas, muda, rolar, passarTurno, ataques, irPara, atrib
   );
 }
 
+// 09/12: herança escolhida da lista do livro (a do legado da ficha). Gnomo
+// escolhe heranças maiores e menores como habilidades ("+ Habilidade").
+function CampoHeranca({ f, muda, aria }) {
+  const lista = herancasDoLegado(f.legado);
+  if (!f.legado) return <div style={{ ...campo, color: C.ossoSuave, fontStyle: "italic" }}>escolha o legado</div>;
+  if (!lista.length) {
+    return f.legado === "Gnomo"
+      ? <div style={{ ...campo, color: C.ossoSuave, fontSize: 12 }}>maior e menores em “+ Habilidade” › Legados</div>
+      : <Linha f={f} muda={muda} k="heranca" rot={aria} />;
+  }
+  return (
+    <select aria-label={aria} value={f.heranca || ""} onChange={(e) => muda({ heranca: e.target.value })} style={campo}>
+      <option value="">—</option>
+      {f.heranca && !lista.includes(f.heranca) && <option value={f.heranca}>{f.heranca}</option>}
+      {lista.map((x) => <option key={x} value={x}>{x}</option>)}
+    </select>
+  );
+}
+
 function FolhaOrigem({ f, muda }) {
   return (
     <div style={grade(320)}>
       <div style={{ display: "grid", gap: 10 }}>
-        <Bloco titulo="Legado" extra="características e habilidades do legado">
+        <Bloco titulo="Legado" extra="escolha do livro: preenche tipo, tamanho, deslocamento, características, herança, melancolia e as habilidades">
           <div style={{ display: "grid", gap: 8, gridTemplateColumns: "repeat(auto-fit, minmax(min(110px, 100%), 1fr))", marginBottom: 8 }}>
-            <Campo rot="Nome / escolha"><div style={{ ...campo }}>{f.legado || "—"}</div></Campo>
+            <Campo rot="Nome / escolha">
+              <select aria-label="Legado (origem)" value={f.legado || ""} onChange={(e) => muda({ legado: e.target.value })} style={campo}>
+                <option value="">—</option>
+                {f.legado && !LEGADOS.includes(f.legado) && <option value={f.legado}>{f.legado}</option>}
+                {LEGADOS.map((x) => <option key={x} value={x}>{x}</option>)}
+              </select>
+            </Campo>
             <Campo rot="Tipo de criatura"><Linha f={f} muda={muda} k="tipoCriatura" rot="Tipo de criatura (origem)" /></Campo>
             <Campo rot="Tamanho"><Linha f={f} muda={muda} k="tamanho" rot="Tamanho (origem)" /></Campo>
             <Campo rot="Desloc."><Linha f={f} muda={muda} k="deslocamento" rot="Deslocamento (origem)" /></Campo>
@@ -1069,7 +1088,7 @@ function FolhaOrigem({ f, muda }) {
           <Texto f={f} muda={muda} k="legadoDetalhe" rot="Características do legado" linhas={6} />
         </Bloco>
         <Bloco titulo="Herança" extra="detalhes de criação, benefícios e habilidades">
-          <Campo rot="Nome / escolha" style={{ marginBottom: 8 }}><Linha f={f} muda={muda} k="heranca" rot="Herança (origem)" /></Campo>
+          <Campo rot="Nome / escolha" style={{ marginBottom: 8 }}><CampoHeranca f={f} muda={muda} aria="Herança (origem)" /></Campo>
           <Texto f={f} muda={muda} k="herancaDetalhe" rot="Detalhes da herança" linhas={4} />
         </Bloco>
         <Bloco titulo="Melancolia" cor={C.lavanda} extra="como ela pesa em você desde a Queda"><Texto f={f} muda={muda} k="melancolia" rot="Melancolia" linhas={4} /></Bloco>
@@ -1299,6 +1318,13 @@ export function Ficha({ f, salvar, rolarNoChat, falarNoChat, onVoltar, gm, rotul
   // Trocar classe, trilha ou nível põe (ou tira) as habilidades fixas sozinho.
   const muda = (p) => {
     const nova = { ...f, ...p };
+    // 09/12: legado, herança e maldição do livro preenchem a folha Origem
+    // (tipo, tamanho, deslocamento, características, melancolia); trocar de
+    // legado tira a herança que não é dele.
+    if (["legado", "heranca", "maldicao"].some((k) => k in p && p[k] !== f[k])) {
+      if ("legado" in p && p.legado !== f.legado && nova.heranca && !herancasDoLegado(p.legado).includes(nova.heranca)) nova.heranca = "";
+      Object.assign(nova, preencherOrigem(f, nova));
+    }
     if (["classe", "trilha", "nivel", "legado", "heranca", "maldicao", "deusa", "bencaos"].some((k) => k in p && p[k] !== f[k])) {
       const habilidades = sincronizarHabilidades(nova, novoId);
       if (habilidades) nova.habilidades = habilidades;

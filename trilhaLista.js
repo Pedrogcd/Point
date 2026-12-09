@@ -10,8 +10,9 @@ import { apagarArquivoDoSite } from "./TrilhaArquivos.jsx";
 export function lerDados(texto) {
   let bruto = null;
   try { bruto = typeof texto === "string" ? JSON.parse(texto) : texto; } catch (e) { bruto = null; }
-  if (Array.isArray(bruto)) return { lista: normalizarPlaylists(bruto), padrao: null };
-  return { lista: normalizarPlaylists(bruto?.lista), padrao: bruto?.padrao ? String(bruto.padrao) : null };
+  if (Array.isArray(bruto)) return { lista: normalizarPlaylists(bruto), padrao: null, combate: null };
+  // combate (09/12): playlist que toca para todos ao começar os Turnos.
+  return { lista: normalizarPlaylists(bruto?.lista), padrao: bruto?.padrao ? String(bruto.padrao) : null, combate: bruto?.combate ? String(bruto.combate) : null };
 }
 
 const lojas = new Map();
@@ -51,6 +52,8 @@ export function acoesDaLista(mudar, ler) {
     urlEmUsoFora,
     atualizar: (id, fn) => mudarLista((lista) => lista.map((p) => (p.id === id ? fn(p) : p))),
     definirPadrao: (id) => mudar((d) => ({ ...d, padrao: id })),
+    // Liga ou desliga a playlist de combate (a mesma de novo desliga).
+    definirCombate: (id) => mudar((d) => ({ ...d, combate: d.combate === id ? null : id })),
     // Tira a faixa da playlist; apaga o arquivo do site se nenhuma outra usa.
     async apagarFaixa(playlistId, faixa, { perguntar = true } = {}) {
       if (perguntar && typeof window !== "undefined" && !window.confirm(`Apagar "${faixa.nome}" desta playlist?`)) return false;
@@ -64,7 +67,7 @@ export function acoesDaLista(mudar, ler) {
       if (alvo?.faixas?.length && typeof window !== "undefined" && !window.confirm(`Apagar a playlist "${alvo.nome}" e as ${alvo.faixas.length} músicas dela do site?`)) return false;
       mudar((d) => {
         const lista = d.lista.filter((p) => p.id !== id);
-        return { lista, padrao: d.padrao === id ? (lista[0]?.id || null) : d.padrao };
+        return { ...d, lista, padrao: d.padrao === id ? (lista[0]?.id || null) : d.padrao, combate: d.combate === id ? null : d.combate };
       });
       if (alvo) {
         const emUso = new Set(ler().lista.flatMap((p) => (p.faixas || []).map((f) => f.url)));
@@ -74,7 +77,7 @@ export function acoesDaLista(mudar, ler) {
     },
     novaPlaylist(nome) {
       const id = `pl-${Date.now().toString(36)}`;
-      mudar((d) => ({ lista: [...d.lista, { id, nome: String(nome || "").trim().slice(0, 60) || `Playlist ${d.lista.length + 1}`, tipo: "arquivos", faixas: [] }], padrao: d.padrao || id }));
+      mudar((d) => ({ ...d, lista: [...d.lista, { id, nome: String(nome || "").trim().slice(0, 60) || `Playlist ${d.lista.length + 1}`, tipo: "arquivos", faixas: [] }], padrao: d.padrao || id }));
       return id;
     },
   };

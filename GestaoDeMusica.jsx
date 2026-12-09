@@ -4,11 +4,11 @@
 // Tocar para todos continua no painel (é ele que mantém a música tocando
 // ao trocar de aba); daqui o GM só manda o comando.
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Music, Radio, Square, Star, Trash2, Pencil, Play, Pause, Search, FolderPlus, HardDrive, ArrowUp, ArrowDown, ListMusic } from "lucide-react";
+import { Music, Radio, Square, Star, Trash2, Pencil, Play, Pause, Search, FolderPlus, HardDrive, ArrowUp, ArrowDown, ListMusic, Swords } from "lucide-react";
 import { useListaDeMusicas, comandarTrilha, EVENTO_TRILHA, TRANSMITINDO } from "./trilhaLista.js";
-import { GerenciadorDeArquivos, CampoDeNome, TIPO_FAIXA, lerArrasto, temArrasto, espacoUsado } from "./TrilhaArquivos.jsx";
+import { GerenciadorDeArquivos, CampoDeNome, TIPO_FAIXA, lerArrasto, temArrasto, espacoUsado, medirDuracao } from "./TrilhaArquivos.jsx";
 import { renomearPlaylist, renomearFaixa, moverFaixa, moverPlaylist, arquivosSemPlaylist } from "./playlist.js";
-import { BUCKET_TRILHAS, pastaDoSite, formatarTamanho } from "./audioTrilha.js";
+import { BUCKET_TRILHAS, pastaDoSite, formatarTamanho, formatarTempo, formatarTotal, duracaoTotal } from "./audioTrilha.js";
 import { supabase } from "./supabaseClient.js";
 
 const TODAS = "__todas";
@@ -42,6 +42,30 @@ export default function GestaoDeMusica({ site = "point", cor }) {
   const [espaco, setEspaco] = useState(null);
   const audioRef = useRef(null);
 
+  // Mede a duração das faixas antigas (enviadas antes de 09/12), uma por vez,
+  // e grava todas de uma vez no fim.
+  const tentadas = useRef(new Set());
+  const [medindo, setMedindo] = useState(0);
+  useEffect(() => {
+    const faltam = [...new Map(dados.lista.flatMap((p) => p.faixas || []).filter((f) => !f.duracao && !tentadas.current.has(f.url)).map((f) => [f.url, f])).values()];
+    if (!faltam.length) return undefined;
+    let vivo = true;
+    (async () => {
+      const medidas = {};
+      for (let i = 0; i < faltam.length && vivo; i++) {
+        setMedindo(faltam.length - i);
+        tentadas.current.add(faltam[i].url);
+        const d = await medirDuracao(faltam[i].url);
+        if (d) medidas[faltam[i].url] = Math.round(d);
+      }
+      setMedindo(0);
+      if (Object.keys(medidas).length) {
+        mudarLista((l) => l.map((p) => ({ ...p, faixas: p.faixas.map((f) => (!f.duracao && medidas[f.url] ? { ...f, duracao: medidas[f.url] } : f)) })));
+      }
+    })();
+    return () => { vivo = false; };
+  }, [dados.lista]); // eslint-disable-line react-hooks/exhaustive-deps
+
   useEffect(() => {
     const ouvir = (e) => { if (e.detail?.site === site && e.detail.acao === "estado") setTocando(e.detail.tocando); };
     window.addEventListener(EVENTO_TRILHA, ouvir);
@@ -57,6 +81,8 @@ export default function GestaoDeMusica({ site = "point", cor }) {
 
   const playlist = dados.lista.find((p) => p.id === sel) || null;
   const total = dados.lista.reduce((s, p) => s + (p.faixas?.length || 0), 0);
+  const tempoTotal = duracaoTotal(dados.lista.flatMap((p) => p.faixas || [])).segundos;
+  const combate = dados.lista.find((p) => p.id === dados.combate) || null;
   const soltos = useMemo(() => (arquivos ? arquivosSemPlaylist(arquivos, dados.lista) : []), [arquivos, dados.lista]);
   const todas = useMemo(() => {
     const q = busca.trim().toLowerCase();
@@ -95,8 +121,14 @@ export default function GestaoDeMusica({ site = "point", cor }) {
         <div style={{ flex: 1, minWidth: 200 }}>
           <h2 style={{ margin: 0, fontFamily: "'Cinzel', serif", fontSize: 18, letterSpacing: 1.2 }}>Gestão de música</h2>
           <div style={{ fontSize: 12.5, color: cor.suave }}>
-            {dados.lista.length} playlist{dados.lista.length === 1 ? "" : "s"} · {total} faixa{total === 1 ? "" : "s"}
+            {dados.lista.length} playlist{dados.lista.length === 1 ? "" : "s"} · {total} faixa{total === 1 ? "" : "s"}{tempoTotal ? ` · ${formatarTotal(tempoTotal)}` : ""}
             {espaco ? ` · ${formatarTamanho(espaco.bytes)} em ${espaco.arquivos} arquivo${espaco.arquivos === 1 ? "" : "s"}` : ""} · só o GM vê esta aba
+            {medindo ? ` · medindo a duração de ${medindo} faixa${medindo === 1 ? "" : "s"}…` : ""}
+          </div>
+          <div data-gestao-combate style={{ fontSize: 12.5, marginTop: 2, display: "flex", alignItems: "center", gap: 6 }}>
+            <Swords size={13} color={combate ? cor.destaque : cor.suave} />
+            {combate ? <span>Combate: <strong>{combate.nome}</strong> toca para todos ao <strong>Começar</strong> os Turnos da Mesa; ao limpar a ordem, volta à música de antes.</span>
+              : <span style={{ color: cor.suave }}>Sem playlist de combate: marque uma com as espadas para ela tocar ao começar os Turnos.</span>}
           </div>
         </div>
         {tocando ? (
@@ -139,10 +171,11 @@ export default function GestaoDeMusica({ site = "point", cor }) {
                 ) : (
                   <button type="button" onClick={() => setSel(p.id)} onDoubleClick={() => setRenomeando(p.id)} title="Dois cliques para renomear"
                     style={{ flex: 1, minWidth: 0, textAlign: "left", background: "none", border: "none", color: cor.texto, cursor: "pointer", fontSize: 13.5, padding: "2px 0", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                    {p.nome} <span style={{ color: cor.suave, fontSize: 11.5 }}>· {n}</span>
+                    {p.nome} <span style={{ color: cor.suave, fontSize: 11.5 }}>· {n}{duracaoTotal(p.faixas).segundos ? ` · ${formatarTotal(duracaoTotal(p.faixas).segundos)}` : ""}</span>
                   </button>
                 )}
                 {n > 0 && <button type="button" onClick={() => tocarParaTodos(p.id)} aria-label={`Tocar ${p.nome} para todos (aba)`} title="Tocar para todos" style={icone(cor, tocando === p.id)}><Radio size={14} /></button>}
+                <button type="button" onClick={() => acoes.definirCombate(p.id)} aria-pressed={dados.combate === p.id} aria-label={dados.combate === p.id ? `${p.nome} é a playlist de combate (desligar)` : `Usar ${p.nome} no combate`} title="Playlist de combate (toca ao começar os Turnos)" style={icone(cor, dados.combate === p.id)}><Swords size={13} /></button>
                 <button type="button" onClick={() => setRenomeando(p.id)} aria-label={`Renomear playlist ${p.nome}`} title="Renomear" style={icone(cor)}><Pencil size={13} /></button>
                 <button type="button" onClick={() => acoes.definirPadrao(p.id)} aria-label={`Padrão: ${p.nome}`} title="Padrão para todos" style={icone(cor, dados.padrao === p.id)}><Star size={13} fill={dados.padrao === p.id ? cor.destaque : "none"} /></button>
                 <button type="button" onClick={() => mudarLista((l) => moverPlaylist(l, p.id, l[i - 1]?.id))} disabled={i === 0} aria-label={`Subir playlist ${p.nome}`} style={{ ...icone(cor), opacity: i === 0 ? 0.3 : 1 }}><ArrowUp size={13} /></button>
@@ -175,6 +208,7 @@ export default function GestaoDeMusica({ site = "point", cor }) {
                     <button type="button" onClick={() => ouvirPrevia(f)} aria-label={`Prévia de ${f.nome}`} title="Ouvir só aqui" style={icone(cor, previa?.url === f.url)}>{previa?.url === f.url ? <Pause size={13} /> : <Play size={13} />}</button>
                     <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{f.nome}</span>
                     <button type="button" onClick={() => setSel(p.id)} style={{ ...icone(cor), fontSize: 11.5, maxWidth: 140, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title="Abrir a playlist">{p.nome}</button>
+                    <span style={{ fontSize: 11, color: cor.suave, width: 36, textAlign: "right" }}>{f.duracao ? formatarTempo(f.duracao) : "—"}</span>
                     <span style={{ fontSize: 11, color: cor.suave, width: 58, textAlign: "right" }}>{f.tamanho ? formatarTamanho(f.tamanho) : ""}</span>
                     <button type="button" onClick={() => tocarParaTodos(p.id, i)} aria-label={`Tocar ${f.nome} para todos`} title="Tocar para todos a partir desta" style={icone(cor)}><Radio size={13} /></button>
                     <button type="button" onClick={() => acoes.apagarFaixa(p.id, f).then(recarregar)} aria-label={`Apagar ${f.nome} de ${p.nome}`} style={icone(cor)}><Trash2 size={13} /></button>

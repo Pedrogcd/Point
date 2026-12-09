@@ -67,6 +67,7 @@ export function normalizarFaixas(bruto) {
       url: f.url,
       ...(f.path ? { path: String(f.path).slice(0, 120) } : {}),
       ...(Number(f.tamanho) > 0 ? { tamanho: Number(f.tamanho) } : {}),
+      ...(Number(f.duracao) > 0 && Number(f.duracao) < 36000 ? { duracao: Math.round(Number(f.duracao)) } : {}),
     }));
 }
 
@@ -107,4 +108,18 @@ export function proximaAleatoria(indice, total, tocadas = [], repetir = "playlis
     livres = todas;
   }
   return livres[Math.min(livres.length - 1, Math.floor(rnd() * livres.length))];
+}
+
+// Duração (09/12): soma das faixas que já têm a duração medida.
+export function duracaoTotal(faixas) {
+  const lista = faixas || [];
+  const medidas = lista.filter((f) => Number(f.duracao) > 0);
+  return { segundos: medidas.reduce((t, f) => t + Number(f.duracao), 0), faltam: lista.length - medidas.length };
+}
+export function formatarTotal(s) {
+  const t = Math.max(0, Math.round(Number(s) || 0));
+  if (t < 3600) return formatarTempo(t);
+  const h = Math.floor(t / 3600);
+  const m = Math.floor((t % 3600) / 60);
+  return `${h} h ${String(m).padStart(2, "0")} min`;
 }

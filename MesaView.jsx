@@ -38,6 +38,7 @@ import {
   TAMANHOS_DE_TOKEN, modelosDeToken, nomeNumerado, tokenPersonalizado,
   objetoDeTexto, objetoDeArea, caminhoDaArea, FORMAS_DE_AREA, handoutsVisiveis, itensDaTabelaDeTexto, sortearTabela,
   fracaoDePv, rolarIniciativaD20, textoDaIniciativaD20, iniciativaDaFichaNaOrdem, CORES_DE_DADO, lerCorDoDado, salvarCorDoDado, corDoTextoNoDado, pingsVivos, DURACAO_PING, medirDistancia as medirDistanciaArea,
+  normalizarMostrar,
 } from "./mesa.js";
 import { DESCRITORES, DESCRITORES_POR_ID, TIPOS_DESCRITOR } from "./data/descritores.js";
 import { ATRIBUTOS_GERAIS_LIST, PROFICIENCIAS_LIST, grauNumero } from "./engine.js";
@@ -678,7 +679,28 @@ function Mensagem({ m, rotuloPara, onResponder, animar, onRerrolar, ui }) {
 // ficha resumida (retrato, recursos, atributos e proficiências de combate,
 // com os bônus já aplicados) e um botão pra abrir a ficha completa. NPC:
 // só o que é público. Ficha "só GM" de outra pessoa: jogador vê só o nome.
-function PopupToken({ token, personagens, npcs, gm, minhas, resolverImagem, onAbrirFicha, onFechar, PainelAtaque, onPublicarAtaque, ResumoFicha = null, controles = null, onAtualizarFicha = null }) {
+// 09/12 (estilo Roll20): imagem mostrada a todos com Ctrl + clique. Cada um
+// fecha a sua clicando fora da imagem (ou Esc).
+function ImagemMostrada({ m, onFechar }) {
+  useEffect(() => {
+    const tecla = (e) => { if (e.key === "Escape") onFechar(); };
+    window.addEventListener("keydown", tecla);
+    return () => window.removeEventListener("keydown", tecla);
+  }, [onFechar]);
+  return (
+    <div role="dialog" aria-label={`Imagem mostrada: ${m.nome || "imagem"}`} data-imagem-mostrada onPointerDown={(e) => { e.stopPropagation(); if (e.target === e.currentTarget) onFechar(); }}
+      style={{ position: "fixed", inset: 0, zIndex: 1000, background: "#0B0810D9", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 10, padding: 16, boxSizing: "border-box", cursor: "zoom-out" }}>
+      <img src={m.url} alt={m.nome || "Imagem mostrada"} onPointerDown={(e) => e.stopPropagation()} draggable={false}
+        style={{ maxWidth: "min(92vw, 1100px)", maxHeight: "80vh", objectFit: "contain", borderRadius: 10, boxShadow: "0 18px 60px #000000AA", background: "#00000033", cursor: "default" }} />
+      <div onPointerDown={(e) => e.stopPropagation()} style={{ color: "#F3E9D2", fontFamily: "'Cinzel', serif", fontSize: 16, textAlign: "center", cursor: "default" }}>
+        {m.nome && <div style={{ fontSize: 20, fontWeight: 700 }}>{m.nome}</div>}
+        <div style={{ fontFamily: "'Spectral', serif", fontSize: 13, opacity: 0.8 }}>{m.autor ? `Mostrado por ${m.autor}` : "Mostrado para todos"} · clique fora da imagem para fechar</div>
+      </div>
+    </div>
+  );
+}
+
+function PopupToken({ token, personagens, npcs, gm, minhas, resolverImagem, onAbrirFicha, onFechar, PainelAtaque, onPublicarAtaque, ResumoFicha = null, controles = null, onAtualizarFicha = null, onMostrar = null }) {
   const ficha = token.fichaId ? (personagens || []).find((p) => p.id === token.fichaId) : null;
   const npc = token.npcId ? (npcs || []).find((n) => n.id === token.npcId) : null;
   const podeVerFicha = !!ficha && (gm || ficha.visivelJogador || (minhas || []).includes(ficha.id));
@@ -710,7 +732,10 @@ function PopupToken({ token, personagens, npcs, gm, minhas, resolverImagem, onAb
       <div onClick={(e) => e.stopPropagation()} style={{ display: "flex", gap: 12, alignItems: "flex-start", justifyContent: "center", flexWrap: "wrap", maxWidth: "96%", maxHeight: "92%", overflowY: "auto", padding: 4 }}>
       <div style={{ width: "min(520px, 100%)", background: PANEL, borderRadius: 12, border: `1px solid ${LINE}`, boxShadow: "0 12px 40px #00000055", padding: 16, boxSizing: "border-box" }}>
         <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
-          <Avatar autor={{ nome, img, tipo: npc ? "npc" : "ficha" }} tamanho={64} />
+          <span title={onMostrar && img ? "Ctrl + clique: mostrar para todos" : undefined} data-avatar-popup
+            onClick={(e) => { if (onMostrar && img && (e.ctrlKey || e.metaKey)) { e.preventDefault(); onMostrar(img, nome); } }}>
+            <Avatar autor={{ nome, img, tipo: npc ? "npc" : "ficha" }} tamanho={64} />
+          </span>
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ fontFamily: "'Cinzel', serif", fontSize: 19, fontWeight: 700, color: PARCHMENT }}>{nome}</div>
             <div style={{ fontSize: 12, color: MUTED, fontStyle: "italic" }}>
@@ -774,7 +799,7 @@ function PopupToken({ token, personagens, npcs, gm, minhas, resolverImagem, onAb
 // Ordem de turno (09/11): sem regra de rolagem (iniciativa ainda pendente
 // no vault) — o Mestre digita o valor e a lista se ordena; todos veem de
 // quem é a vez e a rodada.
-function PainelTurnos({ ini, gm, aoSalvar, aoFechar, aoLimpar = null, tokensLivres, aoAdicionarToken, aoRolar, aoProximaVez = null, d20 = false, minhas = [], aoMinhaIniciativa = null }) {
+function PainelTurnos({ ini, gm, aoSalvar, aoFechar, aoLimpar = null, aoComecar = null, tokensLivres, aoAdicionarToken, aoRolar, aoProximaVez = null, d20 = false, minhas = [], aoMinhaIniciativa = null }) {
   const [nomeLivre, setNomeLivre] = useState("");
   const [digitado, setDigitado] = useState({});
   const [atrib, setAtrib] = useState(INICIATIVA_PADRAO.atributo);
@@ -791,7 +816,7 @@ function PainelTurnos({ ini, gm, aoSalvar, aoFechar, aoLimpar = null, tokensLivr
         {gm && (
           <span style={{ marginLeft: "auto", display: "inline-flex", gap: 4 }}>
             <button type="button" title="Vez anterior" aria-label="Vez anterior" disabled={!ini.entradas.length} onClick={() => aoSalvar(passarVez(ini, -1))} style={botao}><SkipBack size={12} /></button>
-            <button type="button" title="Próxima vez" disabled={!ini.entradas.length} onClick={() => { const novo = passarVez(ini, 1); aoSalvar(novo); if (aoProximaVez) aoProximaVez(ini, novo); }} style={{ ...botao, background: PURPLE, color: PANEL, border: "none" }}>
+            <button type="button" title="Próxima vez" disabled={!ini.entradas.length} onClick={() => { const novo = passarVez(ini, 1); aoSalvar(novo); if (!ini.vez && aoComecar) aoComecar(); if (aoProximaVez) aoProximaVez(ini, novo); }} style={{ ...botao, background: PURPLE, color: PANEL, border: "none" }}>
               {ini.vez ? "Próximo" : "Começar"} <SkipForward size={12} />
             </button>
             <button type="button" title="Limpar a ordem de turno" aria-label="Limpar a ordem de turno" onClick={() => { if (!ini.entradas.length || window.confirm("Limpar a ordem de turno?")) { if (aoLimpar) aoLimpar(); else aoSalvar(limparIniciativa(ini)); aoFechar(); } }} style={{ ...botao, color: EMBER }}><Trash2 size={12} /></button>
@@ -1003,6 +1028,9 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
   const conexao = useMemo(() => criarConexaoMesa(supabase, sistema.espaco), [supabase, sistema.espaco]);
   // 07/12: pings (Alt + clique, ou a ferramenta de ping) — efêmeros.
   const [pings, setPings] = useState([]);
+  // 09/12 (estilo Roll20): Ctrl + clique num token ou imagem mostra ela
+  // grande para todos; cada um fecha a sua clicando fora.
+  const [mostrando, setMostrando] = useState(null);
   const [relogio, setRelogio] = useState(0);
   useEffect(() => {
     if (!pings.length) return undefined;
@@ -1038,6 +1066,7 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
       aoStatus: (s) => setStatus(s),
       aoReconectar: () => recarregar(),
       aoPing: (p) => setPings((l) => (l.some((x) => x.id && x.id === p.id) ? l : [...pingsVivos(l), { ...p, t: Date.now() }])),
+      aoMostrar: (m) => setMostrando(m),
     });
     return () => { vivo = false; parar(); };
   }, [conexao]);
@@ -1550,7 +1579,14 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
   }
   // 09/12: limpar a ordem = fim do combate. O sistema (DoD) desliga os
   // efeitos de cena das fichas e a Mesa avisa no chat.
+  // 09/12: avisa a trilha sonora (painel da página) do começo e do fim do
+  // combate; ela toca a playlist de combate e depois volta à anterior.
+  function avisarTrilha(ativo) {
+    if (!gm) return;
+    try { window.dispatchEvent(new CustomEvent("point-trilha-comando", { detail: { acao: "combate", ativo } })); } catch (e) { /* ok */ }
+  }
   function fimDoCombate() {
+    avisarTrilha(false);
     salvar(limparIniciativa(iniciativa));
     const desligados = aoFimDoCombate ? aoFimDoCombate() : [];
     if (desligados && desligados.length) {
@@ -1706,6 +1742,12 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
     );
   }
 
+  function mostrarParaTodos(url, nome) {
+    const m = normalizarMostrar({ id: novoId("m"), url, nome, autor: gm ? "Mestre" : (euValido ? eu : "") });
+    if (!m) return;
+    setMostrando(m);
+    tentar(conexao.enviarMostrar(m));
+  }
   function mandarPing(x, y) {
     const p = { id: novoId("p"), x, y, cena: cenaAtual, cor: gm ? PURPLE : BRASS, autor: gm ? "Mestre" : (euValido ? eu : ""), t: Date.now() };
     setPings((l) => [...pingsVivos(l), p]);
@@ -1808,7 +1850,15 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
   // "dblclick" ao token.
   const ultimoToqueRef = useRef(null);
   function aoApertarImagem(ev, o) {
+    if (ev.button === 0 && (ev.ctrlKey || ev.metaKey) && o.url) {
+      ev.stopPropagation();
+      ev.preventDefault();
+      mostrarParaTodos(o.url, o.nome || (o.fichaId ? personagens.find((p) => p.id === o.fichaId)?.name : "") || "");
+      return;
+    }
     if (ferramenta !== "mover" || ev.button !== 0) return;
+    // Imagem que você não pode mexer: o clique segue para o fundo (arrastar a tela).
+    if (!o.redondo && !podeMexer(o)) return;
     ev.stopPropagation();
     if (o.redondo) {
       const agora = Date.now();
@@ -2309,7 +2359,7 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
         <image
           href={o.url} x={o.x} y={o.y} width={o.w} height={o.h} preserveAspectRatio="none"
           opacity={camadaDaImagem(o) === "gm" ? 0.8 : 1}
-          pointerEvents={ferramenta === "mover" && podeMexer(o) ? "visiblePainted" : "none"}
+          pointerEvents={ferramenta === "mover" ? "visiblePainted" : "none"}
           style={{ cursor: ferramenta === "mover" && podeMexer(o) ? "move" : "inherit" }}
           onPointerDown={(ev) => aoApertarImagem(ev, o)}
         />
@@ -2557,7 +2607,7 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
         {/* 02/12: em tela baixa a barra não passa do tabuleiro — fica acima
             do aviso "Ao vivo" e rola (todos os botões continuam alcançáveis). */}
         <div ref={barraEsqRef} className="mesa-barra-ferramentas mesa-hud" style={{ ...barraFlutuante, top: 10, left: 10, flexDirection: "column", maxHeight: "calc(100% - 64px)", overflowY: "auto", overflowX: "hidden", scrollbarWidth: "thin", overscrollBehavior: "contain" }} onPointerDown={(e) => e.stopPropagation()}>
-          <BotaoFerramenta titulo="Selecionar e mover (arraste o fundo pra mover a tela)" ativo={ferramenta === "mover"} onClick={() => setFerramenta("mover")}><MousePointer2 size={18} /></BotaoFerramenta>
+          <BotaoFerramenta titulo="Selecionar e mover (arraste o fundo pra mover a tela). Ctrl + clique num token ou imagem mostra ela para todos" ativo={ferramenta === "mover"} onClick={() => setFerramenta("mover")}><MousePointer2 size={18} /></BotaoFerramenta>
           <BotaoFerramenta titulo="Mover a tela" ativo={ferramenta === "mao"} onClick={() => setFerramenta("mao")}><Hand size={18} /></BotaoFerramenta>
           <BotaoFerramenta titulo="Régua: arraste para medir a distância" ativo={ferramenta === "regua"} onClick={() => setFerramenta("regua")}><Ruler size={18} /></BotaoFerramenta>
           <BotaoFerramenta titulo="Desenhar" ativo={ferramenta === "lapis"} onClick={() => setFerramenta("lapis")}><Pencil size={18} /></BotaoFerramenta>
@@ -2900,6 +2950,7 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
             token={tokenAbertoObj} personagens={personagens} npcs={npcs} gm={gm} minhas={minhas} resolverImagem={resolverImagem}
             onAbrirFicha={onAbrirFicha} onFechar={() => setTokenAberto(null)}
             PainelAtaque={PainelAtaque} onPublicarAtaque={publicarAtaque} ResumoFicha={ResumoFicha} onAtualizarFicha={onAtualizarFicha}
+            onMostrar={mostrarParaTodos}
             controles={podeMexer(tokenAbertoObj) ? (
               <>
                 {gm && painelVidaDoToken(tokenAbertoObj)}
@@ -2908,6 +2959,8 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
             ) : null}
           />
         )}
+
+        {mostrando && <ImagemMostrada m={mostrando} onFechar={() => setMostrando(null)} />}
 
         {/* Quem é você (jogador, primeira vez) */}
         {!gm && !euValido && (
@@ -2985,7 +3038,7 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
 
         {(iniciativa.entradas.length > 0 || (mostrarTurnos && (gm || minhasDaIniciativa.length > 0))) && (
           <PainelTurnos
-            ini={iniciativa} gm={gm} aoSalvar={salvar} aoFechar={() => setMostrarTurnos(false)} aoLimpar={fimDoCombate}
+            ini={iniciativa} gm={gm} aoSalvar={salvar} aoFechar={() => setMostrarTurnos(false)} aoLimpar={fimDoCombate} aoComecar={() => avisarTrilha(true)}
             minhas={minhasDaIniciativa} aoMinhaIniciativa={porIniciativaDaFicha}
             tokensLivres={tokens.concat(imagensMestre).filter((o) => o.redondo && !iniciativa.entradas.some((e) => e.tokenId === o.id))}
             aoAdicionarToken={colocarNaIniciativa} aoRolar={rolarIniciativaDaMesa} aoProximaVez={proximaVez} d20={d20}

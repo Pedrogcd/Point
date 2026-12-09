@@ -699,3 +699,13 @@ describe("avaliarValor (08/12: conta no campo de PV/PE)", async () => {
     assert.equal(avaliarValor("10-", 5), null);
   });
 });
+
+it("mostrar a todos: só imagem segura passa", async () => {
+  const { normalizarMostrar } = await import("./mesa.js");
+  assert.equal(normalizarMostrar({ url: "javascript:alert(1)" }), null);
+  assert.equal(normalizarMostrar(null), null);
+  assert.equal(normalizarMostrar({ url: "data:text/html,oi" }), null);
+  const m = normalizarMostrar({ id: "m1", url: "https://x.supabase.co/a.png", nome: "Akira", autor: "Mestre" });
+  assert.deepEqual(m, { id: "m1", url: "https://x.supabase.co/a.png", nome: "Akira", autor: "Mestre" });
+  assert.ok(normalizarMostrar({ url: "data:image/png;base64,AAA" }));
+});

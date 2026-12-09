@@ -164,24 +164,36 @@ export class MotorDeAudio {
 
   // Fade (09/12): o volume sobe ou desce aos poucos em vez de cortar. No
   // iPhone o volume é do aparelho, então lá só espera e corta.
-  rampa(alvo, ms) {
+  // Interrompe a rampa em curso; a promessa dela se resolve (quem espera
+  // confere o fadeTok para saber se ainda vale).
+  pararRampa() {
     clearInterval(this.rampaId);
+    const fim = this.rampaFim;
+    this.rampaFim = null;
+    if (fim) fim();
+  }
+  rampa(alvo, ms) {
+    this.pararRampa();
     const ini = this.vol.fade;
     const t0 = Date.now();
     return new Promise((resolve) => {
       if (!(ms > 0)) { this.setVolume({ fade: alvo }); resolve(); return; }
+      this.rampaFim = resolve;
       this.rampaId = setInterval(() => {
         const k = Math.min(1, (Date.now() - t0) / ms);
         this.setVolume({ fade: ini + (alvo - ini) * k });
-        if (k >= 1) { clearInterval(this.rampaId); resolve(); }
+        if (k >= 1) { clearInterval(this.rampaId); this.rampaFim = null; resolve(); }
       }, 40);
     });
   }
+  // Espera o fim de um pararSuave em curso (para a próxima música entrar
+  // depois que a anterior desceu).
+  async esperarSaida() { if (this.saida) await this.saida; }
 
   // Tocar; com `suave` (ms), começa baixo e sobe.
   async tocar(suave = 0) {
     this.fadeTok++;
-    clearInterval(this.rampaId);
+    this.pararRampa();
     this.setVolume({ fade: suave > 0 ? 0 : 1 });
     this.ctx?.resume?.();
     try {
@@ -190,7 +202,7 @@ export class MotorDeAudio {
       return true;
     } catch (e) { this.bloqueado = true; this.setVolume({ fade: 1 }); return false; }
   }
-  pausar() { this.fadeTok++; clearInterval(this.rampaId); this.setVolume({ fade: 1 }); this.audio.pause(); }
+  pausar() { this.fadeTok++; this.pararRampa(); this.setVolume({ fade: 1 }); this.audio.pause(); }
   // Desce o volume e pausa (cancelado se alguém tocar ou trocar de faixa no meio).
   async pausarSuave(ms = FADE_MS) {
     if (!this.tocando()) { this.pausar(); return; }
@@ -209,7 +221,7 @@ export class MotorDeAudio {
   parar() {
     this.token++;
     this.fadeTok++;
-    clearInterval(this.rampaId);
+    this.pararRampa();
     this.setVolume({ fade: 1 });
     this.audio.pause();
     this.faixaId = null;
@@ -222,10 +234,12 @@ export class MotorDeAudio {
     this.carregando = false;
     if (this.audio.paused) return;
     const ftk = ++this.fadeTok;
-    this.rampa(0, ms).then(() => {
+    const saida = this.rampa(0, ms).then(() => {
+      if (this.saida === saida) this.saida = null;
       if (ftk !== this.fadeTok) return;
       if (tk === this.token) this.audio.pause();
       this.setVolume({ fade: 1 });
     });
+    this.saida = saida;
   }
 }

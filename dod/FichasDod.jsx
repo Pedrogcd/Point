@@ -18,7 +18,7 @@ import { HABILIDADES_DE_LEGADO, MALDICOES_DO_CATALOGO, gruposDoLegado, herancasD
 import { ARMAS as ARMAS_DO_LIVRO } from "./compendio.js";
 import { HABILIDADES_DE_BENCAO, NOMES_DAS_DEUSAS, bencaosDaDeusa, bencaoParaFicha } from "./bencaos.js";
 import { efeitosDaFicha, alternarSituacao, expirarEfeitos, EFEITOS_RECEBIDOS, quemDa } from "./efeitos.js";
-import { ganhoDoNivel, recursosDaClasse, resumoAutomatico, sincronizarHabilidades, escolhasDaFicha } from "./progressao.js";
+import { ganhoDoNivel, recursosDaClasse, resumoAutomatico, sincronizarHabilidades, escolhasDaFicha, travaDaOpcao } from "./progressao.js";
 import { magiasPrincipais, paraFicha, CAMADAS_DE_MAGIA } from "./magias.js";
 import { uploadPortrait } from "../imageUpload.js";
 import { CONDICOES_SKYFALL, criarConexaoMesa, ESPACO_DOD, novoId, juntarObjeto, tirarObjeto, rolarExpressao, mensagemDeRolagem, mensagemDeFala, lerCorDoDado } from "../mesa.js";
@@ -319,7 +319,8 @@ function PainelDeEscolha({ f, muda, vaga, onFechar }) {
   const naFicha = new Set(lista.map((x) => x.catalogo).filter(Boolean));
   const sem = (x) => String(x || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
   const q = sem(busca.trim());
-  const opcoes = vaga.opcoes.filter((o) => !q || sem(`${o.h.nome} ${o.h.efeito || ""} ${o.h.acerto || ""}`).includes(q));
+  const opcoes = vaga.opcoes.filter((o) => !q || sem(`${o.h.nome} ${o.h.efeito || ""} ${o.h.acerto || ""}`).includes(q))
+    .map((o) => ({ ...o, trava: travaDaOpcao(f, o.h) })).sort((a, b) => !!a.trava - !!b.trava);
   const origem = (h) => (h.trilha ? `${h.trilha} · ${h.grupo}` : h.legado ? `${h.legado} · ${h.grupo}` : CLASSES_DO_CATALOGO.find((c) => c.id === h.classe)?.nome ? `${CLASSES_DO_CATALOGO.find((c) => c.id === h.classe).nome} · ${h.grupo}` : h.grupo);
   const k = vaga.escolhidas.length;
   const cheia = vaga.quantos && k >= vaga.quantos;
@@ -345,15 +346,19 @@ function PainelDeEscolha({ f, muda, vaga, onFechar }) {
             const h = o.h;
             const tem = naFicha.has(h.id);
             const prereq = /Pré-requisito[^.]*\./.exec(h.especial || "")?.[0];
+            const trava = o.trava;
             return (
-              <div key={h.id} data-opcao={h.id} style={{ display: "flex", gap: 8, alignItems: "flex-start", padding: "6px 8px", borderRadius: 8, border: `1px solid ${tem ? C.vela : C.linha}`, background: tem ? `${C.vela}14` : "transparent" }}>
+              <div key={h.id} data-opcao={h.id} data-travada={trava ? "" : undefined} style={{ display: "flex", gap: 8, alignItems: "flex-start", padding: "6px 8px", borderRadius: 8, border: `1px solid ${tem ? C.vela : C.linha}`, background: tem ? `${C.vela}14` : "transparent", opacity: trava && !tem ? 0.55 : 1 }}>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ fontFamily: fT, fontSize: 13, color: C.osso }}>{h.nome} <span style={{ fontFamily: fM, fontSize: 10.5, color: C.vela }}>{h.passiva ? "passiva" : `${h.custo} PE${h.execucao ? ` · ${(EXECUCOES.find((e) => e[0] === h.execucao) || [])[1]}` : ""}`} · p. {h.pagina}</span></div>
                   <div style={{ fontFamily: fM, fontSize: 10, color: C.ossoSuave, marginTop: 1 }}>{origem(h)}</div>
                   <div style={{ fontFamily: fX, fontSize: 12.5, color: C.ossoSuave, marginTop: 2, lineHeight: 1.4 }}>{h.efeito || [h.ataqueTexto, h.acerto].filter(Boolean).join(": ")}</div>
                   {prereq && <div style={{ fontFamily: fX, fontSize: 12, color: C.sangue, marginTop: 2 }}>{prereq}</div>}
+                  {trava && <div data-motivo-trava style={{ fontFamily: fX, fontSize: 12, color: C.sangue, marginTop: 2 }}>🔒 {trava}</div>}
                 </div>
-                {tem
+                {trava && !tem
+                  ? <Botao cor={C.ossoSuave} disabled title={trava}>🔒 Travada</Botao>
+                  : tem
                   ? <Botao cor={C.ossoSuave} onClick={() => tirar(o)} title="Tirar da ficha"><Trash2 size={12} /> Tirar</Botao>
                   : <Botao cheio={!cheia} onClick={() => por(o)} title={cheia ? "A vaga já está completa, mas dá para pôr mesmo assim" : "Pôr na ficha"}><Plus size={12} /> Escolher</Botao>}
               </div>
@@ -1405,11 +1410,11 @@ function HabilidadesAutomaticas({ f, muda }) {
 // 09/12: a trilha da ficha mostra o que o livro dá — iniciais (2º nível),
 // listas de escolha (com o botão de escolher), Trilha Avançada (7º) e os
 // talentos —, com custo, página e descrição de cada habilidade.
-function ItemDaTrilha({ h, tem, aberto }) {
+function ItemDaTrilha({ h, tem, aberto, trava }) {
   const exec = h.passiva ? "passiva" : `${h.custo} PE${h.execucao ? ` · ${(EXECUCOES.find((e) => e[0] === h.execucao) || [])[1]}` : ""}`;
   const cab = (
     <span style={{ fontFamily: fT, fontSize: 13, color: tem ? C.osso : C.ossoSuave }}>
-      {tem ? <Check size={11} color={C.vela} style={{ marginRight: 3 }} /> : null}{h.nome}{" "}
+      {tem ? <Check size={11} color={C.vela} style={{ marginRight: 3 }} /> : trava ? "🔒 " : null}{h.nome}{" "}
       <span style={{ fontFamily: fM, fontSize: 10.5, color: C.vela }}>{exec} · p. {h.pagina}</span>
     </span>
   );
@@ -1420,9 +1425,10 @@ function ItemDaTrilha({ h, tem, aberto }) {
       <div>{h.efeito || h.acerto}</div>
       {h.especial && <div style={{ fontStyle: "italic" }}>{h.especial}</div>}
       {h.prereq && <div style={{ color: C.sangue }}>Pré-requisito: {CLASSES_DO_CATALOGO.find((c) => c.id === h.prereq)?.nome || h.prereq}.</div>}
+      {trava && <div data-motivo-trava style={{ color: C.sangue }}>🔒 {trava}</div>}
     </div>
   );
-  const borda = { padding: "5px 8px", borderRadius: 8, border: `1px solid ${tem ? C.vela : C.linha}`, background: tem ? `${C.vela}14` : "transparent" };
+  const borda = { padding: "5px 8px", borderRadius: 8, border: `1px solid ${tem ? C.vela : C.linha}`, background: tem ? `${C.vela}14` : "transparent", opacity: trava && !tem ? 0.6 : 1 };
   if (aberto) return <div data-item-trilha={h.id} style={borda}>{cab}{corpo}</div>;
   return (
     <details data-item-trilha={h.id} style={borda}>
@@ -1519,7 +1525,8 @@ function ClasseDoLivro({ f, muda }) {
           <div key={g} data-grupo-classe={g}>
             {titulo(`${g} — à escolha`, quando, !!vaga)}
             {vaga && <div style={{ marginBottom: 4 }}><EscolhasDoLivro f={f} muda={muda} filtro={(v) => v.id === vaga.id} /></div>}
-            <div style={{ display: "grid", gap: 4 }}>{[...esc, ...itens.filter((h) => !naFicha.has(h.id))].map((h) => <ItemDaTrilha key={h.id} h={h} tem={naFicha.has(h.id)} />)}</div>
+            <div style={{ display: "grid", gap: 4 }}>{[...esc, ...itens.filter((h) => !naFicha.has(h.id) && !travaDaOpcao(f, h)), ...itens.filter((h) => !naFicha.has(h.id) && travaDaOpcao(f, h))]
+              .map((h) => <ItemDaTrilha key={h.id} h={h} tem={naFicha.has(h.id)} trava={travaDaOpcao(f, h)} />)}</div>
           </div>
         );
       })}

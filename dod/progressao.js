@@ -13,7 +13,25 @@ import { HABILIDADES_DE_TRILHA, trilhaParaFicha } from "./trilhas.js";
 import { HABILIDADES_DE_LEGADO, legadoParaFicha } from "./legados.js";
 import { HABILIDADES_DE_BENCAO, bencaoParaFicha } from "./bencaos.js";
 import { magiaPorNome, paraFicha as magiaParaFicha } from "./magias.js";
-import { nivelDaFicha } from "./skyfall.js";
+import { nivelDaFicha, grauNaPericia } from "./skyfall.js";
+
+// Artimanhas do Especialista: cada uma pede ser expert na sua perícia (p. 141).
+export const PERICIA_DA_ARTIMANHA = {
+  "cls-artimanha-de-apresentacao": "Apresentação", "cls-artimanha-de-aptidoes": "Aptidão", "cls-artimanha-de-arcanismo": "Arcanismo",
+  "cls-artimanha-de-cultura": "Cultura", "cls-artimanha-de-diplomacia": "Diplomacia", "cls-receber-bencao": "Doutrinas",
+  "cls-artimanha-de-furtividade": "Furtividade", "cls-amedrontar": "Intimidação", "cls-artimanha-de-intuicao": "Intuição",
+  "cls-artimanha-de-medicina": "Medicina", "cls-sabotar-equipamento-magitec": "Magitec", "cls-artimanha-de-malandragem": "Malandragem",
+  "cls-artimanha-de-manipulacao": "Manipulação", "cls-avaliar-a-natureza-do-inimigo": "Natureza", "cls-artimanha-de-percepcao": "Percepção",
+  "cls-artimanha-de-preparo-fisico": "Preparo Físico",
+};
+// Motivo para uma opção do livro ficar travada nesta ficha (ou null).
+export function travaDaOpcao(f, h) {
+  const p = PERICIA_DA_ARTIMANHA[h?.id];
+  if (!p) return null;
+  const g = grauNaPericia(f, p);
+  if (g === "expert") return null;
+  return `Precisa ser expert em ${p} (hoje: ${g === "prof" ? "proficiente" : "sem proficiência"}).`;
+}
 
 export const NIVEL_DA_TRILHA = 2;
 export const NIVEL_DA_TRILHA_AVANCADA = 7;

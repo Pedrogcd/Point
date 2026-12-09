@@ -677,7 +677,7 @@ function PopupToken({ token, personagens, npcs, gm, minhas, resolverImagem, onAb
 // Ordem de turno (09/11): sem regra de rolagem (iniciativa ainda pendente
 // no vault) — o Mestre digita o valor e a lista se ordena; todos veem de
 // quem é a vez e a rodada.
-function PainelTurnos({ ini, gm, aoSalvar, aoFechar, tokensLivres, aoAdicionarToken, aoRolar, d20 = false }) {
+function PainelTurnos({ ini, gm, aoSalvar, aoFechar, tokensLivres, aoAdicionarToken, aoRolar, aoProximaVez = null, d20 = false }) {
   const [nomeLivre, setNomeLivre] = useState("");
   const [atrib, setAtrib] = useState(INICIATIVA_PADRAO.atributo);
   const [prof, setProf] = useState(INICIATIVA_PADRAO.proficiencia);
@@ -693,7 +693,7 @@ function PainelTurnos({ ini, gm, aoSalvar, aoFechar, tokensLivres, aoAdicionarTo
         {gm && (
           <span style={{ marginLeft: "auto", display: "inline-flex", gap: 4 }}>
             <button type="button" title="Vez anterior" aria-label="Vez anterior" disabled={!ini.entradas.length} onClick={() => aoSalvar(passarVez(ini, -1))} style={botao}><SkipBack size={12} /></button>
-            <button type="button" title="Próxima vez" disabled={!ini.entradas.length} onClick={() => aoSalvar(passarVez(ini, 1))} style={{ ...botao, background: PURPLE, color: PANEL, border: "none" }}>
+            <button type="button" title="Próxima vez" disabled={!ini.entradas.length} onClick={() => { const novo = passarVez(ini, 1); aoSalvar(novo); if (aoProximaVez) aoProximaVez(ini, novo); }} style={{ ...botao, background: PURPLE, color: PANEL, border: "none" }}>
               {ini.vez ? "Próximo" : "Começar"} <SkipForward size={12} />
             </button>
             <button type="button" title="Limpar a ordem de turno" aria-label="Limpar a ordem de turno" onClick={() => { if (!ini.entradas.length || window.confirm("Limpar a ordem de turno?")) { aoSalvar(limparIniciativa(ini)); aoFechar(); } }} style={{ ...botao, color: EMBER }}><Trash2 size={12} /></button>
@@ -869,7 +869,7 @@ function BarraDePlanos({ gm, cenas, cenaAtual, cenaJogadores, objetos, jogadores
   );
 }
 
-export default function MesaView({ gm, personagens, npcs, resolverImagem, supabase, onAbrirFicha, onAtualizarFicha, Descritor = null, TextoComDescritores = null, PainelAtaque = null, sistema = SISTEMA_POINT, ResumoFicha = null }) {
+export default function MesaView({ gm, personagens, npcs, resolverImagem, supabase, onAbrirFicha, onAtualizarFicha, aoPassarTurno = null, Descritor = null, TextoComDescritores = null, PainelAtaque = null, sistema = SISTEMA_POINT, ResumoFicha = null }) {
   // 07/12: a mesma Mesa serve ao Point (3d10 por sucessos) e ao Dance of the
   // Dead (Skyfall, d20) — `sistema` (mesa.js) escolhe o banco, os dados, as
   // condições e se há descritores do Point.
@@ -1392,6 +1392,16 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
     publicar(mensagemDeFala(AUTOR_MESTRE, textoDoFerimento(ficha.name, acao, antes, depois), opcoesMsg("")));
   }
   function alternarCondicaoDoToken(o, id) { salvar(alternarCondicao(o, id)); }
+  // 09/12: ao passar a vez para a frente, avisa quem saiu e quem entrou (ids
+  // das fichas) — o DoD desliga os efeitos de duração curta das fichas.
+  function proximaVez(antes, depois) {
+    if (!aoPassarTurno) return;
+    const fichaDaEntrada = (id) => {
+      const e = (antes.entradas || []).find((x) => x.id === id);
+      return e ? e.fichaId || objetos.find((o) => o.id === e.tokenId)?.fichaId || null : null;
+    };
+    aoPassarTurno({ sai: fichaDaEntrada(antes.vez), entra: fichaDaEntrada(depois.vez) });
+  }
   function colocarNaIniciativa(o) {
     salvar(adicionarNaIniciativa(iniciativa, { id: novoId("e"), nome: o.nome || "Token", img: o.url || null, tokenId: o.id, fichaId: o.fichaId || null, valor: 0 }));
     setMostrarTurnos(true);
@@ -2819,7 +2829,7 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
           <PainelTurnos
             ini={iniciativa} gm={gm} aoSalvar={salvar} aoFechar={() => setMostrarTurnos(false)}
             tokensLivres={tokens.concat(imagensMestre).filter((o) => o.redondo && !iniciativa.entradas.some((e) => e.tokenId === o.id))}
-            aoAdicionarToken={colocarNaIniciativa} aoRolar={rolarIniciativaDaMesa} d20={d20}
+            aoAdicionarToken={colocarNaIniciativa} aoRolar={rolarIniciativaDaMesa} aoProximaVez={proximaVez} d20={d20}
           />
         )}
         {painelChat === "diario" && (

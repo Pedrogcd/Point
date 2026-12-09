@@ -34,6 +34,10 @@
 //   danoSe    { descritores, tipos, valor }: dano a mais só em ATAQUES com um
 //             desses descritores ou tipos de dano (Linhagem Demoníaca)
 //   tipoDano  muda o tipo do dano das rolagens (Linhagem Celeste)
+//   expira    desliga sozinho na troca de turno (Mesa "Próximo" ou botão
+//             "Próximo turno" da ficha): "inicio" no começo do seu turno,
+//             "fim" no fim do seu turno, "comandante" no começo do turno de
+//             quem deu o efeito (f.comandoDe; sem ele, no começo do seu)
 //   recebido  efeito que outra ficha dá (Comando Tático do Comandante): fica
 //             na ficha do alvo, com o bônus do comandante em f.comandoBonus;
 //             o valor é o id do talento do Comandante que permite a opção
@@ -64,7 +68,7 @@ export const EFEITOS = [
   { id: "tri-herdeiro-ancestral-linhagem-draconica", nome: "Linhagem Dracônica", pv: ({ attr, chave }) => attr(chave) },
 
   // ---- situacionais (botão na folha Face) ----------------------------------
-  { id: "ben-a-terra-o-imovel-e-eterno", nome: "O Imóvel é Eterno", situacao: "não se deslocou neste turno", reducao: 1 },
+  { id: "ben-a-terra-o-imovel-e-eterno", expira: "inicio", nome: "O Imóvel é Eterno", situacao: "não se deslocou neste turno", reducao: 1 },
   { id: "ben-a-mare-forca-equivalente", nome: "Força Equivalente", situacao: "contra quem feriu você nesta cena", danoAtaque: "2" },
   { id: "cls-combate-com-uma-arma", nome: "Combate com uma Arma", situacao: "arma numa mão, a outra livre", protFisicas: 1, danoArma: "1" },
   { id: "cls-pinaculo-defensivo", nome: "Pináculo Defensivo", situacao: "vestindo armadura (+1 a mais com escudo: anote na redução)", reducao: 1 },
@@ -88,7 +92,7 @@ export const EFEITOS = [
   { id: "tri-magitecnico-dispositivo-de-protecao-avancado:reducao", de: "tri-magitecnico-dispositivo-de-protecao-avancado", nomeDe: "Dispositivo de Proteção Avançado", nome: "Dispositivo de Proteção: redução +1", situacao: "ativado (ação bônus)", exclusivo: "dispositivo", reducao: 1 },
   { id: "tri-magitecnico-dispositivo-de-protecao-avancado:protecoes", de: "tri-magitecnico-dispositivo-de-protecao-avancado", nomeDe: "Dispositivo de Proteção Avançado", nome: "Dispositivo de Proteção: +1 nas Proteções físicas", situacao: "ativado (ação bônus)", exclusivo: "dispositivo", protFisicas: 1 },
   // Empoderamento Ancestral (Herdeiro Ancestral, p. 180) e o que vale empoderado.
-  { id: "tri-herdeiro-ancestral-empoderamento-ancestral", nome: "Empoderamento Ancestral", situacao: "empoderado (1 PE, até seu próximo turno)", atributoAtaques: "chave", atributoTestes: "chave", protMentaisAtributo: "chave" },
+  { id: "tri-herdeiro-ancestral-empoderamento-ancestral", expira: "inicio", nome: "Empoderamento Ancestral", situacao: "empoderado (1 PE, até seu próximo turno)", atributoAtaques: "chave", atributoTestes: "chave", protMentaisAtributo: "chave" },
   { id: "tri-herdeiro-ancestral-linhagem-draconica:empoderado", de: "tri-herdeiro-ancestral-linhagem-draconica", nome: "Linhagem Dracônica empoderada", situacao: "empoderado", depende: "tri-herdeiro-ancestral-empoderamento-ancestral", protFisicas: 1, protMentais: 1 },
   { id: "tri-herdeiro-ancestral-linhagem-demoniaca", nome: "Linhagem Demoníaca", situacao: "empoderado", depende: "tri-herdeiro-ancestral-empoderamento-ancestral",
     danoSe: { descritores: ["ÁCIDO", "ÁCIDA", "NECRÓTICO", "NECRÓTICA", "CONTROLE"], tipos: ["Ácido", "Necrótico"], valor: ({ attr, chave }) => attr(chave) }, rotulo: "atributo-chave" },
@@ -96,15 +100,15 @@ export const EFEITOS = [
   { id: "tri-herdeiro-ancestral-poder-desperto", nome: "Poder Desperto", situacao: "empoderado neste turno", depende: "tri-herdeiro-ancestral-empoderamento-ancestral", danoAtaque: ({ prof }) => `${prof - 1}d6` },
   { id: "tri-pugilista-maratonista", nome: "Maratonista", situacao: "sem armadura nem escudo", desloc: ({ prof }) => 3 + 1.5 * (prof - 2) },
   { id: "leg-gorgon-forca-dos-cardumes", nome: "Força dos Cardumes", situacao: "lutando em maior número", prot: { des: 1 }, acerto: 2 },
-  { id: "leg-gnomo-ataque-feroz", nome: "Ataque Feroz", situacao: "moveu 6 m ou mais antes do ataque", danoArma: "1d6" },
+  { id: "leg-gnomo-ataque-feroz", expira: "fim", nome: "Ataque Feroz", situacao: "moveu 6 m ou mais antes do ataque", danoArma: "1d6" },
   { id: "leg-gnomo-membros-alongados", nome: "Membros Alongados", situacao: "contra criatura Agarrada", danoAtaque: "1d6" },
-  { id: "leg-tatsunoko-agir-para-nao-reagir", nome: "Agir para não Reagir", situacao: "seu primeiro turno de combate", danoAtaque: "1d6" },
-  { id: "cls-audacioso", nome: "Audacioso", situacao: "usou deslocamento especial neste turno", danoAtaque: "1d6" },
-  { id: "tri-mestre-das-armas-saque-aprimorado", nome: "Saque Aprimorado", situacao: "sacou a arma neste turno", danoArma: "1d6" },
+  { id: "leg-tatsunoko-agir-para-nao-reagir", expira: "fim", nome: "Agir para não Reagir", situacao: "seu primeiro turno de combate", danoAtaque: "1d6" },
+  { id: "cls-audacioso", expira: "fim", nome: "Audacioso", situacao: "usou deslocamento especial neste turno", danoAtaque: "1d6" },
+  { id: "tri-mestre-das-armas-saque-aprimorado", expira: "fim", nome: "Saque Aprimorado", situacao: "sacou a arma neste turno", danoArma: "1d6" },
 
   // ---- recebidos de outra ficha (Comando Tático, Comandante p. 169–170) ----
-  { id: "comando-recebido:protecao", nome: "Comando recebido: Proteção Avançada", situacao: "até o próximo turno do comandante", recebido: "tri-comandante-aliados-protegidos", reducao: ({ comando }) => comando },
-  { id: "comando-recebido:acerto", nome: "Comando recebido: Acerto Avançado", situacao: "até o próximo turno do comandante", recebido: "tri-comandante-aliados-combativos", acerto: ({ comando }) => comando },
+  { id: "comando-recebido:protecao", expira: "comandante", nome: "Comando recebido: Proteção Avançada", situacao: "até o próximo turno do comandante", recebido: "tri-comandante-aliados-protegidos", reducao: ({ comando }) => comando },
+  { id: "comando-recebido:acerto", expira: "comandante", nome: "Comando recebido: Acerto Avançado", situacao: "até o próximo turno do comandante", recebido: "tri-comandante-aliados-combativos", acerto: ({ comando }) => comando },
 ];
 export const EFEITOS_RECEBIDOS = EFEITOS.filter((e) => e.recebido);
 
@@ -160,6 +164,20 @@ export function quemDa(efeito, fichas = []) {
   return fichas.filter((x) => (x?.habilidades || []).some((h) => h.catalogo === efeito.recebido || sem(h.nome) === sem(nomeDoCatalogo(efeito.recebido))));
 }
 const nomeDoCatalogo = (id) => ({ "tri-comandante-aliados-protegidos": "Aliados Protegidos", "tri-comandante-aliados-combativos": "Aliados Combativos" })[id] || id;
+
+// Troca de turno: devolve as situações que sobram (ou null se nada muda).
+// sai = id da ficha cujo turno acabou; entra = id da ficha cujo turno começa.
+export function expirarEfeitos(f, { sai = null, entra = null } = {}) {
+  const atual = Array.isArray(f?.situacoes) ? f.situacoes : [];
+  if (!atual.length) return null;
+  const acaba = (e) => (e.expira === "fim" && sai === f.id) || (e.expira === "inicio" && entra === f.id)
+    || (e.expira === "comandante" && entra != null && entra === (f.comandoDe || f.id));
+  const fora = new Set(EFEITOS.filter((e) => atual.includes(e.id) && acaba(e)).map((e) => e.id));
+  // opções de um efeito que acabou também acabam
+  EFEITOS.forEach((e) => { if (e.escolha && fora.has(e.escolha)) fora.add(e.id); });
+  const resto = atual.filter((x) => !fora.has(x));
+  return resto.length === atual.length ? null : resto;
+}
 
 // Soma numérica de um campo nos efeitos ativos.
 export function somaDeEfeitos(f, campo, ctx) {

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { EFEITOS, EFEITOS_RECEBIDOS, efeitosDaFicha, alternarSituacao, quemDa } from "./efeitos.js";
+import { EFEITOS, EFEITOS_RECEBIDOS, efeitosDaFicha, alternarSituacao, quemDa, expirarEfeitos } from "./efeitos.js";
 import { HABILIDADES_DE_LEGADO } from "./legados.js";
 import { HABILIDADES_DE_TRILHA } from "./trilhas.js";
 import { HABILIDADES_DE_CLASSE } from "./habilidades.js";
@@ -149,6 +149,25 @@ t("Comando recebido: bônus do comandante na redução ou nos ataques do alvo", 
   const ligado = { ...alvo, situacoes: [prot.id], comandoBonus: 3 };
   assert.equal(reducaoTotal(ligado), 4);
   assert.equal(bonusDeAtaque({ ...ligado, situacoes: [acerto.id] }, { atributo: "for" }), 3);
+});
+
+t("troca de turno desliga os efeitos curtos na hora certa", () => {
+  const EMP = "tri-herdeiro-ancestral-empoderamento-ancestral", CEL = "tri-herdeiro-ancestral-linhagem-celeste", IMOVEL = "ben-a-terra-o-imovel-e-eterno";
+  const FEROZ = "leg-gnomo-ataque-feroz", FLUIDEZ = "tri-guerreiro-koi-estado-de-fluidez", PROT = "comando-recebido:protecao";
+  const f = { id: "a", situacoes: [EMP, CEL, IMOVEL, FEROZ, FLUIDEZ, PROT], comandoDe: "cmd" };
+  // fim do meu turno: só o que dura "neste turno"
+  assert.deepEqual(expirarEfeitos(f, { sai: "a", entra: "b" }), [EMP, CEL, IMOVEL, FLUIDEZ, PROT]);
+  // começo do meu turno: Empoderamento (com a Celeste) e O Imóvel é Eterno
+  assert.deepEqual(expirarEfeitos(f, { sai: "z", entra: "a" }), [FEROZ, FLUIDEZ, PROT]);
+  // começo do turno do comandante: o Comando recebido
+  assert.deepEqual(expirarEfeitos(f, { sai: "a", entra: "cmd" }), [EMP, CEL, IMOVEL, FLUIDEZ]);
+  // turno de outro qualquer: nada muda
+  assert.equal(expirarEfeitos(f, { sai: "x", entra: "y" }), null);
+  // sem comandante guardado, o Comando acaba no começo do próprio turno
+  assert.deepEqual(expirarEfeitos({ id: "a", situacoes: [PROT] }, { entra: "a" }), []);
+  // botão "Próximo turno" da ficha (sai e entra a própria): sobra o que dura a cena
+  assert.deepEqual(expirarEfeitos(f, { sai: "a", entra: "a" }), [FLUIDEZ, PROT]);
+  assert.equal(expirarEfeitos({ id: "a" }, { entra: "a" }), null);
 });
 
 console.log(`efeitos.test.js: ${n} ok`);

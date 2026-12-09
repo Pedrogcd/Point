@@ -14,6 +14,7 @@ import FichasDod, { useFichasDod, Ficha as FichaDod } from "./dod/FichasDod.jsx"
 import CompendioDod from "./dod/CompendioDod.jsx";
 import { C, aplicarTema, lerTemaDod, salvarTemaDod } from "./dod/tema.js";
 import { ATRIBUTOS as ATR_SKY, valorDoAtributo, protecao, pvAtual, pvMaximo, peAtual, peMaximo, CLASSES as CLASSES_SKY, CATARSE_MAX } from "./dod/skyfall.js";
+import { expirarEfeitos } from "./dod/efeitos.js";
 
 // Paleta: noite, osso, vela e sangue — "fantasia trágica".
 const DOD = C; // paleta do tema ativo (dod/tema.js)
@@ -194,7 +195,7 @@ function FichaPopup({ ficha, dados, gm, onFechar }) {
           style={{ position: "absolute", top: 10, right: 10, border: `1px solid ${DOD.linha}`, background: DOD.painel || "transparent", color: DOD.osso, borderRadius: 8, padding: 6, cursor: "pointer", display: "flex", zIndex: 1 }}>
           <XIcon size={18} />
         </button>
-        <FichaDod f={ficha} gm={gm} salvar={dados.salvar} rolarNoChat={dados.rolarNoChat} falarNoChat={dados.falarNoChat} onVoltar={onFechar} rotuloVoltar="Voltar à mesa" />
+        <FichaDod f={ficha} fichas={dados.fichas} gm={gm} salvar={dados.salvar} rolarNoChat={dados.rolarNoChat} falarNoChat={dados.falarNoChat} onVoltar={onFechar} rotuloVoltar="Voltar à mesa" />
       </div>
     </div>
   );
@@ -302,7 +303,8 @@ export default function DodApp({ onTrocarSite }) {
         <main style={{ padding: "16px 16px 12px" }}>
           <MesaView gm={modo === "gm"} personagens={personagensMesa} npcs={[]} supabase={supabase} resolverImagem={(u) => u} sistema={SISTEMA_DOD}
             ResumoFicha={ResumoFichaDod} onAbrirFicha={(id) => setFichaPopupId(id)}
-            onAtualizarFicha={(id, patch) => { const f = dadosFichas.fichas.find((x) => x.id === id); if (f) dadosFichas.salvar({ ...f, ...patch }); }} />
+            onAtualizarFicha={(id, patch) => { const f = dadosFichas.fichas.find((x) => x.id === id); if (f) dadosFichas.salvar({ ...f, ...patch }); }}
+            aoPassarTurno={({ sai, entra }) => dadosFichas.fichas.forEach((f) => { const situacoes = expirarEfeitos(f, { sai, entra }); if (situacoes) dadosFichas.salvar({ ...f, situacoes }); })} />
         </main>
       )}
       {aba === "mesa" && fichaPopup && <FichaPopup ficha={fichaPopup} dados={dadosFichas} gm={modo === "gm"} onFechar={() => setFichaPopupId(null)} />}

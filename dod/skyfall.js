@@ -382,6 +382,31 @@ export function parcelasDoDano(partes, r) {
 export function textoDasParcelas(lista) {
   return (lista || []).map((x, i) => `${i === 0 ? (x.valor < 0 ? "−" : "") : x.valor < 0 ? "− " : "+ "}${Math.abs(x.valor)} ${x.rotulo}${x.vezes > 1 ? ` ×${x.vezes}` : ""}`).join(" ");
 }
+// 09/12: prévia das parcelas antes de rolar ("8d6 + 2d6 mod. +1 PE ×2 + 3 INT").
+// Partes de mesmo rótulo se juntam (dados iguais somam a quantidade); a
+// primeira parte ("dados"/"arma") vai sem rótulo.
+export function previaDasParcelas(partes) {
+  const grupos = [];
+  for (const p of partes || []) {
+    const expr = String(p.expr || "").replace(/\s+/g, "");
+    if (!expr || valorFixo(expr) === 0) continue;
+    const g = grupos.find((x) => x.rotulo === p.rotulo);
+    if (g) { g.exprs.push(expr); g.vezes += 1; } else grupos.push({ rotulo: p.rotulo, exprs: [expr], vezes: 1 });
+  }
+  const juntar = (exprs) => {
+    const m = exprs.map((e) => /^(\d*)d(\d+)$/i.exec(e));
+    if (m.every((x) => x && x[2] === m[0][2])) return `${m.reduce((a, x) => a + (x[1] === "" ? 1 : Number(x[1])), 0)}d${m[0][2]}`;
+    const fixo = exprs.every((e) => valorFixo(e) != null) ? exprs.reduce((a, e) => a + valorFixo(e), 0) : null;
+    return fixo != null ? String(fixo) : exprs.join("+");
+  };
+  return grupos.map((g, i) => {
+    let e = juntar(g.exprs);
+    const neg = /^-\d+$/.test(e);
+    if (neg) e = e.slice(1);
+    const rot = i === 0 && /^(dados|arma)$/.test(g.rotulo) ? "" : ` ${g.rotulo}${g.vezes > 1 ? ` ×${g.vezes}` : ""}`;
+    return `${i === 0 ? (neg ? "−" : "") : neg ? "− " : "+ "}${e}${rot}`;
+  }).join(" ");
+}
 // Partes do dano do ataque, na mesma ordem de expressaoDoDano + extras.
 export function partesDoDano(f, atk, extras = [], { critico = false } = {}) {
   if (!dadosValidos(atk?.dano)) return [];

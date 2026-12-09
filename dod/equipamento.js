@@ -3,6 +3,7 @@
 // Cada linha da classe é um item fixo ou uma escolha (a)/(b).
 import { ARMAS, ARMADURAS } from "./compendio.js";
 import { antecedentePorNome } from "./antecedentes.js";
+import { armasAutomaticas, TIPOS_DE_DANO } from "./skyfall.js";
 
 export const EQUIPAMENTO_DA_CLASSE = {
   combatente: { pagina: 132, dinheiro: "3d6+10", linhas: [
@@ -21,6 +22,43 @@ export const EQUIPAMENTO_DA_CLASSE = {
 };
 
 const DO_COMPENDIO = new Map([...ARMAS.flatMap((g) => g.itens), ...ARMADURAS.itens].map((x) => [x.nome.toLowerCase(), x]));
+const ARMA_DO_COMPENDIO = new Map(ARMAS.flatMap((g) => g.itens.map((x) => [x.nome.toLowerCase(), { ...x, grupo: g.grupo }])));
+const NAO_E_ESCOLHA = new Set(["Ataque desarmado", "Escudo leve", "Escudo pesado"]);
+const preco = (x) => Number(/\d+/.exec(x.preco || "")?.[0] || 0);
+
+// Itens "à escolha" do equipamento inicial: de que listas do compêndio sai a
+// escolha. null = item comum.
+export function escolhaDoItem(nome) {
+  const n = String(nome || "");
+  if (/^Escudo leve ou pesado/i.test(n)) return { tipo: "escudo", opcoes: [{ grupo: "Escudos", itens: ARMADURAS.itens.filter((x) => x.tipo === "Escudo").map((x) => x.nome) }] };
+  const simples = /^Arma simples/i.test(n);
+  const marcial = /marcial/i.test(n);
+  if (!simples && !marcial) return null;
+  if (/para vender/i.test(n)) return null;
+  const teto = /até T\$ ?(\d+)/i.exec(n);
+  const grupos = [simples && "Armas simples", marcial && "Armas marciais"].filter(Boolean);
+  return { tipo: "arma", opcoes: grupos.map((g) => ({ grupo: g, itens: ARMAS.find((x) => x.grupo === g).itens
+    .filter((x) => !NAO_E_ESCOLHA.has(x.nome) && (!teto || preco(x) <= Number(teto[1]))).map((x) => x.nome) })) };
+}
+
+export function rotuloDaOpcao(nome) {
+  const a = ARMA_DO_COMPENDIO.get(nome.toLowerCase());
+  if (a) return `${a.nome} — ${a.dano}${a.preco && a.preco !== "—" ? ` · ${a.preco}` : ""}`;
+  const c = ARMADURAS.itens.find((x) => x.nome === nome);
+  return c ? `${c.nome} — RD +${c.reducao} · ${c.preco}` : nome;
+}
+
+// Ataque da Face a partir de uma arma do compêndio.
+export function ataqueDaArma(f, nome, novoId) {
+  const a = ARMA_DO_COMPENDIO.get(String(nome).toLowerCase());
+  if (!a || NAO_E_ESCOLHA.has(a.nome)) return null;
+  const desc = a.descritores || "";
+  const distancia = /Disparável/i.test(desc) && !/Composto/i.test(desc);
+  const prof = a.grupo === "Armas simples" || (a.grupo === "Armas marciais" && f?.classe === "combatente")
+    || armasAutomaticas(f).some((x) => x.nome.toLowerCase() === a.nome.toLowerCase());
+  return { id: novoId("atk"), nome: a.nome, atributo: distancia ? "des" : "for", proficiente: prof, dano: String(a.dano).split("/")[0],
+    tipoDano: TIPOS_DE_DANO.find((t) => desc.includes(t)) || "", alcance: !a.alcance || a.alcance === "—" ? "1,5 m" : /Arremessável/i.test(desc) ? `1,5 m / ${a.alcance}` : a.alcance, descritores: desc, inicial: true };
+}
 
 // Pacote de equipamento de uma fonte da ficha ("classe" ou "antecedente").
 export function pacoteInicial(f, fonte) {
@@ -34,8 +72,13 @@ export function pacoteInicial(f, fonte) {
 
 // Linhas do Inventário (agrupando repetidos em Qtd; volume e descritores
 // vêm do compêndio quando o item está nele).
-export function itensDoPacote(pacote, escolhas, novoId) {
-  const nomes = pacote.linhas.flatMap((op, i) => op[Math.min(escolhas?.[i] || 0, op.length - 1)]);
+// Nomes do pacote na ordem, com a opção (a)/(b) escolhida.
+export function nomesDoPacote(pacote, escolhas) {
+  return pacote.linhas.flatMap((op, i) => op[Math.min(escolhas?.[i] || 0, op.length - 1)]);
+}
+// trocas: { índice em nomesDoPacote: nome escolhido no compêndio }.
+export function itensDoPacote(pacote, escolhas, novoId, trocas = {}) {
+  const nomes = nomesDoPacote(pacote, escolhas).map((n, k) => trocas[k] || n);
   const cont = new Map();
   nomes.forEach((n) => cont.set(n, (cont.get(n) || 0) + 1));
   return [...cont].map(([nome, qtd]) => {
@@ -46,12 +89,25 @@ export function itensDoPacote(pacote, escolhas, novoId) {
 
 // Aplica na ficha: itens no fim do Equipamento, trocados somados em T$ e a
 // marca de que esse pacote já foi posto.
-export function porPacoteNaFicha(f, pacote, escolhas, total, novoId) {
-  const itens = itensDoPacote(pacote, escolhas, novoId);
+export function porPacoteNaFicha(f, pacote, escolhas, total, novoId, trocas = {}) {
+  const itens = itensDoPacote(pacote, escolhas, novoId, trocas);
+  // Armas do pacote viram ataques na Face (uma vez cada; não repete as que já tem).
+  const jaTem = new Set((Array.isArray(f.ataques) ? f.ataques : []).map((a) => String(a.nome).toLowerCase()));
+  const ataques = itens.map((x) => (jaTem.has(x.nome.toLowerCase()) ? null : ataqueDaArma(f, x.nome, novoId))).filter(Boolean);
+  // Armadura e escudo do pacote vão para os campos da ficha, se vazios.
+  const extra = {};
+  for (const x of itens) {
+    const c = ARMADURAS.itens.find((y) => y.nome.toLowerCase() === x.nome.toLowerCase());
+    if (!c) continue;
+    if (c.tipo === "Escudo" && !f.escudo && !extra.escudo) Object.assign(extra, { escudo: c.nome, escudoBonus: String(c.reducao) });
+    if (c.tipo !== "Escudo" && !f.armadura && !extra.armadura) Object.assign(extra, { armadura: c.nome, armaduraRd: String(c.reducao), ...(c.descritores !== "—" ? { armaduraDescritores: c.descritores } : {}) });
+  }
   if (pacote.devedor && total != null) itens.push({ id: novoId("item"), nome: `Dívida: T$ ${total * 10}`, qtd: "1", vol: "", frag: "", descritores: "", inicial: pacote.fonte });
   const moedas = { ...(f.moedas || {}) };
   if (total != null) moedas.t = String((Number(moedas.t) || 0) + total);
   return {
+    ...extra,
+    ...(ataques.length ? { ataques: [...(Array.isArray(f.ataques) ? f.ataques : []), ...ataques] } : {}),
     itens: [...(Array.isArray(f.itens) ? f.itens : []), ...itens],
     moedas,
     equipamentoInicial: { ...(f.equipamentoInicial || {}), [pacote.fonte]: pacote.nome },

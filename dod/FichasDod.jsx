@@ -17,7 +17,7 @@ import { HABILIDADES_DE_TRILHA, gruposDaTrilha, trilhaParaFicha, CATEGORIAS_DE_T
 import { HABILIDADES_DE_LEGADO, MALDICOES_DO_CATALOGO, gruposDoLegado, herancasDoLegado, legadoParaFicha, preencherOrigem, podeEscolherArma, TIPOS_DE_SEGREDO, porAptidaoNaFicha, tirarAptidaoDaFicha } from "./legados.js";
 import { ARMAS as ARMAS_DO_LIVRO } from "./compendio.js";
 import { NOMES_DOS_ANTECEDENTES, antecedentePorNome, habilidadesDoAntecedente, NOTA_DO_DINHEIRO } from "./antecedentes.js";
-import { pacoteInicial, porPacoteNaFicha } from "./equipamento.js";
+import { pacoteInicial, porPacoteNaFicha, nomesDoPacote, escolhaDoItem, rotuloDaOpcao } from "./equipamento.js";
 import { HABILIDADES_DE_BENCAO, NOMES_DAS_DEUSAS, bencaosDaDeusa, bencaoParaFicha } from "./bencaos.js";
 import { efeitosDaFicha, alternarSituacao, expirarEfeitos, EFEITOS_RECEBIDOS, quemDa } from "./efeitos.js";
 import { ganhoDoNivel, recursosDaClasse, resumoAutomatico, sincronizarHabilidades, escolhasDaFicha, travaDaOpcao } from "./progressao.js";
@@ -1602,15 +1602,18 @@ function AntecedenteDoLivro({ f, muda }) {
 function EquipamentoInicial({ f, muda, rolarNoChat, gm, fonte }) {
   const pacote = pacoteInicial(f, fonte);
   const [escolhas, setEscolhas] = useState({});
+  const [trocas, setTrocas] = useState({});
   const [rolando, setRolando] = useState(false);
   if (!pacote) return null;
+  const aEscolher = nomesDoPacote(pacote, escolhas).map((n, k) => [n, k, escolhaDoItem(n)]).filter(([, , e]) => e);
+  const faltam = aEscolher.filter(([, k]) => !trocas[k]).length;
   const posto = f.equipamentoInicial?.[fonte] === pacote.nome;
   async function por() {
     if (posto && !confirm("Esse equipamento inicial já foi posto no inventário. Pôr de novo (e rolar os trocados outra vez)?")) return;
     setRolando(true);
     const r = pacote.dinheiro && rolarNoChat ? await rolarNoChat(f, pacote.dinheiro, `Trocados iniciais — ${pacote.rotulo}`, { gm }) : null;
     setRolando(false);
-    muda(porPacoteNaFicha(f, pacote, escolhas, r ? r.total : null, novoId));
+    muda(porPacoteNaFicha(f, pacote, escolhas, r ? r.total : null, novoId, trocas));
   }
   const chip = (on) => ({ padding: "2px 7px", borderRadius: 6, fontFamily: fM, fontSize: 11, cursor: "pointer", border: `1px solid ${on ? C.vela : C.linha}`, background: on ? C.vela : "transparent", color: on ? C.noite : C.osso, textAlign: "left" });
   return (
@@ -1622,13 +1625,24 @@ function EquipamentoInicial({ f, muda, rolarNoChat, gm, fonte }) {
       {pacote.linhas.map((op, i) => (
         <div key={i} style={{ display: "flex", gap: 4, flexWrap: "wrap", alignItems: "center", fontFamily: fX, fontSize: 13, color: C.osso }}>
           {op.length === 1 ? <span>• {op[0].join(", ")}</span> : op.map((itens, k) => (
-            <button key={k} type="button" aria-pressed={(escolhas[i] || 0) === k} aria-label={`Opção ${"ab"[k]}: ${itens.join(", ")}`} onClick={() => setEscolhas({ ...escolhas, [i]: k })} style={chip((escolhas[i] || 0) === k)}>({"ab"[k]}) {itens.join(", ")}</button>
+            <button key={k} type="button" aria-pressed={(escolhas[i] || 0) === k} aria-label={`Opção ${"ab"[k]}: ${itens.join(", ")}`} onClick={() => { setEscolhas({ ...escolhas, [i]: k }); setTrocas({}); }} style={chip((escolhas[i] || 0) === k)}>({"ab"[k]}) {itens.join(", ")}</button>
           ))}
         </div>
       ))}
+      {aEscolher.length > 0 && (
+        <div data-escolhas-equip style={{ display: "grid", gap: 4 }}>
+          <span style={{ fontFamily: fM, fontSize: 10.5, color: faltam ? C.vela : C.ossoSuave }}>{faltam ? `Escolha no compêndio (${faltam} falta${faltam > 1 ? "m" : ""}) — armas viram ataques na Face:` : "✓ Escolhas feitas — armas viram ataques na Face:"}</span>
+          {aEscolher.map(([n, k, e], j) => (
+            <select key={k} aria-label={`Escolher ${n} (${j + 1})`} value={trocas[k] || ""} onChange={(ev) => setTrocas({ ...trocas, [k]: ev.target.value })} style={{ ...pequeno, padding: "3px 6px", borderColor: trocas[k] ? C.linha : C.vela }}>
+              <option value="">{n} — escolher…</option>
+              {e.opcoes.map((g) => <optgroup key={g.grupo} label={g.grupo}>{g.itens.map((x) => <option key={x} value={x}>{rotuloDaOpcao(x)}</option>)}</optgroup>)}
+            </select>
+          ))}
+        </div>
+      )}
       {pacote.dinheiro && <div style={{ fontFamily: fX, fontSize: 13, color: C.osso }}>• T$ {pacote.dinheiro}{NOTA_DO_DINHEIRO[pacote.nome] ? ` (${NOTA_DO_DINHEIRO[pacote.nome]})` : ""} — rolado no chat e somado aos trocados</div>}
       <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-        <Botao cheio={!posto} disabled={rolando} onClick={por} title="Põe os itens no Equipamento do Inventário e rola os trocados no chat"><Plus size={12} /> {posto ? "Pôr de novo" : "Pôr no inventário"}</Botao>
+        <Botao cheio={!posto} disabled={rolando} onClick={por} title={faltam ? "Ainda há itens à escolha sem arma escolhida: entram com o nome genérico" : "Põe os itens no Equipamento do Inventário, cria os ataques e rola os trocados no chat"}><Plus size={12} /> {posto ? "Pôr de novo" : "Pôr no inventário"}</Botao>
         {posto && <span style={{ fontFamily: fX, fontSize: 12.5, fontStyle: "italic", color: C.ossoSuave }}>✓ já está no Inventário</span>}
       </div>
     </div>

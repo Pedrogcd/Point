@@ -28,7 +28,7 @@ export async function loadAppModule(entrada = ENTRY) {
     // Mantém como import nu de verdade (não inlineia) pra Node resolver
     // normalmente via node_modules — nenhum desses tem JSX nem precisa de
     // transform, só o point-amaranth-app.jsx e os módulos que ele importa.
-    external: ["react", "react-dom", "react-dom/server", "react/jsx-runtime", "lucide-react", "@supabase/supabase-js"],
+    external: ["react", "react-dom", "react-dom/server", "react/jsx-runtime", "lucide-react", "@supabase/supabase-js", "html2canvas", "jspdf"],
     output: { format: "esm", file: outFile },
     logLevel: "silent",
   });

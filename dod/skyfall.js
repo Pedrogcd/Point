@@ -8,7 +8,7 @@
 //   - teste: 1d20 + atributo + proficiência (proficiente) ou 2× (expert);
 //   - catarse até 5; sombra começa com 5.
 import { efeitosDaFicha, somaDeEfeitos, atributoDeEfeito, danoCondicional, FISICAS, MENTAIS } from "./efeitos.js";
-import { PROFICIENCIAS_DO_LEGADO } from "./legados.js";
+import { PROFICIENCIAS_DO_LEGADO, ESCOLHAS_DE_PROFICIENCIA } from "./legados.js";
 
 export const ATRIBUTOS = [
   { id: "for", sigla: "FOR", nome: "Força" },
@@ -65,18 +65,33 @@ export function periciasAutomaticas(f) {
   const out = {};
   for (const h of f?.habilidades || []) {
     const d = PROFICIENCIAS_DO_LEGADO[h.catalogo];
-    for (const [p, g] of Object.entries(d?.pericias || {})) {
+    const escolhidas = escolhasDe(h, "pericia").map(([p, pedido]) => [p, pedido.grau || "prof"]);
+    for (const [p, g] of [...Object.entries(d?.pericias || {}), ...escolhidas]) {
       const a = out[p] || { grau: "prof", fontes: [] };
       out[p] = { grau: g === "expert" || a.grau === "expert" ? "expert" : "prof", fontes: [...a.fontes, h.nome] };
     }
   }
   return out;
 }
+// O que a habilidade guardou em h.escolhas para os pedidos de um tipo:
+// [[valor, pedido], ...].
+function escolhasDe(h, tipo) {
+  return (ESCOLHAS_DE_PROFICIENCIA[h?.catalogo] || []).filter((p) => p.tipo === tipo)
+    .flatMap((p) => (Array.isArray(h.escolhas?.[p.id]) ? h.escolhas[p.id] : []).map((v) => [v, p]));
+}
+export function protecoesAutomaticas(f) {
+  const out = {};
+  for (const h of f?.habilidades || []) for (const [id] of escolhasDe(h, "protecao")) out[id] = [...(out[id] || []), h.nome];
+  return out;
+}
+export function armasAutomaticas(f) {
+  return (f?.habilidades || []).flatMap((h) => escolhasDe(h, "arma").map(([nome]) => ({ nome, fonte: h.nome })));
+}
 export function idiomasAutomaticos(f) {
   return [...new Set((f?.habilidades || []).flatMap((h) => PROFICIENCIAS_DO_LEGADO[h.catalogo]?.idiomas || []))];
 }
 export function protecao(f, id) {
-  const prof = (f?.protecoes || []).includes(id) ? bonusDeProficiencia(nivelDaFicha(f)) : 0;
+  const prof = (f?.protecoes || []).includes(id) || protecoesAutomaticas(f)[id] ? bonusDeProficiencia(nivelDaFicha(f)) : 0;
   // Empoderamento Ancestral: Proteções mentais vão contra o atributo-chave.
   const attr = MENTAIS.includes(id) ? atributoDeEfeito(f, "protMentaisAtributo") || id : id;
   return 10 + valorDoAtributo(f, attr) + prof + bonusDeProtecao(f, id);

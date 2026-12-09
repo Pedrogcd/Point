@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { HABILIDADES_DE_LEGADO, MALDICOES_DO_CATALOGO, PAGINA_DO_LEGADO, herancasDoLegado, gruposDoLegado, legadoParaFicha, origemDaFicha, preencherOrigem, TRACOS_DO_LEGADO } from "./legados.js";
-import { LEGADOS, MALDICOES, grauNaPericia, periciasAutomaticas, idiomasAutomaticos, valorDoAtributo, atributoBase, ehAumentoDeAtributo } from "./skyfall.js";
+import { HABILIDADES_DE_LEGADO, MALDICOES_DO_CATALOGO, PAGINA_DO_LEGADO, herancasDoLegado, gruposDoLegado, legadoParaFicha, origemDaFicha, preencherOrigem, TRACOS_DO_LEGADO, ESCOLHAS_DE_PROFICIENCIA, podeEscolherArma } from "./legados.js";
+import { LEGADOS, MALDICOES, grauNaPericia, periciasAutomaticas, idiomasAutomaticos, valorDoAtributo, atributoBase, ehAumentoDeAtributo, protecao, protecoesAutomaticas, armasAutomaticas } from "./skyfall.js";
 import { sincronizarHabilidades, habilidadesAutomaticas, resumoAutomatico } from "./progressao.js";
 
 let n = 0;
@@ -117,6 +117,29 @@ t("legado dá perícias e idiomas; Herói Avançado soma no atributo até +5", (
   assert.equal(atributoBase(g, "for"), 4);
   assert.equal(valorDoAtributo(g, "for"), 5);
   assert.equal(valorDoAtributo({ atributos: { des: 2 }, habilidades: [{ ...heroi, atributoEscolhido: "des" }] }, "des"), 3);
+});
+
+t("proficiências à sua escolha: perícia, Proteção e armas", () => {
+  assert.ok(Object.keys(ESCOLHAS_DE_PROFICIENCIA).every((id) => HABILIDADES_DE_LEGADO.some((h) => h.id === id)));
+  const f = { nivel: 1, atributos: {}, protecoes: [], habilidades: [
+    { nome: "Escamas Brancas", catalogo: "leg-draco-escamas-brancas", escolhas: { pericias: ["Cultura", "Doutrinas"] } },
+    { nome: "Conexão com o Ânima", catalogo: "leg-gnomo-conexao-com-o-anima", escolhas: { pericia: ["Natureza"], protecao: ["sab"] } },
+    { nome: "Arma d'A Ordem", catalogo: "leg-kishin-arma-d-a-ordem", escolhas: { armas: ["Florete", "Montante"] } },
+  ] };
+  assert.equal(grauNaPericia(f, "Cultura"), "prof");
+  assert.equal(grauNaPericia(f, "Natureza"), "expert");
+  assert.deepEqual(Object.keys(protecoesAutomaticas(f)), ["sab"]);
+  assert.equal(protecao(f, "sab"), 12);
+  assert.deepEqual(armasAutomaticas(f).map((a) => a.nome), ["Florete", "Montante"]);
+  const grupoDe = (n) => ({ Florete: "marcial", Montante: "marcial", Chicote: "regional", "Armaduras leves e escudos": "extra" }[n]);
+  const p = ESCOLHAS_DE_PROFICIENCIA["leg-kishin-arma-d-a-ordem"][0];
+  assert.equal(podeEscolherArma(p, ["Florete"], "Montante", "marcial", grupoDe), true);
+  assert.equal(podeEscolherArma(p, ["Florete", "Montante"], "Espada longa", "marcial", grupoDe), false);
+  assert.equal(podeEscolherArma(p, ["Florete"], "Chicote", "regional", grupoDe), false);
+  assert.equal(podeEscolherArma(p, [], "Armaduras leves e escudos", "extra", grupoDe), true);
+  assert.equal(podeEscolherArma(p, ["Chicote"], "Florete", "marcial", grupoDe), false);
+  const q = ESCOLHAS_DE_PROFICIENCIA["leg-elfe-treinamento-do-povo-comum"][0];
+  assert.equal(podeEscolherArma(q, [], "Florete", "marcial", grupoDe), false);
 });
 
 console.log(`legados.test.js: ${n} ok`);

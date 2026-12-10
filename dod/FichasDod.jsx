@@ -17,7 +17,7 @@ import { HABILIDADES_DE_CLASSE, CLASSES_DO_CATALOGO, gruposDaClasse, habilidadeP
 import { HABILIDADES_DE_TRILHA, gruposDaTrilha, trilhaParaFicha, CATEGORIAS_DE_TRILHA, PAGINA_DA_TRILHA } from "./trilhas.js";
 import { HABILIDADES_DE_LEGADO, MALDICOES_DO_CATALOGO, gruposDoLegado, herancasDoLegado, legadoParaFicha, preencherOrigem, podeEscolherArma, TIPOS_DE_SEGREDO, porAptidaoNaFicha, tirarAptidaoDaFicha } from "./legados.js";
 import { ARMAS as ARMAS_DO_LIVRO } from "./compendio.js";
-import { NOMES_DOS_ANTECEDENTES, antecedentePorNome, habilidadesDoAntecedente, NOTA_DO_DINHEIRO } from "./antecedentes.js";
+import { NOMES_DOS_ANTECEDENTES, antecedentePorNome, habilidadesDoAntecedente, NOTA_DO_DINHEIRO, eventoAoTrocarAntecedente } from "./antecedentes.js";
 import { pacoteInicial, porPacoteNaFicha, nomesDoPacote, escolhaDoItem, rotuloDaOpcao } from "./equipamento.js";
 import { HABILIDADES_DE_BENCAO, NOMES_DAS_DEUSAS, bencaosDaDeusa, bencaoParaFicha } from "./bencaos.js";
 import { efeitosDaFicha, alternarSituacao, expirarEfeitos, EFEITOS_RECEBIDOS, quemDa } from "./efeitos.js";
@@ -1403,7 +1403,7 @@ function FolhaOrigem({ f, muda, rolarNoChat, gm }) {
           {antecedentePorNome(f.antecedente) && <div style={{ ...rotulo, marginTop: 4 }}>Anotações do antecedente</div>}
           <Texto f={f} muda={muda} k="antecedenteDetalhe" rot="Detalhes do antecedente" linhas={antecedentePorNome(f.antecedente) ? 3 : 5} placeholder={antecedentePorNome(f.antecedente) ? "anotações livres (o que você ganhou, quem é seu contato…)" : undefined} />
         </Bloco>
-        <Bloco titulo="Evento marcante" cor={C.vela} extra="do antecedente · é assim que você ganha catarse"><Texto f={f} muda={muda} k="eventoMarcante" rot="Evento marcante" linhas={3} placeholder={antecedentePorNome(f.antecedente)?.evento} /></Bloco>
+        <Bloco titulo="Evento marcante" cor={C.vela} extra="do antecedente · é assim que você ganha catarse"><Texto f={f} muda={muda} k="eventoMarcante" rot="Evento marcante" linhas={3} placeholder="como o seu passado ainda pesa nas suas decisões" /></Bloco>
         <Bloco titulo="Maldição" cor={C.sangue} extra="Aetherídeo, Górgon, Retornado, Sombrio… (se houver)">
           <Campo rot="Maldição" style={{ marginBottom: 8 }}>
             <select aria-label="Maldição (origem)" value={f.maldicao || ""} onChange={(e) => muda({ maldicao: e.target.value })} style={campo}>
@@ -1913,6 +1913,7 @@ export function Ficha({ f, salvar, rolarNoChat, falarNoChat, onVoltar, gm, rotul
       if ("legado" in p && p.legado !== f.legado && nova.heranca && !herancasDoLegado(p.legado).includes(nova.heranca)) nova.heranca = "";
       Object.assign(nova, preencherOrigem(f, nova));
     }
+    if ("antecedente" in p && p.antecedente !== f.antecedente) nova.eventoMarcante = eventoAoTrocarAntecedente(nova.eventoMarcante, f.antecedente, p.antecedente);
     if (["classe", "trilha", "nivel", "legado", "heranca", "maldicao", "deusa", "bencaos", "antecedente"].some((k) => k in p && p[k] !== f[k])) {
       const habilidades = sincronizarHabilidades(nova, novoId);
       if (habilidades) nova.habilidades = habilidades;

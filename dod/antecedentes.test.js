@@ -11,9 +11,9 @@ const t = (nome, fn) => { fn(); n++; };
 t("20 antecedentes do livro, cada um completo", () => {
   assert.equal(ANTECEDENTES_DO_LIVRO.length, 20);
   for (const a of ANTECEDENTES_DO_LIVRO) {
-    assert.ok(a.pagina >= 122 && a.pagina <= 128, a.nome);
-    assert.ok(a.idiomas && a.equipamento && a.evento && a.caracteristica[0] && a.caracteristica[1], a.nome);
-    assert.ok(!a.pericias || a.pericias.every((p) => PERICIAS.includes(p)), a.nome);
+  assert.ok(a.pagina >= 122 && a.pagina <= 128, a.nome);
+  assert.ok(a.idiomas && a.equipamento && a.evento && a.caracteristica[0] && a.caracteristica[1], a.nome);
+  assert.ok(!a.pericias || a.pericias.every((p) => PERICIAS.includes(p)), a.nome);
   }
   assert.equal(new Set(HABILIDADES_DE_ANTECEDENTE.map((h) => h.id)).size, HABILIDADES_DE_ANTECEDENTE.length);
   assert.equal(antecedentePorNome("agouro").nome, "Agouro");
@@ -73,6 +73,22 @@ t("itens à escolha saem do compêndio e armas viram ataques", () => {
   assert.ok(r.itens.some((x) => x.nome === "Montante" && x.vol === "5" || x.nome === "Montante"));
   const jur = porPacoteNaFicha({ antecedente: "Juramentado" }, pacoteInicial({ antecedente: "Juramentado" }, "antecedente"), {}, null, novoId, { 0: "Escudo pesado" });
   assert.deepEqual([jur.escudo, jur.escudoBonus, jur.ataques], ["Escudo pesado", "2", undefined]);
+});
+
+import { eventoAoTrocarAntecedente, eventoInicial, antecedentePorNome as porNome10 } from "./antecedentes.js";
+import { normalizarFicha as normalizar10 } from "./skyfall.js";
+const ev = (x) => porNome10(x).evento;
+t("evento marcante: escolher antecedente preenche; trocar troca; texto do jogador fica", () => {
+  assert.equal(eventoAoTrocarAntecedente("", "", "Agouro"), ev("Agouro"));
+  assert.equal(eventoAoTrocarAntecedente(ev("Agouro"), "Agouro", "Agente de organização"), ev("Agente de organização"));
+  assert.equal(eventoAoTrocarAntecedente("Meu irmão sumiu no mar.", "Agouro", "Agente de organização"), "Meu irmão sumiu no mar.");
+  assert.equal(eventoAoTrocarAntecedente(ev("Agouro"), "Agouro", ""), "");
+});
+t("evento marcante: ficha antiga ganha o do antecedente; apagado de propósito fica vazio", () => {
+  assert.equal(eventoInicial({ antecedente: "Agouro" }), ev("Agouro"));
+  assert.equal(eventoInicial({ antecedente: "Agouro", eventoMarcante: "" }), "");
+  assert.equal(normalizar10({ id: "x", antecedente: "Agouro" }).eventoMarcante, ev("Agouro"));
+  assert.equal(normalizar10({ id: "x" }).eventoMarcante, "");
 });
 
 console.log(`antecedentes.test.js: ${n} ok`);

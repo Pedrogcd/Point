@@ -9,7 +9,7 @@
 //   - catarse até 5; sombra começa com 5.
 import { efeitosDaFicha, somaDeEfeitos, atributoDeEfeito, danoCondicional, FISICAS, MENTAIS } from "./efeitos.js";
 import { PROFICIENCIAS_DO_LEGADO as PROF_LEG, ESCOLHAS_DE_PROFICIENCIA as ESC_LEG } from "./legados.js";
-import { PROFICIENCIAS_DO_ANTECEDENTE, ESCOLHAS_DO_ANTECEDENTE } from "./antecedentes.js";
+import { PROFICIENCIAS_DO_ANTECEDENTE, ESCOLHAS_DO_ANTECEDENTE, eventoInicial } from "./antecedentes.js";
 
 // Proficiências fixas e "à sua escolha" do legado, herança, talento e antecedente.
 export const PROFICIENCIAS_DO_LEGADO = { ...PROF_LEG, ...PROFICIENCIAS_DO_ANTECEDENTE };
@@ -225,6 +225,7 @@ export function normalizarFicha(f) {
     catarse: limitar(f?.catarse ?? 0, 0, CATARSE_MAX), sombra: limitar(f?.sombra ?? SOMBRA_INICIAL, 0, 99),
     ataques: Array.isArray(f?.ataques) ? f.ataques.filter((a) => a && a.id) : [],
     habilidades: Array.isArray(f?.habilidades) ? f.habilidades.filter((h) => h && h.id) : [] };
+  out.eventoMarcante = eventoInicial(f);
   return out;
 }
 // Recursos atuais (vazio = cheio).

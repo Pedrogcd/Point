@@ -223,6 +223,11 @@ describe("lores.sql: lores como arquivos (mapa, dono, quem já recebeu)", () => 
     await comoAnon(() => gm("lore_gm_arquivo_salvar", JSON.stringify({ id: a.id, previa: "data:image/jpeg;base64,BBB" })));
     const x = (await comoAnon(() => gm("lore_gm_arquivos", "dod"))).arquivos.find((y) => y.id === a.id);
     assert.equal(x.previa, "data:image/jpeg;base64,BBB");
+    const d = await comoAnon(() => gm("lore_gm_arquivo_salvar", JSON.stringify({ id: a.id, dono_nome: "  O Soldado  " })));
+    assert.equal(d.dono_nome, "O Soldado");
+    const n = await comoAnon(() => gm("lore_gm_arquivo_enviar", JSON.stringify({ titulo: "n", dono_nome: "Lorde Pedreira" }), "eA=="));
+    assert.equal(n.dono_nome, "Lorde Pedreira");
+    await comoAnon(() => gm("lore_gm_arquivo_apagar", n.id));
     await comoAnon(() => gm("lore_gm_arquivo_apagar", a.id));
   });
   it("apagar um jogador tira ele do dono e de quem recebeu", async () => {

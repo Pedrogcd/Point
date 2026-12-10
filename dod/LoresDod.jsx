@@ -8,7 +8,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { Scroll, Download, Upload, Trash2, Pencil, Plus, RefreshCw, Copy, X as XIcon, FileText, Check, Settings2, Search, Eye } from "lucide-react";
 import { CHAVE_DOS_LORES } from "../gmSenha.js";
 import { CampoDeNome } from "../TrilhaArquivos.jsx";
-import { sqlDeConfiguracao, jogadoresDasFichas, tituloDoArquivo, filtrarArquivos, agruparPorMapa, alternarRecebido, jaEntregue, nomeParaBaixar, TIPOS_ACEITOS, LIMITE_BYTES } from "./lores.js";
+import { sqlDeConfiguracao, jogadoresDasFichas, tituloDoArquivo, filtrarArquivos, donosDosArquivos, donoDe, agruparPorMapa, alternarRecebido, jaEntregue, nomeParaBaixar, TIPOS_ACEITOS, LIMITE_BYTES } from "./lores.js";
 import { criarApiLores, AcessoNegado, arquivoParaBase64, baixarBase64, mimeDoArquivo } from "./loresApi.js";
 import { gerarPrevia, temPrevia, blobDeBase64, renderizarDocx } from "./loresPrevia.js";
 
@@ -94,7 +94,7 @@ function PainelLores({ api, chave, cor, fichas, onTrancar }) {
   const visiveis = filtrarArquivos(arquivos, filtro);
   const grupos = agruparPorMapa(visiveis, mapas).filter((g) => g.arquivos.length || (filtro.mapa === null && filtro.dono === null && filtro.situacao === "todos" && !filtro.busca) || filtro.mapa === g.mapa?.id);
   const sugeridos = jogadoresDasFichas(fichas, jogadores);
-  const nomeDe = (id) => jogadores.find((j) => j.id === id)?.nome || "?";
+  const donos = donosDosArquivos(arquivos);
 
   // Lores sem prévia (subidos antes de existir): gera uma vez, um por vez, e salva.
   const [previas, setPrevias] = useState({});
@@ -133,10 +133,10 @@ function PainelLores({ api, chave, cor, fichas, onTrancar }) {
       if (arq.size > LIMITE_BYTES) { grandes.push(arq.name); continue; }
       setOcupado(`Enviando ${arq.name} (${ok + 1}/${arqs.length})…`);
       const mapa = "mapa" in destino ? destino.mapa : filtro.mapa || null;
-      const dono = "dono" in destino ? destino.dono : filtro.dono || null;
+      const dono_nome = filtro.dono || "";
       const mime = mimeDoArquivo(arq);
       const previa = temPrevia(arq.name, mime) ? await gerarPrevia(arq, arq.name, mime) : null;
-      await api.enviar(chave, { titulo: tituloDoArquivo(arq.name), nome_arquivo: arq.name, mime, mapa, dono, ...(previa ? { previa } : {}) }, await arquivoParaBase64(arq));
+      await api.enviar(chave, { titulo: tituloDoArquivo(arq.name), nome_arquivo: arq.name, mime, mapa, dono_nome, ...(previa ? { previa } : {}) }, await arquivoParaBase64(arq));
       ok += 1;
     }
     await recarregar();
@@ -205,7 +205,7 @@ function PainelLores({ api, chave, cor, fichas, onTrancar }) {
         </label>
         <label style={{ display: "inline-flex", alignItems: "center", gap: 5, fontSize: 12.5, color: cor.suave }}>Dono
           <select aria-label="Filtrar por dono" value={filtro.dono ?? "__todos"} onChange={(e) => setFiltro((f) => ({ ...f, dono: e.target.value === "__todos" ? null : e.target.value }))} style={campo(cor)}>
-            <option value="__todos">Todos</option>{jogadores.map((j) => <option key={j.id} value={j.id}>{j.nome}</option>)}<option value="">Sem dono</option>
+            <option value="__todos">Todos</option>{donos.map((n) => <option key={n} value={n}>{n}</option>)}<option value="">Sem dono</option>
           </select>
         </label>
         <label style={{ display: "inline-flex", alignItems: "center", gap: 5, fontSize: 12.5, color: cor.suave }}>Entrega
@@ -228,7 +228,7 @@ function PainelLores({ api, chave, cor, fichas, onTrancar }) {
 
       <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
         {grupos.map((g) => (
-          <GrupoDoMapa key={g.mapa?.id || "__sem"} grupo={g} cor={cor} mapas={mapas} jogadores={jogadores} nomeDe={nomeDe}
+          <GrupoDoMapa key={g.mapa?.id || "__sem"} grupo={g} cor={cor} mapas={mapas} jogadores={jogadores} donos={donos}
             onSubir={(lista) => subir(lista, { mapa: g.mapa?.id || null })} onMover={(id) => { const a = arquivos.find((x) => x.id === id); if (a && (a.mapa || null) !== (g.mapa?.id || null)) mudar(a, { mapa: g.mapa?.id || "" }); }}
             onMudar={mudar} onBaixar={baixar} onApagar={apagar} previas={previas} onVer={setVendo} />
         ))}
@@ -238,7 +238,7 @@ function PainelLores({ api, chave, cor, fichas, onTrancar }) {
   );
 }
 
-function GrupoDoMapa({ grupo, cor, mapas, jogadores, nomeDe, onSubir, onMover, onMudar, onBaixar, onApagar, previas, onVer }) {
+function GrupoDoMapa({ grupo, cor, mapas, jogadores, donos, onSubir, onMover, onMudar, onBaixar, onApagar, previas, onVer }) {
   const [sobre, setSobre] = useState(false);
   const { mapa, arquivos } = grupo;
   const entregues = arquivos.filter(jaEntregue).length;
@@ -263,22 +263,36 @@ function GrupoDoMapa({ grupo, cor, mapas, jogadores, nomeDe, onSubir, onMover, o
         @media (max-width: 460px) { .lores-grade { grid-template-columns: 1fr; } }`}</style>
       {/* Lores vêm em lotes de 5: uma série por linha em tela larga. */}
       <div className="lores-grade">
-        {arquivos.map((a) => <CartaoLore key={a.id} a={a} previa={a.previa || previas[a.id]} semPrevia={previas[a.id] === false} cor={cor} mapas={mapas} jogadores={jogadores} nomeDe={nomeDe} onMudar={onMudar} onBaixar={onBaixar} onApagar={onApagar} onVer={onVer} />)}
+        {arquivos.map((a) => <CartaoLore key={a.id} a={a} previa={a.previa || previas[a.id]} semPrevia={previas[a.id] === false} cor={cor} mapas={mapas} jogadores={jogadores} donos={donos} onMudar={onMudar} onBaixar={onBaixar} onApagar={onApagar} onVer={onVer} />)}
       </div>
     </section>
   );
 }
 
-function situacaoDo(a, nomeDe) {
-  const recebidos = a.recebido_por || [];
-  if (a.dono) return recebidos.includes(a.dono) ? { txt: "Entregue", cor: "#3E8E5E" } : { txt: `Falta: ${nomeDe(a.dono)}`, cor: "#D9822B" };
-  return recebidos.length ? { txt: "Entregue", cor: "#3E8E5E" } : { txt: "Sem dono", cor: "#7A7268" };
+function situacaoDo(a) {
+  return (a.recebido_por || []).length ? { txt: "Entregue", cor: "#3E8E5E" } : { txt: "Não entregue", cor: "#D9822B" };
 }
 
-function CartaoLore({ a, previa, semPrevia, cor, mapas, jogadores, nomeDe, onMudar, onBaixar, onApagar, onVer }) {
+// Dono = nome livre (quem escreveu o lore). Salva ao sair do campo ou no Enter.
+function CampoDono({ a, cor, donos, onMudar }) {
+  const [v, setV] = useState(donoDe(a));
+  useEffect(() => { setV(donoDe(a)); }, [a.dono_nome]); // eslint-disable-line react-hooks/exhaustive-deps
+  const salvar = () => { const t = v.trim().slice(0, 120); if (t !== donoDe(a)) onMudar(a, { dono_nome: t }); };
+  const lista = `donos-lores`;
+  return (
+    <>
+      <input aria-label={`Dono de ${a.titulo}`} list={lista} value={v} placeholder="Quem é?" maxLength={120}
+        onChange={(e) => setV(e.target.value)} onBlur={salvar} onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); if (e.key === "Escape") { setV(donoDe(a)); } }}
+        style={{ ...campo(cor), padding: "3px 6px", fontSize: 12.5, textTransform: "none", letterSpacing: 0, width: "100%", boxSizing: "border-box" }} />
+      <datalist id={lista}>{donos.map((n) => <option key={n} value={n} />)}</datalist>
+    </>
+  );
+}
+
+function CartaoLore({ a, previa, semPrevia, cor, mapas, jogadores, donos, onMudar, onBaixar, onApagar, onVer }) {
   const [editando, setEditando] = useState(false);
   const recebidos = a.recebido_por || [];
-  const sit = situacaoDo(a, nomeDe);
+  const sit = situacaoDo(a);
   const ehPdf = /\.pdf$/i.test(a.nome_arquivo || "");
   return (
     <article data-lore={a.titulo} draggable={!editando} onDragStart={(e) => { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData(TIPO_LORE, a.id); }}
@@ -313,9 +327,7 @@ function CartaoLore({ a, previa, semPrevia, cor, mapas, jogadores, nomeDe, onMud
             </select>
           </label>
           <label style={{ display: "flex", flexDirection: "column", gap: 2, fontSize: 10, letterSpacing: 0.8, textTransform: "uppercase", color: cor.suave }}>Dono
-            <select aria-label={`Dono de ${a.titulo}`} value={a.dono || ""} onChange={(e) => onMudar(a, { dono: e.target.value })} style={{ ...campo(cor), padding: "3px 5px", fontSize: 12.5, textTransform: "none", letterSpacing: 0 }}>
-              <option value="">Sem dono</option>{jogadores.map((j) => <option key={j.id} value={j.id}>{j.nome}</option>)}
-            </select>
+            <CampoDono a={a} cor={cor} donos={donos} onMudar={onMudar} />
           </label>
         </div>
         <div>
@@ -328,13 +340,12 @@ function CartaoLore({ a, previa, semPrevia, cor, mapas, jogadores, nomeDe, onMud
                 <button key={j.id} type="button" aria-pressed={tem} onClick={() => onMudar(a, { recebido_por: alternarRecebido(a, j.id) })}
                   title={tem ? `${j.nome} já recebeu (clique para desmarcar)` : `Marcar que ${j.nome} recebeu`} aria-label={`${j.nome} recebeu ${a.titulo}`}
                   style={{ display: "inline-flex", alignItems: "center", gap: 3, padding: "1px 8px", borderRadius: 999, fontSize: 11.5, cursor: "pointer",
-                    border: `1px solid ${tem ? "#3E8E5E" : cor.borda}`, background: tem ? "#3E8E5E" : "transparent", color: tem ? "#fff" : cor.suave, fontWeight: a.dono === j.id ? 700 : 400 }}>
+                    border: `1px solid ${tem ? "#3E8E5E" : cor.borda}`, background: tem ? "#3E8E5E" : "transparent", color: tem ? "#fff" : cor.suave }}>
                   {tem && <Check size={11} />}{j.nome}
                 </button>
               );
             })}
           </div>
-          {a.dono && !recebidos.includes(a.dono) && <div style={{ fontSize: 11.5, color: cor.destaque, marginTop: 3 }}>falta entregar a {nomeDe(a.dono)}</div>}
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: "auto", paddingTop: 4 }}>
           <button type="button" onClick={() => onBaixar(a)} aria-label={`Baixar ${a.titulo}`} style={{ ...botao(cor, true), padding: "5px 12px", fontSize: 12.5, flex: 1, justifyContent: "center" }}><Download size={13} /> Baixar</button>
@@ -405,7 +416,7 @@ function Cadastro({ mapas, jogadores, sugeridos, cor, salvarItem, apagarItem }) 
             )}
             {editando !== it.id && <button type="button" onClick={() => setEditando(it.id)} aria-label={`Renomear ${it.nome}`} title="Renomear" style={icone(cor)}><Pencil size={13} /></button>}
             <button type="button" aria-label={`Apagar ${it.nome}`} title="Apagar" style={icone(cor)}
-              onClick={() => apagarItem(tipo, it, tipo === "mapa" ? `Apagar o ${it.nome}? Os lores dele ficam "sem mapa" (nenhum arquivo é apagado).` : `Apagar ${it.nome}? Os lores dele ficam sem dono e saem as marcas de entrega dele.`)}><Trash2 size={13} /></button>
+              onClick={() => apagarItem(tipo, it, tipo === "mapa" ? `Apagar o ${it.nome}? Os lores dele ficam "sem mapa" (nenhum arquivo é apagado).` : `Apagar ${it.nome}? Saem as marcas de entrega dele.`)}><Trash2 size={13} /></button>
           </div>
         ))}
         {novo === tipo ? (
@@ -424,7 +435,7 @@ function Cadastro({ mapas, jogadores, sugeridos, cor, salvarItem, apagarItem }) 
   return (
     <div data-cadastro-lores style={{ display: "flex", gap: 16, flexWrap: "wrap", background: cor.fundo, border: `1px solid ${cor.borda}`, borderRadius: 10, padding: "10px 12px", marginBottom: 12 }}>
       {lista("mapa", mapas, "Mapas")}
-      {lista("jogador", jogadores, "Jogadores (donos e quem recebe)")}
+      {lista("jogador", jogadores, "Jogadores (quem recebe)")}
     </div>
   );
 }

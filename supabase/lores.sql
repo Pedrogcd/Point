@@ -393,6 +393,8 @@ create table if not exists public.lore_arquivos (
   criado_em timestamptz not null default now()
 );
 create index if not exists lore_arquivos_mapa_idx on public.lore_arquivos (mapa);
+-- 10/12: miniatura da 1ª página (JPEG em data URL, gerada no navegador).
+alter table public.lore_arquivos add column if not exists previa text not null default '';
 alter table public.lore_arquivos enable row level security;
 revoke all on table public.lore_arquivos from public;
 do $$ begin
@@ -430,9 +432,9 @@ declare d jsonb := coalesce(p_dados, '{}'); r jsonb;
 begin
   perform public.lore_gm_exigir(p_chave);
   if length(coalesce(p_b64, '')) > 16000000 then raise exception 'arquivo grande demais'; end if;
-  insert into public.lore_arquivos as t (campanha, mapa, dono, titulo, nome_arquivo, mime, tamanho, arquivo_b64)
+  insert into public.lore_arquivos as t (campanha, mapa, dono, titulo, nome_arquivo, mime, tamanho, arquivo_b64, previa)
   values (coalesce(d->>'campanha', 'dod'), nullif(d->>'mapa', '')::uuid, nullif(d->>'dono', '')::uuid, coalesce(d->>'titulo', ''),
-          coalesce(d->>'nome_arquivo', ''), coalesce(d->>'mime', ''), length(coalesce(p_b64, '')) * 3 / 4, coalesce(p_b64, ''))
+          coalesce(d->>'nome_arquivo', ''), coalesce(d->>'mime', ''), length(coalesce(p_b64, '')) * 3 / 4, coalesce(p_b64, ''), left(coalesce(d->>'previa', ''), 400000))
   returning to_jsonb(t) - 'arquivo_b64' - 'origem' into r;
   return r;
 end $$;
@@ -447,7 +449,8 @@ begin
     titulo = coalesce(d->>'titulo', t.titulo),
     mapa = case when d ? 'mapa' then nullif(d->>'mapa', '')::uuid else t.mapa end,
     dono = case when d ? 'dono' then nullif(d->>'dono', '')::uuid else t.dono end,
-    recebido_por = case when d ? 'recebido_por' then public.lore_validos(array(select jsonb_array_elements_text(d->'recebido_por'))::uuid[]) else t.recebido_por end
+    recebido_por = case when d ? 'recebido_por' then public.lore_validos(array(select jsonb_array_elements_text(d->'recebido_por'))::uuid[]) else t.recebido_por end,
+    previa = case when d ? 'previa' then left(coalesce(d->>'previa', ''), 400000) else t.previa end
   where t.id = (d->>'id')::uuid
   returning to_jsonb(t) - 'arquivo_b64' - 'origem' into r;
   return r;

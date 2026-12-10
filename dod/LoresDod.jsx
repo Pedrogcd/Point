@@ -5,11 +5,12 @@
 // Segredo de mestre: nada daqui vai no código do site. O banco só responde
 // com a "chave dos lores", derivada da senha de GM (ver dod/lores.js).
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Scroll, Download, Upload, Trash2, Pencil, Plus, RefreshCw, Copy, X as XIcon, FileText, Check, Settings2, Search } from "lucide-react";
+import { Scroll, Download, Upload, Trash2, Pencil, Plus, RefreshCw, Copy, X as XIcon, FileText, Check, Settings2, Search, Eye } from "lucide-react";
 import { CHAVE_DOS_LORES } from "../gmSenha.js";
 import { CampoDeNome } from "../TrilhaArquivos.jsx";
 import { sqlDeConfiguracao, jogadoresDasFichas, tituloDoArquivo, filtrarArquivos, agruparPorMapa, alternarRecebido, jaEntregue, nomeParaBaixar, TIPOS_ACEITOS, LIMITE_BYTES } from "./lores.js";
 import { criarApiLores, AcessoNegado, arquivoParaBase64, baixarBase64, mimeDoArquivo } from "./loresApi.js";
+import { gerarPrevia, temPrevia, blobDeBase64, renderizarDocx } from "./loresPrevia.js";
 
 const CHAVE_GUARDADA = CHAVE_DOS_LORES; // gravada ao entrar no GM com a senha
 const TIPO_LORE = "text/x-dod-lore";
@@ -95,6 +96,30 @@ function PainelLores({ api, chave, cor, fichas, onTrancar }) {
   const sugeridos = jogadoresDasFichas(fichas, jogadores);
   const nomeDe = (id) => jogadores.find((j) => j.id === id)?.nome || "?";
 
+  // Lores sem prévia (subidos antes de existir): gera uma vez, um por vez, e salva.
+  const [previas, setPrevias] = useState({});
+  const tentadas = useRef(new Set());
+  useEffect(() => {
+    let vivo = true;
+    (async () => {
+      for (const a of arquivos) {
+        if (!vivo) return;
+        if (a.previa || tentadas.current.has(a.id) || !temPrevia(a.nome_arquivo, a.mime)) continue;
+        tentadas.current.add(a.id);
+        try {
+          const r = await api.baixar(chave, a.id);
+          if (!r) continue;
+          const previa = await gerarPrevia(blobDeBase64(r.arquivo_b64, r.mime), r.nome_arquivo, r.mime);
+          if (!previa) continue;
+          if (vivo) setPrevias((p) => ({ ...p, [a.id]: previa }));
+          await api.salvarArquivo(chave, { id: a.id, previa });
+        } catch (e) { /* fica com o ícone */ }
+      }
+    })();
+    return () => { vivo = false; };
+  }, [arquivos, api, chave]);
+  const [vendo, setVendo] = useState(null);
+
   const fazer = async (msg, fn) => {
     setOcupado(msg); setAviso("");
     try { await fn(); } catch (e) { if (e instanceof AcessoNegado) { onTrancar(); return; } setAviso(e.message || "Algo deu errado."); }
@@ -109,7 +134,9 @@ function PainelLores({ api, chave, cor, fichas, onTrancar }) {
       setOcupado(`Enviando ${arq.name} (${ok + 1}/${arqs.length})…`);
       const mapa = "mapa" in destino ? destino.mapa : filtro.mapa || null;
       const dono = "dono" in destino ? destino.dono : filtro.dono || null;
-      await api.enviar(chave, { titulo: tituloDoArquivo(arq.name), nome_arquivo: arq.name, mime: mimeDoArquivo(arq), mapa, dono }, await arquivoParaBase64(arq));
+      const mime = mimeDoArquivo(arq);
+      const previa = temPrevia(arq.name, mime) ? await gerarPrevia(arq, arq.name, mime) : null;
+      await api.enviar(chave, { titulo: tituloDoArquivo(arq.name), nome_arquivo: arq.name, mime, mapa, dono, ...(previa ? { previa } : {}) }, await arquivoParaBase64(arq));
       ok += 1;
     }
     await recarregar();
@@ -203,14 +230,15 @@ function PainelLores({ api, chave, cor, fichas, onTrancar }) {
         {grupos.map((g) => (
           <GrupoDoMapa key={g.mapa?.id || "__sem"} grupo={g} cor={cor} mapas={mapas} jogadores={jogadores} nomeDe={nomeDe}
             onSubir={(lista) => subir(lista, { mapa: g.mapa?.id || null })} onMover={(id) => { const a = arquivos.find((x) => x.id === id); if (a && (a.mapa || null) !== (g.mapa?.id || null)) mudar(a, { mapa: g.mapa?.id || "" }); }}
-            onMudar={mudar} onBaixar={baixar} onApagar={apagar} />
+            onMudar={mudar} onBaixar={baixar} onApagar={apagar} previas={previas} onVer={setVendo} />
         ))}
       </div>
+      {vendo && <VerLore a={vendo} api={api} chave={chave} cor={cor} onBaixar={() => baixar(vendo)} onFechar={() => setVendo(null)} />}
     </section>
   );
 }
 
-function GrupoDoMapa({ grupo, cor, mapas, jogadores, nomeDe, onSubir, onMover, onMudar, onBaixar, onApagar }) {
+function GrupoDoMapa({ grupo, cor, mapas, jogadores, nomeDe, onSubir, onMover, onMudar, onBaixar, onApagar, previas, onVer }) {
   const [sobre, setSobre] = useState(false);
   const { mapa, arquivos } = grupo;
   const entregues = arquivos.filter(jaEntregue).length;
@@ -229,62 +257,126 @@ function GrupoDoMapa({ grupo, cor, mapas, jogadores, nomeDe, onSubir, onMover, o
         <h3 style={{ margin: 0, fontFamily: fonteTitulo, fontSize: 15, letterSpacing: 0.8 }}>{mapa?.nome || "Sem mapa"}{mapa?.subtitulo && <span style={{ fontFamily: "inherit", fontSize: 12, color: cor.suave, letterSpacing: 0 }}> · {mapa.subtitulo}</span>}</h3>
         <span style={{ fontSize: 12, color: cor.suave }}>{arquivos.length} lore(s){arquivos.length ? ` · ${entregues} entregue(s)` : " · solte arquivos aqui"}</span>
       </header>
-      <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-        {arquivos.map((a) => <LinhaLore key={a.id} a={a} cor={cor} mapas={mapas} jogadores={jogadores} nomeDe={nomeDe} onMudar={onMudar} onBaixar={onBaixar} onApagar={onApagar} />)}
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 250px), 1fr))", gap: 12 }}>
+        {arquivos.map((a) => <CartaoLore key={a.id} a={a} previa={a.previa || previas[a.id]} cor={cor} mapas={mapas} jogadores={jogadores} nomeDe={nomeDe} onMudar={onMudar} onBaixar={onBaixar} onApagar={onApagar} onVer={onVer} />)}
       </div>
     </section>
   );
 }
 
-function LinhaLore({ a, cor, mapas, jogadores, nomeDe, onMudar, onBaixar, onApagar }) {
+function situacaoDo(a, nomeDe) {
+  const recebidos = a.recebido_por || [];
+  if (a.dono) return recebidos.includes(a.dono) ? { txt: "Entregue", cor: "#3E8E5E" } : { txt: `Falta: ${nomeDe(a.dono)}`, cor: "#D9822B" };
+  return recebidos.length ? { txt: "Entregue", cor: "#3E8E5E" } : { txt: "Sem dono", cor: "#7A7268" };
+}
+
+function CartaoLore({ a, previa, cor, mapas, jogadores, nomeDe, onMudar, onBaixar, onApagar, onVer }) {
   const [editando, setEditando] = useState(false);
   const recebidos = a.recebido_por || [];
-  const ok = jaEntregue(a);
+  const sit = situacaoDo(a, nomeDe);
+  const ehPdf = /\.pdf$/i.test(a.nome_arquivo || "");
   return (
-    <div data-lore={a.titulo} draggable={!editando} onDragStart={(e) => { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData(TIPO_LORE, a.id); }}
-      style={{ border: `1px solid ${cor.borda}`, borderLeft: `3px solid ${ok ? "#3E8E5E" : cor.borda}`, borderRadius: 8, padding: "7px 9px", background: cor.campo, display: "flex", flexDirection: "column", gap: 6 }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0, flexWrap: "wrap" }}>
-        <FileText size={15} color={cor.destaque} style={{ flexShrink: 0 }} />
-        {editando ? (
-          <span style={{ flex: "1 1 200px", display: "inline-flex" }}>
-            <CampoDeNome valor={a.titulo} rotulo="Nome do lore" cor={cor} max={120} onSalvar={(t) => { onMudar(a, { titulo: t.trim().slice(0, 120) || a.titulo }); setEditando(false); }} onCancelar={() => setEditando(false)} />
-          </span>
-        ) : (
-          <span style={{ flex: "1 1 200px", minWidth: 0 }}>
-            <span style={{ fontSize: 14, fontWeight: 600 }}>{a.titulo || a.nome_arquivo}</span>
-            <span style={{ fontSize: 11.5, color: cor.suave }}> · {a.nome_arquivo} · {tamanho(a.tamanho)}</span>
-          </span>
-        )}
-        {!editando && <button type="button" onClick={() => setEditando(true)} title="Renomear" aria-label={`Renomear ${a.titulo}`} style={icone(cor)}><Pencil size={13} /></button>}
-        <button type="button" onClick={() => onBaixar(a)} aria-label={`Baixar ${a.titulo}`} style={{ ...botao(cor, true), padding: "4px 10px", fontSize: 12.5 }}><Download size={13} /> Baixar</button>
-        <button type="button" onClick={() => onApagar(a)} title="Apagar da aba" aria-label={`Apagar ${a.titulo}`} style={icone(cor)}><Trash2 size={14} /></button>
-      </div>
-      <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", fontSize: 12.5 }}>
-        <label style={{ display: "inline-flex", alignItems: "center", gap: 4, color: cor.suave }}>Mapa
-          <select aria-label={`Mapa de ${a.titulo}`} value={a.mapa || ""} onChange={(e) => onMudar(a, { mapa: e.target.value })} style={{ ...campo(cor), padding: "2px 5px", fontSize: 12 }}>
-            <option value="">Sem mapa</option>{mapas.map((m) => <option key={m.id} value={m.id}>{m.nome}</option>)}
-          </select>
-        </label>
-        <label style={{ display: "inline-flex", alignItems: "center", gap: 4, color: cor.suave }}>Dono
-          <select aria-label={`Dono de ${a.titulo}`} value={a.dono || ""} onChange={(e) => onMudar(a, { dono: e.target.value })} style={{ ...campo(cor), padding: "2px 5px", fontSize: 12 }}>
-            <option value="">Sem dono</option>{jogadores.map((j) => <option key={j.id} value={j.id}>{j.nome}</option>)}
-          </select>
-        </label>
-        <span style={{ display: "inline-flex", alignItems: "center", gap: 4, flexWrap: "wrap", color: cor.suave }}>Já recebeu:
-          {!jogadores.length && <span style={{ fontStyle: "italic" }}>cadastre os jogadores</span>}
-          {jogadores.map((j) => {
-            const tem = recebidos.includes(j.id);
-            return (
-              <button key={j.id} type="button" aria-pressed={tem} onClick={() => onMudar(a, { recebido_por: alternarRecebido(a, j.id) })}
-                title={tem ? `${j.nome} já recebeu (clique para desmarcar)` : `Marcar que ${j.nome} recebeu`} aria-label={`${j.nome} recebeu ${a.titulo}`}
-                style={{ display: "inline-flex", alignItems: "center", gap: 3, padding: "1px 8px", borderRadius: 999, fontSize: 11.5, cursor: "pointer",
-                  border: `1px solid ${tem ? "#3E8E5E" : cor.borda}`, background: tem ? "#3E8E5E" : "transparent", color: tem ? "#fff" : cor.suave, fontWeight: a.dono === j.id ? 700 : 400 }}>
-                {tem && <Check size={11} />}{j.nome}
-              </button>
-            );
-          })}
+    <article data-lore={a.titulo} draggable={!editando} onDragStart={(e) => { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData(TIPO_LORE, a.id); }}
+      style={{ border: `1px solid ${cor.borda}`, borderRadius: 14, background: cor.campo, overflow: "hidden", display: "flex", flexDirection: "column", boxShadow: "0 1px 3px #0000000f" }}>
+      <button type="button" onClick={() => onVer(a)} aria-label={`Ver ${a.titulo}`} title="Ver o lore"
+        style={{ position: "relative", display: "block", width: "100%", height: 190, padding: 0, border: "none", borderBottom: `1px solid ${cor.borda}`, cursor: "zoom-in", background: previa ? "#fff" : cor.fundo, overflow: "hidden" }}>
+        {previa
+          ? <img data-previa src={previa} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", objectPosition: "top", display: "block" }} />
+          : <span style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", height: "100%", gap: 6, color: cor.suave, fontSize: 12 }}><FileText size={30} color={cor.destaque} />{ehPdf ? "PDF" : temPrevia(a.nome_arquivo, a.mime) ? "Gerando prévia…" : (a.nome_arquivo.split(".").pop() || "").toUpperCase()}</span>}
+        <span style={{ position: "absolute", top: 8, left: 8, display: "inline-flex", alignItems: "center", gap: 5, padding: "3px 9px", borderRadius: 999, background: sit.cor, color: "#fff", fontSize: 10.5, fontWeight: 700, letterSpacing: 0.4, textTransform: "uppercase", fontFamily: "system-ui, sans-serif" }}>
+          <span style={{ width: 6, height: 6, borderRadius: 999, background: "#fff" }} />{sit.txt}
         </span>
-        {a.dono && !recebidos.includes(a.dono) && <span style={{ fontSize: 11.5, color: cor.destaque }}>falta entregar a {nomeDe(a.dono)}</span>}
+      </button>
+      <div style={{ padding: "10px 12px 12px", display: "flex", flexDirection: "column", gap: 8, flex: 1 }}>
+        <div style={{ display: "flex", alignItems: "flex-start", gap: 4 }}>
+          {editando ? (
+            <span style={{ flex: 1, display: "inline-flex" }}>
+              <CampoDeNome valor={a.titulo} rotulo="Nome do lore" cor={cor} max={120} onSalvar={(t) => { onMudar(a, { titulo: t.trim().slice(0, 120) || a.titulo }); setEditando(false); }} onCancelar={() => setEditando(false)} />
+            </span>
+          ) : (
+            <span style={{ flex: 1, minWidth: 0 }}>
+              <span style={{ display: "block", fontFamily: fonteTitulo, fontSize: 15, fontWeight: 700, lineHeight: 1.25 }}>{a.titulo || a.nome_arquivo}</span>
+              <span style={{ display: "block", fontSize: 11.5, color: cor.suave, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={a.nome_arquivo}>{a.nome_arquivo} · {tamanho(a.tamanho)}</span>
+            </span>
+          )}
+          {!editando && <button type="button" onClick={() => setEditando(true)} title="Renomear" aria-label={`Renomear ${a.titulo}`} style={icone(cor)}><Pencil size={13} /></button>}
+        </div>
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+          <label style={{ display: "flex", flexDirection: "column", gap: 2, fontSize: 10, letterSpacing: 0.8, textTransform: "uppercase", color: cor.suave }}>Mapa
+            <select aria-label={`Mapa de ${a.titulo}`} value={a.mapa || ""} onChange={(e) => onMudar(a, { mapa: e.target.value })} style={{ ...campo(cor), padding: "3px 5px", fontSize: 12.5, textTransform: "none", letterSpacing: 0 }}>
+              <option value="">Sem mapa</option>{mapas.map((m) => <option key={m.id} value={m.id}>{m.nome}</option>)}
+            </select>
+          </label>
+          <label style={{ display: "flex", flexDirection: "column", gap: 2, fontSize: 10, letterSpacing: 0.8, textTransform: "uppercase", color: cor.suave }}>Dono
+            <select aria-label={`Dono de ${a.titulo}`} value={a.dono || ""} onChange={(e) => onMudar(a, { dono: e.target.value })} style={{ ...campo(cor), padding: "3px 5px", fontSize: 12.5, textTransform: "none", letterSpacing: 0 }}>
+              <option value="">Sem dono</option>{jogadores.map((j) => <option key={j.id} value={j.id}>{j.nome}</option>)}
+            </select>
+          </label>
+        </div>
+        <div>
+          <div style={{ fontSize: 10, letterSpacing: 0.8, textTransform: "uppercase", color: cor.suave, marginBottom: 3 }}>Já recebeu</div>
+          <div style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
+            {!jogadores.length && <span style={{ fontSize: 12, fontStyle: "italic", color: cor.suave }}>cadastre os jogadores em "Mapas e jogadores"</span>}
+            {jogadores.map((j) => {
+              const tem = recebidos.includes(j.id);
+              return (
+                <button key={j.id} type="button" aria-pressed={tem} onClick={() => onMudar(a, { recebido_por: alternarRecebido(a, j.id) })}
+                  title={tem ? `${j.nome} já recebeu (clique para desmarcar)` : `Marcar que ${j.nome} recebeu`} aria-label={`${j.nome} recebeu ${a.titulo}`}
+                  style={{ display: "inline-flex", alignItems: "center", gap: 3, padding: "1px 8px", borderRadius: 999, fontSize: 11.5, cursor: "pointer",
+                    border: `1px solid ${tem ? "#3E8E5E" : cor.borda}`, background: tem ? "#3E8E5E" : "transparent", color: tem ? "#fff" : cor.suave, fontWeight: a.dono === j.id ? 700 : 400 }}>
+                  {tem && <Check size={11} />}{j.nome}
+                </button>
+              );
+            })}
+          </div>
+          {a.dono && !recebidos.includes(a.dono) && <div style={{ fontSize: 11.5, color: cor.destaque, marginTop: 3 }}>falta entregar a {nomeDe(a.dono)}</div>}
+        </div>
+        <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: "auto", paddingTop: 4 }}>
+          <button type="button" onClick={() => onBaixar(a)} aria-label={`Baixar ${a.titulo}`} style={{ ...botao(cor, true), padding: "5px 12px", fontSize: 12.5, flex: 1, justifyContent: "center" }}><Download size={13} /> Baixar</button>
+          <button type="button" onClick={() => onVer(a)} title="Ver" aria-label={`Abrir ${a.titulo}`} style={{ ...botao(cor), padding: "5px 9px" }}><Eye size={14} /></button>
+          <button type="button" onClick={() => onApagar(a)} title="Apagar da aba" aria-label={`Apagar ${a.titulo}`} style={icone(cor)}><Trash2 size={14} /></button>
+        </div>
+      </div>
+    </article>
+  );
+}
+
+// Lore aberto em tamanho grande (docx renderizado, pdf/imagem do navegador).
+function VerLore({ a, api, chave, cor, onBaixar, onFechar }) {
+  const alvo = useRef(null);
+  const [url, setUrl] = useState("");
+  const [msg, setMsg] = useState("Abrindo…");
+  const fechar = useRef(onFechar);
+  fechar.current = onFechar;
+  useEffect(() => {
+    let vivo = true; let criado = "";
+    (async () => {
+      try {
+        const r = await api.baixar(chave, a.id);
+        if (!vivo || !r) return;
+        const blob = blobDeBase64(r.arquivo_b64, r.mime);
+        if (/\.docx$/i.test(r.nome_arquivo) || /wordprocessingml/.test(r.mime || "")) { await renderizarDocx(blob, alvo.current); if (vivo) setMsg(""); return; }
+        if (/pdf|^image\//.test(r.mime || "") || /\.(pdf|png|jpe?g|webp|gif)$/i.test(r.nome_arquivo)) { criado = URL.createObjectURL(blob); setUrl(criado); setMsg(""); return; }
+        setMsg("Este tipo de arquivo não abre aqui. Use Baixar.");
+      } catch (e) { if (vivo) setMsg(e.message || "Não deu para abrir."); }
+    })();
+    const esc = (e) => { if (e.key === "Escape") fechar.current(); };
+    window.addEventListener("keydown", esc);
+    return () => { vivo = false; window.removeEventListener("keydown", esc); if (criado) URL.revokeObjectURL(criado); };
+  }, [a.id, api, chave]);
+  const ehImg = /^image\//.test(a.mime || "") || /\.(png|jpe?g|webp|gif)$/i.test(a.nome_arquivo);
+  return (
+    <div role="dialog" aria-modal="true" aria-label={a.titulo} onClick={onFechar} style={{ position: "fixed", inset: 0, zIndex: 1000, background: "#000000b3", display: "flex", flexDirection: "column", alignItems: "center", padding: 16 }}>
+      <div onClick={(e) => e.stopPropagation()} style={{ width: "min(960px, 100%)", display: "flex", alignItems: "center", gap: 8, marginBottom: 10, color: "#fff" }}>
+        <span style={{ flex: 1, fontFamily: fonteTitulo, fontSize: 16, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{a.titulo}</span>
+        <button type="button" onClick={onBaixar} style={botao(cor, true)}><Download size={14} /> Baixar</button>
+        <button type="button" onClick={onFechar} aria-label="Fechar" style={{ ...botao(cor), color: "#fff", borderColor: "#ffffff66" }}><XIcon size={14} /></button>
+      </div>
+      <div onClick={(e) => e.stopPropagation()} style={{ width: "min(960px, 100%)", flex: 1, minHeight: 0, overflow: "auto", background: "#e8e4dc", borderRadius: 10 }}>
+        {msg && <p style={{ padding: 20, margin: 0, color: "#333" }}>{msg}</p>}
+        <style>{`[data-ver-docx] section.lore-docx { background: #fff; margin: 16px auto; box-shadow: 0 2px 10px #0003; }`}</style>
+        <div ref={alvo} data-ver-docx style={{ display: url ? "none" : "block", padding: "1px 8px" }} />
+        {url && (ehImg ? <img src={url} alt={a.titulo} style={{ maxWidth: "100%", display: "block", margin: "0 auto" }} /> : <iframe title={a.titulo} src={url} style={{ width: "100%", height: "100%", border: "none", minHeight: "80vh" }} />)}
       </div>
     </div>
   );

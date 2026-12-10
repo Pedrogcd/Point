@@ -215,6 +215,16 @@ describe("lores.sql: lores como arquivos (mapa, dono, quem já recebeu)", () => 
     await comoAnon(() => gm("lore_gm_arquivo_apagar", a.id));
     assert.equal(await comoAnon(() => gm("lore_gm_arquivo_baixar", a.id)), null);
   });
+  it("guarda a prévia ao subir e ao salvar, e ela vem na lista", async () => {
+    const a = await comoAnon(() => gm("lore_gm_arquivo_enviar", JSON.stringify({ titulo: "p", previa: "data:image/jpeg;base64,AAA" }), "eA=="));
+    assert.equal(a.previa, "data:image/jpeg;base64,AAA");
+    const s2 = await comoAnon(() => gm("lore_gm_arquivo_salvar", JSON.stringify({ id: a.id, titulo: "q" })));
+    assert.equal(s2.previa, "data:image/jpeg;base64,AAA"); // o que não veio fica
+    await comoAnon(() => gm("lore_gm_arquivo_salvar", JSON.stringify({ id: a.id, previa: "data:image/jpeg;base64,BBB" })));
+    const x = (await comoAnon(() => gm("lore_gm_arquivos", "dod"))).arquivos.find((y) => y.id === a.id);
+    assert.equal(x.previa, "data:image/jpeg;base64,BBB");
+    await comoAnon(() => gm("lore_gm_arquivo_apagar", a.id));
+  });
   it("apagar um jogador tira ele do dono e de quem recebeu", async () => {
     const tmp = (await comoAnon(() => gm("lore_gm_salvar", "jogador", JSON.stringify({ nome: "Cora" })))).id;
     const a = await comoAnon(() => gm("lore_gm_arquivo_enviar", JSON.stringify({ titulo: "x", dono: tmp }), "eA=="));

@@ -56,10 +56,11 @@ async function docxParaJpeg(blob) {
 }
 
 // Devolve um data URL JPEG pequeno, ou null se o tipo não tem prévia.
+const comPrazo = (p, ms) => Promise.race([p, new Promise((ok) => setTimeout(() => ok(null), ms))]);
 export async function gerarPrevia(blob, nome, mime) {
   try {
-    if (ehImagem(nome, mime)) return await imagemParaJpeg(blob);
-    if (ehDocx(nome, mime)) return await docxParaJpeg(blob);
+    if (ehImagem(nome, mime)) return await comPrazo(imagemParaJpeg(blob), 15000);
+    if (ehDocx(nome, mime)) return await comPrazo(docxParaJpeg(blob), 30000);
   } catch (e) { /* sem prévia: o cartão mostra o ícone */ }
   return null;
 }

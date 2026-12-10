@@ -113,21 +113,22 @@ describe("matriz jogador × série (mapa por jogador)", () => {
   });
 });
 
-import { tituloDoArquivo, jaEntregue, filtrarArquivos, agruparPorMapa, alternarRecebido, nomeParaBaixar } from "./lores.js";
+import { tituloDoArquivo, jaEntregue, donosDosArquivos, filtrarArquivos, agruparPorMapa, alternarRecebido, nomeParaBaixar } from "./lores.js";
 describe("lores como arquivos", () => {
   const arqs = [
-    { id: "1", titulo: "Lore a10", nome_arquivo: "a10.docx", mapa: "m1", dono: "ana", recebido_por: ["ana"] },
-    { id: "2", titulo: "Lore a2", nome_arquivo: "a2.docx", mapa: "m1", dono: "ana", recebido_por: ["bia"] },
-    { id: "3", titulo: "Solto", nome_arquivo: "s.pdf", mapa: null, dono: null, recebido_por: [] },
-    { id: "4", titulo: "Lore b1", nome_arquivo: "b1.pdf", mapa: "m2", dono: null, recebido_por: ["bia"] },
+    { id: "1", titulo: "Lore a10", nome_arquivo: "a10.docx", mapa: "m1", dono_nome: "Soldado", recebido_por: ["ana"] },
+    { id: "2", titulo: "Lore a2", nome_arquivo: "a2.docx", mapa: "m1", dono_nome: "soldado ", recebido_por: [] },
+    { id: "3", titulo: "Solto", nome_arquivo: "s.pdf", mapa: null, dono_nome: "", recebido_por: [] },
+    { id: "4", titulo: "Lore b1", nome_arquivo: "b1.pdf", mapa: "m2", recebido_por: ["bia"] },
   ];
   it("título a partir do nome do arquivo", () => {
     assert.equal(tituloDoArquivo("Lore_a1_Soldado.docx"), "Lore a1 Soldado");
     assert.equal(tituloDoArquivo("x.tar.gz"), "x.tar");
     assert.equal(tituloDoArquivo(""), "Lore");
   });
-  it("entregue = o dono recebeu (sem dono: alguém recebeu)", () => {
+  it("entregue = algum jogador recebeu; dono é nome livre", () => {
     assert.deepEqual(arqs.map(jaEntregue), [true, false, false, true]);
+    assert.deepEqual(donosDosArquivos(arqs), ["Soldado"]); // sem repetir por maiúscula/espaço
   });
   it("filtra por mapa, dono, situação e busca", () => {
     const ids = (f) => filtrarArquivos(arqs, f).map((a) => a.id);
@@ -135,7 +136,8 @@ describe("lores como arquivos", () => {
     assert.deepEqual(ids({ mapa: "m1" }), ["1", "2"]);
     assert.deepEqual(ids({ mapa: "" }), ["3"]);
     assert.deepEqual(ids({ dono: "" }), ["3", "4"]);
-    assert.deepEqual(ids({ dono: "ana", situacao: "pendente" }), ["2"]);
+    assert.deepEqual(ids({ dono: "Soldado", situacao: "pendente" }), ["2"]);
+    assert.deepEqual(ids({ busca: "soldado" }), ["1", "2"]);
     assert.deepEqual(ids({ situacao: "entregue" }), ["1", "4"]);
     assert.deepEqual(ids({ busca: "B1" }), ["4"]);
   });

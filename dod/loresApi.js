@@ -50,7 +50,7 @@ function rpcLocal(storage = globalThis.localStorage) {
     },
     lore_gm_arquivo_enviar: ({ p_dados, p_b64 }) => {
       const d = ler();
-      const a = { id: uid(), campanha: "dod", mapa: p_dados.mapa || null, dono: p_dados.dono || null, recebido_por: [], titulo: p_dados.titulo || "", nome_arquivo: p_dados.nome_arquivo || "", mime: p_dados.mime || "", tamanho: Math.floor((p_b64 || "").length * 3 / 4), arquivo_b64: p_b64, previa: p_dados.previa || "", criado_em: new Date().toISOString() };
+      const a = { id: uid(), campanha: "dod", mapa: p_dados.mapa || null, dono: p_dados.dono || null, recebido_por: [], titulo: p_dados.titulo || "", nome_arquivo: p_dados.nome_arquivo || "", mime: p_dados.mime || "", tamanho: Math.floor((p_b64 || "").length * 3 / 4), arquivo_b64: p_b64, previa: p_dados.previa || "", dono_nome: p_dados.dono_nome || "", criado_em: new Date().toISOString() };
       d.arquivos = [...d.arquivos, a]; gravar(); return semConteudo(a);
     },
     lore_gm_arquivo_salvar: ({ p_dados }) => {
@@ -63,6 +63,7 @@ function rpcLocal(storage = globalThis.localStorage) {
         if ("dono" in p_dados) n.dono = p_dados.dono || null;
         if ("recebido_por" in p_dados) n.recebido_por = validos(p_dados.recebido_por);
         if ("previa" in p_dados) n.previa = p_dados.previa || "";
+        if ("dono_nome" in p_dados) n.dono_nome = String(p_dados.dono_nome || "").trim().slice(0, 120);
         return n;
       });
       gravar(); return semConteudo(d.arquivos.find((a) => a.id === p_dados.id));

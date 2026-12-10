@@ -149,18 +149,25 @@ export function jogadoresDasFichas(fichas, existentes = []) {
 export const tituloDoArquivo = (nome) => String(nome || "").replace(/\.[^.]+$/, "").replace(/[_]+/g, " ").trim() || "Lore";
 // filtro: { mapa: null|""|id, dono: null|""|id, situacao: "todos"|"pendente"|"entregue", busca: "" }
 // "pendente" = o dono ainda não recebeu (ou ninguém recebeu, se não tem dono).
+// 10/12: o dono do lore é um nome livre (o personagem/NPC que escreveu),
+// não um jogador; entregue = algum jogador já recebeu.
 export function jaEntregue(a) {
-  const r = a.recebido_por || [];
-  return a.dono ? r.includes(a.dono) : r.length > 0;
+  return (a.recebido_por || []).length > 0;
+}
+export const donoDe = (a) => String(a?.dono_nome || "").trim();
+export function donosDosArquivos(arquivos) {
+  const vistos = new Map();
+  for (const n of arquivos.map(donoDe).filter(Boolean)) if (!vistos.has(n.toLowerCase())) vistos.set(n.toLowerCase(), n);
+  return [...vistos.values()].sort((x, y) => x.localeCompare(y, "pt-BR", { numeric: true, sensitivity: "base" }));
 }
 export function filtrarArquivos(arquivos, f = {}) {
   const busca = String(f.busca || "").trim().toLowerCase();
   return arquivos.filter((a) => {
     if (f.mapa !== null && f.mapa !== undefined && (a.mapa || "") !== f.mapa) return false;
-    if (f.dono !== null && f.dono !== undefined && (a.dono || "") !== f.dono) return false;
+    if (f.dono !== null && f.dono !== undefined && donoDe(a).toLowerCase() !== String(f.dono).trim().toLowerCase()) return false;
     if (f.situacao === "pendente" && jaEntregue(a)) return false;
     if (f.situacao === "entregue" && !jaEntregue(a)) return false;
-    if (busca && !`${a.titulo} ${a.nome_arquivo}`.toLowerCase().includes(busca)) return false;
+    if (busca && !`${a.titulo} ${a.nome_arquivo} ${donoDe(a)}`.toLowerCase().includes(busca)) return false;
     return true;
   });
 }

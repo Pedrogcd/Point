@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {
   lerBiblioteca, registrarImagem, renomearImagem, tirarImagem, podeApagarDoSite, ehArquivoDaMesa, npcsComImagem,
   salvarNpc, tirarNpc, npcsParaMesa, cartaoDoNpc, normalizarNpc, MAX_IMAGENS, PREFIXO_NPC, LOCAL_PADRAO,
-  criarPasta, renomearPasta, apagarPasta, moverParaPasta, naPasta, duplicarNpc, proximoNomeNumerado, lerArrastoBiblioteca,
+  idDaBiblioteca, comPvDoNpc, criarPasta, renomearPasta, apagarPasta, moverParaPasta, naPasta, duplicarNpc, proximoNomeNumerado, lerArrastoBiblioteca,
 } from "./biblioteca.js";
 
 const base = "https://x.supabase.co/storage/v1/object/public/retratos/";
@@ -119,4 +119,20 @@ test("arrasto da biblioteca: só URL de imagem segura", () => {
   assert.deepEqual(lerArrastoBiblioteca(JSON.stringify({ url: "https://e.com/a.png", nome: " A ", npcId: "bib-n1" })), { url: "https://e.com/a.png", nome: "A", npcId: "bib-n1" });
   assert.equal(lerArrastoBiblioteca(JSON.stringify({ url: "javascript:alert(1)" })), null);
   assert.equal(lerArrastoBiblioteca("lixo"), null);
+});
+
+test("PV do NPC: guardado no NPC, passado à Mesa e aplicado no token", () => {
+  const n = normalizarNpc({ nome: "Guarda", pvMax: "12.4", pvVisivel: 1, tamanho: 9 });
+  assert.deepEqual([n.pvMax, n.pvVisivel, n.tamanho], [12, true, 4]);
+  assert.deepEqual([normalizarNpc({ nome: "x", pvMax: -3 }).pvMax, normalizarNpc({ nome: "x" }).tamanho], [0, 1]);
+  const [m] = npcsParaMesa([{ ...n, id: "g" }]);
+  assert.deepEqual([m.id, m.pvMax, m.pvVisivel, m.tamanho], ["bib-g", 12, true, 4]);
+  assert.equal(idDaBiblioteca("bib-g"), "g");
+  assert.equal(idDaBiblioteca("kael"), null);
+  const token = { id: "t", w: 70, h: 70, npcId: "bib-g", pv: { atual: 1, max: 1 }, pvVisivel: true };
+  assert.deepEqual(comPvDoNpc(token, { pvMax: "8", pvVisivel: false, tamanho: 2 }, 70), { id: "t", w: 140, h: 140, npcId: "bib-g", pv: { atual: 8, max: 8 }, pvVisivel: false });
+  const sem = comPvDoNpc(token, { pvMax: "" }, 70);
+  assert.equal(sem.pv, undefined);
+  assert.equal(sem.pvVisivel, undefined);
+  assert.equal(sem.w, 70);
 });

@@ -110,10 +110,10 @@ function PainelLores({ api, chave, cor, fichas, onTrancar }) {
           const r = await api.baixar(chave, a.id);
           if (!r) continue;
           const previa = await gerarPrevia(blobDeBase64(r.arquivo_b64, r.mime), r.nome_arquivo, r.mime);
-          if (!previa) continue;
+          if (!previa) { if (vivo) setPrevias((p) => ({ ...p, [a.id]: false })); continue; }
           if (vivo) setPrevias((p) => ({ ...p, [a.id]: previa }));
           await api.salvarArquivo(chave, { id: a.id, previa });
-        } catch (e) { /* fica com o ícone */ }
+        } catch (e) { if (vivo) setPrevias((p) => ({ ...p, [a.id]: false })); }
       }
     })();
     return () => { vivo = false; };
@@ -257,8 +257,13 @@ function GrupoDoMapa({ grupo, cor, mapas, jogadores, nomeDe, onSubir, onMover, o
         <h3 style={{ margin: 0, fontFamily: fonteTitulo, fontSize: 15, letterSpacing: 0.8 }}>{mapa?.nome || "Sem mapa"}{mapa?.subtitulo && <span style={{ fontFamily: "inherit", fontSize: 12, color: cor.suave, letterSpacing: 0 }}> · {mapa.subtitulo}</span>}</h3>
         <span style={{ fontSize: 12, color: cor.suave }}>{arquivos.length} lore(s){arquivos.length ? ` · ${entregues} entregue(s)` : " · solte arquivos aqui"}</span>
       </header>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 250px), 1fr))", gap: 12 }}>
-        {arquivos.map((a) => <CartaoLore key={a.id} a={a} previa={a.previa || previas[a.id]} cor={cor} mapas={mapas} jogadores={jogadores} nomeDe={nomeDe} onMudar={onMudar} onBaixar={onBaixar} onApagar={onApagar} onVer={onVer} />)}
+      <style>{`.lores-grade { display: grid; gap: 10px; grid-template-columns: repeat(5, minmax(0, 1fr)); }
+        @media (max-width: 1100px) { .lores-grade { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+        @media (max-width: 720px) { .lores-grade { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+        @media (max-width: 460px) { .lores-grade { grid-template-columns: 1fr; } }`}</style>
+      {/* Lores vêm em lotes de 5: uma série por linha em tela larga. */}
+      <div className="lores-grade">
+        {arquivos.map((a) => <CartaoLore key={a.id} a={a} previa={a.previa || previas[a.id]} semPrevia={previas[a.id] === false} cor={cor} mapas={mapas} jogadores={jogadores} nomeDe={nomeDe} onMudar={onMudar} onBaixar={onBaixar} onApagar={onApagar} onVer={onVer} />)}
       </div>
     </section>
   );
@@ -270,7 +275,7 @@ function situacaoDo(a, nomeDe) {
   return recebidos.length ? { txt: "Entregue", cor: "#3E8E5E" } : { txt: "Sem dono", cor: "#7A7268" };
 }
 
-function CartaoLore({ a, previa, cor, mapas, jogadores, nomeDe, onMudar, onBaixar, onApagar, onVer }) {
+function CartaoLore({ a, previa, semPrevia, cor, mapas, jogadores, nomeDe, onMudar, onBaixar, onApagar, onVer }) {
   const [editando, setEditando] = useState(false);
   const recebidos = a.recebido_por || [];
   const sit = situacaoDo(a, nomeDe);
@@ -279,10 +284,10 @@ function CartaoLore({ a, previa, cor, mapas, jogadores, nomeDe, onMudar, onBaixa
     <article data-lore={a.titulo} draggable={!editando} onDragStart={(e) => { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData(TIPO_LORE, a.id); }}
       style={{ border: `1px solid ${cor.borda}`, borderRadius: 14, background: cor.campo, overflow: "hidden", display: "flex", flexDirection: "column", boxShadow: "0 1px 3px #0000000f" }}>
       <button type="button" onClick={() => onVer(a)} aria-label={`Ver ${a.titulo}`} title="Ver o lore"
-        style={{ position: "relative", display: "block", width: "100%", height: 190, padding: 0, border: "none", borderBottom: `1px solid ${cor.borda}`, cursor: "zoom-in", background: previa ? "#fff" : cor.fundo, overflow: "hidden" }}>
+        style={{ position: "relative", display: "block", width: "100%", height: 170, padding: 0, border: "none", borderBottom: `1px solid ${cor.borda}`, cursor: "zoom-in", background: previa ? "#fff" : cor.fundo, overflow: "hidden" }}>
         {previa
           ? <img data-previa src={previa} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", objectPosition: "top", display: "block" }} />
-          : <span style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", height: "100%", gap: 6, color: cor.suave, fontSize: 12 }}><FileText size={30} color={cor.destaque} />{ehPdf ? "PDF" : temPrevia(a.nome_arquivo, a.mime) ? "Gerando prévia…" : (a.nome_arquivo.split(".").pop() || "").toUpperCase()}</span>}
+          : <span style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", height: "100%", gap: 6, color: cor.suave, fontSize: 12 }}><FileText size={30} color={cor.destaque} />{ehPdf ? "PDF" : temPrevia(a.nome_arquivo, a.mime) && !semPrevia ? "Gerando prévia…" : (a.nome_arquivo.split(".").pop() || "").toUpperCase()}</span>}
         <span style={{ position: "absolute", top: 8, left: 8, display: "inline-flex", alignItems: "center", gap: 5, padding: "3px 9px", borderRadius: 999, background: sit.cor, color: "#fff", fontSize: 10.5, fontWeight: 700, letterSpacing: 0.4, textTransform: "uppercase", fontFamily: "system-ui, sans-serif" }}>
           <span style={{ width: 6, height: 6, borderRadius: 999, background: "#fff" }} />{sit.txt}
         </span>

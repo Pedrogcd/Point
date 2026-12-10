@@ -74,7 +74,7 @@ import {
   comGrausEfetivos, BONUS_GRAU_ESCOLHA_POR_HABILIDADE, DESCRITOR_ESCOLHA_POR_HABILIDADE, disciplinasDoPersonagem,
 } from "./racasCatalogo.js";
 import { TIPO_DISCIPLINA_ARQUETIPO, getVariacaoPorId, habilidadesDeArquetipoDoPersonagem, tagDaHabilidade, custoDaHabilidade, idDaHabilidade, BONUS_GRAU_POR_ARQUETIPO, habilidadesIniciaisDaVariacao } from "./data/arquetipos.js";
-import { senhaGmConfere, gmLiberadoNoNavegador, liberarGmNoNavegador, bloquearGmNoNavegador } from "./gmSenha.js";
+import { senhaGmConfere, gmLiberadoNoNavegador, liberarGmComSenha, bloquearGmNoNavegador } from "./gmSenha.js";
 import { POSTURAS, maestriaDoPersonagem, estiloDaFicha, posturaAtiva, modificadoresDisponiveis, custoDoUso, trocaGratisRestante, trocarPostura, escolherModificador, alternarSegundo, aplicarEstiloNoAtaque, consumirModificadores, repeteNaFicha, CUSTO_TROCA_POSTURA, CUSTO_SEGUNDO_MODIFICADOR } from "./data/estilo.js";
 import { RUNAS, GRUPOS_RUNA, grupoDaRuna, custoDaRuna, textoDoCusto, runasEquipadasDaFicha, equiparRuna, desequiparRuna, motivoParaNaoAtivar, ativarRuna, repararRuna, resumoDasRunas, maxRunasEquipadas } from "./data/runas.js";
 import { CHAVE_EDICOES_HABILIDADES, aplicarEdicoes, normalizarEdicoes, catalogoDeHabilidadesEditaveis, camposDaChave, definicaoDoCampo, valorOriginal, editarCampo, restaurarChave } from "./data/edicoesHabilidades.js";
@@ -10013,7 +10013,7 @@ function SenhaGmModal({ onLiberar, onCancelar }) {
     setConferindo(true);
     const ok = await senhaGmConfere(senha);
     setConferindo(false);
-    if (ok) { liberarGmNoNavegador(); onLiberar(); }
+    if (ok) { await liberarGmComSenha(senha); onLiberar(); }
     else { setErro("Senha incorreta."); setSenha(""); }
   }
   return (

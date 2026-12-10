@@ -86,7 +86,14 @@ t("legado e herança do livro preenchem a folha Origem", () => {
   assert.equal(origemDaFicha({ legado: "Gnomo" }).deslocamento, "7,5 m (5 q)");
   assert.match(origemDaFicha({ legado: "Humani", heranca: "Maresia" }).melancolia, /^Como a Maré/);
   assert.equal(origemDaFicha({ legado: "Humani", maldicao: "Retornado" }).tipoCriatura, "Morto-vivo");
-  assert.equal(origemDaFicha({ legado: "" }), null);
+  assert.deepEqual(origemDaFicha({ legado: "" }), { tipoCriatura: "", maldicaoDetalhe: "" });
+  // 10/12: maldição sem legado também preenche
+  const r = origemDaFicha({ maldicao: "Retornado" });
+  assert.equal(r.tipoCriatura, "Morto-vivo");
+  assert.match(r.maldicaoDetalhe, /Natureza Esquelética/);
+  const com = { maldicao: "Retornado", ...r };
+  assert.deepEqual(preencherOrigem(com, { ...com, maldicao: "" }), { tipoCriatura: "", maldicaoDetalhe: "" }); // tirar a maldição limpa o que ela pôs
+  assert.deepEqual(preencherOrigem({ ...com, tipoCriatura: "Fera" }, { ...com, tipoCriatura: "Fera", maldicao: "" }), { maldicaoDetalhe: "" }); // o escrito à mão fica
   // ficha nova (desloc. "9 m") ganha tudo; texto escrito à mão fica
   const antes = { deslocamento: "9 m", melancolia: "minha" };
   const p = preencherOrigem(antes, { ...antes, legado: "Gnomo" });

@@ -323,13 +323,15 @@ const linhaDe = (h) => {
 export function origemDaFicha(f) {
   const leg = f?.legado;
   const t = TRACOS_DO_LEGADO[leg];
-  if (!t) return null;
+  const mal = MALDICOES_DO_CATALOGO.includes(f?.maldicao) ? HABILIDADES_DE_LEGADO.filter((h) => h.legado === f.maldicao && h.grupo === "Maldição") : [];
+  const tipoCriatura = mal.some((h) => /Morto-vivo/.test(h.efeito || "")) ? "Morto-vivo" : "Humanoide";
+  // 10/12: a maldição preenche sozinha mesmo sem legado escolhido.
+  if (!t) return f?.maldicao ? { tipoCriatura, maldicaoDetalhe: mal.map(linhaDe).join("\n") } : { tipoCriatura: "", maldicaoDetalhe: "" };
   const doLegado = HABILIDADES_DE_LEGADO.filter((h) => h.legado === leg);
   const her = f.heranca ? doLegado.filter((h) => h.heranca === f.heranca) : [];
-  const mal = MALDICOES_DO_CATALOGO.includes(f.maldicao) ? HABILIDADES_DE_LEGADO.filter((h) => h.legado === f.maldicao && h.grupo === "Maldição") : [];
   const mel = her.find(ehMelancolia) || doLegado.find((h) => ehMelancolia(h) && h.grupo === "Legado");
   return {
-    tipoCriatura: mal.some((h) => /Morto-vivo/.test(h.efeito || "")) ? "Morto-vivo" : "Humanoide",
+    tipoCriatura,
     tamanho: TAMANHO_DA_HERANCA[f.heranca] || t.tamanho,
     deslocamento: metros(t.desloc),
     legadoDetalhe: doLegado.filter((h) => h.grupo === "Legado" && !ehMelancolia(h)).map(linhaDe).join("\n"),

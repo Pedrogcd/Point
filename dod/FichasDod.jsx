@@ -15,7 +15,7 @@ import {
 import { baixarPdfContinuo, LARGURA_DO_PDF } from "./pdfDaFicha.js";
 import { HABILIDADES_DE_CLASSE, CLASSES_DO_CATALOGO, gruposDaClasse, habilidadeParaFicha } from "./habilidades.js";
 import { HABILIDADES_DE_TRILHA, gruposDaTrilha, trilhaParaFicha, CATEGORIAS_DE_TRILHA, PAGINA_DA_TRILHA } from "./trilhas.js";
-import { HABILIDADES_DE_LEGADO, MALDICOES_DO_CATALOGO, gruposDoLegado, herancasDoLegado, legadoParaFicha, preencherOrigem, podeEscolherArma, TIPOS_DE_SEGREDO, porAptidaoNaFicha, tirarAptidaoDaFicha } from "./legados.js";
+import { HABILIDADES_DE_LEGADO, MALDICOES_DO_CATALOGO, PAGINA_DO_LEGADO, gruposDoLegado, herancasDoLegado, legadoParaFicha, preencherOrigem, podeEscolherArma, TIPOS_DE_SEGREDO, porAptidaoNaFicha, tirarAptidaoDaFicha } from "./legados.js";
 import { ARMAS as ARMAS_DO_LIVRO } from "./compendio.js";
 import { NOMES_DOS_ANTECEDENTES, antecedentePorNome, habilidadesDoAntecedente, NOTA_DO_DINHEIRO, eventoAoTrocarAntecedente } from "./antecedentes.js";
 import { pacoteInicial, porPacoteNaFicha, nomesDoPacote, escolhaDoItem, rotuloDaOpcao } from "./equipamento.js";
@@ -1410,7 +1410,8 @@ function FolhaOrigem({ f, muda, rolarNoChat, gm }) {
               <option value="">—</option>{MALDICOES.map((m) => <option key={m} value={m}>{m}</option>)}
             </select>
           </Campo>
-          <Texto f={f} muda={muda} k="maldicaoDetalhe" rot="Detalhes da maldição" linhas={4} />
+          {MALDICOES_DO_CATALOGO.includes(f.maldicao) && <div style={{ fontFamily: fX, fontSize: 12.5, color: C.ossoSuave, fontStyle: "italic", marginBottom: 6 }}>Livro Básico p. {PAGINA_DO_LEGADO[f.maldicao]} · os traços entram abaixo e em Habilidades; os talentos da maldição aparecem na escolha de talentos.</div>}
+          <Texto f={f} muda={muda} k="maldicaoDetalhe" rot="Detalhes da maldição" linhas={MALDICOES_DO_CATALOGO.includes(f.maldicao) ? 6 : 4} placeholder="escolha a maldição acima (se houver)" />
         </Bloco>
       </div>
     </div>

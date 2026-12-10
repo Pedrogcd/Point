@@ -5,10 +5,10 @@
 // Segredo de mestre: nada daqui vai no código do site. O banco só responde
 // com a "chave dos lores", derivada da senha de GM (ver dod/lores.js).
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Scroll, Download, Upload, Trash2, Pencil, Plus, RefreshCw, KeyRound, Copy, X as XIcon, FileText, Check, Settings2, Search } from "lucide-react";
-import { senhaGmConfere, CHAVE_DOS_LORES } from "../gmSenha.js";
+import { Scroll, Download, Upload, Trash2, Pencil, Plus, RefreshCw, Copy, X as XIcon, FileText, Check, Settings2, Search } from "lucide-react";
+import { CHAVE_DOS_LORES } from "../gmSenha.js";
 import { CampoDeNome } from "../TrilhaArquivos.jsx";
-import { chaveDosLores, sqlDeConfiguracao, jogadoresDasFichas, tituloDoArquivo, filtrarArquivos, agruparPorMapa, alternarRecebido, jaEntregue, nomeParaBaixar, TIPOS_ACEITOS, LIMITE_BYTES } from "./lores.js";
+import { sqlDeConfiguracao, jogadoresDasFichas, tituloDoArquivo, filtrarArquivos, agruparPorMapa, alternarRecebido, jaEntregue, nomeParaBaixar, TIPOS_ACEITOS, LIMITE_BYTES } from "./lores.js";
 import { criarApiLores, AcessoNegado, arquivoParaBase64, baixarBase64, mimeDoArquivo } from "./loresApi.js";
 
 const CHAVE_GUARDADA = CHAVE_DOS_LORES; // gravada ao entrar no GM com a senha
@@ -21,16 +21,15 @@ const temArquivos = (e) => [...(e.dataTransfer?.types || [])].includes("Files");
 const tamanho = (b) => (b >= 1048576 ? `${(b / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
 
 function lerChave() { try { return localStorage.getItem(CHAVE_GUARDADA) || ""; } catch (e) { return ""; } }
-function guardarChave(c) { try { if (c) localStorage.setItem(CHAVE_GUARDADA, c); else localStorage.removeItem(CHAVE_GUARDADA); } catch (e) { /* ok */ } }
 
 export default function LoresDod({ cor, supabase, fichas = [] }) {
   const api = useMemo(() => criarApiLores(supabase), [supabase]);
-  const [chave, setChave] = useState(lerChave);
+  const [chave] = useState(lerChave);
   const [pedeConfig, setPedeConfig] = useState(false);
   // A chave só nasce de senha conferida no navegador, então ela não é
   // apagada por erro do banco: "acesso negado" só quer dizer que o banco
   // ainda não conhece a chave (falta o SQL de primeira vez).
-  if (!chave) return <Destrancar api={api} cor={cor} onChave={(c, negado) => { guardarChave(c); setChave(c); setPedeConfig(!!negado); }} />;
+  if (!chave) return <SemChave cor={cor} />;
   if (pedeConfig) return <Configurar api={api} cor={cor} chave={chave} onPronto={() => setPedeConfig(false)} />;
   return <PainelLores api={api} chave={chave} cor={cor} fichas={fichas} onTrancar={() => setPedeConfig(true)} />;
 }
@@ -57,34 +56,12 @@ function Configurar({ api, cor, chave, onPronto }) {
   );
 }
 
-// ---- entrar (senha de mestre → chave dos lores) ------------------------------
-function Destrancar({ api, cor, onChave }) {
-  const [senha, setSenha] = useState("");
-  const [estado, setEstado] = useState({ fase: "senha" });
-  // Senha conferida: a chave fica guardada já, mesmo que o banco falhe agora.
-  const tentar = async (chave) => {
-    try { await api.estado(chave); onChave(chave, false); } catch (e) { onChave(chave, e instanceof AcessoNegado); }
-  };
-  const entrar = async (e) => {
-    e.preventDefault();
-    setEstado({ fase: "conferindo" });
-    if (!(await senhaGmConfere(senha))) { setEstado({ fase: "senha", erro: "Senha errada." }); return; }
-    const chave = await chaveDosLores(senha);
-    setSenha("");
-    await tentar(chave);
-  };
+// ---- sem chave: não pede senha aqui; quem libera é o botão GM ---------------
+function SemChave({ cor }) {
   return (
     <section style={{ maxWidth: 620, margin: "20px auto", background: cor.fundo, border: `1px solid ${cor.borda}`, borderRadius: 12, padding: "20px 22px", color: cor.texto }}>
       <h2 style={{ margin: "0 0 6px", fontFamily: fonteTitulo, fontSize: 18, letterSpacing: 1.5, display: "flex", alignItems: "center", gap: 8 }}><Scroll size={18} color={cor.destaque} /> Lores</h2>
-      <p style={{ margin: "0 0 14px", color: cor.suave, fontSize: 13.5, lineHeight: 1.5 }}>Este navegador entrou no GM antes de a aba Lores existir, então ainda não tem a chave dos lores. Confirme a senha de GM <b>só esta vez</b>: daqui em diante, entrar no GM já abre os lores.</p>
-      {(estado.fase === "senha" || estado.fase === "conferindo") && (
-        <form onSubmit={entrar} style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-          <input type="password" autoComplete="current-password" aria-label="Senha de mestre" placeholder="Senha de mestre" value={senha} onChange={(e) => setSenha(e.target.value)} autoFocus
-            style={{ flex: "1 1 220px", padding: "8px 10px", borderRadius: 8, border: `1px solid ${cor.borda}`, background: cor.campo, color: cor.texto, fontSize: 14 }} />
-          <button type="submit" disabled={!senha || estado.fase === "conferindo"} style={botao(cor, true)}><KeyRound size={14} /> {estado.fase === "conferindo" ? "Conferindo…" : "Abrir lores"}</button>
-          {estado.erro && <div role="alert" style={{ width: "100%", color: "#C0392B", fontSize: 13 }}>{estado.erro}</div>}
-        </form>
-      )}
+      <p style={{ margin: 0, color: cor.suave, fontSize: 13.5, lineHeight: 1.5 }}>Os lores abrem quando você entra como GM. Tranque o GM (cadeado) e entre de novo pelo botão GM.</p>
     </section>
   );
 }

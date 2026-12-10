@@ -31,8 +31,12 @@ export async function senhaGmConfere(senha) {
   try { return (await hashDaSenha(senha)) === HASH_SENHA_GM; } catch (e) { return false; }
 }
 
+// 10/12: GM liberado = hash da senha + chave dos lores guardados. Navegador
+// liberado antes da aba Lores (sem a chave) pede a senha uma vez ao entrar
+// como GM, e daí a aba Lores abre sozinha (nunca pede senha dentro dela).
+export const CHAVE_DOS_LORES = "dod-lores-chave";
 export function gmLiberadoNoNavegador(storage = globalThis.localStorage) {
-  try { return storage?.getItem(CHAVE_GM_LIBERADO) === HASH_SENHA_GM; } catch (e) { return false; }
+  try { return storage?.getItem(CHAVE_GM_LIBERADO) === HASH_SENHA_GM && !!storage?.getItem(CHAVE_DOS_LORES); } catch (e) { return false; }
 }
 export function liberarGmNoNavegador(storage = globalThis.localStorage) {
   try { storage?.setItem(CHAVE_GM_LIBERADO, HASH_SENHA_GM); } catch (e) { /* sem storage: vale só nesta aba */ }
@@ -44,7 +48,6 @@ export function bloquearGmNoNavegador(storage = globalThis.localStorage) {
 // 10/12: ao entrar como GM com a senha, o navegador também guarda a "chave
 // dos lores" (derivada da senha, ver dod/lores.js), e a aba Lores abre sem
 // pedir senha de novo. Trancar o GM apaga as duas.
-export const CHAVE_DOS_LORES = "dod-lores-chave";
 export async function liberarGmComSenha(senha, storage = globalThis.localStorage) {
   liberarGmNoNavegador(storage);
   try {

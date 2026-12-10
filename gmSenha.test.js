@@ -23,6 +23,8 @@ describe("Senha de GM (07/12)", () => {
     const st = memoria();
     assert.equal(gmLiberadoNoNavegador(st), false);
     liberarGmNoNavegador(st);
+    assert.equal(gmLiberadoNoNavegador(st), false, "sem a chave dos lores (navegador antigo) pede a senha");
+    st.setItem("dod-lores-chave", "k");
     assert.equal(gmLiberadoNoNavegador(st), true);
     bloquearGmNoNavegador(st);
     assert.equal(gmLiberadoNoNavegador(st), false);

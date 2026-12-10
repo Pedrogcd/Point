@@ -132,6 +132,7 @@ export async function baixarPdfContinuo(no, { nome = "Ficha", fundo = "#ffffff",
   // 09/12: completo = descrições recolhidas abertas; resumido = como na tela.
   const fechar = resumido ? () => {} : abrirRecolhidos(no);
   const sujar = limpo ? limparParaPdf(no) : () => {};
+  const encolher = expandirTextos(no);
   const soltar = isolarNo(no);
   const rolagem = [window.scrollX, window.scrollY];
   window.scrollTo(0, 0);
@@ -140,16 +141,56 @@ export async function baixarPdfContinuo(no, { nome = "Ficha", fundo = "#ffffff",
     await gerar(no, { html2canvas, jsPDF, nome, fundo, escala });
   } finally {
     soltar();
+    encolher();
     window.scrollTo(rolagem[0], rolagem[1]);
     sujar();
     fechar();
   }
 }
 
+// 10/12: no computador a ficha fica centralizada na tela e a cópia que o
+// html2canvas faz nem sempre a põe no mesmo lugar (saía cortada de um lado).
+// Na cópia, a ficha vai para o canto (0, 0): ancestrais sem margem nem
+// recuo, e as fatias são tiradas a partir de x = 0.
+export function encostarNoCanto(clone) {
+  const alvo = clone.querySelector("[data-ficha-pdf='sim']");
+  if (!alvo) return false;
+  for (let el = alvo; el && el !== clone.documentElement; el = el.parentElement) {
+    if (el !== alvo) Object.assign(el.style, { margin: "0", padding: "0", maxWidth: "none", width: "auto", border: "0", transform: "none", position: "static", display: "block", minWidth: "0", boxShadow: "none" });
+  }
+  Object.assign(alvo.style, { margin: "0", position: "absolute", left: "0", top: "0" });
+  return true;
+}
+// Caixas de texto crescem até caber o texto todo (na página de verdade, para
+// a altura do PDF já contar com isso). Devolve o desfazer.
+export function expandirTextos(no) {
+  const feitos = [];
+  for (const t of no?.querySelectorAll?.("textarea") || []) {
+    if (t.scrollHeight > t.clientHeight + 1) { feitos.push([t, t.style.height]); t.style.height = `${t.scrollHeight + 2}px`; }
+  }
+  return () => { for (const [t, h] of feitos) t.style.height = h; };
+}
+// O html2canvas desenha <textarea> numa linha só (o resto sai cortado): na
+// cópia, cada caixa de texto vira um bloco com o texto inteiro quebrado.
+export function textosInteiros(clone, original) {
+  const orig = [...(original?.querySelectorAll?.("textarea") || [])];
+  const copias = [...(clone.querySelector("[data-ficha-pdf='sim']")?.querySelectorAll("textarea") || [])];
+  copias.forEach((t, i) => {
+    const valor = orig[i]?.value ?? t.value ?? "";
+    const cs = orig[i] ? getComputedStyle(orig[i]) : null;
+    const div = clone.createElement("div");
+    div.style.cssText = t.style.cssText;
+    Object.assign(div.style, { whiteSpace: "pre-wrap", overflowWrap: "anywhere", height: orig[i] ? `${orig[i].offsetHeight}px` : "auto", minHeight: "0", overflow: "visible", resize: "none", ...(cs ? { padding: cs.padding, fontFamily: cs.fontFamily, fontSize: cs.fontSize, lineHeight: cs.lineHeight, color: cs.color, background: cs.backgroundColor, border: cs.border, borderRadius: cs.borderRadius, boxSizing: cs.boxSizing, width: cs.width } : {}) });
+    div.textContent = valor;
+    if (t.style.display === "none") div.style.display = "none";
+    t.replaceWith(div);
+  });
+}
+
 async function gerar(no, { html2canvas, jsPDF, nome, fundo, escala }) {
   const r = no.getBoundingClientRect();
-  const x = r.left + window.scrollX;
-  const y0 = r.top + window.scrollY;
+  const x = 0;
+  const y0 = 0;
   const largura = Math.ceil(r.width);
   const altura = Math.ceil(no.scrollHeight || r.height);
   const k = LARGURA_PT / largura; // px -> pt
@@ -163,9 +204,9 @@ async function gerar(no, { html2canvas, jsPDF, nome, fundo, escala }) {
       backgroundColor: fundo, scale: escala, useCORS: true, logging: false,
       ignoreElements: ignorarNoPdf,
       // o marcador do <summary> sairia como "1.", "2."…: no PDF, sem marcador
-      onclone: (d) => { const st = d.createElement("style"); st.textContent = "summary{list-style:none;display:block}summary::-webkit-details-marker{display:none}"; d.head.appendChild(st); },
+      onclone: (d) => { const st = d.createElement("style"); st.textContent = "summary{list-style:none;display:block}summary::-webkit-details-marker{display:none}"; d.head.appendChild(st); textosInteiros(d, no); encostarNoCanto(d); },
       x, y: y0 + ini, width: largura, height: alt,
-      windowWidth: Math.max(document.documentElement.clientWidth, largura + Math.ceil(r.left) + 40),
+      windowWidth: largura + 40, scrollX: 0, scrollY: 0,
     });
     const img = canvas.toDataURL("image/jpeg", 0.88);
     let yPt = ini * k - topoDaPagina;

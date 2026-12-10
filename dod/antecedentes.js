@@ -169,6 +169,21 @@ export const NOMES_DOS_ANTECEDENTES = ANTECEDENTES_DO_LIVRO.map((a) => a.nome);
 const mesma = (a, b) => String(a || "").trim().toLowerCase() === String(b || "").trim().toLowerCase();
 export function antecedentePorNome(nome) { return ANTECEDENTES_DO_LIVRO.find((a) => mesma(a.nome, nome)) || null; }
 
+// 10/12 (pedido do Pedro): o Evento Marcante do antecedente entra sozinho
+// na ficha. Trocar de antecedente troca o texto, a não ser que o jogador
+// já tenha escrito o dele (aí fica). Ficha antiga sem o campo ganha o do
+// antecedente; campo apagado de propósito ("") fica vazio.
+export function eventoAoTrocarAntecedente(atual, antes, depois) {
+  const velho = antecedentePorNome(antes)?.evento || "";
+  const novo = antecedentePorNome(depois)?.evento || "";
+  const t = String(atual ?? "").trim();
+  return !t || t === velho ? novo : atual;
+}
+export function eventoInicial(f) {
+  if (f?.eventoMarcante !== undefined && f?.eventoMarcante !== null) return f.eventoMarcante;
+  return antecedentePorNome(f?.antecedente)?.evento || "";
+}
+
 // Habilidades de catálogo de cada antecedente: a característica (passiva) e
 // as habilidades que ela concede.
 const base = (a, extra) => ({ tipo: "habilidade", origem: "ANT", antecedente: a.nome, grupo: "Antecedente", pagina: a.pagina, custo: 0, execucao: "",

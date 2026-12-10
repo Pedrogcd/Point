@@ -46,6 +46,10 @@ export function normalizarNpc(n) {
     local: texto(n.local, 80),
     descricao: String(n.descricao ?? "").trim().slice(0, 600),
     pasta: nomeDePasta(n.pasta),
+    // Token (10/12): PV máximo (0 = sem PV), se os jogadores veem e tamanho.
+    pvMax: Math.max(0, Math.min(9999, Math.round(Number(n.pvMax) || 0))),
+    pvVisivel: !!n.pvVisivel,
+    tamanho: Math.max(1, Math.min(4, Math.round(Number(n.tamanho) || 1))),
   };
 }
 
@@ -183,7 +187,19 @@ export function tirarNpc(dados, id) {
 export const PREFIXO_NPC = "bib-";
 export const LOCAL_PADRAO = "NPCs da mesa";
 export function npcsParaMesa(npcs) {
-  return (npcs || []).map((n) => ({ id: `${PREFIXO_NPC}${n.id}`, nome: n.nome, img: n.img, local: n.local || LOCAL_PADRAO, papel: n.papel, texto: n.descricao }));
+  return (npcs || []).map((n) => ({ id: `${PREFIXO_NPC}${n.id}`, nome: n.nome, img: n.img, local: n.local || LOCAL_PADRAO, papel: n.papel, texto: n.descricao,
+    pvMax: n.pvMax || 0, pvVisivel: !!n.pvVisivel, tamanho: n.tamanho || 1 }));
+}
+export function idDaBiblioteca(idNaMesa) {
+  const t = String(idNaMesa || "");
+  return t.startsWith(PREFIXO_NPC) ? t.slice(PREFIXO_NPC.length) : null;
+}
+// Token de NPC com o tamanho e o PV escolhidos (como no token personalizado).
+export function comPvDoNpc(token, { pvMax = 0, pvVisivel = false, tamanho = 1 } = {}, tamanhoGrade = 70) {
+  const n = Math.max(1, Math.min(4, Math.round(Number(tamanho) || 1)));
+  const max = Math.max(0, Math.min(9999, Math.round(Number(pvMax) || 0)));
+  const { pv, pvVisivel: _v, ...resto } = token; // eslint-disable-line no-unused-vars
+  return { ...resto, w: tamanhoGrade * n, h: tamanhoGrade * n, ...(max > 0 ? { pv: { atual: max, max }, pvVisivel: !!pvVisivel } : {}) };
 }
 
 // Cartão público de um NPC para o "mostrar a todos".

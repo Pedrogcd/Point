@@ -11,11 +11,12 @@ import {
 } from "./biblioteca.js";
 import { uploadImagemMesa, removerImagemMesa } from "./imageUpload.js";
 import { CampoDeNome } from "./TrilhaArquivos.jsx";
+import { TAMANHOS_DE_TOKEN } from "./mesa.js";
 
 const ORIGEM_ROTULO = { colada: "Colada", enviada: "Enviada", mesa: "Da Mesa" };
 const botao = (cor, cheio) => ({ display: "inline-flex", alignItems: "center", gap: 6, padding: "7px 12px", borderRadius: 8, border: cheio ? "none" : `1px solid ${cor.borda}`, background: cheio ? cor.destaque : "transparent", color: cheio ? cor.botaoTexto : cor.texto, cursor: "pointer", fontSize: 13, fontWeight: cheio ? 700 : 500 });
 const icone = (cor) => ({ background: "none", border: "none", cursor: "pointer", padding: 4, color: cor.suave, display: "inline-flex", alignItems: "center" });
-const NPC_VAZIO = { id: "", nome: "", img: null, papel: "", local: "", descricao: "", pasta: "" };
+const NPC_VAZIO = { id: "", nome: "", img: null, papel: "", local: "", descricao: "", pasta: "", pvMax: 0, pvVisivel: false, tamanho: 1 };
 // Arrastar um item para uma pasta (10/12).
 const TIPO_ITEM = "text/x-point-item";
 function arrastarItem(e, tipo, item, paraMesa) {
@@ -209,6 +210,21 @@ export default function GestaoDeBiblioteca({ cor }) {
                 <Folder size={14} /> Pasta
                 <SeletorDePasta valor={npc.pasta} pastas={dados.pastas || []} onMudar={(v) => setNpc({ ...npc, pasta: v })} cor={cor} rotulo="Pasta do NPC" />
               </label>
+              {/* 10/12: valores do token (também mudam ao soltar o NPC na Mesa). */}
+              <div data-token-do-npc style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", fontSize: 12.5, color: cor.suave }}>
+                <label style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                  PV máx.
+                  <input type="number" min={0} max={9999} value={npc.pvMax || ""} placeholder="sem PV" onChange={(e) => setNpc({ ...npc, pvMax: e.target.value })} aria-label="PV máximo do NPC"
+                    style={{ ...campo, width: 80, padding: "5px 7px" }} />
+                </label>
+                <label style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
+                  <input type="checkbox" checked={!!npc.pvVisivel} onChange={(e) => setNpc({ ...npc, pvVisivel: e.target.checked })} aria-label="Jogadores veem o PV" /> jogadores veem o PV
+                </label>
+                <select value={npc.tamanho || 1} onChange={(e) => setNpc({ ...npc, tamanho: Number(e.target.value) })} aria-label="Tamanho do token do NPC"
+                  style={{ ...campo, width: "auto", padding: "5px 7px", fontSize: 12.5 }}>
+                  {TAMANHOS_DE_TOKEN.map((t) => <option key={t.id} value={t.id}>{t.nome}</option>)}
+                </select>
+              </div>
               <textarea value={npc.descricao} onChange={(e) => setNpc({ ...npc, descricao: e.target.value })} placeholder="Descrição pública (aparece no cartão quando você mostra o NPC)" aria-label="Descrição pública do NPC" maxLength={600} rows={3} style={{ ...campo, resize: "vertical" }} />
               <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
                 <button type="button" onClick={salvar} style={botao(cor, true)}><Save size={14} /> Salvar</button>
@@ -226,7 +242,7 @@ export default function GestaoDeBiblioteca({ cor }) {
               </div>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontWeight: 700, fontSize: 14, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{n.nome}</div>
-                <div style={{ fontSize: 12, color: cor.suave, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{[n.papel, n.local || LOCAL_PADRAO, pasta === null && n.pasta ? `📁 ${n.pasta}` : ""].filter(Boolean).join(" · ")}</div>
+                <div style={{ fontSize: 12, color: cor.suave, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{[n.papel, n.local || LOCAL_PADRAO, n.pvMax ? `PV ${n.pvMax}${n.pvVisivel ? " (visível)" : ""}` : "", pasta === null && n.pasta ? `📁 ${n.pasta}` : ""].filter(Boolean).join(" · ")}</div>
               </div>
               {n.img && <button type="button" onClick={() => pedirMostrarNaMesa({ url: n.img, nome: n.nome, npcId: `${PREFIXO_NPC}${n.id}` })} title="Mostrar para todos na Mesa" aria-label={`Mostrar ${n.nome} na Mesa`} style={icone(cor)}><Eye size={16} /></button>}
               <button type="button" onClick={() => mudar((d) => duplicarNpc(d, n.id).dados)} title="Duplicar (cria Nome 2, Nome 3…)" aria-label={`Duplicar ${n.nome}`} style={icone(cor)}><Copy size={15} /></button>

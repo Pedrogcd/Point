@@ -40,7 +40,7 @@ import {
   fracaoDePv, rolarIniciativaD20, textoDaIniciativaD20, iniciativaDaFichaNaOrdem, CORES_DE_DADO, lerCorDoDado, salvarCorDoDado, corDoTextoNoDado, pingsVivos, DURACAO_PING, medirDistancia as medirDistanciaArea,
   normalizarMostrar, cartaoPublicoPoint, resumirDescricao,
 } from "./mesa.js";
-import { useBiblioteca, registrarImagem, tirarImagem, podeApagarDoSite, npcsComImagem, cartaoDoNpc, naPasta, TIPO_ARRASTO_BIBLIOTECA, lerArrastoBiblioteca, PREFIXO_NPC, pegarPedidoDeMostrar, temPedidoDeMostrar, EVENTO_MOSTRAR_NA_MESA, recarregarBiblioteca } from "./biblioteca.js";
+import { useBiblioteca, registrarImagem, tirarImagem, podeApagarDoSite, npcsComImagem, cartaoDoNpc, naPasta, TIPO_ARRASTO_BIBLIOTECA, lerArrastoBiblioteca, PREFIXO_NPC, idDaBiblioteca, comPvDoNpc, salvarNpc, pegarPedidoDeMostrar, temPedidoDeMostrar, EVENTO_MOSTRAR_NA_MESA, recarregarBiblioteca } from "./biblioteca.js";
 import { abrirAba } from "./trilhaLista.js";
 import { DESCRITORES, DESCRITORES_POR_ID, TIPOS_DESCRITOR } from "./data/descritores.js";
 import { ATRIBUTOS_GERAIS_LIST, PROFICIENCIAS_LIST, grauNumero } from "./engine.js";
@@ -1784,7 +1784,8 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
       id: novoId("i"), ficha, npc, avatarUrl, dono: gm ? null : eu, tamanho: t, camada, ordem: proximaOrdem(),
       x: encaixarNaGrade(cx - t / 2, t), y: encaixarNaGrade(cy - t / 2, t), resolverImagem,
     });
-    salvar(obj);
+    // 10/12: NPC da biblioteca já entra com o PV e o tamanho guardados nele.
+    salvar(npc && idDaBiblioteca(npc.id) ? { ...comPvDoNpc(obj, npc, t), nome: nomeNumerado(npc.nome, objetos) } : obj);
     if (gm) setCamadaAtiva(camada);
     setFerramenta("mover");
     setPainel(null);
@@ -1802,6 +1803,14 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
     const [mx, my] = paraMundo(ev);
     const npc = d.npcId ? (npcs || []).find((n) => n.id === d.npcId) : null;
     const camada = camadaAtiva || "token";
+    // 10/12: NPC da biblioteca pergunta PV, se os jogadores veem e o tamanho
+    // (já com o que está guardado nele).
+    if (npc && idDaBiblioteca(npc.id)) {
+      const r = areaRef.current.getBoundingClientRect();
+      setSoltandoNpc({ npc, mx, my, camada: camada === "mapa" ? "token" : camada, sx: ev.clientX - r.left, sy: ev.clientY - r.top,
+        pvMax: npc.pvMax ? String(npc.pvMax) : "", pvVisivel: !!npc.pvVisivel, tamanho: npc.tamanho || 1, guardar: true });
+      return;
+    }
     if (npc) {
       const obj = tokenDePersonagem({ id: novoId("i"), npc, dono: null, tamanho: t, camada: camada === "mapa" ? "token" : camada, ordem: proximaOrdem(),
         x: encaixarNaGrade(mx - t / 2, t), y: encaixarNaGrade(my - t / 2, t), resolverImagem });
@@ -1816,6 +1825,26 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
     const h = w * prop;
     const obj = { id: novoId("i"), tipo: "imagem", ordem: camada === "mapa" ? -1000 + mapas.length : proximaOrdem(), url: d.url, x: encaixarNaGrade(mx - w / 2, t), y: encaixarNaGrade(my - h / 2, t), w, h, camada, ...(d.nome ? { nome: d.nome } : {}) };
     salvar(obj);
+    setFerramenta("mover");
+    setTimeout(() => setSelecionadoId(obj.id), 0);
+  }
+  const [soltandoNpc, setSoltandoNpc] = useState(null);
+  function colocarNpcSolto(ev) {
+    ev?.preventDefault?.();
+    const d = soltandoNpc;
+    if (!d) return;
+    setSoltandoNpc(null);
+    const t = config.tamanhoGrade;
+    const lado = t * (Number(d.tamanho) || 1);
+    const base = tokenDePersonagem({ id: novoId("i"), npc: d.npc, dono: null, tamanho: t, camada: d.camada, ordem: proximaOrdem(),
+      x: encaixarNaGrade(d.mx - lado / 2, t), y: encaixarNaGrade(d.my - lado / 2, t), resolverImagem });
+    const obj = { ...comPvDoNpc(base, d, t), nome: nomeNumerado(d.npc.nome, objetos) };
+    salvar(obj);
+    if (d.guardar) {
+      const id = idDaBiblioteca(d.npc.id);
+      mudarBiblioteca((b) => { const orig = b.npcs.find((n) => n.id === id); return orig ? salvarNpc(b, { ...orig, pvMax: Number(d.pvMax) || 0, pvVisivel: d.pvVisivel, tamanho: Number(d.tamanho) || 1 }) : b; });
+    }
+    setCamadaAtiva(obj.camada);
     setFerramenta("mover");
     setTimeout(() => setSelecionadoId(obj.id), 0);
   }
@@ -2381,7 +2410,7 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
                     style={{ flex: 1, minWidth: 80, padding: "3px 6px", borderRadius: 6, border: `1px solid ${LINE}`, fontSize: 12 }} />
                 </label>
               )}
-              {d20 && !t.fichaId && (
+              {(d20 || t.pv || idDaBiblioteca(t.npcId)) && !t.fichaId && (
                 <div aria-label="Pontos de vida do token" style={{ display: "flex", alignItems: "center", gap: 4, flexWrap: "wrap", fontSize: 11.5, color: MUTED }}>
                   <span style={{ padding: "0 4px" }}>PV</span>
                   <button type="button" aria-label="Tirar 1 PV" onClick={() => salvar({ ...t, pv: { atual: (Number(t.pv?.atual) || 0) - 1, max: Number(t.pv?.max) || 0 } })} style={bt}>−1</button>
@@ -3157,6 +3186,34 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
           />
         )}
 
+        {soltandoNpc && (
+          <form onSubmit={colocarNpcSolto} aria-label={`Pôr ${soltandoNpc.npc.nome} na mesa`} data-soltar-npc onPointerDown={(e) => e.stopPropagation()}
+            onKeyDown={(e) => { if (e.key === "Escape") setSoltandoNpc(null); }}
+            style={{ position: "absolute", zIndex: 6, left: Math.max(8, Math.min(soltandoNpc.sx, tamanho.w - 250)), top: Math.max(8, Math.min(soltandoNpc.sy, tamanho.h - 210)), width: 240,
+              display: "grid", gap: 6, padding: 10, borderRadius: 10, border: `1px solid ${LINE}`, background: PANEL, boxShadow: "0 12px 40px #00000055", fontSize: 12, color: PARCHMENT }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <Avatar autor={{ nome: soltandoNpc.npc.nome, img: soltandoNpc.npc.img ? resolverImagem(soltandoNpc.npc.img) : null, tipo: "npc" }} tamanho={34} />
+              <strong style={{ fontFamily: "'Cinzel', serif", fontSize: 13.5, flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{nomeNumerado(soltandoNpc.npc.nome, objetos)}</strong>
+            </div>
+            <select value={soltandoNpc.tamanho} onChange={(e) => setSoltandoNpc({ ...soltandoNpc, tamanho: Number(e.target.value) })} aria-label="Tamanho do token" style={{ padding: "5px 6px", borderRadius: 7, border: `1px solid ${LINE}`, fontSize: 12.5 }}>
+              {TAMANHOS_DE_TOKEN.map((x) => <option key={x.id} value={x.id}>{x.nome}</option>)}
+            </select>
+            <label style={{ display: "flex", alignItems: "center", gap: 6, color: MUTED }}>
+              PV máx. <input type="number" min={0} autoFocus value={soltandoNpc.pvMax} onChange={(e) => setSoltandoNpc({ ...soltandoNpc, pvMax: e.target.value })} aria-label="PV máximo do NPC" placeholder="sem PV"
+                style={{ width: 70, padding: "4px 6px", borderRadius: 6, border: `1px solid ${LINE}`, fontSize: 12 }} />
+            </label>
+            <label style={{ display: "flex", alignItems: "center", gap: 6, color: MUTED }}>
+              <input type="checkbox" checked={soltandoNpc.pvVisivel} onChange={(e) => setSoltandoNpc({ ...soltandoNpc, pvVisivel: e.target.checked })} /> jogadores veem o PV
+            </label>
+            <label style={{ display: "flex", alignItems: "center", gap: 6, color: MUTED }}>
+              <input type="checkbox" checked={soltandoNpc.guardar} onChange={(e) => setSoltandoNpc({ ...soltandoNpc, guardar: e.target.checked })} /> guardar no NPC (próximos tokens)
+            </label>
+            <div style={{ display: "flex", gap: 6, justifyContent: "flex-end" }}>
+              <button type="button" onClick={() => setSoltandoNpc(null)} style={{ padding: "5px 10px", borderRadius: 7, border: `1px solid ${LINE}`, background: "transparent", cursor: "pointer", fontSize: 12, color: PARCHMENT }}>Cancelar</button>
+              <button type="submit" style={{ padding: "5px 10px", borderRadius: 7, border: "none", background: PURPLE, color: "#fff", cursor: "pointer", fontSize: 12, fontWeight: 700 }}>Pôr na mesa</button>
+            </div>
+          </form>
+        )}
         {mostrando && <ImagemMostrada m={mostrando} onFechar={() => setMostrando(null)} />}
 
         {/* Quem é você (jogador, primeira vez) */}

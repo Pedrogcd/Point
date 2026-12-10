@@ -144,61 +144,41 @@ export function jogadoresDasFichas(fichas, existentes = []) {
   return saida;
 }
 
-// ---- arquivos soltos na aba (10/12, Pedro) ---------------------------------
-// "Lore a1 Soldado.docx" → "A1"; "C3 - Décimo.pdf" → "C3"; "M3P4 N1.docx" → "N1"
-// quando N1 existe. Devolve os candidatos em ordem (o 1º após "Lore" primeiro).
-export function codigosDoNomeDeArquivo(nome) {
-  const base = String(nome || "").replace(/\.[^.]+$/, "");
-  const achados = [];
-  const depoisDeLore = /\blore\s*[-_ ]?\s*([A-Za-z]{1,3}\d{1,2})\b/i.exec(base);
-  if (depoisDeLore) achados.push(depoisDeLore[1].toUpperCase());
-  for (const m of base.matchAll(/(?:^|[^A-Za-z0-9])([A-Za-z]{1,3}\d{1,2})(?=$|[^A-Za-z0-9])/g)) {
-    const c = m[1].toUpperCase();
-    if (!achados.includes(c)) achados.push(c);
-  }
-  return achados;
+// ---- lores como arquivos (10/12, Pedro: versão simples) --------------------
+// Cada lore é um arquivo com mapa, dono e quem já recebeu.
+export const tituloDoArquivo = (nome) => String(nome || "").replace(/\.[^.]+$/, "").replace(/[_]+/g, " ").trim() || "Lore";
+// filtro: { mapa: null|""|id, dono: null|""|id, situacao: "todos"|"pendente"|"entregue", busca: "" }
+// "pendente" = o dono ainda não recebeu (ou ninguém recebeu, se não tem dono).
+export function jaEntregue(a) {
+  const r = a.recebido_por || [];
+  return a.dono ? r.includes(a.dono) : r.length > 0;
 }
-// Encaixa cada arquivo num lore do mapa pelo código exibido. Código que
-// aparece em duas séries do mesmo mapa é ambíguo: fica sem lugar.
-// Devolve [{ arquivo, lore|null, codigo|null }].
-export function encaixarArquivos(arquivos, loresDoMapa) {
-  const porCodigo = new Map();
-  for (const l of loresDoMapa) {
-    const c = String(l.codigo_exibido || "").trim().toUpperCase();
-    if (!c) continue;
-    porCodigo.set(c, porCodigo.has(c) ? null : l);
-  }
-  const usados = new Set();
-  return arquivos.map((arquivo) => {
-    for (const c of codigosDoNomeDeArquivo(arquivo.name ?? arquivo.nome)) {
-      const l = porCodigo.get(c);
-      if (l && !usados.has(l.id)) { usados.add(l.id); return { arquivo, lore: l, codigo: c }; }
-    }
-    return { arquivo, lore: null, codigo: null };
+export function filtrarArquivos(arquivos, f = {}) {
+  const busca = String(f.busca || "").trim().toLowerCase();
+  return arquivos.filter((a) => {
+    if (f.mapa !== null && f.mapa !== undefined && (a.mapa || "") !== f.mapa) return false;
+    if (f.dono !== null && f.dono !== undefined && (a.dono || "") !== f.dono) return false;
+    if (f.situacao === "pendente" && jaEntregue(a)) return false;
+    if (f.situacao === "entregue" && !jaEntregue(a)) return false;
+    if (busca && !`${a.titulo} ${a.nome_arquivo}`.toLowerCase().includes(busca)) return false;
+    return true;
   });
 }
-// Lores do mapa na ordem das séries e posições.
-export function loresDoMapa(mapaId, series, lores) {
-  const ss = series.filter((s) => s.mapa === mapaId).sort((a, b) => a.ordem - b.ordem);
-  return ss.flatMap((s) => loresDaSerie(lores, s.id));
+// Grupos por mapa, na ordem dos mapas; "Sem mapa" no fim (só se tiver algo).
+export function agruparPorMapa(arquivos, mapas) {
+  const ordem = [...mapas].sort((a, b) => (a.ordem ?? 0) - (b.ordem ?? 0));
+  const porTitulo = (a, b) => String(a.titulo).localeCompare(String(b.titulo), "pt-BR", { numeric: true, sensitivity: "base" });
+  const grupos = ordem.map((m) => ({ mapa: m, arquivos: arquivos.filter((a) => a.mapa === m.id).sort(porTitulo) }));
+  const ids = new Set(ordem.map((m) => m.id));
+  const soltos = arquivos.filter((a) => !a.mapa || !ids.has(a.mapa)).sort(porTitulo);
+  if (soltos.length) grupos.push({ mapa: null, arquivos: soltos });
+  return grupos;
 }
-// Filtro por classificação: null = todos; "" = sem dono; id = os daquele dono.
-export function naClassificacao(lore, filtro) {
-  const donos = lore.classificacoes || [];
-  if (filtro === null || filtro === undefined) return true;
-  if (filtro === "") return donos.length === 0;
-  return donos.includes(filtro);
+export function alternarRecebido(a, jogadorId) {
+  const r = a.recebido_por || [];
+  return r.includes(jogadorId) ? r.filter((x) => x !== jogadorId) : [...r, jogadorId];
 }
-// Liga/desliga um dono num lore (devolve a lista nova).
-export function alternarDono(lore, id) {
-  const donos = lore.classificacoes || [];
-  return donos.includes(id) ? donos.filter((x) => x !== id) : [...donos, id];
-}
-// Nome do arquivo baixado: o original; sem ele, "A1.docx" a partir do mime.
-const EXT = { "application/pdf": "pdf", "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "docx", "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp" };
-export function nomeParaBaixar(anexo, lore) {
-  if (anexo?.nome_arquivo) return anexo.nome_arquivo;
-  return `${lore?.codigo_exibido || "lore"}${EXT[anexo?.mime] ? `.${EXT[anexo.mime]}` : ""}`;
-}
-export const TIPOS_ACEITOS = ".docx,.doc,.pdf,.odt,.png,.jpg,.jpeg,.webp,.gif";
+// Nome do arquivo baixado: o original; sem ele, o título.
+export const nomeParaBaixar = (a) => a?.nome_arquivo || `${a?.titulo || "lore"}`;
+export const TIPOS_ACEITOS = ".docx,.doc,.pdf,.odt,.txt,.png,.jpg,.jpeg,.webp,.gif";
 export const LIMITE_BYTES = 12 * 1024 * 1024; // ~16 MB em base64 (limite do banco)

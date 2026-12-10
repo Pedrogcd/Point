@@ -184,3 +184,50 @@ describe("lores.sql: classificações (de quem é cada lore)", () => {
     await assert.rejects(comoAnon(() => valor("select public.lore_gm_classificar($1, $2, $3) as r", ["b".repeat(64), lore2, [ana]])), /acesso negado/);
   });
 });
+
+describe("lores.sql: lores como arquivos (mapa, dono, quem já recebeu)", () => {
+  it("visitante não lê lore_arquivos", async () => {
+    await assert.rejects(comoAnon(() => db.query("select * from public.lore_arquivos")), /permission denied/);
+  });
+  it("anexos antigos viram arquivos uma vez só (rodar o SQL de novo não duplica)", async () => {
+    await db.exec(SQL);
+    await db.exec(SQL);
+    const r = await db.query("select count(*)::int n from public.lore_arquivos where origem is not null");
+    assert.equal(r.rows[0].n, 3); // a1, a2 e a 2ª página de a1
+    const t = (await db.query("select titulo from public.lore_arquivos where origem is not null order by titulo")).rows.map((x) => x.titulo);
+    assert.deepEqual(t, ["A1", "A1 (2ª página)", "A2"]);
+  });
+  it("sobe, lista sem o conteúdo, organiza, baixa e apaga", async () => {
+    const a = await comoAnon(() => gm("lore_gm_arquivo_enviar", JSON.stringify({ titulo: "Lore a1 Soldado", nome_arquivo: "Lore a1 Soldado.docx", mime: "application/x", mapa }), "UEsDBAo="));
+    assert.equal(a.arquivo_b64, undefined);
+    assert.equal(a.mapa, mapa);
+    const lista = await comoAnon(() => gm("lore_gm_arquivos", "dod"));
+    assert.ok(lista.arquivos.every((x) => x.arquivo_b64 === undefined));
+    assert.ok(lista.mapas.some((m) => m.id === mapa) && lista.jogadores.some((j) => j.id === ana));
+    const s = await comoAnon(() => gm("lore_gm_arquivo_salvar", JSON.stringify({ id: a.id, dono: ana, recebido_por: [ana, bia, ana, "00000000-0000-0000-0000-000000000000"] })));
+    assert.equal(s.dono, ana);
+    assert.deepEqual([...s.recebido_por].sort(), [ana, bia].sort());
+    assert.equal(s.mapa, mapa); // o que não veio fica como estava
+    const b = await comoAnon(() => gm("lore_gm_arquivo_baixar", a.id));
+    assert.deepEqual(b, { nome_arquivo: "Lore a1 Soldado.docx", mime: "application/x", arquivo_b64: "UEsDBAo=" });
+    const sem = await comoAnon(() => gm("lore_gm_arquivo_salvar", JSON.stringify({ id: a.id, mapa: "" })));
+    assert.equal(sem.mapa, null);
+    await comoAnon(() => gm("lore_gm_arquivo_apagar", a.id));
+    assert.equal(await comoAnon(() => gm("lore_gm_arquivo_baixar", a.id)), null);
+  });
+  it("apagar um jogador tira ele do dono e de quem recebeu", async () => {
+    const tmp = (await comoAnon(() => gm("lore_gm_salvar", "jogador", JSON.stringify({ nome: "Cora" })))).id;
+    const a = await comoAnon(() => gm("lore_gm_arquivo_enviar", JSON.stringify({ titulo: "x", dono: tmp }), "eA=="));
+    await comoAnon(() => gm("lore_gm_arquivo_salvar", JSON.stringify({ id: a.id, recebido_por: [tmp, ana] })));
+    await comoAnon(() => gm("lore_gm_apagar", "jogador", tmp));
+    const x = (await comoAnon(() => gm("lore_gm_arquivos", "dod"))).arquivos.find((y) => y.id === a.id);
+    assert.equal(x.dono, null);
+    assert.deepEqual(x.recebido_por, [ana]);
+  });
+  it("sem a chave certa, nada", async () => {
+    for (const [fn, args] of [["lore_gm_arquivos", ["dod"]], ["lore_gm_arquivo_baixar", ["00000000-0000-0000-0000-000000000000"]], ["lore_gm_arquivo_enviar", ["{}", "eA=="]]]) {
+      await assert.rejects(comoAnon(() => valor(`select public.${fn}($1${args.map((_, i) => `, $${i + 2}`).join("")}) as r`, ["b".repeat(64), ...args])), /acesso negado/, fn);
+    }
+    await assert.rejects(comoAnon(() => valor("select public.lore_validos($1) as r", [[ana]])), /permission denied/);
+  });
+});

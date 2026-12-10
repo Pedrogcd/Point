@@ -26,41 +26,48 @@ function rpcLocal(storage = globalThis.localStorage) {
   const ler = () => {
     if (mem) return mem;
     try { mem = JSON.parse(storage?.getItem(CHAVE_LOCAL) || "null"); } catch (e) { mem = null; }
-    mem = { mapas: [], series: [], lores: [], anexos: [], jogadores: [], ...(mem || {}) };
+    mem = { mapas: [], jogadores: [], arquivos: [], ...(mem || {}) };
     return mem;
   };
   const gravar = () => { try { storage?.setItem(CHAVE_LOCAL, JSON.stringify(mem)); } catch (e) { /* arquivo grande: fica só na memória */ } };
-  const semConteudo = (a) => ({ id: a.id, lore: a.lore, tipo: a.tipo, nome_arquivo: a.nome_arquivo, mime: a.mime, tamanho: a.tamanho, tem_html: !!a.html_convertido, enviado_em: a.enviado_em });
-  const tabela = { mapa: "mapas", serie: "series", lore: "lores", jogador: "jogadores" };
+  const semConteudo = ({ arquivo_b64, ...resto }) => resto;
+  const validos = (ids) => [...new Set(ids || [])].filter((x) => ler().jogadores.some((j) => j.id === x));
+  const tabela = { mapa: "mapas", jogador: "jogadores" };
   const f = {
-    lore_gm_estado: () => { const d = ler(); return { mapas: d.mapas, series: d.series, lores: d.lores, anexos: d.anexos.map(semConteudo), jogadores: d.jogadores, entregas: [] }; },
+    lore_gm_arquivos: () => { const d = ler(); return { mapas: d.mapas, jogadores: d.jogadores, arquivos: d.arquivos.map(semConteudo) }; },
     lore_gm_salvar: ({ p_tipo, p_dados }) => {
       const d = ler(); const t = tabela[p_tipo]; if (!t) throw new Error(`tipo inválido: ${p_tipo}`);
       const novo = { ...p_dados, id: p_dados.id || uid() };
-      if (p_tipo === "lore") novo.classificacoes = d.lores.find((l) => l.id === novo.id)?.classificacoes || [];
       d[t] = d[t].some((x) => x.id === novo.id) ? d[t].map((x) => (x.id === novo.id ? { ...x, ...novo } : x)) : [...d[t], novo];
       gravar(); return d[t].find((x) => x.id === novo.id);
     },
     lore_gm_apagar: ({ p_tipo, p_id }) => {
       const d = ler(); const t = tabela[p_tipo]; if (!t) return null;
       d[t] = d[t].filter((x) => x.id !== p_id);
-      if (p_tipo === "jogador") d.lores = d.lores.map((l) => ({ ...l, classificacoes: (l.classificacoes || []).filter((x) => x !== p_id) }));
-      if (p_tipo === "lore") d.anexos = d.anexos.filter((a) => a.lore !== p_id);
+      if (p_tipo === "jogador") d.arquivos = d.arquivos.map((a) => ({ ...a, dono: a.dono === p_id ? null : a.dono, recebido_por: (a.recebido_por || []).filter((x) => x !== p_id) }));
+      if (p_tipo === "mapa") d.arquivos = d.arquivos.map((a) => ({ ...a, mapa: a.mapa === p_id ? null : a.mapa }));
       gravar(); return null;
     },
-    lore_gm_anexar: ({ p_lore, p_tipo, p_nome, p_mime, p_b64, p_html }) => {
+    lore_gm_arquivo_enviar: ({ p_dados, p_b64 }) => {
       const d = ler();
-      const a = { id: uid(), lore: p_lore, tipo: p_tipo, nome_arquivo: p_nome, mime: p_mime, tamanho: Math.floor((p_b64 || "").length * 3 / 4), arquivo_b64: p_b64, html_convertido: p_html, enviado_em: new Date().toISOString() };
-      d.anexos = [...d.anexos.filter((x) => !(x.lore === p_lore && x.tipo === p_tipo)), a];
-      gravar(); return semConteudo(a);
+      const a = { id: uid(), campanha: "dod", mapa: p_dados.mapa || null, dono: p_dados.dono || null, recebido_por: [], titulo: p_dados.titulo || "", nome_arquivo: p_dados.nome_arquivo || "", mime: p_dados.mime || "", tamanho: Math.floor((p_b64 || "").length * 3 / 4), arquivo_b64: p_b64, criado_em: new Date().toISOString() };
+      d.arquivos = [...d.arquivos, a]; gravar(); return semConteudo(a);
     },
-    lore_gm_anexo: ({ p_lore, p_tipo }) => ler().anexos.find((a) => a.lore === p_lore && a.tipo === p_tipo) || null,
-    lore_gm_remover_anexo: ({ p_lore, p_tipo }) => { const d = ler(); d.anexos = d.anexos.filter((a) => !(a.lore === p_lore && a.tipo === p_tipo)); gravar(); return null; },
-    lore_gm_classificar: ({ p_lore, p_ids }) => {
-      const d = ler(); const validos = new Set(d.jogadores.map((j) => j.id));
-      d.lores = d.lores.map((l) => (l.id === p_lore ? { ...l, classificacoes: [...new Set(p_ids || [])].filter((x) => validos.has(x)) } : l));
-      gravar(); return d.lores.find((l) => l.id === p_lore);
+    lore_gm_arquivo_salvar: ({ p_dados }) => {
+      const d = ler();
+      d.arquivos = d.arquivos.map((a) => {
+        if (a.id !== p_dados.id) return a;
+        const n = { ...a };
+        if ("titulo" in p_dados) n.titulo = p_dados.titulo;
+        if ("mapa" in p_dados) n.mapa = p_dados.mapa || null;
+        if ("dono" in p_dados) n.dono = p_dados.dono || null;
+        if ("recebido_por" in p_dados) n.recebido_por = validos(p_dados.recebido_por);
+        return n;
+      });
+      gravar(); return semConteudo(d.arquivos.find((a) => a.id === p_dados.id));
     },
+    lore_gm_arquivo_baixar: ({ p_id }) => { const a = ler().arquivos.find((x) => x.id === p_id); return a ? { nome_arquivo: a.nome_arquivo, mime: a.mime, arquivo_b64: a.arquivo_b64 } : null; },
+    lore_gm_arquivo_apagar: ({ p_id }) => { const d = ler(); d.arquivos = d.arquivos.filter((a) => a.id !== p_id); gravar(); return null; },
   };
   return async (nome, args) => {
     if (!args?.p_chave) throw new AcessoNegado();
@@ -73,13 +80,13 @@ export function criarApiLores(supabase, storage) {
   const rpc = supabase ? rpcSupabase(supabase) : rpcLocal(storage);
   return {
     local: !supabase,
-    estado: (chave) => rpc("lore_gm_estado", { p_chave: chave, p_campanha: "dod" }),
+    estado: (chave) => rpc("lore_gm_arquivos", { p_chave: chave, p_campanha: "dod" }),
     salvar: (chave, tipo, dados) => rpc("lore_gm_salvar", { p_chave: chave, p_tipo: tipo, p_dados: dados }),
     apagar: (chave, tipo, id) => rpc("lore_gm_apagar", { p_chave: chave, p_tipo: tipo, p_id: id }),
-    anexar: (chave, lore, tipo, nome, mime, b64) => rpc("lore_gm_anexar", { p_chave: chave, p_lore: lore, p_tipo: tipo, p_nome: nome, p_mime: mime, p_b64: b64, p_html: null }),
-    anexo: (chave, lore, tipo) => rpc("lore_gm_anexo", { p_chave: chave, p_lore: lore, p_tipo: tipo }),
-    removerAnexo: (chave, lore, tipo) => rpc("lore_gm_remover_anexo", { p_chave: chave, p_lore: lore, p_tipo: tipo }),
-    classificar: (chave, lore, ids) => rpc("lore_gm_classificar", { p_chave: chave, p_lore: lore, p_ids: ids }),
+    enviar: (chave, dados, b64) => rpc("lore_gm_arquivo_enviar", { p_chave: chave, p_dados: dados, p_b64: b64 }),
+    salvarArquivo: (chave, dados) => rpc("lore_gm_arquivo_salvar", { p_chave: chave, p_dados: dados }),
+    baixar: (chave, id) => rpc("lore_gm_arquivo_baixar", { p_chave: chave, p_id: id }),
+    apagarArquivo: (chave, id) => rpc("lore_gm_arquivo_apagar", { p_chave: chave, p_id: id }),
   };
 }
 

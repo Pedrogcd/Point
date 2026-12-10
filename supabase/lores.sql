@@ -214,6 +214,7 @@ begin
   elsif p_tipo = 'lore' then delete from public.lore_lores where id = p_id;
   elsif p_tipo = 'jogador' then
     update public.lore_lores set classificacoes = array_remove(classificacoes, p_id) where p_id = any(classificacoes);
+    update public.lore_arquivos set recebido_por = array_remove(recebido_por, p_id) where p_id = any(recebido_por);
     delete from public.lore_jogadores where id = p_id;
   elsif p_tipo = 'entrega' then delete from public.lore_entregas where id = p_id;
   else raise exception 'tipo inválido: %', p_tipo; end if;
@@ -375,13 +376,105 @@ begin
   return r;
 end $$;
 
+-- 10/12 (Pedro, versão simples): cada lore é um ARQUIVO que o mestre sobe,
+-- com mapa, dono e quem já recebeu. O mestre baixa e manda por fora.
+create table if not exists public.lore_arquivos (
+  id uuid primary key default gen_random_uuid(),
+  campanha text not null default 'dod',
+  mapa uuid references public.lore_mapas (id) on delete set null,
+  dono uuid references public.lore_jogadores (id) on delete set null,
+  recebido_por uuid[] not null default '{}',
+  titulo text not null default '',
+  nome_arquivo text not null default '',
+  mime text not null default '',
+  tamanho int not null default 0,
+  arquivo_b64 text not null default '',
+  origem uuid unique, -- anexo antigo (lore_anexos) de onde veio, se veio
+  criado_em timestamptz not null default now()
+);
+create index if not exists lore_arquivos_mapa_idx on public.lore_arquivos (mapa);
+alter table public.lore_arquivos enable row level security;
+revoke all on table public.lore_arquivos from public;
+do $$ begin
+  if exists (select 1 from pg_roles where rolname = 'anon') then revoke all on table public.lore_arquivos from anon; end if;
+  if exists (select 1 from pg_roles where rolname = 'authenticated') then revoke all on table public.lore_arquivos from authenticated; end if;
+end $$;
+
+-- Arquivos já enviados na versão anterior da aba entram como lores soltos.
+insert into public.lore_arquivos (mapa, titulo, nome_arquivo, mime, tamanho, arquivo_b64, origem, criado_em)
+select s.mapa, coalesce(nullif(l.codigo_exibido, ''), a.nome_arquivo) || case when a.tipo = 'mecanica' then ' (2ª página)' else '' end, a.nome_arquivo, a.mime, a.tamanho, a.arquivo_b64, a.id, a.enviado_em
+  from public.lore_anexos a join public.lore_lores l on l.id = a.lore join public.lore_series s on s.id = l.serie
+ where not exists (select 1 from public.lore_arquivos x where x.origem = a.id);
+
+create or replace function public.lore_validos(p_ids uuid[]) returns uuid[]
+language sql stable set search_path = public as $$
+  select coalesce(array(select distinct x from unnest(coalesce(p_ids, '{}')) x where exists (select 1 from public.lore_jogadores j where j.id = x)), '{}')
+$$;
+revoke all on function public.lore_validos(uuid[]) from public;
+
+create or replace function public.lore_gm_arquivos(p_chave text, p_campanha text default 'dod') returns jsonb
+language plpgsql security definer set search_path = public, extensions as $$
+begin
+  perform public.lore_gm_exigir(p_chave);
+  return jsonb_build_object(
+    'mapas', coalesce((select jsonb_agg(jsonb_build_object('id', m.id, 'nome', m.nome, 'subtitulo', m.subtitulo, 'ordem', m.ordem) order by m.ordem, m.criado_em) from public.lore_mapas m where m.campanha = p_campanha), '[]'),
+    'jogadores', coalesce((select jsonb_agg(jsonb_build_object('id', j.id, 'nome', j.nome, 'ordem', j.ordem) order by j.ordem, j.nome) from public.lore_jogadores j where j.campanha = p_campanha), '[]'),
+    'arquivos', coalesce((select jsonb_agg(to_jsonb(a) - 'arquivo_b64' - 'origem' order by a.titulo, a.criado_em) from public.lore_arquivos a where a.campanha = p_campanha), '[]')
+  );
+end $$;
+
+-- Sobe um lore (arquivo inteiro em base64; ~12 MB no máximo).
+create or replace function public.lore_gm_arquivo_enviar(p_chave text, p_dados jsonb, p_b64 text) returns jsonb
+language plpgsql security definer set search_path = public, extensions as $$
+declare d jsonb := coalesce(p_dados, '{}'); r jsonb;
+begin
+  perform public.lore_gm_exigir(p_chave);
+  if length(coalesce(p_b64, '')) > 16000000 then raise exception 'arquivo grande demais'; end if;
+  insert into public.lore_arquivos as t (campanha, mapa, dono, titulo, nome_arquivo, mime, tamanho, arquivo_b64)
+  values (coalesce(d->>'campanha', 'dod'), nullif(d->>'mapa', '')::uuid, nullif(d->>'dono', '')::uuid, coalesce(d->>'titulo', ''),
+          coalesce(d->>'nome_arquivo', ''), coalesce(d->>'mime', ''), length(coalesce(p_b64, '')) * 3 / 4, coalesce(p_b64, ''))
+  returning to_jsonb(t) - 'arquivo_b64' - 'origem' into r;
+  return r;
+end $$;
+
+-- Muda título, mapa, dono e quem já recebeu (não mexe no arquivo).
+create or replace function public.lore_gm_arquivo_salvar(p_chave text, p_dados jsonb) returns jsonb
+language plpgsql security definer set search_path = public, extensions as $$
+declare d jsonb := coalesce(p_dados, '{}'); r jsonb;
+begin
+  perform public.lore_gm_exigir(p_chave);
+  update public.lore_arquivos t set
+    titulo = coalesce(d->>'titulo', t.titulo),
+    mapa = case when d ? 'mapa' then nullif(d->>'mapa', '')::uuid else t.mapa end,
+    dono = case when d ? 'dono' then nullif(d->>'dono', '')::uuid else t.dono end,
+    recebido_por = case when d ? 'recebido_por' then public.lore_validos(array(select jsonb_array_elements_text(d->'recebido_por'))::uuid[]) else t.recebido_por end
+  where t.id = (d->>'id')::uuid
+  returning to_jsonb(t) - 'arquivo_b64' - 'origem' into r;
+  return r;
+end $$;
+
+create or replace function public.lore_gm_arquivo_baixar(p_chave text, p_id uuid) returns jsonb
+language plpgsql security definer set search_path = public, extensions as $$
+begin
+  perform public.lore_gm_exigir(p_chave);
+  return (select jsonb_build_object('nome_arquivo', a.nome_arquivo, 'mime', a.mime, 'arquivo_b64', a.arquivo_b64) from public.lore_arquivos a where a.id = p_id);
+end $$;
+
+create or replace function public.lore_gm_arquivo_apagar(p_chave text, p_id uuid) returns void
+language plpgsql security definer set search_path = public, extensions as $$
+begin
+  perform public.lore_gm_exigir(p_chave);
+  delete from public.lore_arquivos where id = p_id;
+end $$;
+
 do $$
 declare f text;
 begin
   foreach f in array array[
     'lore_gm_estado(text, text)', 'lore_gm_salvar(text, text, jsonb)', 'lore_gm_apagar(text, text, uuid)', 'lore_gm_reordenar(text, text, uuid[])',
     'lore_gm_anexar(text, uuid, text, text, text, text, text)', 'lore_gm_anexo(text, uuid, text)', 'lore_gm_remover_anexo(text, uuid, text)',
-    'lore_gm_entregar(text, jsonb)', 'lore_gm_revogar(text, uuid)', 'lore_gm_classificar(text, uuid, uuid[])', 'lore_abrir(text, uuid, boolean)'] loop
+    'lore_gm_entregar(text, jsonb)', 'lore_gm_revogar(text, uuid)', 'lore_gm_classificar(text, uuid, uuid[])',
+    'lore_gm_arquivos(text, text)', 'lore_gm_arquivo_enviar(text, jsonb, text)', 'lore_gm_arquivo_salvar(text, jsonb)', 'lore_gm_arquivo_baixar(text, uuid)', 'lore_gm_arquivo_apagar(text, uuid)', 'lore_abrir(text, uuid, boolean)'] loop
     execute format('revoke all on function public.%s from public', f);
     if exists (select 1 from pg_roles where rolname = 'anon') then execute format('grant execute on function public.%s to anon', f); end if;
     if exists (select 1 from pg_roles where rolname = 'authenticated') then execute format('grant execute on function public.%s to authenticated', f); end if;

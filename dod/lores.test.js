@@ -113,38 +113,42 @@ describe("matriz jogador × série (mapa por jogador)", () => {
   });
 });
 
-import { codigosDoNomeDeArquivo, encaixarArquivos, loresDoMapa, naClassificacao, alternarDono, nomeParaBaixar } from "./lores.js";
-describe("arquivos soltos e classificações", () => {
-  it("lê o código do nome do arquivo", () => {
-    assert.deepEqual(codigosDoNomeDeArquivo("Lore a1 Soldado.docx")[0], "A1");
-    assert.equal(codigosDoNomeDeArquivo("Lore c1 Décimo - Bea.docx")[0], "C1");
-    assert.equal(codigosDoNomeDeArquivo("Lore d5 - A garota.docx")[0], "D5");
-    assert.equal(codigosDoNomeDeArquivo("Lore b4 Decimo-segundo.docx")[0], "B4");
-    assert.equal(codigosDoNomeDeArquivo("E3.pdf")[0], "E3");
-    assert.deepEqual(codigosDoNomeDeArquivo("retrato.png"), []);
-    assert.ok(codigosDoNomeDeArquivo("M3P4 N1.docx").includes("N1"));
+import { tituloDoArquivo, jaEntregue, filtrarArquivos, agruparPorMapa, alternarRecebido, nomeParaBaixar } from "./lores.js";
+describe("lores como arquivos", () => {
+  const arqs = [
+    { id: "1", titulo: "Lore a10", nome_arquivo: "a10.docx", mapa: "m1", dono: "ana", recebido_por: ["ana"] },
+    { id: "2", titulo: "Lore a2", nome_arquivo: "a2.docx", mapa: "m1", dono: "ana", recebido_por: ["bia"] },
+    { id: "3", titulo: "Solto", nome_arquivo: "s.pdf", mapa: null, dono: null, recebido_por: [] },
+    { id: "4", titulo: "Lore b1", nome_arquivo: "b1.pdf", mapa: "m2", dono: null, recebido_por: ["bia"] },
+  ];
+  it("título a partir do nome do arquivo", () => {
+    assert.equal(tituloDoArquivo("Lore_a1_Soldado.docx"), "Lore a1 Soldado");
+    assert.equal(tituloDoArquivo("x.tar.gz"), "x.tar");
+    assert.equal(tituloDoArquivo(""), "Lore");
   });
-  it("encaixa pelo código do mapa; ambíguo e repetido ficam sem lugar", () => {
-    const series = [{ id: "s1", mapa: "m", ordem: 1 }, { id: "s2", mapa: "m", ordem: 2 }, { id: "s3", mapa: "m", ordem: 3 }, { id: "x", mapa: "outro", ordem: 1 }];
-    const lores = [
-      { id: "a1", serie: "s1", posicao: 1, codigo_exibido: "A1" }, { id: "a2", serie: "s1", posicao: 2, codigo_exibido: "A2" },
-      { id: "n1", serie: "s2", posicao: 1, codigo_exibido: "N1" }, { id: "n1b", serie: "s3", posicao: 1, codigo_exibido: "N1" },
-      { id: "fora", serie: "x", posicao: 1, codigo_exibido: "B1" },
-    ];
-    const doMapa = loresDoMapa("m", series, lores);
-    assert.deepEqual(doMapa.map((l) => l.id), ["a1", "a2", "n1", "n1b"]);
-    const r = encaixarArquivos([{ name: "Lore a2 x.docx" }, { name: "Lore a2 copia.docx" }, { name: "N1.docx" }, { name: "Lore b1.docx" }, { name: "Lore A1.pdf" }], doMapa);
-    assert.deepEqual(r.map((x) => x.lore?.id ?? null), ["a2", null, null, null, "a1"]);
+  it("entregue = o dono recebeu (sem dono: alguém recebeu)", () => {
+    assert.deepEqual(arqs.map(jaEntregue), [true, false, false, true]);
   });
-  it("filtra e alterna donos", () => {
-    const l = { classificacoes: ["ana"] };
-    assert.ok(naClassificacao(l, null) && naClassificacao(l, "ana") && !naClassificacao(l, "bia") && !naClassificacao(l, ""));
-    assert.ok(naClassificacao({ classificacoes: [] }, "") && naClassificacao({}, ""));
-    assert.deepEqual(alternarDono(l, "bia"), ["ana", "bia"]);
-    assert.deepEqual(alternarDono(l, "ana"), []);
+  it("filtra por mapa, dono, situação e busca", () => {
+    const ids = (f) => filtrarArquivos(arqs, f).map((a) => a.id);
+    assert.deepEqual(ids({}), ["1", "2", "3", "4"]);
+    assert.deepEqual(ids({ mapa: "m1" }), ["1", "2"]);
+    assert.deepEqual(ids({ mapa: "" }), ["3"]);
+    assert.deepEqual(ids({ dono: "" }), ["3", "4"]);
+    assert.deepEqual(ids({ dono: "ana", situacao: "pendente" }), ["2"]);
+    assert.deepEqual(ids({ situacao: "entregue" }), ["1", "4"]);
+    assert.deepEqual(ids({ busca: "B1" }), ["4"]);
   });
-  it("nome do arquivo baixado", () => {
-    assert.equal(nomeParaBaixar({ nome_arquivo: "Lore a1 Soldado.docx" }, {}), "Lore a1 Soldado.docx");
-    assert.equal(nomeParaBaixar({ mime: "application/pdf" }, { codigo_exibido: "B2" }), "B2.pdf");
+  it("agrupa por mapa na ordem, com números em ordem natural, e sem mapa no fim", () => {
+    const g = agruparPorMapa(arqs, [{ id: "m2", ordem: 2 }, { id: "m1", ordem: 1 }, { id: "m3", ordem: 3 }]);
+    assert.deepEqual(g.map((x) => x.mapa?.id ?? null), ["m1", "m2", "m3", null]);
+    assert.deepEqual(g[0].arquivos.map((a) => a.id), ["2", "1"]);
+    assert.equal(g[2].arquivos.length, 0);
+  });
+  it("alterna quem recebeu e nome para baixar", () => {
+    assert.deepEqual(alternarRecebido(arqs[0], "bia"), ["ana", "bia"]);
+    assert.deepEqual(alternarRecebido(arqs[0], "ana"), []);
+    assert.equal(nomeParaBaixar(arqs[0]), "a10.docx");
+    assert.equal(nomeParaBaixar({ titulo: "T" }), "T");
   });
 });

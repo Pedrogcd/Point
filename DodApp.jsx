@@ -171,6 +171,7 @@ function GmDod({ modo, setModo }) {
   const bt = (ativo) => ({ display: "flex", alignItems: "center", gap: 4, padding: "4px 9px", borderRadius: 6, cursor: "pointer", border: "none", background: ativo ? DOD.vela : "transparent", color: ativo ? DOD.noite : DOD.ossoSuave, fontFamily: fonteTitulo, fontSize: 11, letterSpacing: 0.5 });
   return (
     <div role="group" aria-label="Ver como" style={{ display: "flex", alignItems: "center", gap: 2, border: `1px solid ${DOD.linha}`, borderRadius: 8, padding: 2 }}>
+      <span style={{ fontFamily: fonteMono, fontSize: 9.5, letterSpacing: 1, color: DOD.ossoSuave, padding: "0 6px" }}>VER COMO</span>
       <button type="button" aria-pressed={modo === "jogador"} onClick={() => setModo("jogador")} style={bt(modo === "jogador")}><Eye size={12} /> Jogador</button>
       <button type="button" aria-pressed={modo === "gm"} onClick={() => (gmLiberadoNoNavegador() ? setModo("gm") : setPedindo(true))} style={bt(modo === "gm")}><EyeOff size={12} /> GM</button>
       {modo === "gm" && <button type="button" aria-label="Trancar GM" title="Trancar o GM neste navegador" onClick={() => { bloquearGmNoNavegador(); setModo("jogador"); }} style={bt(false)}><Lock size={12} /></button>}
@@ -305,6 +306,7 @@ export default function DodApp({ onTrocarSite }) {
     <div data-site="dod" data-tema={tema} style={{ minHeight: "100vh", background: `linear-gradient(180deg, ${DOD.noite} 0%, ${DOD.noite2} 100%)`, color: DOD.osso }}>
       <style>{`@import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Spectral:ital,wght@0,400;0,500;1,400&family=IBM+Plex+Mono:wght@400;500&display=swap'); body { margin: 0; background: ${DOD.noite}; }`}</style>
       <header style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 12, padding: "16px 24px", borderBottom: `1px solid ${DOD.linha}`, background: DOD.cabecalho }}>
+        <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 8 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
           <div>
             <div style={{ fontFamily: fonteTitulo, fontSize: 20, letterSpacing: 3, color: DOD.osso, display: "flex", alignItems: "center", gap: 8 }}><Skull size={18} color={DOD.vela} /> DoD</div>
@@ -316,6 +318,8 @@ export default function DodApp({ onTrocarSite }) {
               <ArrowLeftRight size={12} /> POINT
             </button>
           )}
+        </div>
+          <GmDod modo={modo} setModo={setModo} />
         </div>
         <nav aria-label="Seções do DoD" style={{ display: "flex", gap: 4, flexWrap: "wrap", alignItems: "center" }}>
           {[...ABAS, ...(modo === "gm" ? [{ id: "musica", label: "Música", icon: Music }, { id: "biblioteca", label: "NPCs e imagens", icon: Images }, { id: "lores", label: "Lores", icon: Scroll }] : [])].map((a) => {
@@ -331,7 +335,6 @@ export default function DodApp({ onTrocarSite }) {
             style={{ display: "flex", alignItems: "center", gap: 5, padding: "6px 10px", borderRadius: 8, cursor: "pointer", border: `1px solid ${DOD.linha}`, background: "transparent", color: DOD.ossoSuave, fontFamily: fonteTitulo, fontSize: 11, letterSpacing: 0.5 }}>
             {tema === "claro" ? <Moon size={13} /> : <Sun size={13} />} {tema === "claro" ? "Escuro" : "Claro"}
           </button>
-          <GmDod modo={modo} setModo={setModo} />
         </nav>
       </header>
       {aba === "mesa" && (

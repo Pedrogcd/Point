@@ -730,3 +730,31 @@ describe("normalizarMostrar: origem (09/12)", () => {
     assert.equal(normalizarMostrar({ url: "https://e.com/a.png", origem: "javascript" }).origem, undefined);
   });
 });
+
+describe("derrotados (10/12)", () => {
+  it("só token sem ficha, com PV máximo e PV atual 0 ou menos", async () => {
+    const { tokenDerrotado, caiuAgora } = await import("./mesa.js");
+    assert.equal(tokenDerrotado({ pv: { atual: 0, max: 10 } }), true);
+    assert.equal(tokenDerrotado({ pv: { atual: -2, max: 10 } }), true);
+    assert.equal(tokenDerrotado({ pv: { atual: 1, max: 10 } }), false);
+    assert.equal(tokenDerrotado({ pv: { atual: 0, max: 0 } }), false);
+    assert.equal(tokenDerrotado({ fichaId: "kiryu", pv: { atual: 0, max: 10 } }), false);
+    assert.equal(tokenDerrotado({}), false);
+    assert.equal(caiuAgora({ pv: { atual: 1, max: 5 } }, { pv: { atual: 0, max: 5 } }), true);
+    assert.equal(caiuAgora({ pv: { atual: 0, max: 5 } }, { pv: { atual: -1, max: 5 } }), false);
+    assert.equal(caiuAgora(undefined, { pv: { atual: 0, max: 5 } }), true);
+  });
+  it("tirar derrotados da ordem de turno passa a vez para o próximo vivo", async () => {
+    const { tirarDerrotadosDaIniciativa, idsDerrotados } = await import("./mesa.js");
+    const objetos = [
+      { id: "a", pv: { atual: 0, max: 5 } }, { id: "b", pv: { atual: 3, max: 5 } }, { id: "c", pv: { atual: 0, max: 5 } }, { id: "k", fichaId: "kiryu" },
+    ];
+    assert.deepEqual([...idsDerrotados(objetos)], ["a", "c"]);
+    const ini = { entradas: [{ id: "e1", tokenId: "k" }, { id: "e2", tokenId: "a" }, { id: "e3", tokenId: "c" }, { id: "e4", tokenId: "b" }, { id: "e5", nome: "Livre" }], vez: "e2", rodada: 2 };
+    const r = tirarDerrotadosDaIniciativa(ini, objetos);
+    assert.deepEqual(r.entradas.map((e) => e.id), ["e1", "e4", "e5"]);
+    assert.equal(r.vez, "e4");
+    assert.equal(r.rodada, 2);
+    assert.equal(tirarDerrotadosDaIniciativa({ entradas: [], vez: null }, objetos).entradas.length, 0);
+  });
+});

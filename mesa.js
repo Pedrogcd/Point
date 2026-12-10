@@ -1526,3 +1526,25 @@ export function avaliarValor(texto, atual = 0) {
   const soma = (t.match(/[+-]?\d+/g) || []).reduce((s, n) => s + Number(n), 0);
   return relativo ? (Number(atual) || 0) + soma : soma;
 }
+
+// ---- Derrotados (10/12) -------------------------------------------------
+// Token sem ficha (NPC, monstro) com PV máximo e PV atual em 0 ou menos.
+export function tokenDerrotado(o) {
+  if (!o || o.fichaId || !o.pv) return false;
+  const max = Number(o.pv.max) || 0;
+  return max > 0 && (Number(o.pv.atual) || 0) <= 0;
+}
+// Acabou de cair: não estava derrotado antes e está agora.
+export function caiuAgora(antes, depois) {
+  return !tokenDerrotado(antes) && tokenDerrotado(depois);
+}
+// Ids dos tokens derrotados (para a ordem de turno).
+export function idsDerrotados(objetos) {
+  return new Set((objetos || []).filter(tokenDerrotado).map((o) => o.id));
+}
+// Tira da ordem de turno todas as entradas de tokens derrotados; se a vez
+// era de um deles, passa para o próximo que fica.
+export function tirarDerrotadosDaIniciativa(ini, objetos) {
+  const mortos = idsDerrotados(objetos);
+  return ini.entradas.filter((e) => e.tokenId && mortos.has(e.tokenId)).reduce((acc, e) => tirarDaIniciativa(acc, e.id), ini);
+}

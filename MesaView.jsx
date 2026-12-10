@@ -40,7 +40,7 @@ import {
   fracaoDePv, rolarIniciativaD20, textoDaIniciativaD20, iniciativaDaFichaNaOrdem, CORES_DE_DADO, lerCorDoDado, salvarCorDoDado, corDoTextoNoDado, pingsVivos, DURACAO_PING, medirDistancia as medirDistanciaArea,
   normalizarMostrar, cartaoPublicoPoint, resumirDescricao,
 } from "./mesa.js";
-import { useBiblioteca, registrarImagem, tirarImagem, podeApagarDoSite, npcsComImagem, cartaoDoNpc, pegarPedidoDeMostrar, temPedidoDeMostrar, EVENTO_MOSTRAR_NA_MESA, recarregarBiblioteca } from "./biblioteca.js";
+import { useBiblioteca, registrarImagem, tirarImagem, podeApagarDoSite, npcsComImagem, cartaoDoNpc, naPasta, TIPO_ARRASTO_BIBLIOTECA, lerArrastoBiblioteca, PREFIXO_NPC, pegarPedidoDeMostrar, temPedidoDeMostrar, EVENTO_MOSTRAR_NA_MESA, recarregarBiblioteca } from "./biblioteca.js";
 import { abrirAba } from "./trilhaLista.js";
 import { DESCRITORES, DESCRITORES_POR_ID, TIPOS_DESCRITOR } from "./data/descritores.js";
 import { ATRIBUTOS_GERAIS_LIST, PROFICIENCIAS_LIST, grauNumero } from "./engine.js";
@@ -681,46 +681,82 @@ function Mensagem({ m, rotuloPara, onResponder, animar, onRerrolar, ui }) {
 // ficha resumida (retrato, recursos, atributos e proficiências de combate,
 // com os bônus já aplicados) e um botão pra abrir a ficha completa. NPC:
 // só o que é público. Ficha "só GM" de outra pessoa: jogador vê só o nome.
+// Altura/largura da imagem (1 se não der para ler em 3 s).
+function proporcaoDaImagem(url) {
+  return new Promise((resolve) => {
+    const img = new Image();
+    const fim = (v) => { clearTimeout(t); resolve(v); };
+    const t = setTimeout(() => resolve(1), 3000);
+    img.onload = () => fim(img.naturalWidth ? img.naturalHeight / img.naturalWidth : 1);
+    img.onerror = () => fim(1);
+    img.src = url;
+  });
+}
+
 // 09/12: histórico das imagens mostradas, só para o Mestre. Um clique mostra
 // de novo para todos; as coladas podem ser apagadas do site.
-function PainelImagens({ imagens, aoMostrar, aoTirar, aoApagar, aoFechar, aoGerenciar }) {
+function PainelImagens({ imagens, npcs = [], pastas = [], aoMostrar, aoMostrarNpc, aoTirar, aoApagar, aoFechar, aoGerenciar }) {
+  // 10/12: pastas, NPCs da biblioteca e arrastar para o tabuleiro.
   const [filtro, setFiltro] = useState("todas");
-  const lista = filtro === "coladas" ? imagens.filter(podeApagarDoSite) : imagens;
+  const [pasta, setPasta] = useState("__todas");
+  const naP = (l) => naPasta(l, pasta === "__todas" ? null : pasta);
+  const lista = filtro === "coladas" ? naP(imagens).filter(podeApagarDoSite) : naP(imagens);
+  const listaNpcs = naP(npcs).filter((n) => n.img);
+  const arrastar = (e, dados) => { e.dataTransfer.effectAllowed = "copy"; e.dataTransfer.setData(TIPO_ARRASTO_BIBLIOTECA, JSON.stringify(dados)); };
   const aba = (id, rotulo) => (
     <button type="button" onClick={() => setFiltro(id)} aria-pressed={filtro === id}
       style={{ fontSize: 11, border: `1px solid ${filtro === id ? PURPLE : LINE}`, background: filtro === id ? `${PURPLE}22` : "transparent", color: PARCHMENT, borderRadius: 6, padding: "2px 8px", cursor: "pointer" }}>{rotulo}</button>
   );
+  const miniatura = (chave, url, rotulo, titulo, onClick, dadosArrasto, canto) => (
+    <div key={chave} style={{ position: "relative", borderRadius: 8, overflow: "hidden", border: `1px solid ${LINE}`, background: PANEL }}>
+      <button type="button" onClick={onClick} title={titulo} aria-label={titulo} draggable onDragStart={(e) => arrastar(e, dadosArrasto)}
+        style={{ display: "block", width: "100%", padding: 0, border: "none", cursor: "grab", background: "transparent" }}>
+        <img src={url} alt="" loading="lazy" draggable={false} style={{ width: "100%", height: 64, objectFit: "cover", display: "block" }} />
+        <div style={{ fontSize: 10.5, color: PARCHMENT, padding: "2px 4px", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", textAlign: "left" }}>{rotulo}</div>
+      </button>
+      {canto}
+    </div>
+  );
   return (
-    <div data-painel-imagens style={{ borderBottom: `1px solid ${LINE}`, padding: "8px 10px", maxHeight: 300, overflowY: "auto", background: PANEL_2 }}>
+    <div data-painel-imagens style={{ borderBottom: `1px solid ${LINE}`, padding: "8px 10px", maxHeight: 320, overflowY: "auto", background: PANEL_2 }}>
       <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap", marginBottom: 6 }}>
-        <span style={{ fontFamily: "'Cinzel', serif", fontSize: 12, color: PURPLE, fontWeight: 700, display: "inline-flex", alignItems: "center", gap: 4 }}><History size={13} /> Imagens mostradas</span>
-        {aba("todas", `Todas (${imagens.length})`)}
-        {aba("coladas", `Coladas (${imagens.filter(podeApagarDoSite).length})`)}
+        <span style={{ fontFamily: "'Cinzel', serif", fontSize: 12, color: PURPLE, fontWeight: 700, display: "inline-flex", alignItems: "center", gap: 4 }}><History size={13} /> Imagens</span>
+        {aba("todas", `Todas (${naP(imagens).length})`)}
+        {aba("coladas", `Coladas (${naP(imagens).filter(podeApagarDoSite).length})`)}
+        {aba("npcs", `NPCs (${listaNpcs.length})`)}
+        {pastas.length > 0 && (
+          <select value={pasta} onChange={(e) => setPasta(e.target.value)} aria-label="Pasta" style={{ fontSize: 11, maxWidth: 120, border: `1px solid ${LINE}`, borderRadius: 6, background: PANEL, color: PARCHMENT, padding: "1px 4px" }}>
+            <option value="__todas">Todas as pastas</option>
+            <option value="">Sem pasta</option>
+            {pastas.map((p) => <option key={p} value={p}>{p}</option>)}
+          </select>
+        )}
         <button type="button" onClick={aoGerenciar} style={{ fontSize: 11, color: PURPLE, background: "transparent", border: "none", cursor: "pointer", marginLeft: "auto" }}>Gerenciar…</button>
         <button type="button" onClick={aoFechar} aria-label="Fechar imagens" style={{ border: "none", background: "transparent", cursor: "pointer", color: MUTED, padding: 0, display: "inline-flex" }}><XIcon size={14} /></button>
       </div>
-      {lista.length === 0 ? (
+      <div style={{ fontSize: 10.5, color: MUTED, marginBottom: 6 }}>Clique: mostra para todos · arraste até o tabuleiro para colocar.</div>
+      {filtro === "npcs" ? (listaNpcs.length === 0 ? (
+        <div style={{ fontSize: 11.5, color: MUTED, fontStyle: "italic" }}>Nenhum NPC com retrato{pasta !== "__todas" ? " nesta pasta" : ""}. Crie na aba "NPCs e imagens".</div>
+      ) : (
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(84px, 1fr))", gap: 6 }}>
+          {listaNpcs.map((n) => miniatura(n.id, n.img, n.nome, `Mostrar ${n.nome} para todos`, () => aoMostrarNpc(n), { url: n.img, nome: n.nome, npcId: `${PREFIXO_NPC}${n.id}` }))}
+        </div>
+      )) : lista.length === 0 ? (
         <div style={{ fontSize: 11.5, color: MUTED, fontStyle: "italic" }}>
-          {filtro === "coladas" ? "Nenhuma imagem colada." : "Nada ainda. Ctrl + clique numa imagem ou Ctrl + V com a Mesa aberta mostra para todos e guarda aqui."}
+          {filtro === "coladas" ? "Nenhuma imagem colada." : pasta !== "__todas" ? "Nenhuma imagem nesta pasta." : "Nada ainda. Ctrl + clique numa imagem ou Ctrl + V com a Mesa aberta mostra para todos e guarda aqui."}
         </div>
       ) : (
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(84px, 1fr))", gap: 6 }}>
           {lista.map((i) => (
-            <div key={i.id} data-imagem-historico={i.id} style={{ position: "relative", borderRadius: 8, overflow: "hidden", border: `1px solid ${LINE}`, background: PANEL }}>
-              <button type="button" onClick={() => aoMostrar(i)} title={`Mostrar de novo para todos${i.nome ? `: ${i.nome}` : ""}`} aria-label={`Mostrar ${i.nome || "imagem"} para todos`}
-                style={{ display: "block", width: "100%", padding: 0, border: "none", cursor: "pointer", background: "transparent" }}>
-                <img src={i.url} alt="" loading="lazy" style={{ width: "100%", height: 64, objectFit: "cover", display: "block" }} />
-                <div style={{ fontSize: 10.5, color: PARCHMENT, padding: "2px 4px", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", textAlign: "left" }}>
-                  {i.nome || (i.origem === "colada" ? "Colada" : "Imagem")}{i.vezes > 1 ? ` · ${i.vezes}×` : ""}
-                </div>
-              </button>
-              {podeApagarDoSite(i) ? (
-                <button type="button" onClick={() => aoApagar(i)} title="Apagar do site" aria-label={`Apagar ${i.nome || "imagem colada"} do site`}
-                  style={{ position: "absolute", top: 3, right: 3, border: "none", borderRadius: 6, background: "#000000AA", color: "#F3B4A8", cursor: "pointer", padding: 3, display: "inline-flex" }}><Trash2 size={12} /></button>
-              ) : (
-                <button type="button" onClick={() => aoTirar(i)} title="Tirar do histórico" aria-label={`Tirar ${i.nome || "imagem"} do histórico`}
-                  style={{ position: "absolute", top: 3, right: 3, border: "none", borderRadius: 6, background: "#000000AA", color: "#FFF", cursor: "pointer", padding: 3, display: "inline-flex" }}><XIcon size={12} /></button>
-              )}
+            <div key={i.id} data-imagem-historico={i.id}>
+              {miniatura(i.id, i.url, `${i.nome || (i.origem === "colada" ? "Colada" : "Imagem")}${i.vezes > 1 ? ` · ${i.vezes}×` : ""}`, `Mostrar ${i.nome || "imagem"} para todos`, () => aoMostrar(i), { url: i.url, nome: i.nome, npcId: i.npcId },
+                podeApagarDoSite(i) ? (
+                  <button type="button" onClick={() => aoApagar(i)} title="Apagar do site" aria-label={`Apagar ${i.nome || "imagem colada"} do site`}
+                    style={{ position: "absolute", top: 3, right: 3, border: "none", borderRadius: 6, background: "#000000AA", color: "#F3B4A8", cursor: "pointer", padding: 3, display: "inline-flex" }}><Trash2 size={12} /></button>
+                ) : (
+                  <button type="button" onClick={() => aoTirar(i)} title="Tirar do histórico" aria-label={`Tirar ${i.nome || "imagem"} do histórico`}
+                    style={{ position: "absolute", top: 3, right: 3, border: "none", borderRadius: 6, background: "#000000AA", color: "#FFF", cursor: "pointer", padding: 3, display: "inline-flex" }}><XIcon size={12} /></button>
+                ))}
             </div>
           ))}
         </div>
@@ -1754,6 +1790,35 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
     setPainel(null);
     setTimeout(() => setSelecionadoId(obj.id), 0);
   }
+  // 10/12: imagem ou NPC arrastado da biblioteca (painel Imagens ou aba
+  // "NPCs e imagens" em outra janela) cai no ponto onde foi solto. NPC vira
+  // token redondo; imagem entra na camada aberta com 2 quadrados de largura.
+  async function soltarDaBiblioteca(ev) {
+    if (!gm) return;
+    const d = lerArrastoBiblioteca(ev.dataTransfer?.getData(TIPO_ARRASTO_BIBLIOTECA) || "");
+    if (!d) return;
+    ev.preventDefault();
+    const t = config.tamanhoGrade;
+    const [mx, my] = paraMundo(ev);
+    const npc = d.npcId ? (npcs || []).find((n) => n.id === d.npcId) : null;
+    const camada = camadaAtiva || "token";
+    if (npc) {
+      const obj = tokenDePersonagem({ id: novoId("i"), npc, dono: null, tamanho: t, camada: camada === "mapa" ? "token" : camada, ordem: proximaOrdem(),
+        x: encaixarNaGrade(mx - t / 2, t), y: encaixarNaGrade(my - t / 2, t), resolverImagem });
+      salvar(obj);
+      setCamadaAtiva(obj.camada);
+      setFerramenta("mover");
+      setTimeout(() => setSelecionadoId(obj.id), 0);
+      return;
+    }
+    const prop = await proporcaoDaImagem(d.url);
+    const w = t * 2;
+    const h = w * prop;
+    const obj = { id: novoId("i"), tipo: "imagem", ordem: camada === "mapa" ? -1000 + mapas.length : proximaOrdem(), url: d.url, x: encaixarNaGrade(mx - w / 2, t), y: encaixarNaGrade(my - h / 2, t), w, h, camada, ...(d.nome ? { nome: d.nome } : {}) };
+    salvar(obj);
+    setFerramenta("mover");
+    setTimeout(() => setSelecionadoId(obj.id), 0);
+  }
   function atribuirFicha(jogador, fichaId, ligar) {
     const fichas = new Set(jogador.fichas || []);
     if (ligar) fichas.add(fichaId); else fichas.delete(fichaId);
@@ -2543,6 +2608,8 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
         ref={areaRef} className="mesa-tabuleiro"
         onPointerDown={aoApertar} onPointerMove={aoMover} onPointerUp={aoSoltar} onPointerCancel={aoSoltar}
         onDoubleClick={() => { if (poligonoAtual) concluirPoligono(); }}
+        onDragOver={(ev) => { if (gm && [...(ev.dataTransfer?.types || [])].includes(TIPO_ARRASTO_BIBLIOTECA)) { ev.preventDefault(); ev.dataTransfer.dropEffect = "copy"; } }}
+        onDrop={soltarDaBiblioteca}
         style={{ position: "relative", flex: 1, minHeight: 0, borderRadius: 10, overflow: "hidden", border: `1px solid ${LINE}`, background: "#CDBF9C", cursor, touchAction: "none", userSelect: "none" }}
       >
         <svg width="100%" height="100%" viewBox={viewBox} style={{ display: "block" }}>
@@ -3185,7 +3252,8 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
             aoMostrarNoChat={(h) => publicar(mensagemDeFala(AUTOR_MESTRE, `Novo no Diário: ${h.titulo}`, { ...opcoesMsg(""), tipo: "desc" }))} />
         )}
         {painelChat === "imagens" && gm && (
-          <PainelImagens imagens={biblioteca.imagens} aoFechar={() => setPainelChat(null)}
+          <PainelImagens imagens={biblioteca.imagens} npcs={biblioteca.npcs} pastas={biblioteca.pastas || []} aoFechar={() => setPainelChat(null)}
+            aoMostrarNpc={(n) => mostrarParaTodos(n.img, n.nome, null, { npcId: `${PREFIXO_NPC}${n.id}` })}
             aoMostrar={(i) => mostrarParaTodos(i.url, i.nome, i.fichaId, { npcId: i.npcId, origem: i.origem === "colada" ? "colada" : null })}
             aoTirar={(i) => mudarBiblioteca((d) => tirarImagem(d, i.id))} aoApagar={apagarImagemDoSite} aoGerenciar={() => abrirAba("biblioteca")} />
         )}

@@ -14,6 +14,9 @@ export const MAX_IMAGENS = 200;
 export const ORIGENS = ["colada", "enviada", "mesa"];
 
 const texto = (v, n) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, n);
+// Pastas (10/12): só um nome curto; "" = sem pasta.
+export const MAX_PASTAS = 60;
+export function nomeDePasta(v) { return texto(v, 40); }
 const urlValida = (u) => /^(https?:\/\/|data:image\/)/i.test(String(u || "")) && String(u).length <= 3000000;
 
 export function normalizarImagem(i) {
@@ -25,6 +28,7 @@ export function normalizarImagem(i) {
     origem: ORIGENS.includes(i.origem) ? i.origem : "mesa",
     fichaId: texto(i.fichaId, 60) || null,
     npcId: texto(i.npcId, 60) || null,
+    pasta: nomeDePasta(i.pasta),
     vezes: Math.max(0, Math.floor(Number(i.vezes) || 0)),
     ultima: Number(i.ultima) || 0,
   };
@@ -41,6 +45,7 @@ export function normalizarNpc(n) {
     papel: texto(n.papel, 80),
     local: texto(n.local, 80),
     descricao: String(n.descricao ?? "").trim().slice(0, 600),
+    pasta: nomeDePasta(n.pasta),
   };
 }
 
@@ -50,7 +55,9 @@ export function lerBiblioteca(bruto) {
   const unicos = (lista, chave) => { const vistos = new Set(); return lista.filter((x) => (vistos.has(x[chave]) ? false : (vistos.add(x[chave]), true))); };
   const imagens = unicos((Array.isArray(d?.imagens) ? d.imagens : []).map(normalizarImagem).filter(Boolean), "url");
   const npcs = unicos((Array.isArray(d?.npcs) ? d.npcs : []).map(normalizarNpc).filter(Boolean), "id");
-  return { imagens, npcs };
+  // Pastas: as guardadas (mesmo vazias) e as que algum item usa.
+  const pastas = [...new Set([...(Array.isArray(d?.pastas) ? d.pastas : []).map(nomeDePasta), ...imagens.map((i) => i.pasta), ...npcs.map((n) => n.pasta)].filter(Boolean))].slice(0, MAX_PASTAS);
+  return { imagens, npcs, pastas };
 }
 
 // Imagem que pode ser apagada do site: colada ou enviada, guardada na pasta
@@ -92,6 +99,71 @@ export function tirarImagem(dados, id) {
   return { ...dados, imagens: dados.imagens.filter((i) => i.id !== id) };
 }
 
+// ---- pastas ----
+const comPastas = (d) => d.pastas || [];
+export function criarPasta(dados, nome) {
+  const p = nomeDePasta(nome);
+  if (!p || comPastas(dados).includes(p) || comPastas(dados).length >= MAX_PASTAS) return dados;
+  return { ...dados, pastas: [...comPastas(dados), p] };
+}
+// Renomear para o nome de outra pasta junta as duas.
+export function renomearPasta(dados, velho, novo) {
+  const p = nomeDePasta(novo);
+  if (!p || p === velho || !comPastas(dados).includes(velho)) return dados;
+  const troca = (x) => (x.pasta === velho ? { ...x, pasta: p } : x);
+  const pastas = comPastas(dados).includes(p) ? comPastas(dados).filter((x) => x !== velho) : comPastas(dados).map((x) => (x === velho ? p : x));
+  return { ...dados, pastas, imagens: dados.imagens.map(troca), npcs: dados.npcs.map(troca) };
+}
+// Apagar a pasta não apaga nada dentro: os itens ficam "sem pasta".
+export function apagarPasta(dados, nome) {
+  const tira = (x) => (x.pasta === nome ? { ...x, pasta: "" } : x);
+  return { ...dados, pastas: comPastas(dados).filter((x) => x !== nome), imagens: dados.imagens.map(tira), npcs: dados.npcs.map(tira) };
+}
+// tipo: "imagem" | "npc"
+export function moverParaPasta(dados, tipo, id, pasta) {
+  const p = nomeDePasta(pasta);
+  const base = p ? criarPasta(dados, p) : dados;
+  const lista = tipo === "npc" ? "npcs" : "imagens";
+  return { ...base, [lista]: base[lista].map((x) => (x.id === id ? { ...x, pasta: p } : x)) };
+}
+// filtro: null = todas; "" = sem pasta; nome = só a pasta.
+export function naPasta(itens, filtro) {
+  return filtro === null || filtro === undefined ? itens : itens.filter((x) => (x.pasta || "") === filtro);
+}
+
+// Duplicar NPC (10/12): "Guarda" → "Guarda 2", "Guarda 2" → "Guarda 3"
+// (sempre o próximo número livre do mesmo nome). A cópia vai logo depois.
+export function proximoNomeNumerado(nome, nomes) {
+  const base = String(nome || "").replace(/\s+\d+$/, "").trim() || "NPC";
+  const esc = base.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const re = new RegExp(`^${esc}(?: (\\d+))?$`);
+  let maior = 1;
+  for (const n of nomes) { const m = re.exec(n); if (m) maior = Math.max(maior, m[1] ? Number(m[1]) : 1); }
+  return `${base} ${maior + 1}`.slice(0, 80);
+}
+export function duplicarNpc(dados, id, { novoId = `npc-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}` } = {}) {
+  const i = dados.npcs.findIndex((n) => n.id === id);
+  if (i < 0) return { dados, id: null };
+  const copia = { ...dados.npcs[i], id: novoId, nome: proximoNomeNumerado(dados.npcs[i].nome, dados.npcs.map((n) => n.nome)) };
+  // entra depois da última cópia do mesmo nome (Guarda, Guarda 2, Guarda 3…)
+  const base = copia.nome.replace(/\s+\d+$/, "");
+  let fim = i;
+  dados.npcs.forEach((n, k) => { if (k > i && n.nome.replace(/\s+\d+$/, "") === base) fim = k; });
+  const npcs = [...dados.npcs.slice(0, fim + 1), copia, ...dados.npcs.slice(fim + 1)];
+  return { dados: { ...dados, npcs }, id: novoId };
+}
+
+// Arrastar da biblioteca para o tabuleiro (10/12): tipo próprio no
+// DataTransfer, com { url, nome, npcId }.
+export const TIPO_ARRASTO_BIBLIOTECA = "text/x-point-biblioteca";
+export function lerArrastoBiblioteca(texto) {
+  let d = null;
+  try { d = JSON.parse(texto); } catch (e) { return null; }
+  if (!d || !urlValida(d.url)) return null;
+  return { url: String(d.url), nome: texto2(d.nome, 80), npcId: texto2(d.npcId, 60) || null };
+}
+const texto2 = (v, n) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, n);
+
 // NPCs que usam a imagem (para não apagar o retrato de alguém).
 export function npcsComImagem(dados, url) {
   return dados.npcs.filter((n) => n.img === url);
@@ -127,7 +199,7 @@ let lojaAtual = null;
 function loja() {
   if (lojaAtual) return lojaAtual;
   const local = storage.getLocal(CHAVE_BIBLIOTECA);
-  const l = { dados: local ? lerBiblioteca(local.value) : { imagens: [], npcs: [] }, ouvintes: new Set() };
+  const l = { dados: local ? lerBiblioteca(local.value) : lerBiblioteca(null), ouvintes: new Set() };
   l.mudar = (fn, { salvar = true } = {}) => {
     const novo = typeof fn === "function" ? fn(l.dados) : fn;
     if (!novo || novo === l.dados) return;

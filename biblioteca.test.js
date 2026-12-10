@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   lerBiblioteca, registrarImagem, renomearImagem, tirarImagem, podeApagarDoSite, ehArquivoDaMesa, npcsComImagem,
   salvarNpc, tirarNpc, npcsParaMesa, cartaoDoNpc, normalizarNpc, MAX_IMAGENS, PREFIXO_NPC, LOCAL_PADRAO,
+  criarPasta, renomearPasta, apagarPasta, moverParaPasta, naPasta, duplicarNpc, proximoNomeNumerado, lerArrastoBiblioteca,
 } from "./biblioteca.js";
 
 const base = "https://x.supabase.co/storage/v1/object/public/retratos/";
@@ -17,7 +18,7 @@ test("lerBiblioteca: descarta lixo, URL perigosa e repetidos", () => {
   assert.equal(d.imagens[0].nome, "A");
   assert.equal(d.imagens[1].origem, "mesa");
   assert.deepEqual(d.npcs.map((n) => [n.nome, n.img]), [["Bruna", null]]);
-  assert.deepEqual(lerBiblioteca("{quebrado"), { imagens: [], npcs: [] });
+  assert.deepEqual(lerBiblioteca("{quebrado"), { imagens: [], npcs: [], pastas: [] });
 });
 
 test("registrarImagem: nova no topo; repetida soma e sobe", () => {
@@ -74,4 +75,48 @@ test("cartaoDoNpc: papel e local; sem dados não há cartão", () => {
   assert.deepEqual(cartaoDoNpc({ nome: "X", papel: "Guarda", local: "Porto" }), { nome: "X", linha: "Guarda · Porto", descricao: "" });
   assert.equal(cartaoDoNpc({ nome: "Só nome" }), null);
   assert.equal(cartaoDoNpc(null), null);
+});
+
+test("pastas: criar, mover, filtrar, renomear (juntando) e apagar sem perder itens", () => {
+  let d = registrarImagem(vazio(), { url: "https://e.com/a.png", nome: "A" });
+  d = salvarNpc(d, { id: "n1", nome: "Bruna" });
+  d = criarPasta(d, "  Porto Velho ");
+  assert.deepEqual(d.pastas, ["Porto Velho"]);
+  assert.equal(criarPasta(d, "Porto Velho"), d);
+  d = moverParaPasta(d, "npc", "n1", "Sessão 3");
+  d = moverParaPasta(d, "imagem", d.imagens[0].id, "Porto Velho");
+  assert.deepEqual(d.pastas, ["Porto Velho", "Sessão 3"]);
+  assert.equal(naPasta(d.npcs, "Sessão 3").length, 1);
+  assert.equal(naPasta(d.npcs, "").length, 0);
+  assert.equal(naPasta(d.imagens, null).length, 1);
+  const junto = renomearPasta(d, "Sessão 3", "Porto Velho");
+  assert.deepEqual(junto.pastas, ["Porto Velho"]);
+  assert.equal(junto.npcs[0].pasta, "Porto Velho");
+  const r = renomearPasta(d, "Sessão 3", "Sessão 4");
+  assert.deepEqual(r.pastas, ["Porto Velho", "Sessão 4"]);
+  const sem = apagarPasta(r, "Porto Velho");
+  assert.equal(sem.imagens.length, 1);
+  assert.equal(sem.imagens[0].pasta, "");
+  // releitura guarda a pasta vazia e a usada
+  assert.deepEqual(lerBiblioteca(JSON.stringify(criarPasta(sem, "Vazia"))).pastas, ["Sessão 4", "Vazia"]);
+});
+
+test("duplicar NPC: próximo número livre, logo depois do original", () => {
+  assert.equal(proximoNomeNumerado("Guarda", ["Guarda"]), "Guarda 2");
+  assert.equal(proximoNomeNumerado("Guarda 2", ["Guarda", "Guarda 2", "Guarda 5"]), "Guarda 6");
+  assert.equal(proximoNomeNumerado("Sr. (x)", ["Sr. (x)"]), "Sr. (x) 2");
+  let d = salvarNpc(vazio(), { id: "g", nome: "Guarda", papel: "Guarda", pasta: "Porto" });
+  d = salvarNpc(d, { id: "z", nome: "Zé" });
+  let r = duplicarNpc(d, "g", { novoId: "g2" });
+  r = duplicarNpc(r.dados, "g", { novoId: "g3" });
+  assert.deepEqual(r.dados.npcs.map((n) => n.nome), ["Guarda", "Guarda 2", "Guarda 3", "Zé"]);
+  assert.equal(r.dados.npcs[2].papel, "Guarda");
+  assert.equal(r.dados.npcs[2].pasta, "Porto");
+  assert.equal(duplicarNpc(d, "nada").id, null);
+});
+
+test("arrasto da biblioteca: só URL de imagem segura", () => {
+  assert.deepEqual(lerArrastoBiblioteca(JSON.stringify({ url: "https://e.com/a.png", nome: " A ", npcId: "bib-n1" })), { url: "https://e.com/a.png", nome: "A", npcId: "bib-n1" });
+  assert.equal(lerArrastoBiblioteca(JSON.stringify({ url: "javascript:alert(1)" })), null);
+  assert.equal(lerArrastoBiblioteca("lixo"), null);
 });

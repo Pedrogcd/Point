@@ -165,3 +165,22 @@ describe("lores.sql: token do jogador", () => {
     assert.ok((await abrir(um.token)).fragmentos.every((f) => Object.keys(f).sort().join() === "aberto,codigo,entrega,recebido_em,rotulo"));
   });
 });
+
+describe("lores.sql: classificações (de quem é cada lore)", () => {
+  it("o mestre marca donos; ids que não são classificação são ignorados; apagar a classificação limpa o lore", async () => {
+    const r = await comoAnon(() => gm("lore_gm_classificar", lore2, [ana, bia, ana, "00000000-0000-0000-0000-000000000000"]));
+    assert.deepEqual([...r.classificacoes].sort(), [ana, bia].sort());
+    // salvar o lore (renomear etc.) não apaga os donos
+    await comoAnon(() => gm("lore_gm_salvar", "lore", JSON.stringify({ id: lore2, serie, posicao: 2, codigo_exibido: "A2" })));
+    const est = await comoAnon(() => gm("lore_gm_estado", "dod"));
+    assert.equal(est.lores.find((l) => l.id === lore2).classificacoes.length, 2);
+    const tmp = (await comoAnon(() => gm("lore_gm_salvar", "jogador", JSON.stringify({ nome: "Temporária" })))).id;
+    await comoAnon(() => gm("lore_gm_classificar", lore2, [ana, tmp]));
+    await comoAnon(() => gm("lore_gm_apagar", "jogador", tmp));
+    const depois = await comoAnon(() => gm("lore_gm_estado", "dod"));
+    assert.deepEqual(depois.lores.find((l) => l.id === lore2).classificacoes, [ana]);
+  });
+  it("sem a chave, ninguém classifica", async () => {
+    await assert.rejects(comoAnon(() => valor("select public.lore_gm_classificar($1, $2, $3) as r", ["b".repeat(64), lore2, [ana]])), /acesso negado/);
+  });
+});

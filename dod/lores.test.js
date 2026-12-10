@@ -112,3 +112,39 @@ describe("matriz jogador × série (mapa por jogador)", () => {
     assert.deepEqual(jogadoresDasFichas([{ jogador: "Gabriel" }, { jogador: " gabriel " }, { jogador: "" }, { jogador: "Lia" }], [{ nome: "Lia" }]), ["Gabriel"]);
   });
 });
+
+import { codigosDoNomeDeArquivo, encaixarArquivos, loresDoMapa, naClassificacao, alternarDono, nomeParaBaixar } from "./lores.js";
+describe("arquivos soltos e classificações", () => {
+  it("lê o código do nome do arquivo", () => {
+    assert.deepEqual(codigosDoNomeDeArquivo("Lore a1 Soldado.docx")[0], "A1");
+    assert.equal(codigosDoNomeDeArquivo("Lore c1 Décimo - Bea.docx")[0], "C1");
+    assert.equal(codigosDoNomeDeArquivo("Lore d5 - A garota.docx")[0], "D5");
+    assert.equal(codigosDoNomeDeArquivo("Lore b4 Decimo-segundo.docx")[0], "B4");
+    assert.equal(codigosDoNomeDeArquivo("E3.pdf")[0], "E3");
+    assert.deepEqual(codigosDoNomeDeArquivo("retrato.png"), []);
+    assert.ok(codigosDoNomeDeArquivo("M3P4 N1.docx").includes("N1"));
+  });
+  it("encaixa pelo código do mapa; ambíguo e repetido ficam sem lugar", () => {
+    const series = [{ id: "s1", mapa: "m", ordem: 1 }, { id: "s2", mapa: "m", ordem: 2 }, { id: "s3", mapa: "m", ordem: 3 }, { id: "x", mapa: "outro", ordem: 1 }];
+    const lores = [
+      { id: "a1", serie: "s1", posicao: 1, codigo_exibido: "A1" }, { id: "a2", serie: "s1", posicao: 2, codigo_exibido: "A2" },
+      { id: "n1", serie: "s2", posicao: 1, codigo_exibido: "N1" }, { id: "n1b", serie: "s3", posicao: 1, codigo_exibido: "N1" },
+      { id: "fora", serie: "x", posicao: 1, codigo_exibido: "B1" },
+    ];
+    const doMapa = loresDoMapa("m", series, lores);
+    assert.deepEqual(doMapa.map((l) => l.id), ["a1", "a2", "n1", "n1b"]);
+    const r = encaixarArquivos([{ name: "Lore a2 x.docx" }, { name: "Lore a2 copia.docx" }, { name: "N1.docx" }, { name: "Lore b1.docx" }, { name: "Lore A1.pdf" }], doMapa);
+    assert.deepEqual(r.map((x) => x.lore?.id ?? null), ["a2", null, null, null, "a1"]);
+  });
+  it("filtra e alterna donos", () => {
+    const l = { classificacoes: ["ana"] };
+    assert.ok(naClassificacao(l, null) && naClassificacao(l, "ana") && !naClassificacao(l, "bia") && !naClassificacao(l, ""));
+    assert.ok(naClassificacao({ classificacoes: [] }, "") && naClassificacao({}, ""));
+    assert.deepEqual(alternarDono(l, "bia"), ["ana", "bia"]);
+    assert.deepEqual(alternarDono(l, "ana"), []);
+  });
+  it("nome do arquivo baixado", () => {
+    assert.equal(nomeParaBaixar({ nome_arquivo: "Lore a1 Soldado.docx" }, {}), "Lore a1 Soldado.docx");
+    assert.equal(nomeParaBaixar({ mime: "application/pdf" }, { codigo_exibido: "B2" }), "B2.pdf");
+  });
+});

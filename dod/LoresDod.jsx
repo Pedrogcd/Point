@@ -26,19 +26,44 @@ function guardarChave(c) { try { if (c) localStorage.setItem(CHAVE_GUARDADA, c);
 export default function LoresDod({ cor, supabase, fichas = [] }) {
   const api = useMemo(() => criarApiLores(supabase), [supabase]);
   const [chave, setChave] = useState(lerChave);
-  if (!chave) return <Destrancar api={api} cor={cor} onChave={(c) => { guardarChave(c); setChave(c); }} />;
-  return <PainelLores api={api} chave={chave} cor={cor} fichas={fichas} onTrancar={() => { guardarChave(""); setChave(""); }} />;
+  const [pedeConfig, setPedeConfig] = useState(false);
+  // A chave só nasce de senha conferida no navegador, então ela não é
+  // apagada por erro do banco: "acesso negado" só quer dizer que o banco
+  // ainda não conhece a chave (falta o SQL de primeira vez).
+  if (!chave) return <Destrancar api={api} cor={cor} onChave={(c, negado) => { guardarChave(c); setChave(c); setPedeConfig(!!negado); }} />;
+  if (pedeConfig) return <Configurar api={api} cor={cor} chave={chave} onPronto={() => setPedeConfig(false)} />;
+  return <PainelLores api={api} chave={chave} cor={cor} fichas={fichas} onTrancar={() => setPedeConfig(true)} />;
+}
+
+function Configurar({ api, cor, chave, onPronto }) {
+  const [sql, setSql] = useState("");
+  const [msg, setMsg] = useState("");
+  useEffect(() => { sqlDeConfiguracao(chave).then(setSql); }, [chave]);
+  const tentar = async () => {
+    setMsg("Conferindo…");
+    try { await api.estado(chave); onPronto(); } catch (e) { setMsg(e instanceof AcessoNegado ? "O banco ainda não reconhece a chave: rode o SQL acima e tente de novo." : e.message); }
+  };
+  return (
+    <section style={{ maxWidth: 620, margin: "20px auto", background: cor.fundo, border: `1px solid ${cor.borda}`, borderRadius: 12, padding: "20px 22px", color: cor.texto }}>
+      <h2 style={{ margin: "0 0 6px", fontFamily: fonteTitulo, fontSize: 18, letterSpacing: 1.5, display: "flex", alignItems: "center", gap: 8 }}><Scroll size={18} color={cor.destaque} /> Lores</h2>
+      <p style={{ margin: "0 0 8px", fontSize: 13.5, lineHeight: 1.5 }}><b>Primeira vez:</b> o banco ainda não conhece a sua senha. Cole este SQL no Supabase (SQL Editor → New query → Run) e depois clique em "Já colei". Ele guarda só um código tirado da senha, nunca a senha.</p>
+      <pre data-sql-config style={{ whiteSpace: "pre-wrap", wordBreak: "break-all", background: cor.campo, border: `1px solid ${cor.borda}`, borderRadius: 8, padding: 10, fontSize: 12, margin: "0 0 10px" }}>{sql}</pre>
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+        <button type="button" onClick={() => navigator.clipboard?.writeText(sql)} style={botao(cor)}><Copy size={14} /> Copiar SQL</button>
+        <button type="button" onClick={tentar} style={botao(cor, true)}>Já colei, abrir</button>
+      </div>
+      {msg && <p role="alert" style={{ margin: "8px 0 0", fontSize: 13 }}>{msg}</p>}
+    </section>
+  );
 }
 
 // ---- entrar (senha de mestre → chave dos lores) ------------------------------
 function Destrancar({ api, cor, onChave }) {
   const [senha, setSenha] = useState("");
   const [estado, setEstado] = useState({ fase: "senha" });
+  // Senha conferida: a chave fica guardada já, mesmo que o banco falhe agora.
   const tentar = async (chave) => {
-    try { await api.estado(chave); onChave(chave); } catch (e) {
-      if (e instanceof AcessoNegado) setEstado({ fase: "sql", chave, sql: await sqlDeConfiguracao(chave) });
-      else setEstado({ fase: "erro", msg: e.message, chave });
-    }
+    try { await api.estado(chave); onChave(chave, false); } catch (e) { onChave(chave, e instanceof AcessoNegado); }
   };
   const entrar = async (e) => {
     e.preventDefault();
@@ -59,23 +84,6 @@ function Destrancar({ api, cor, onChave }) {
           <button type="submit" disabled={!senha || estado.fase === "conferindo"} style={botao(cor, true)}><KeyRound size={14} /> {estado.fase === "conferindo" ? "Conferindo…" : "Abrir lores"}</button>
           {estado.erro && <div role="alert" style={{ width: "100%", color: "#C0392B", fontSize: 13 }}>{estado.erro}</div>}
         </form>
-      )}
-      {estado.fase === "sql" && (
-        <div>
-          <p style={{ margin: "0 0 8px", fontSize: 13.5, lineHeight: 1.5 }}><b>Primeira vez:</b> o banco ainda não conhece a sua senha. Cole este SQL no Supabase (SQL Editor → New query → Run) e depois clique em "Já colei". Ele guarda só um código tirado da senha, nunca a senha.</p>
-          <pre data-sql-config style={{ whiteSpace: "pre-wrap", wordBreak: "break-all", background: cor.campo, border: `1px solid ${cor.borda}`, borderRadius: 8, padding: 10, fontSize: 12, margin: "0 0 10px" }}>{estado.sql}</pre>
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            <button type="button" onClick={() => navigator.clipboard?.writeText(estado.sql)} style={botao(cor)}><Copy size={14} /> Copiar SQL</button>
-            <button type="button" onClick={() => tentar(estado.chave)} style={botao(cor, true)}>Já colei, abrir</button>
-            <button type="button" onClick={() => setEstado({ fase: "senha" })} style={botao(cor)}>Voltar</button>
-          </div>
-        </div>
-      )}
-      {estado.fase === "erro" && (
-        <div role="alert" style={{ fontSize: 13.5 }}>
-          <p style={{ margin: "0 0 8px", color: "#C0392B" }}>{estado.msg}</p>
-          <button type="button" onClick={() => tentar(estado.chave)} style={botao(cor, true)}>Tentar de novo</button>
-        </div>
       )}
     </section>
   );

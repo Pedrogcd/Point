@@ -38,7 +38,7 @@ import {
   TAMANHOS_DE_TOKEN, modelosDeToken, nomeNumerado, tokenPersonalizado,
   objetoDeTexto, objetoDeArea, caminhoDaArea, FORMAS_DE_AREA, handoutsVisiveis, itensDaTabelaDeTexto, sortearTabela,
   fracaoDePv, rolarIniciativaD20, textoDaIniciativaD20, iniciativaDaFichaNaOrdem, CORES_DE_DADO, lerCorDoDado, salvarCorDoDado, corDoTextoNoDado, pingsVivos, DURACAO_PING, medirDistancia as medirDistanciaArea,
-  normalizarMostrar, cartaoPublicoPoint, resumirDescricao,
+  normalizarMostrar, cartaoPublicoPoint, resumirDescricao, tokenDerrotado, caiuAgora, idsDerrotados, tirarDerrotadosDaIniciativa,
 } from "./mesa.js";
 import { useBiblioteca, registrarImagem, tirarImagem, podeApagarDoSite, npcsComImagem, cartaoDoNpc, naPasta, TIPO_ARRASTO_BIBLIOTECA, lerArrastoBiblioteca, PREFIXO_NPC, idDaBiblioteca, comPvDoNpc, salvarNpc, pegarPedidoDeMostrar, temPedidoDeMostrar, EVENTO_MOSTRAR_NA_MESA, recarregarBiblioteca } from "./biblioteca.js";
 import { abrirAba } from "./trilhaLista.js";
@@ -895,7 +895,7 @@ function PopupToken({ token, personagens, npcs, gm, minhas, resolverImagem, onAb
 // Ordem de turno (09/11): sem regra de rolagem (iniciativa ainda pendente
 // no vault) — o Mestre digita o valor e a lista se ordena; todos veem de
 // quem é a vez e a rodada.
-function PainelTurnos({ ini, gm, aoSalvar, aoFechar, aoLimpar = null, aoComecar = null, tokensLivres, aoAdicionarToken, aoRolar, aoProximaVez = null, d20 = false, minhas = [], aoMinhaIniciativa = null }) {
+function PainelTurnos({ ini, gm, aoSalvar, aoFechar, aoLimpar = null, aoComecar = null, derrotados = new Set(), aoTirarDerrotados = null, tokensLivres, aoAdicionarToken, aoRolar, aoProximaVez = null, d20 = false, minhas = [], aoMinhaIniciativa = null }) {
   const [nomeLivre, setNomeLivre] = useState("");
   const [digitado, setDigitado] = useState({});
   const [atrib, setAtrib] = useState(INICIATIVA_PADRAO.atributo);
@@ -919,6 +919,13 @@ function PainelTurnos({ ini, gm, aoSalvar, aoFechar, aoLimpar = null, aoComecar 
           </span>
         )}
       </div>
+      {gm && aoTirarDerrotados && ini.entradas.some((e) => derrotados.has(e.tokenId)) && (
+        <button type="button" onClick={aoTirarDerrotados} data-tirar-derrotados
+          title="Tira da ordem de turno todos os tokens com PV 0"
+          style={{ ...botao, color: EMBER, borderColor: EMBER, marginBottom: 6 }}>
+          <XIcon size={12} /> Tirar derrotados ({ini.entradas.filter((e) => derrotados.has(e.tokenId)).length})
+        </button>
+      )}
       {ini.entradas.length === 0 && <p style={{ fontSize: 11.5, color: MUTED, margin: "0 0 6px", fontStyle: "italic" }}>{gm ? "Selecione um token e use o botão de espadas, ou adicione abaixo." : "Role ou digite a iniciativa da sua ficha abaixo."}</p>}
       {gm && d20 && ini.entradas.length > 0 && (
         <div style={{ display: "flex", alignItems: "center", gap: 4, marginBottom: 6, flexWrap: "wrap" }}>
@@ -943,13 +950,15 @@ function PainelTurnos({ ini, gm, aoSalvar, aoFechar, aoLimpar = null, aoComecar 
       <ol style={{ listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: 3 }}>
         {ini.entradas.map((e) => {
           const vez = e.id === ini.vez;
+          const caido = derrotados.has(e.tokenId);
           return (
-            <li key={e.id} data-vez={vez ? "sim" : "nao"} style={{
+            <li key={e.id} data-vez={vez ? "sim" : "nao"} data-derrotado={caido ? "sim" : undefined} title={caido ? "Derrotado (PV 0)" : undefined} style={{
+              opacity: caido ? 0.6 : 1,
               display: "flex", alignItems: "center", gap: 6, padding: "3px 6px", borderRadius: 7,
               background: vez ? `${BRASS}33` : "transparent", border: `1px solid ${vez ? BRASS : "transparent"}`,
             }}>
               <Avatar autor={{ nome: e.nome, img: e.img }} tamanho={20} />
-              <span style={{ flex: 1, fontSize: 12.5, fontWeight: vez ? 700 : 400, color: PARCHMENT, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{e.nome}</span>
+              <span style={{ flex: 1, fontSize: 12.5, fontWeight: vez ? 700 : 400, color: PARCHMENT, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", textDecoration: caido ? "line-through" : "none" }}>{e.nome}</span>
               {gm && d20 && (
                 <input type="number" value={e.bonus ?? 0} aria-label={`Bônus de iniciativa de ${e.nome}`} title="Bônus de iniciativa"
                   onChange={(ev) => aoSalvar({ ...ini, entradas: ini.entradas.map((x) => (x.id === e.id ? { ...x, bonus: Number(ev.target.value) || 0 } : x)) })}
@@ -1857,6 +1866,11 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
 
   function salvar(objCru) {
     const obj = comCena(objCru, cenaAtual);
+    // 10/12: NPC/monstro que chega a 0 PV vira "derrotado"; aviso só para o Mestre.
+    const antes = objetos.find((o) => o.id === obj.id);
+    if (antes && caiuAgora(antes, obj)) {
+      publicar(mensagemDeFala(AUTOR_MESTRE, `${obj.nome || "Token"} chegou a 0 PV e está derrotado.`, { gm: true, para: "mestre", tipo: "desc" }));
+    }
     setObjetos((l) => juntarObjeto(l, obj));
     tentar(conexao.salvarObjeto(obj));
   }
@@ -2483,6 +2497,7 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
       const mexe = ferramenta === "mover" && podeMexer(o);
       const clipId = `clip-${o.id}`;
       const borda = camadaDaImagem(o) === "gm" ? PURPLE : o.npcId ? BRASS : o.dono ? "#2F8577" : PANEL;
+      const morto = tokenDerrotado(o);
       return (
         <g key={o.id} opacity={camadaDaImagem(o) === "gm" ? 0.85 : 1}
           pointerEvents="visiblePainted"
@@ -2490,17 +2505,25 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
           onPointerDown={(ev) => aoApertarImagem(ev, o)}
           onPointerEnter={(ev) => { if (ev.pointerType === "mouse") setPreviaId(o.id); }}
           onPointerLeave={() => setPreviaId((id) => (id === o.id ? null : id))}
-          data-token-id={o.id}
+          data-token-id={o.id} data-derrotado={morto ? "sim" : undefined}
         >
           <defs><clipPath id={clipId}><circle cx={cx} cy={cy} r={r} /></clipPath></defs>
           <circle cx={cx} cy={cy} r={r} fill={PANEL_2} />
           {/* 08/12: rotação (rodinha do mouse no token selecionado) gira só o retrato. */}
-          <g transform={girarToken(o) ? `rotate(${girarToken(o)} ${cx} ${cy})` : undefined} data-rot={girarToken(o)}>
+          <g transform={girarToken(o) ? `rotate(${girarToken(o)} ${cx} ${cy})` : undefined} data-rot={girarToken(o)} style={morto ? { filter: "grayscale(1) brightness(0.8)", opacity: 0.75 } : undefined}>
             {o.url
               ? <image href={o.url} x={cx - r} y={cy - r} width={r * 2} height={r * 2} preserveAspectRatio="xMidYMid slice" clipPath={`url(#${clipId})`} />
               : <text x={cx} y={cy} textAnchor="middle" dominantBaseline="central" fontSize={r * 0.8} fontFamily="'Cinzel', serif" fontWeight={700} fill={MUTED}>{iniciais(o.nome)}</text>}
           </g>
-          <circle cx={cx} cy={cy} r={r} fill="none" stroke={sel ? PURPLE : borda} strokeWidth={Math.max(3, r * 0.09)} />
+          <circle cx={cx} cy={cy} r={r} fill="none" stroke={sel ? PURPLE : morto ? "#6B6B6B" : borda} strokeWidth={Math.max(3, r * 0.09)} />
+          {morto && (
+            <g pointerEvents="none" data-x-derrotado>
+              <title>Derrotado (PV 0)</title>
+              {[[-1, -1, 1, 1], [-1, 1, 1, -1]].map(([a, b, c2, d], k) => (
+                <line key={k} x1={cx + a * r * 0.62} y1={cy + b * r * 0.62} x2={cx + c2 * r * 0.62} y2={cy + d * r * 0.62} stroke={EMBER} strokeWidth={Math.max(4, r * 0.16)} strokeLinecap="round" opacity={0.9} />
+              ))}
+            </g>
+          )}
           {entradaDaVez?.tokenId === o.id && (
             <circle cx={cx} cy={cy} r={r + Math.max(4, r * 0.14)} fill="none" stroke={BRASS} strokeWidth={Math.max(3, r * 0.1)}
               strokeDasharray={`${r * 0.35} ${r * 0.18}`} pointerEvents="none" data-vez="sim" style={{ animation: "mesaVez 1.4s ease-in-out infinite" }} />
@@ -3298,7 +3321,8 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
 
         {(iniciativa.entradas.length > 0 || (mostrarTurnos && (gm || minhasDaIniciativa.length > 0))) && (
           <PainelTurnos
-            ini={iniciativa} gm={gm} aoSalvar={salvar} aoFechar={() => setMostrarTurnos(false)} aoLimpar={fimDoCombate} aoComecar={() => avisarTrilha(true)}
+            ini={iniciativa} gm={gm} aoSalvar={salvar} aoFechar={() => setMostrarTurnos(false)}
+            derrotados={idsDerrotados(objetosCena)} aoTirarDerrotados={() => salvar(tirarDerrotadosDaIniciativa(iniciativa, objetosCena))} aoLimpar={fimDoCombate} aoComecar={() => avisarTrilha(true)}
             minhas={minhasDaIniciativa} aoMinhaIniciativa={porIniciativaDaFicha}
             tokensLivres={tokens.concat(imagensMestre).filter((o) => o.redondo && !iniciativa.entradas.some((e) => e.tokenId === o.id))}
             aoAdicionarToken={colocarNaIniciativa} aoRolar={rolarIniciativaDaMesa} aoProximaVez={proximaVez} d20={d20}

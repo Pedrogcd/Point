@@ -5,7 +5,7 @@
 // as nossas palavras (o livro é comercial: nada de texto copiado dele aqui,
 // o site é público) e a aba Plano lista o que falta decidir e construir.
 import React, { useEffect, useMemo, useState } from "react";
-import { Music, Images, Sun, Moon, Skull, ScrollText, BookOpen, ListChecks, Swords, Heart, Sparkles, Flame, Shield, Users, Feather, ArrowLeftRight, Eye, EyeOff, Lock, Map as MapIcon, X as XIcon } from "lucide-react";
+import { Music, Images, Scroll, Sun, Moon, Skull, ScrollText, BookOpen, ListChecks, Swords, Heart, Sparkles, Flame, Shield, Users, Feather, ArrowLeftRight, Eye, EyeOff, Lock, Map as MapIcon, X as XIcon } from "lucide-react";
 import MesaView, { CampoConta } from "./MesaView.jsx";
 import { SISTEMA_DOD, resumirDescricao } from "./mesa.js";
 import { supabase } from "./supabaseClient.js";
@@ -18,6 +18,7 @@ import { expirarEfeitos, fimDaCena } from "./dod/efeitos.js";
 import GestaoDeMusica, { coresGestaoDod } from "./GestaoDeMusica.jsx";
 import GestaoDeBiblioteca from "./GestaoDeBiblioteca.jsx";
 import { useBiblioteca, npcsParaMesa } from "./biblioteca.js";
+import LoresDod from "./dod/LoresDod.jsx";
 import { EVENTO_ABRIR_ABA } from "./trilhaLista.js";
 
 // Paleta: noite, osso, vela e sangue — "fantasia trágica".
@@ -294,7 +295,7 @@ export default function DodApp({ onTrocarSite }) {
   const { dados: biblioteca } = useBiblioteca();
   const npcsDaMesa = useMemo(() => npcsParaMesa(biblioteca.npcs), [biblioteca.npcs]);
   // 09/12: aba "Música" só para o GM; o painel da trilha pode abri-la.
-  useEffect(() => { if (modo !== "gm" && (aba === "musica" || aba === "biblioteca")) setAba("inicio"); }, [modo, aba]);
+  useEffect(() => { if (modo !== "gm" && (aba === "musica" || aba === "biblioteca" || aba === "lores")) setAba("inicio"); }, [modo, aba]);
   useEffect(() => {
     const abrir = (e) => { const a = e.detail?.aba; if (a === "mesa" || ((a === "musica" || a === "biblioteca") && modo === "gm")) { setAba(a); window.scrollTo(0, 0); } };
     window.addEventListener(EVENTO_ABRIR_ABA, abrir);
@@ -317,7 +318,7 @@ export default function DodApp({ onTrocarSite }) {
           )}
         </div>
         <nav aria-label="Seções do DoD" style={{ display: "flex", gap: 4, flexWrap: "wrap", alignItems: "center" }}>
-          {[...ABAS, ...(modo === "gm" ? [{ id: "musica", label: "Música", icon: Music }, { id: "biblioteca", label: "NPCs e imagens", icon: Images }] : [])].map((a) => {
+          {[...ABAS, ...(modo === "gm" ? [{ id: "musica", label: "Música", icon: Music }, { id: "biblioteca", label: "NPCs e imagens", icon: Images }, { id: "lores", label: "Lores", icon: Scroll }] : [])].map((a) => {
             const ativa = aba === a.id;
             return (
               <button key={a.id} type="button" onClick={() => setAba(a.id)} aria-pressed={ativa}
@@ -352,6 +353,7 @@ export default function DodApp({ onTrocarSite }) {
         {aba === "plano" && <Plano />}
         {aba === "musica" && modo === "gm" && <GestaoDeMusica site="dod" cor={coresGestaoDod(DOD)} />}
         {aba === "biblioteca" && modo === "gm" && <GestaoDeBiblioteca cor={coresGestaoDod(DOD)} />}
+        {aba === "lores" && modo === "gm" && <LoresDod cor={coresGestaoDod(DOD)} supabase={supabase} fichas={dadosFichas.fichas} />}
       </main>
     </div>
   );

@@ -212,7 +212,9 @@ begin
   if p_tipo = 'mapa' then delete from public.lore_mapas where id = p_id;
   elsif p_tipo = 'serie' then delete from public.lore_series where id = p_id;
   elsif p_tipo = 'lore' then delete from public.lore_lores where id = p_id;
-  elsif p_tipo = 'jogador' then delete from public.lore_jogadores where id = p_id;
+  elsif p_tipo = 'jogador' then
+    update public.lore_lores set classificacoes = array_remove(classificacoes, p_id) where p_id = any(classificacoes);
+    delete from public.lore_jogadores where id = p_id;
   elsif p_tipo = 'entrega' then delete from public.lore_entregas where id = p_id;
   else raise exception 'tipo inválido: %', p_tipo; end if;
 end $$;
@@ -359,13 +361,27 @@ begin
     'paginas', paginas, 'fragmentos', fragmentos);
 end $$;
 
+-- 10/12 (Pedro): "classificações" dizem de quem é cada lore (um lore pode
+-- ser de mais de uma). As classificações são as linhas de lore_jogadores.
+alter table public.lore_lores add column if not exists classificacoes uuid[] not null default '{}';
+
+create or replace function public.lore_gm_classificar(p_chave text, p_lore uuid, p_ids uuid[]) returns jsonb
+language plpgsql security definer set search_path = public, extensions as $$
+declare r jsonb;
+begin
+  perform public.lore_gm_exigir(p_chave);
+  update public.lore_lores l set classificacoes = coalesce(array(select distinct x from unnest(coalesce(p_ids, '{}')) x where exists (select 1 from public.lore_jogadores j where j.id = x)), '{}')
+   where l.id = p_lore returning to_jsonb(l) into r;
+  return r;
+end $$;
+
 do $$
 declare f text;
 begin
   foreach f in array array[
     'lore_gm_estado(text, text)', 'lore_gm_salvar(text, text, jsonb)', 'lore_gm_apagar(text, text, uuid)', 'lore_gm_reordenar(text, text, uuid[])',
     'lore_gm_anexar(text, uuid, text, text, text, text, text)', 'lore_gm_anexo(text, uuid, text)', 'lore_gm_remover_anexo(text, uuid, text)',
-    'lore_gm_entregar(text, jsonb)', 'lore_gm_revogar(text, uuid)', 'lore_abrir(text, uuid, boolean)'] loop
+    'lore_gm_entregar(text, jsonb)', 'lore_gm_revogar(text, uuid)', 'lore_gm_classificar(text, uuid, uuid[])', 'lore_abrir(text, uuid, boolean)'] loop
     execute format('revoke all on function public.%s from public', f);
     if exists (select 1 from pg_roles where rolname = 'anon') then execute format('grant execute on function public.%s to anon', f); end if;
     if exists (select 1 from pg_roles where rolname = 'authenticated') then execute format('grant execute on function public.%s to authenticated', f); end if;

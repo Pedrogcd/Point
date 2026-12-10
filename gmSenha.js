@@ -7,6 +7,8 @@
 // público e o banco aceita escrita sem login; quem abre o código consegue
 // contornar. Por isso os segredos de GM continuam fora do repositório (ver
 // CLAUDE.md) — a senha só evita que jogadores entrem no modo GM por acaso.
+import { chaveDosLores } from "./dod/lores.js";
+
 export const CHAVE_GM_LIBERADO = "point-gm-liberado";
 const SAL = "point-gm-v1";
 const ITERACOES = 210000;
@@ -36,5 +38,16 @@ export function liberarGmNoNavegador(storage = globalThis.localStorage) {
   try { storage?.setItem(CHAVE_GM_LIBERADO, HASH_SENHA_GM); } catch (e) { /* sem storage: vale só nesta aba */ }
 }
 export function bloquearGmNoNavegador(storage = globalThis.localStorage) {
-  try { storage?.removeItem(CHAVE_GM_LIBERADO); } catch (e) { /* idem */ }
+  try { storage?.removeItem(CHAVE_GM_LIBERADO); storage?.removeItem(CHAVE_DOS_LORES); } catch (e) { /* idem */ }
+}
+
+// 10/12: ao entrar como GM com a senha, o navegador também guarda a "chave
+// dos lores" (derivada da senha, ver dod/lores.js), e a aba Lores abre sem
+// pedir senha de novo. Trancar o GM apaga as duas.
+export const CHAVE_DOS_LORES = "dod-lores-chave";
+export async function liberarGmComSenha(senha, storage = globalThis.localStorage) {
+  liberarGmNoNavegador(storage);
+  try {
+    storage?.setItem(CHAVE_DOS_LORES, await chaveDosLores(senha));
+  } catch (e) { /* sem WebCrypto/storage: a aba Lores pede a senha */ }
 }

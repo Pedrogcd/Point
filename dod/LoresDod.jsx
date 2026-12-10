@@ -5,13 +5,13 @@
 // Segredo de mestre: nada daqui vai no código do site. O banco só responde
 // com a "chave dos lores", derivada da senha de GM (ver dod/lores.js).
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Scroll, Download, Upload, Trash2, Pencil, Plus, Lock, RefreshCw, KeyRound, Copy, X as XIcon, FileText, Check, Settings2, Search } from "lucide-react";
-import { senhaGmConfere } from "../gmSenha.js";
+import { Scroll, Download, Upload, Trash2, Pencil, Plus, RefreshCw, KeyRound, Copy, X as XIcon, FileText, Check, Settings2, Search } from "lucide-react";
+import { senhaGmConfere, CHAVE_DOS_LORES } from "../gmSenha.js";
 import { CampoDeNome } from "../TrilhaArquivos.jsx";
 import { chaveDosLores, sqlDeConfiguracao, jogadoresDasFichas, tituloDoArquivo, filtrarArquivos, agruparPorMapa, alternarRecebido, jaEntregue, nomeParaBaixar, TIPOS_ACEITOS, LIMITE_BYTES } from "./lores.js";
 import { criarApiLores, AcessoNegado, arquivoParaBase64, baixarBase64, mimeDoArquivo } from "./loresApi.js";
 
-const CHAVE_GUARDADA = "dod-lores-chave";
+const CHAVE_GUARDADA = CHAVE_DOS_LORES; // gravada ao entrar no GM com a senha
 const TIPO_LORE = "text/x-dod-lore";
 const campo = (cor) => ({ padding: "5px 8px", borderRadius: 7, border: `1px solid ${cor.borda}`, background: cor.campo, color: cor.texto, fontSize: 13, minWidth: 0 });
 const fonteTitulo = "'Cinzel', serif";
@@ -51,7 +51,7 @@ function Destrancar({ api, cor, onChave }) {
   return (
     <section style={{ maxWidth: 620, margin: "20px auto", background: cor.fundo, border: `1px solid ${cor.borda}`, borderRadius: 12, padding: "20px 22px", color: cor.texto }}>
       <h2 style={{ margin: "0 0 6px", fontFamily: fonteTitulo, fontSize: 18, letterSpacing: 1.5, display: "flex", alignItems: "center", gap: 8 }}><Scroll size={18} color={cor.destaque} /> Lores</h2>
-      <p style={{ margin: "0 0 14px", color: cor.suave, fontSize: 13.5, lineHeight: 1.5 }}>Os lores ficam trancados no banco. Digite a senha de mestre para abrir (uma vez por aparelho).</p>
+      <p style={{ margin: "0 0 14px", color: cor.suave, fontSize: 13.5, lineHeight: 1.5 }}>Este navegador entrou no GM antes de a aba Lores existir, então ainda não tem a chave dos lores. Confirme a senha de GM <b>só esta vez</b>: daqui em diante, entrar no GM já abre os lores.</p>
       {(estado.fase === "senha" || estado.fase === "conferindo") && (
         <form onSubmit={entrar} style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
           <input type="password" autoComplete="current-password" aria-label="Senha de mestre" placeholder="Senha de mestre" value={senha} onChange={(e) => setSenha(e.target.value)} autoFocus
@@ -171,7 +171,6 @@ function PainelLores({ api, chave, cor, fichas, onTrancar }) {
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
           <button type="button" onClick={() => setCadastro((v) => !v)} aria-expanded={cadastro} style={botao(cor)}><Settings2 size={14} /> Mapas e jogadores</button>
           <button type="button" onClick={recarregar} style={botao(cor)} title="Atualizar"><RefreshCw size={14} /></button>
-          <button type="button" onClick={onTrancar} style={botao(cor)} title="Trancar: esquecer a chave neste aparelho" aria-label="Trancar"><Lock size={14} /></button>
         </div>
       </div>
 

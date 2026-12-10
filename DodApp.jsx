@@ -9,7 +9,7 @@ import { Music, Images, Scroll, Sun, Moon, Skull, ScrollText, BookOpen, ListChec
 import MesaView, { CampoConta } from "./MesaView.jsx";
 import { SISTEMA_DOD, resumirDescricao } from "./mesa.js";
 import { supabase } from "./supabaseClient.js";
-import { senhaGmConfere, gmLiberadoNoNavegador, liberarGmNoNavegador, bloquearGmNoNavegador } from "./gmSenha.js";
+import { senhaGmConfere, gmLiberadoNoNavegador, liberarGmComSenha, bloquearGmNoNavegador } from "./gmSenha.js";
 import FichasDod, { useFichasDod, Ficha as FichaDod } from "./dod/FichasDod.jsx";
 import CompendioDod from "./dod/CompendioDod.jsx";
 import { C, aplicarTema, lerTemaDod, salvarTemaDod } from "./dod/tema.js";
@@ -165,7 +165,7 @@ function GmDod({ modo, setModo }) {
   const [erro, setErro] = useState("");
   async function entrar(ev) {
     ev.preventDefault();
-    if (await senhaGmConfere(senha)) { liberarGmNoNavegador(); setPedindo(false); setSenha(""); setModo("gm"); }
+    if (await senhaGmConfere(senha)) { await liberarGmComSenha(senha); setPedindo(false); setSenha(""); setModo("gm"); }
     else { setErro("Senha incorreta."); setSenha(""); }
   }
   const bt = (ativo) => ({ display: "flex", alignItems: "center", gap: 4, padding: "4px 9px", borderRadius: 6, cursor: "pointer", border: "none", background: ativo ? DOD.vela : "transparent", color: ativo ? DOD.noite : DOD.ossoSuave, fontFamily: fonteTitulo, fontSize: 11, letterSpacing: 0.5 });

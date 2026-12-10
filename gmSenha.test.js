@@ -30,3 +30,18 @@ describe("Senha de GM (07/12)", () => {
     assert.equal(gmLiberadoNoNavegador(st), false, "valor qualquer não libera");
   });
 });
+
+import { liberarGmComSenha, CHAVE_DOS_LORES } from "./gmSenha.js";
+import { chaveDosLores } from "./dod/lores.js";
+describe("Entrar no GM também destranca os lores (10/12)", () => {
+  it("guarda a chave dos lores derivada da senha; trancar apaga as duas", async () => {
+    const st = memoria();
+    await liberarGmComSenha("qualquer", st);
+    assert.ok(gmLiberadoNoNavegador(st));
+    assert.equal(st.getItem(CHAVE_DOS_LORES), await chaveDosLores("qualquer"));
+    assert.notEqual(st.getItem(CHAVE_DOS_LORES), HASH_SENHA_GM);
+    bloquearGmNoNavegador(st);
+    assert.equal(gmLiberadoNoNavegador(st), false);
+    assert.equal(st.getItem(CHAVE_DOS_LORES), null);
+  });
+});

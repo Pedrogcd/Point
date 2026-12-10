@@ -4,7 +4,7 @@
 // do seu site. Um link com ?site= pula o portal (main.jsx).
 import React, { useState } from "react";
 import { Skull, Crown, ArrowRight, Lock, Check } from "lucide-react";
-import { senhaGmConfere, gmLiberadoNoNavegador, liberarGmNoNavegador } from "./gmSenha.js";
+import { senhaGmConfere, gmLiberadoNoNavegador, liberarGmComSenha } from "./gmSenha.js";
 import { CHAVE_MODO } from "./mundo.js";
 
 export const CHAVE_MODO_DOD = "dod-modo-visao";
@@ -73,7 +73,7 @@ function Metade({ id, ultimo, onEntrar }) {
     setConferindo(true);
     const ok = await senhaGmConfere(senha);
     setConferindo(false);
-    if (ok) { liberarGmNoNavegador(); onEntrar(id, "gm"); } else { setErro("Senha incorreta."); setSenha(""); }
+    if (ok) { await liberarGmComSenha(senha); onEntrar(id, "gm"); } else { setErro("Senha incorreta."); setSenha(""); }
   }
   return (
     <section aria-label={id === "dod" ? "Dance of the Dead" : "Point"} data-portal={id}

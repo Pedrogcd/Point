@@ -4,7 +4,7 @@ import { HABILIDADES_DE_LEGADO } from "./legados.js";
 import { HABILIDADES_DE_TRILHA } from "./trilhas.js";
 import { HABILIDADES_DE_CLASSE } from "./habilidades.js";
 import { HABILIDADES_DE_BENCAO } from "./bencaos.js";
-import { protecao, pvCalculado, reducaoTotal, deslocamentoTotal, iniciativaDaFicha, extrasDoAtaque, bonusDeAtaque, expressaoDoTeste, expressaoDoDano, tipoDoDano } from "./skyfall.js";
+import { protecao, pvCalculado, reducaoTotal, deslocamentoTotal, iniciativaDaFicha, extrasDoAtaque, bonusDeAtaque, fontesDeAcerto, rolagemComMods, periciasAutomaticas, expressaoDoTeste, expressaoDoDano, tipoDoDano } from "./skyfall.js";
 
 let n = 0;
 const t = (nome, fn) => { fn(); n++; };
@@ -180,6 +180,65 @@ t("fim do combate desliga os efeitos de cena, de turno e as posturas de luta, n�
   assert.ok(r.nomes.includes("Estado de Fluidez") && r.nomes.includes("Guarda Koi de Honra") && r.nomes.includes("Força Equivalente"));
   assert.equal(fimDaCena({ situacoes: ["cls-trajado"] }), null);
   assert.equal(fimDaCena({}), null);
+});
+
+// 11/12: bônus que dependem do ATAQUE.
+t("Combate com Arma a Distância: +2 só em ARREMESSÁVEIS e DISPARÁVEIS", () => {
+  const base = { nivel: 1, atributos: { des: 2, for: 1 } };
+  const besta = { nome: "Besta leve", atributo: "des", proficiente: true, dano: "1d8", descritores: "DISPARÁVEL, PERFURANTE", arma: true };
+  const espada = { nome: "Espada", atributo: "for", proficiente: true, dano: "1d8", descritores: "CORTANTE", arma: true };
+  const f = { ...base, habilidades: com("cls-combate-com-arma-a-distancia") };
+  assert.equal(bonusDeAtaque(f, besta) - bonusDeAtaque(base, besta), 2);
+  assert.equal(bonusDeAtaque(f, espada), bonusDeAtaque(base, espada));
+  assert.equal(bonusDeAtaque(f, { ...besta, descritores: "Arremessavel" }) - bonusDeAtaque(base, besta), 2);
+  assert.deepEqual(fontesDeAcerto(f, besta), [{ nome: "Combate com Arma a Distância", valor: 2 }]);
+});
+t("Mestre Proficiente: +2 só nos ATAQUES com arma", () => {
+  const base = { nivel: 1, atributos: { for: 1 } };
+  const f = { ...base, habilidades: com("tri-mestre-das-armas-mestre-proficiente") };
+  const atk = { nome: "Espada", atributo: "for", dano: "1d8" };
+  assert.equal(bonusDeAtaque(f, { ...atk, arma: true }) - bonusDeAtaque(base, atk), 2);
+  assert.equal(bonusDeAtaque(f, atk), bonusDeAtaque(base, atk));
+});
+t("Especialização em Arma e Pew Pew só com a situação ligada", () => {
+  const atk = { nome: "Adaga", atributo: "des", dano: "1d4", descritores: "ARREMESSÁVEL", arma: true };
+  const f = { nivel: 1, atributos: {}, habilidades: com("cls-especializacao-em-arma", "cls-pew-pew") };
+  assert.equal(bonusDeAtaque(f, atk), 0);
+  assert.equal(extrasDoAtaque(f, { arma: true, atk }).length, 0);
+  const g = { ...f, situacoes: ["cls-especializacao-em-arma", "cls-pew-pew"] };
+  assert.equal(bonusDeAtaque(g, atk), 2);
+  assert.ok(extrasDoAtaque(g, { arma: true, atk }).some((x) => x.dados === "1d6" && /Pew Pew/.test(x.rotulo)));
+  assert.equal(extrasDoAtaque(g, { arma: true, atk: { ...atk, descritores: "CORTANTE" } }).length, 0);
+});
+t("Arma Drenante soma o bônus de proficiência em ataques com arma", () => {
+  const f = { nivel: 5, atributos: {}, habilidades: com("tri-pactuado-arma-drenante") };
+  const atk = { nome: "Espada", atributo: "for", dano: "1d8" };
+  assert.ok(extrasDoAtaque(f, { arma: true, atk }).some((x) => x.dados === "3" && /NECRÓTICO/.test(x.rotulo)));
+  assert.equal(extrasDoAtaque(f, { arma: false, atk }).length, 0);
+});
+t("Força Impactante: só em ataque de FOR, com a situação ligada", () => {
+  const f = { nivel: 1, atributos: { for: 2 }, habilidades: com("leg-kishin-forca-impactante"), situacoes: ["leg-kishin-forca-impactante"] };
+  assert.ok(extrasDoAtaque(f, { arma: true, atk: { nome: "Machado", atributo: "for", dano: "1d8" } }).some((x) => x.dados === "2"));
+  assert.equal(extrasDoAtaque(f, { arma: true, atk: { nome: "Arco", atributo: "des", dano: "1d8" } }).length, 0);
+});
+t("Combate com Escudo soma a redução do escudo equipado nas Proteções físicas", () => {
+  const base = { nivel: 1, atributos: {}, itens: [{ id: "i1", nome: "Escudo leve", estado: "equipado" }] };
+  const f = { ...base, habilidades: com("cls-combate-com-escudo") };
+  assert.ok(protecao(f, "des") > protecao(base, "des"));
+  assert.equal(protecao(f, "sab"), protecao(base, "sab"));
+  assert.equal(protecao({ ...f, itens: [{ id: "i1", nome: "Escudo leve", estado: "carregado" }] }, "des"), protecao(base, "des"));
+});
+t("Malandro do Bom / Malícia Aumentando somam +1d6 no Atacante Malicioso; Suporte Clerical +1d6 na cura", () => {
+  const am = { id: "h1", catalogo: "tri-malandro-atacante-malicioso", nome: "Atacante Malicioso", rolagem: { dados: "{prof}d6", rotulo: "dano extra" } };
+  const f = { nivel: 1, atributos: {}, habilidades: [am, ...com("tri-malandro-malandro-do-bom", "tri-malandro-malicia-aumentando")] };
+  assert.equal(rolagemComMods(f, am).expressao, "2d6+1d6+1d6");
+  const cura = { id: "h2", nome: "Curar Ferimentos", tipo: "magia", descritores: "SUPERFICIAL, CONTROLE, CURA, MÁGICO", rolagem: { dados: "1d8", rotulo: "cura" } };
+  const g = { nivel: 1, atributos: {}, habilidades: [cura, ...com("tri-devoto-suporte-clerical")] };
+  assert.equal(rolagemComMods(g, cura).expressao, "1d8+1d6");
+});
+t("Som do Silêncio dá Furtividade e Preparo Físico", () => {
+  const p = periciasAutomaticas({ nivel: 1, atributos: {}, habilidades: com("cls-som-do-silencio") });
+  assert.ok(JSON.stringify(p).includes("Furtividade") && JSON.stringify(p).includes("Preparo Físico"));
 });
 
 console.log(`efeitos.test.js: ${n} ok`);

@@ -7,13 +7,16 @@
 //   - PE máximos: 3 por nível (todas as classes);
 //   - teste: 1d20 + atributo + proficiência (proficiente) ou 2× (expert);
 //   - catarse até 5; sombra começa com 5.
-import { efeitosDaFicha, somaDeEfeitos, atributoDeEfeito, danoCondicional, FISICAS, MENTAIS } from "./efeitos.js";
+import { efeitosDaFicha, somaDeEfeitos, atributoDeEfeito, danoCondicional, acertosDoAtaque, FISICAS, MENTAIS } from "./efeitos.js";
+import { ARMADURAS } from "./compendio.js";
 import { PROFICIENCIAS_DO_LEGADO as PROF_LEG, ESCOLHAS_DE_PROFICIENCIA as ESC_LEG } from "./legados.js";
 import { PROFICIENCIAS_DO_ANTECEDENTE, ESCOLHAS_DO_ANTECEDENTE, eventoInicial } from "./antecedentes.js";
 import { EQUIPAMENTO_DE_HABILIDADE, periciasDaClasse, protecoesDaClasse, aptidoesDaClasse, nomeDaClasse, escolhidosDaClasse, profDaClasse } from "./classesProf.js";
 
 // Proficiências fixas e "à sua escolha" do legado, herança, talento e antecedente.
-export const PROFICIENCIAS_DO_LEGADO = { ...PROF_LEG, ...PROFICIENCIAS_DO_ANTECEDENTE };
+export const PROFICIENCIAS_DO_LEGADO = { ...PROF_LEG, ...PROFICIENCIAS_DO_ANTECEDENTE,
+  // 11/12: talentos de classe que dão perícia.
+  "cls-som-do-silencio": { pericias: { Furtividade: "prof", "Preparo Físico": "prof" } } };
 export const ESCOLHAS_DE_PROFICIENCIA = { ...ESC_LEG, ...ESCOLHAS_DO_ANTECEDENTE };
 
 export const ATRIBUTOS = [
@@ -213,7 +216,16 @@ export function tipoDoDano(f, atk) {
 function ctxDosEfeitos(f) {
   const n = nivelDaFicha(f);
   return { n, prof: bonusDeProficiencia(n), attr: (id) => valorDoAtributo(f, id), chave: f?.atributoConjuracao || "int",
-    comando: Math.round(Number(f?.comandoBonus)) || bonusDeProficiencia(n) };
+    comando: Math.round(Number(f?.comandoBonus)) || bonusDeProficiencia(n), escudo: () => reducaoDoEscudo(f) };
+}
+// Redução do escudo equipado no Inventário (Combate com Escudo soma nas Proteções físicas).
+export function reducaoDoEscudo(f) {
+  for (const x of Array.isArray(f?.itens) ? f.itens : []) {
+    if (x?.estado !== "equipado") continue;
+    const c = ARMADURAS.itens.find((y) => y.tipo === "Escudo" && y.nome.toLowerCase() === String(x.nome || "").trim().toLowerCase());
+    if (c) return Number(c.reducao) || 0;
+  }
+  return 0;
 }
 // Bônus de habilidades na Proteção (Pele de Casca, Mente Tranquila...).
 export function bonusDeProtecao(f, id) {
@@ -442,8 +454,10 @@ export function textoDoAtributoNoChat(f, atk) {
 export function atributoDoAtaque(f, atk) { return atributoDoAtaqueComMotivo(f, atk).atributo; }
 export function bonusDeAtaque(f, atk) {
   const prof = atk?.proficiente ? bonusDeProficiencia(nivelDaFicha(f)) : 0;
-  return valorDoAtributo(f, atributoDoAtaque(f, atk)) + prof + somaDeEfeitos(f, "acerto", ctxDosEfeitos(f));
+  return valorDoAtributo(f, atributoDoAtaque(f, atk)) + prof + acertosDoAtaque(f, atk, ctxDosEfeitos(f)).reduce((a, x) => a + x.valor, 0);
 }
+// Habilidades que mudam o acerto deste ataque: [{ nome, valor }].
+export function fontesDeAcerto(f, atk) { return acertosDoAtaque(f, atk, ctxDosEfeitos(f)); }
 export function expressaoDoAtaque(f, atk, vantagem = "") {
   const d = vantagem === "vantagem" ? "2d20kh1" : vantagem === "desvantagem" ? "2d20kl1" : "1d20";
   return comMod(d, bonusDeAtaque(f, atk));
@@ -629,10 +643,11 @@ export function extrasDoAtaque(f, { arma = false, vantagem = "", total = 0, atk 
   }
   if (vantagem === "vantagem" && temHabilidade(f, "ataqueEspecializado")) extras.push({ dados: dadoEspecializado(nivelDaFicha(f)), rotulo: "Ataque Especializado (1×/turno)" });
   // Legados, trilhas, classes e bênçãos (dod/efeitos.js): fixos e situacionais ligados.
+  const ctx = { ...ctxDosEfeitos(f), atributo: atk ? atributoDoAtaque(f, atk) : null };
   for (const e of efeitosDaFicha(f)) {
     if (!e.ativo) continue;
     const v = e.danoAtaque || (arma ? e.danoArma : null);
-    const d = typeof v === "function" ? v(ctxDosEfeitos(f)) : v || danoCondicional(e, atk, ctxDosEfeitos(f));
+    const d = typeof v === "function" ? v(ctx) : v || danoCondicional(e, atk, ctx);
     if (d) extras.push({ dados: String(d), rotulo: `${e.nome}${e.rotulo ? ` (${e.rotulo})` : ""}` });
   }
   return extras;
@@ -680,6 +695,15 @@ export function bonusDeBencao(f, hab) {
   const out = [];
   // Abraço d'A Vida (A Vida, p. 214): Curar Ferimentos cura +1d8.
   if ((hab?.catalogo === "curar-ferimentos" || hab?.nome === "Curar Ferimentos") && tem("A Vida", "Abraço d'A Vida")) out.push({ dados: "1d8", nome: "Abraço d'A Vida" });
+  // 11/12: talentos que aumentam a rolagem de outra habilidade da ficha.
+  const habs = Array.isArray(f?.habilidades) ? f.habilidades : [];
+  const temHab = (id, nome) => habs.some((h) => h.catalogo === id || String(h.nome || "").trim().toLowerCase() === nome.toLowerCase());
+  if (hab?.catalogo === "tri-malandro-atacante-malicioso" || hab?.nome === "Atacante Malicioso") {
+    [["tri-malandro-malandro-do-bom", "Malandro do Bom"], ["tri-malandro-malicia-aumentando", "Malícia Aumentando"]]
+      .forEach(([id, nome]) => { if (temHab(id, nome)) out.push({ dados: "1d6", nome }); });
+  }
+  if (hab?.tipo === "magia" && /\bCURA\b/i.test(String(hab.descritores || "")) && /cura/i.test(String(hab.rolagem?.rotulo || "")) && temHab("tri-devoto-suporte-clerical", "Suporte Clerical"))
+    out.push({ dados: "1d6", nome: "Suporte Clerical" });
   return out;
 }
 // Modificações "Ampliar n+" ativas para um resultado de ataque.

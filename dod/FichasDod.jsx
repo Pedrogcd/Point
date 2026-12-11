@@ -9,7 +9,7 @@ import {
   ESCOLHAS_DE_PROFICIENCIA, bonusDeProficiencia, protecao, tipoDoDano, reducaoTotal, bonusDeReducao, deslocamentoTotal, iniciativaDaFicha, pvMaximo, peMaximo, pvAtual, peAtual, grauNaPericia, bonusDaPericia, expressaoDoTeste, atributoBase, aumentosDoAtributo, ehAumentoDeAtributo, periciasAutomaticas, idiomasAutomaticos, sincronizarAptidoes, vagasDeInteligencia, escolhasDaInteligencia, equipamentoAutomatico, ATRIBUTO_MAX_COM_AUMENTO, protecoesAutomaticas, armasAutomaticas,
   rotuloDoTeste, fichaNova, normalizarFicha, nivelDaFicha, valorDoAtributo, PROTECOES_DA_CLASSE,
   pvCalculado, classeDaFicha, aptidoesDaFicha, bonusDaAptidao, dadoDeVida, progressao,
-  TIPOS_DE_DANO, CAMADAS, TIPOS_DE_MODIFICACAO, ATRIBUTOS_DE_CONJURACAO, dadosValidos, bonusDeAtaque, expressaoDoAtaque, expressaoDoDano,
+  TIPOS_DE_DANO, CAMADAS, TIPOS_DE_MODIFICACAO, ATRIBUTOS_DE_CONJURACAO, dadosValidos, bonusDeAtaque, fontesDeAcerto, expressaoDoAtaque, expressaoDoDano,
   atributoDoAtaqueComMotivo, textoDoAtributoNoChat, textoDoDanoNoChat, partesDoDano, parcelasDoDano, textoDasParcelas, previaDasParcelas, textoDaMedia, descritoresDeTroca, temDoisModos, ehDistancia, resultadoNatural, custoTotal, motivoParaNaoUsar, textoDoUso, ataqueComMods, rolagemComMods, ampliacoesAtivas, extrasDoAtaque, modsAutomaticas, valorFixo, camadaDaFicha, dobrarDados,
 } from "./skyfall.js";
 import { baixarPdfContinuo, LARGURA_DO_PDF } from "./pdfDaFicha.js";
@@ -252,6 +252,10 @@ function Ataques({ f, muda, rolarNoChat, gm, vantagem, onResultado }) {
               </select>
               <input aria-label="Alcance" value={a.alcance || ""} onChange={(e) => mudaAtk(a.id, { alcance: e.target.value })} placeholder="alcance" style={pequeno} />
             </div>
+            {(() => {
+              const bon = fontesDeAcerto(f, a);
+              return bon.length ? <div data-acerto-de={a.nome} style={{ fontFamily: fM, fontSize: 10.5, color: C.vela }}>acerto: {bon.map((x) => `${sinal(x.valor)} ${x.nome}`).join(" · ")}</div> : null;
+            })()}
             {(() => {
               const sig = (id) => ATRIBUTOS.find((x) => x.id === id)?.sigla || String(id).toUpperCase();
               const u = atributoDoAtaqueComMotivo(f, a);
@@ -1342,7 +1346,7 @@ function EfeitosDeHabilidades({ f, fichas = [], muda, passarTurno }) {
   };
   const sig = (x) => (x === "chave" ? "atributo-chave" : ATRIBUTOS.find((a) => a.id === x)?.sigla || x);
   const resumo = (e) => [e.pv && "PV", e.pvTemp && `+${e.pvTemp} PV temporários`, e.reducao && "redução", (e.protFisicas || e.protMentais || e.prot) && "Proteções", e.desloc && "deslocamento",
-    (e.iniciativaDados || e.iniciativaAtributo) && "iniciativa", e.acerto && "acerto", (e.danoArma || e.danoAtaque) && "dano", e.danoSe && "dano em ataques ácidos, necróticos ou de controle", e.tipoDano && `dano vira ${e.tipoDano.toUpperCase()}`,
+    (e.iniciativaDados || e.iniciativaAtributo) && "iniciativa", (e.acerto || e.acertoSe) && "acerto", (e.danoArma || e.danoAtaque) && "dano", e.danoSe && (e.danoSe.descritores?.includes("ÁCIDO") ? "dano em ataques ácidos, necróticos ou de controle" : "dano"), e.tipoDano && `dano vira ${e.tipoDano.toUpperCase()}`,
     e.atributoArma && `ataques com arma usam ${sig(e.atributoArma)}`, e.atributoAtaques && `ataques e testes com ${sig(e.atributoAtaques)}`].filter(Boolean).join(", ");
   // Botões: cada efeito-pai seguido das opções dele.
   const raiz = sit.filter((e) => e.botao && !e.escolha);

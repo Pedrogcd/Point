@@ -1,0 +1,109 @@
+// 11/12: proficiências que a classe dá (Livro Básico, cap. de classes).
+// Fixas entram sozinhas; as "à escolha" ficam em f.escolhasClasse
+// ({ classe, <pedido.id>: [...] }) e só valem para a classe gravada lá.
+export const PROFICIENCIAS_DA_CLASSE = {
+  combatente: {
+    pericias: ["Preparo Físico"],
+    protecoes: ["con"],
+    aptidoes: ["Navegação"],
+    idiomas: 1,
+    pedidos: [
+      { id: "pericias", tipo: "pericia", quantos: 2, opcoes: ["Cultura", "Intimidação", "Intuição", "Percepção", "Natureza"], rotulo: "Combatente: 2 perícias" },
+      { id: "protecao", tipo: "protecao", quantos: 1, opcoes: ["for", "des"], rotulo: "Combatente: Proteção FOR ou DES" },
+    ],
+  },
+  especialista: {
+    pericias: [],
+    protecoes: [],
+    aptidoes: [],
+    idiomas: 1,
+    pedidos: [
+      { id: "pericias", tipo: "pericia", quantos: 5, rotulo: "Especialista: 5 perícias" },
+      { id: "protecoes", tipo: "protecao", quantos: 2, rotulo: "Especialista: 2 Proteções" },
+      { id: "extras", tipo: "opcao", quantos: 1, opcoes: ["2 Aptidões e 1 idioma", "3 idiomas"], rotulo: "Especialista: extras" },
+    ],
+  },
+  ocultista: {
+    pericias: [],
+    protecoes: [],
+    aptidoes: [],
+    idiomas: 2,
+    pedidos: [
+      { id: "base", tipo: "pericia", quantos: 1, opcoes: ["Arcanismo", "Doutrinas", "Natureza"], rotulo: "Ocultista: 1 perícia" },
+      { id: "pericias", tipo: "pericia", quantos: 3, opcoes: ["Aptidão", "Arcanismo", "Cultura", "Doutrinas", "Intuição", "Magitec", "Medicina", "Natureza", "Percepção"], rotulo: "Ocultista: 3 perícias" },
+      { id: "protecoes", tipo: "protecao", quantos: 2, rotulo: "Ocultista: Proteções (atributo-chave e mais uma)" },
+    ],
+  },
+};
+
+const NOMES = { combatente: "Combatente", especialista: "Especialista", ocultista: "Ocultista" };
+export const nomeDaClasse = (id) => NOMES[id] || id;
+
+export function profDaClasse(f) { return PROFICIENCIAS_DA_CLASSE[f?.classe] || null; }
+
+// Escolhas gravadas para a classe atual (trocar de classe zera as anteriores).
+export function escolhasDaClasse(f) {
+  const e = f?.escolhasClasse;
+  return e && e.classe === f?.classe ? e : { classe: f?.classe };
+}
+export function escolhidosDaClasse(f, id) {
+  const v = escolhasDaClasse(f)[id];
+  return Array.isArray(v) ? v : [];
+}
+export function gravarEscolhaDaClasse(f, id, valores) {
+  return { escolhasClasse: { ...escolhasDaClasse(f), classe: f?.classe, [id]: valores } };
+}
+
+// [[perícia, fonte], ...]: fixas + escolhidas.
+export function periciasDaClasse(f) {
+  const p = profDaClasse(f);
+  if (!p) return [];
+  const fonte = nomeDaClasse(f.classe);
+  const escolhidas = p.pedidos.filter((x) => x.tipo === "pericia").flatMap((x) => escolhidosDaClasse(f, x.id));
+  return [...p.pericias, ...escolhidas].map((n) => [n, fonte]);
+}
+export function protecoesDaClasse(f) {
+  const p = profDaClasse(f);
+  if (!p) return [];
+  return [...p.protecoes, ...p.pedidos.filter((x) => x.tipo === "protecao").flatMap((x) => escolhidosDaClasse(f, x.id))];
+}
+// Aptidões que a classe dá direto: [{ fonte, sugestao }].
+export function aptidoesDaClasse(f) {
+  const p = profDaClasse(f);
+  if (!p) return [];
+  const fonte = nomeDaClasse(f.classe);
+  const out = p.aptidoes.map((s) => ({ fonte, sugestao: s }));
+  if (f.classe === "especialista" && escolhidosDaClasse(f, "extras")[0] === "2 Aptidões e 1 idioma") out.push({ fonte, sugestao: "" }, { fonte, sugestao: "" });
+  return out;
+}
+export function idiomasDaClasse(f) {
+  const p = profDaClasse(f);
+  if (!p) return 0;
+  if (f.classe === "especialista") return escolhidosDaClasse(f, "extras")[0] === "3 idiomas" ? 3 : 1;
+  return p.idiomas;
+}
+
+// Idiomas: os que o livro cita + os já usados nas fichas.
+export const IDIOMAS_CONHECIDOS = ["comum", "bo", "dracônico", "élfico", "feérico", "vampyr"];
+export function separarIdiomas(texto) {
+  const vistos = new Set();
+  return String(texto || "").split(/[,;\n]+/).map((s) => s.trim()).filter((s) => {
+    const k = s.toLowerCase();
+    if (!s || vistos.has(k)) return false;
+    vistos.add(k);
+    return true;
+  });
+}
+export function juntarIdiomas(lista) { return separarIdiomas(lista.join(", ")).join(", "); }
+export function sugestoesDeIdiomas(fichas = []) {
+  const todos = [...IDIOMAS_CONHECIDOS, ...fichas.flatMap((x) => separarIdiomas(x?.idiomas))];
+  const vistos = new Map();
+  for (const s of todos) if (!vistos.has(s.toLowerCase())) vistos.set(s.toLowerCase(), s);
+  return [...vistos.values()].sort((a, b) => a.localeCompare(b, "pt"));
+}
+const POR_EXTENSO = { um: 1, uma: 1, dois: 2, duas: 2, "três": 3, tres: 3, quatro: 4 };
+// Quantos idiomas "à escolha" o texto do antecedente dá ("comum e mais dois à escolha").
+export function idiomasLivresDoTexto(texto) {
+  const m = /mais (\w+) à escolha/i.exec(String(texto || ""));
+  return m ? POR_EXTENSO[m[1].toLowerCase()] || 0 : 0;
+}

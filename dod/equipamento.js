@@ -206,6 +206,10 @@ export function limiteDeVolume(f) {
   }
   if (nomes.has("Caminho do Andarilho")) { attr += 3; fontes.push("Caminho do Andarilho"); }
   if (nomes.has("Espaço Extra")) { extra += prof; fontes.push("Espaço Extra"); }
+  // Bolsão (engenhoca magitec): +20 no limite enquanto estiver com você (não guardado).
+  const bolsoes = (Array.isArray(f?.itens) ? f.itens : []).filter((x) => /^bols[aã]o\b/i.test(String(x.nome || "").trim()) && estadoDoItem(x) !== "guardado")
+    .reduce((n, x) => n + Math.max(1, Math.round(qtdDe(x))), 0);
+  if (bolsoes) { extra += 20 * bolsoes; fontes.push(`Bolsão${bolsoes > 1 ? ` ×${bolsoes}` : ""}`); }
   const bonus = limitePorFor(attr) + extra - tabela;
   const manual = String(f?.volumeLimite ?? "").trim() !== "" && Number.isFinite(Number(f.volumeLimite)) ? Math.round(Number(f.volumeLimite)) : null;
   const base = manual ?? tabela;

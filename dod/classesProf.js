@@ -87,11 +87,13 @@ export function idiomasDaClasse(f) {
 }
 
 // Idiomas: os que o livro cita + os já usados nas fichas.
-export const IDIOMAS_CONHECIDOS = ["comum", "bo", "dracônico", "élfico", "feérico", "vampyr"];
+// 11/12: lista do livro (planilha de ficha Skyfall, aba LISTAS) + feérico.
+export const IDIOMAS_CONHECIDOS = ["comum", "abissal", "anuri", "bo", "celestial", "dracônico", "élfico", "feérico", "kia", "kishi", "tôranio", "vampyr"];
+export const chaveIdioma = (s) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 export function separarIdiomas(texto) {
   const vistos = new Set();
-  return String(texto || "").split(/[,;\n]+/).map((s) => s.trim()).filter((s) => {
-    const k = s.toLowerCase();
+  return String(texto || "").split(/[,;\n]+|\s+e\s+/).map((s) => s.trim().replace(/[.]+$/, "").trim()).filter((s) => {
+    const k = chaveIdioma(s);
     if (!s || vistos.has(k)) return false;
     vistos.add(k);
     return true;
@@ -101,7 +103,7 @@ export function juntarIdiomas(lista) { return separarIdiomas(lista.join(", ")).j
 export function sugestoesDeIdiomas(fichas = []) {
   const todos = [...IDIOMAS_CONHECIDOS, ...fichas.flatMap((x) => separarIdiomas(x?.idiomas))];
   const vistos = new Map();
-  for (const s of todos) if (!vistos.has(s.toLowerCase())) vistos.set(s.toLowerCase(), s);
+  for (const s of todos) if (!vistos.has(chaveIdioma(s))) vistos.set(chaveIdioma(s), s);
   return [...vistos.values()].sort((a, b) => a.localeCompare(b, "pt"));
 }
 const POR_EXTENSO = { um: 1, uma: 1, dois: 2, duas: 2, "três": 3, tres: 3, quatro: 4 };

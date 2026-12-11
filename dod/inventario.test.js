@@ -64,3 +64,19 @@ describe("Limite de volume pela FOR (11/12)", async () => {
     assert.deepEqual(moverNaLista(l, 3, 1).map((x) => x.id), [3, 1, 2]);
   });
 });
+
+describe("Bolsão e idiomas (11/12)", async () => {
+  const { limiteDeVolume } = await import("./equipamento.js");
+  const { separarIdiomas, sugestoesDeIdiomas } = await import("./classesProf.js");
+  it("Bolsão soma +20 no limite, menos se guardado", () => {
+    const f = { atributos: { for: 0 }, itens: [{ id: "a", nome: "Bolsão", qtd: "1", vol: "2" }] };
+    assert.equal(limiteDeVolume(f).total, 36);
+    assert.equal(limiteDeVolume({ ...f, itens: [{ ...f.itens[0], estado: "guardado" }] }).total, 16);
+  });
+  it("idiomas: separa 'e', tira ponto, sem repetir acentos; lista do livro", () => {
+    assert.deepEqual(separarIdiomas("Élfico e Torâneo."), ["Élfico", "Torâneo"]);
+    const s = sugestoesDeIdiomas([{ idiomas: "Élfico" }]);
+    assert.ok(["abissal", "anuri", "celestial", "kia", "kishi"].every((x) => s.includes(x)));
+    assert.equal(s.filter((x) => x.toLowerCase() === "élfico").length, 1);
+  });
+});

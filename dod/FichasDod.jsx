@@ -24,6 +24,7 @@ import { efeitosDaFicha, alternarSituacao, expirarEfeitos, EFEITOS_RECEBIDOS, qu
 import { ganhoDoNivel, recursosDaClasse, resumoAutomatico, sincronizarHabilidades, escolhasDaFicha, travaDaOpcao } from "./progressao.js";
 import { magiasPrincipais, paraFicha, CAMADAS_DE_MAGIA } from "./magias.js";
 import { uploadPortrait } from "../imageUpload.js";
+import AjustarRetrato from "./AjustarRetrato.jsx";
 import { CONDICOES_SKYFALL, criarConexaoMesa, ESPACO_DOD, novoId, juntarObjeto, tirarObjeto, rolarExpressao, mensagemDeRolagem, mensagemDeFala, lerCorDoDado } from "../mesa.js";
 
 import { C, forcarTema } from "./tema.js";
@@ -931,18 +932,31 @@ const grade = (min) => ({ display: "grid", gap: 10, gridTemplateColumns: `repeat
 function RetratoComUpload({ f, muda }) {
   const entrada = useRef(null);
   const [estado, setEstado] = useState({ enviando: false, erro: null });
-  async function escolher(e) {
+  // 11/12: antes de subir, abre o enquadramento (arrastar + zoom).
+  const [ajuste, setAjuste] = useState(null); // { fonte: File | url, novo: bool }
+  const pasta = `dod-${String(f.id).replace(/^ficha:/, "")}`;
+  function escolher(e) {
     const arquivo = e.target.files?.[0];
     e.target.value = "";
     if (!arquivo) return;
     if (!arquivo.type.startsWith("image/")) { setEstado({ enviando: false, erro: "Escolha um arquivo de imagem." }); return; }
+    setEstado({ enviando: false, erro: null });
+    setAjuste({ fonte: arquivo, novo: true });
+  }
+  const original = f.retratoDe === f.retrato && f.retratoOriginal ? f.retratoOriginal : f.retrato;
+  async function salvarAjuste(blob) {
     setEstado({ enviando: true, erro: null });
     try {
-      const url = await uploadPortrait(arquivo, `dod-${String(f.id).replace(/^ficha:/, "")}`);
-      muda({ retrato: url });
+      const url = await uploadPortrait(blob, pasta);
+      const patch = { retrato: url, retratoDe: url };
+      if (ajuste.novo) patch.retratoOriginal = await uploadPortrait(ajuste.fonte, pasta, 1400);
+      else patch.retratoOriginal = original;
+      muda(patch);
+      setAjuste(null);
       setEstado({ enviando: false, erro: null });
     } catch (err) {
       setEstado({ enviando: false, erro: err?.message || "Não deu pra enviar a imagem." });
+      throw err;
     }
   }
   return (
@@ -954,6 +968,8 @@ function RetratoComUpload({ f, muda }) {
           <Camera size={11} /> {estado.enviando ? "enviando…" : "trocar"}
         </span>
       </button>
+      {f.retrato && !estado.enviando && <button type="button" data-so-na-tela onClick={() => setAjuste({ fonte: original, novo: false })} style={{ background: "none", border: `1px solid ${C.linha}`, borderRadius: 999, padding: "2px 10px", cursor: "pointer", color: C.ossoSuave, fontFamily: fM, fontSize: 10, letterSpacing: 0.5 }}>ajustar</button>}
+      {ajuste && <AjustarRetrato fonte={ajuste.fonte} cores={C} onSalvar={salvarAjuste} onCancelar={() => setAjuste(null)} />}
       <input ref={entrada} type="file" accept="image/*" onChange={escolher} aria-label="Arquivo do retrato" style={{ display: "none" }} />
       {estado.erro
         ? <div role="alert" style={{ maxWidth: 120, textAlign: "center", fontFamily: fX, fontSize: 11.5, color: C.vermelho }}>{estado.erro}</div>

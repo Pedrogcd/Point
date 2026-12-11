@@ -3,7 +3,7 @@
 // Cada linha da classe é um item fixo ou uma escolha (a)/(b).
 import { ARMAS, ARMADURAS } from "./compendio.js";
 import { antecedentePorNome } from "./antecedentes.js";
-import { armasAutomaticas, TIPOS_DE_DANO, equipamentoAutomatico } from "./skyfall.js";
+import { armasAutomaticas, TIPOS_DE_DANO, equipamentoAutomatico, valorDoAtributo, bonusDeProficiencia, nivelDaFicha } from "./skyfall.js";
 
 export const EQUIPAMENTO_DA_CLASSE = {
   combatente: { pagina: 132, dinheiro: "3d6+10", linhas: [
@@ -184,3 +184,41 @@ export function mudarEstadoDoItem(f, id, estado, novoId) {
   return patch;
 }
 const itemDoAtaqueExiste = (f, nome) => (Array.isArray(f?.ataques) ? f.ataques : []).some((a) => String(a.nome).trim().toLowerCase() === String(nome).trim().toLowerCase());
+
+// ---- 11/12: limite de volume pela FOR (tabela 3-1, p. 219) --------------
+// FOR −3: 10 · −2: 12 · −1: 14 · 0: 16 · +1: 19 · +2: 22 · +3: 25 · +4: 28 · +5: 31
+// (2 por ponto abaixo de 0, 3 por ponto acima). O campo da ficha troca a
+// base; habilidades somam por cima, como no deslocamento.
+export function limitePorFor(v) { const n = Math.round(Number(v) || 0); return n <= 0 ? 16 + 2 * n : 16 + 3 * n; }
+export function limiteDeVolume(f) {
+  const nomes = new Set((f?.habilidades || []).map((h) => h.nome));
+  const forca = valorDoAtributo(f, "for");
+  const prof = bonusDeProficiencia(nivelDaFicha(f));
+  const tabela = limitePorFor(forca);
+  const fontes = [];
+  let attr = forca;
+  let extra = 0;
+  if (nomes.has("Transporte de Mercadorias")) {
+    const k = valorDoAtributo(f, f?.atributoConjuracao || "int");
+    if (k > attr) attr = k;
+    extra += prof;
+    fontes.push("Transporte de Mercadorias");
+  }
+  if (nomes.has("Caminho do Andarilho")) { attr += 3; fontes.push("Caminho do Andarilho"); }
+  if (nomes.has("Espaço Extra")) { extra += prof; fontes.push("Espaço Extra"); }
+  const bonus = limitePorFor(attr) + extra - tabela;
+  const manual = String(f?.volumeLimite ?? "").trim() !== "" && Number.isFinite(Number(f.volumeLimite)) ? Math.round(Number(f.volumeLimite)) : null;
+  const base = manual ?? tabela;
+  return { tabela, manual, base, bonus, total: base + bonus, fontes };
+}
+
+// Move o item `de` para a posição do item `para` (antes dele subindo, depois descendo).
+export function moverNaLista(lista, de, para) {
+  const i = lista.findIndex((x) => x.id === de);
+  const j = lista.findIndex((x) => x.id === para);
+  if (i < 0 || j < 0 || i === j) return lista;
+  const nova = [...lista];
+  const [x] = nova.splice(i, 1);
+  nova.splice(j, 0, x);
+  return nova;
+}

@@ -110,7 +110,6 @@ export const EFEITOS = [
   { id: "tri-herdeiro-ancestral-linhagem-celeste", nome: "Linhagem Celeste: dano RADIANTE", nomeDe: "Linhagem Celeste", situacao: "empoderado, escolheu mudar o dano", escolha: "tri-herdeiro-ancestral-empoderamento-ancestral", tipoDano: "Radiante" },
   { id: "tri-herdeiro-ancestral-poder-desperto", nome: "Poder Desperto", situacao: "empoderado neste turno", depende: "tri-herdeiro-ancestral-empoderamento-ancestral", danoAtaque: ({ prof }) => `${prof - 1}d6` },
   { id: "tri-pugilista-maratonista", nome: "Maratonista", situacao: "sem armadura nem escudo", desloc: ({ prof }) => 3 + 1.5 * (prof - 2) },
-  { id: "cls-especializacao-em-arma", nome: "Especialização em Arma", situacao: "atacando com a arma escolhida", acertoSe: { arma: true, valor: 2 } },
   { id: "cls-pew-pew", expira: "fim", nome: "Pew Pew", situacao: "arma sacada neste turno", danoSe: { descritores: ["ARREMESSAV", "DISPARAV"], valor: "1d6" }, rotulo: "arma sacada" },
   { id: "leg-kishin-forca-impactante", nome: "Força Impactante", situacao: "ATAQUE de FOR contra FOR ou CON", danoSe: { casa: (atk, ctx) => ctx.atributo === "for", valor: ({ prof }) => prof } },
   { id: "tri-pugilista-agarradinho", nome: "Agarradinho", situacao: "acertando quem você está Agarrando", danoAtaque: "2d6", rotulo: "CONTUNDENTE" },
@@ -187,11 +186,23 @@ export function acertoCondicional(e, atk, ctx) {
   const v = typeof e.acertoSe.valor === "function" ? e.acertoSe.valor(ctx) : e.acertoSe.valor;
   return Number(v) || 0;
 }
+// 11/12: Especialização em Arma (repetível): cada cópia na ficha guarda a arma
+// escolhida em h.armaEscolhida e dá +2 nos ATAQUES com esse nome.
+export const ESPECIALIZACAO_EM_ARMA = "cls-especializacao-em-arma";
+const ehEspecializacao = (h) => h?.catalogo === ESPECIALIZACAO_EM_ARMA || sem(h?.nome) === sem("Especialização em Arma");
+export const especializacoesDaFicha = (f) => (Array.isArray(f?.habilidades) ? f.habilidades : []).filter(ehEspecializacao);
+export function especializacoesDoAtaque(f, atk) {
+  const n = String(atk?.nome || "").trim().toLowerCase();
+  if (!n) return [];
+  return especializacoesDaFicha(f).filter((h) => String(h.armaEscolhida || "").trim().toLowerCase() === n)
+    .map((h) => ({ nome: `Especialização em Arma (${h.armaEscolhida})`, valor: 2 }));
+}
+
 // Efeitos ativos que mudam o acerto deste ataque: [{ nome, valor }].
 export function acertosDoAtaque(f, atk, ctx) {
-  return efeitosDaFicha(f).filter((e) => e.ativo)
+  return [...efeitosDaFicha(f).filter((e) => e.ativo)
     .map((e) => ({ nome: e.nome, valor: e.acertoSe ? acertoCondicional(e, atk, ctx) : typeof e.acerto === "function" ? e.acerto(ctx) : Number(e.acerto) || 0 }))
-    .filter((x) => x.valor);
+    .filter((x) => x.valor), ...especializacoesDoAtaque(f, atk)];
 }
 
 // Fichas que podem dar um efeito recebido (têm o talento do Comandante).

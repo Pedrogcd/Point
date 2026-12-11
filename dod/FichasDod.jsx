@@ -22,7 +22,7 @@ import { ARMAS as ARMAS_DO_LIVRO } from "./compendio.js";
 import { NOMES_DOS_ANTECEDENTES, antecedentePorNome, habilidadesDoAntecedente, NOTA_DO_DINHEIRO, eventoAoTrocarAntecedente } from "./antecedentes.js";
 import { pacoteInicial, porPacoteNaFicha, nomesDoPacote, escolhaDoItem, rotuloDaOpcao } from "./equipamento.js";
 import { HABILIDADES_DE_BENCAO, NOMES_DAS_DEUSAS, bencaosDaDeusa, bencaoParaFicha } from "./bencaos.js";
-import { efeitosDaFicha, alternarSituacao, expirarEfeitos, EFEITOS_RECEBIDOS, quemDa } from "./efeitos.js";
+import { efeitosDaFicha, alternarSituacao, expirarEfeitos, EFEITOS_RECEBIDOS, quemDa, especializacoesDaFicha } from "./efeitos.js";
 import { ganhoDoNivel, recursosDaClasse, resumoAutomatico, sincronizarHabilidades, escolhasDaFicha, travaDaOpcao } from "./progressao.js";
 import { magiasPrincipais, paraFicha, CAMADAS_DE_MAGIA } from "./magias.js";
 import { uploadPortrait } from "../imageUpload.js";
@@ -441,6 +441,30 @@ function PainelDeEscolha({ f, muda, vaga, onFechar }) {
     </div>
   );
 }
+// 11/12: arma escolhida da Especialização em Arma (+2 nos ATAQUES com ela).
+function ArmaDaEspecializacao({ f, h, muda }) {
+  const lista = f.habilidades || [];
+  const naFicha = [...new Set((f.ataques || []).map((a) => String(a.nome || "").trim()).filter(Boolean))];
+  const doLivro = ARMAS_DO_LIVRO.flatMap((g) => g.itens.map((x) => x.nome)).filter((n) => !naFicha.some((x) => x.toLowerCase() === n.toLowerCase()));
+  const outras = especializacoesDaFicha(f).filter((x) => x.id !== h.id && x.armaEscolhida).map((x) => x.armaEscolhida.toLowerCase());
+  const valor = h.armaEscolhida || "";
+  const temAtaque = !valor || naFicha.some((x) => x.toLowerCase() === valor.toLowerCase());
+  const repetida = valor && outras.includes(valor.toLowerCase());
+  const escolher = (v) => muda({ habilidades: lista.map((x) => (x.id === h.id ? { ...x, armaEscolhida: v } : x)) });
+  return (
+    <div data-especializacao style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap", marginTop: 6, fontFamily: fM, fontSize: 11, color: C.ossoSuave }}>
+      <span>Arma escolhida:</span>
+      <select aria-label="Arma da Especialização" value={valor} onChange={(e) => escolher(e.target.value)} style={{ ...pequeno, width: "auto", borderColor: valor ? C.vela : C.vermelho }}>
+        <option value="">— escolha —</option>
+        {naFicha.length > 0 && <optgroup label="Ataques da ficha">{naFicha.map((n) => <option key={n} value={n}>{n}</option>)}</optgroup>}
+        <optgroup label="Armas do livro">{doLivro.map((n) => <option key={n} value={n}>{n}</option>)}</optgroup>
+      </select>
+      {valor ? <span style={{ color: C.vela }}>+2 nos ataques com {valor}</span> : <span style={{ color: C.vermelho }}>sem arma, não soma</span>}
+      {valor && !temAtaque && <span>(ainda não há ataque com esse nome na Face)</span>}
+      {repetida && <span style={{ color: C.vermelho }}>já escolhida em outra cópia (repetível só para outras armas)</span>}
+    </div>
+  );
+}
 function EscolhasDoLivro({ f, muda, filtro = () => true, vazio = null }) {
   const vagas = escolhasDaFicha(f).filter(filtro);
   if (!vagas.length) return vazio;
@@ -798,6 +822,7 @@ function CartaoHabilidade({ f, h, muda, rolarNoChat, falarNoChat, gm, vantagem, 
           {h.efeito && <div style={{ fontFamily: fX, fontSize: 13.5, color: C.ossoSuave, marginTop: 4, whiteSpace: "pre-wrap" }}><strong style={{ fontFamily: fM, fontSize: 10.5, letterSpacing: 0.5 }}>EFEITO:</strong> {h.efeito}</div>}
           {h.especial && <div style={{ fontFamily: fX, fontSize: 13, color: C.ossoSuave, marginTop: 2 }}><strong style={{ fontFamily: fM, fontSize: 10.5, letterSpacing: 0.5 }}>ESPECIAL:</strong> {h.especial}</div>}
           {h.catalogo && <div style={{ marginTop: 4 }}><EscolhasDoLivro f={f} muda={muda} filtro={(v) => v.de === h.catalogo} /></div>}
+          {especializacoesDaFicha({ habilidades: [h] }).length > 0 && <ArmaDaEspecializacao f={f} h={h} muda={muda} />}
           <EscolhasDeProficiencia f={f} muda={muda} h={h} />
           {ehAumentoDeAtributo(h) && (
             <div data-escolha-atributo={h.id} style={{ display: "flex", gap: 4, flexWrap: "wrap", alignItems: "center", marginTop: 5 }}>

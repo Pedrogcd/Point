@@ -31,8 +31,12 @@
 //   escolha   opção que só aparece com o efeito-pai ligado (características
 //             da Forma Híbrida, modificações pagas da Fluidez)
 //   exclusivo grupo em que só uma opção fica ligada
-//   danoSe    { descritores, tipos, valor }: dano a mais só em ATAQUES com um
-//             desses descritores ou tipos de dano (Linhagem Demoníaca)
+//   danoSe    { descritores, tipos, casa, valor }: dano a mais só em ATAQUES com
+//             um desses descritores ou tipos de dano (Linhagem Demoníaca), ou
+//             quando casa(atk, ctx) for verdade (ctx.atributo = atributo do ataque)
+//   acertoSe  { descritores, arma, valor }: bônus no acerto só em ATAQUES com
+//             um desses descritores (sem acento: "DISPARAV" casa "DISPARÁVEL")
+//             ou, com arma: true, só nos ATAQUES com arma (11/12)
 //   tipoDano  muda o tipo do dano das rolagens (Linhagem Celeste)
 //   expira    desliga sozinho na troca de turno (Mesa "Próximo" ou botão
 //             "Próximo turno" da ficha): "inicio" no começo do seu turno,
@@ -49,6 +53,11 @@ export const MENTAIS = ["int", "sab", "car"];
 
 export const EFEITOS = [
   // ---- fixos ---------------------------------------------------------------
+  // ---- 11/12: bônus de acerto e dano que dependem do ATAQUE ----------------
+  { id: "cls-combate-com-arma-a-distancia", nome: "Combate com Arma a Distância", acertoSe: { descritores: ["ARREMESSAV", "DISPARAV"], valor: 2 }, rotulo: "ARREMESSÁVEIS e DISPARÁVEIS" },
+  { id: "tri-mestre-das-armas-mestre-proficiente", nome: "Mestre Proficiente", acertoSe: { arma: true, valor: 2 }, rotulo: "ATAQUES com ARMA" },
+  { id: "tri-pactuado-arma-drenante", nome: "Arma Drenante", danoArma: ({ prof }) => prof, rotulo: "NECRÓTICO" },
+  { id: "cls-combate-com-escudo", nome: "Combate com Escudo", protFisicas: ({ escudo }) => (escudo ? escudo() : 0) },
   { id: "leg-tora-resiliencia-da-mae-terra", nome: "Resiliência da Mãe Terra", pv: ({ n }) => 3 + n },
   { id: "leg-aetherideo-resistir-a-praga", nome: "Resistir à Praga", pv: ({ n }) => 3 + n },
   { id: "leg-draco-escamas-protetoras", nome: "Escamas Protetoras", reducao: 2 },
@@ -101,6 +110,10 @@ export const EFEITOS = [
   { id: "tri-herdeiro-ancestral-linhagem-celeste", nome: "Linhagem Celeste: dano RADIANTE", nomeDe: "Linhagem Celeste", situacao: "empoderado, escolheu mudar o dano", escolha: "tri-herdeiro-ancestral-empoderamento-ancestral", tipoDano: "Radiante" },
   { id: "tri-herdeiro-ancestral-poder-desperto", nome: "Poder Desperto", situacao: "empoderado neste turno", depende: "tri-herdeiro-ancestral-empoderamento-ancestral", danoAtaque: ({ prof }) => `${prof - 1}d6` },
   { id: "tri-pugilista-maratonista", nome: "Maratonista", situacao: "sem armadura nem escudo", desloc: ({ prof }) => 3 + 1.5 * (prof - 2) },
+  { id: "cls-especializacao-em-arma", nome: "Especialização em Arma", situacao: "atacando com a arma escolhida", acertoSe: { arma: true, valor: 2 } },
+  { id: "cls-pew-pew", expira: "fim", nome: "Pew Pew", situacao: "arma sacada neste turno", danoSe: { descritores: ["ARREMESSAV", "DISPARAV"], valor: "1d6" }, rotulo: "arma sacada" },
+  { id: "leg-kishin-forca-impactante", nome: "Força Impactante", situacao: "ATAQUE de FOR contra FOR ou CON", danoSe: { casa: (atk, ctx) => ctx.atributo === "for", valor: ({ prof }) => prof } },
+  { id: "tri-pugilista-agarradinho", nome: "Agarradinho", situacao: "acertando quem você está Agarrando", danoAtaque: "2d6", rotulo: "CONTUNDENTE" },
   { id: "leg-gorgon-forca-dos-cardumes", expira: "cena", nome: "Força dos Cardumes", situacao: "lutando em maior número", prot: { des: 1 }, acerto: 2 },
   { id: "leg-gnomo-ataque-feroz", expira: "fim", nome: "Ataque Feroz", situacao: "moveu 6 m ou mais antes do ataque", danoArma: "1d6" },
   { id: "leg-gnomo-membros-alongados", expira: "cena", nome: "Membros Alongados", situacao: "contra criatura Agarrada", danoAtaque: "1d6" },
@@ -151,14 +164,34 @@ export function atributoDeEfeito(f, campo) {
   return e[campo] === "chave" ? (f?.atributoConjuracao || "int") : e[campo];
 }
 
+// Comparação de descritores sem acento e em maiúsculas.
+const semAcento = (x) => String(x || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase();
+const temAlgum = (atk, lista = []) => { const desc = semAcento(atk?.descritores); return lista.some((d) => desc.includes(semAcento(d))); };
+
 // Dano extra condicional (danoSe) que vale para este ataque.
 export function danoCondicional(e, atk, ctx) {
   if (!e?.danoSe || !atk) return null;
-  const desc = String(atk.descritores || "").toUpperCase();
-  const casa = e.danoSe.descritores.some((d) => desc.includes(d)) || e.danoSe.tipos.includes(atk.tipoDano);
+  const { descritores = [], tipos = [], casa: teste } = e.danoSe;
+  const casa = temAlgum(atk, descritores) || tipos.includes(atk.tipoDano) || (typeof teste === "function" && !!teste(atk, ctx || {}));
   if (!casa) return null;
   const v = typeof e.danoSe.valor === "function" ? e.danoSe.valor(ctx) : e.danoSe.valor;
   return Number(v) > 0 || /d/.test(String(v)) ? String(v) : null;
+}
+
+// Bônus de acerto condicional (acertoSe) que vale para este ataque.
+export function acertoCondicional(e, atk, ctx) {
+  if (!e?.acertoSe || !atk) return 0;
+  const { descritores, arma } = e.acertoSe;
+  const casa = (descritores && temAlgum(atk, descritores)) || (arma && atk.arma);
+  if (!casa) return 0;
+  const v = typeof e.acertoSe.valor === "function" ? e.acertoSe.valor(ctx) : e.acertoSe.valor;
+  return Number(v) || 0;
+}
+// Efeitos ativos que mudam o acerto deste ataque: [{ nome, valor }].
+export function acertosDoAtaque(f, atk, ctx) {
+  return efeitosDaFicha(f).filter((e) => e.ativo)
+    .map((e) => ({ nome: e.nome, valor: e.acertoSe ? acertoCondicional(e, atk, ctx) : typeof e.acerto === "function" ? e.acerto(ctx) : Number(e.acerto) || 0 }))
+    .filter((x) => x.valor);
 }
 
 // Fichas que podem dar um efeito recebido (têm o talento do Comandante).

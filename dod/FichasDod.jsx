@@ -6,7 +6,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Plus, Trash2, Dices, ArrowLeft, Heart, Flame, Moon, Sparkles, Shield, ScrollText, Feather, Swords, Wand2, Pencil, Check, Camera, BookOpen, Minus, Search, FileDown, X, GripHorizontal } from "lucide-react";
 import {
   ATRIBUTOS, PERICIAS, LEGADOS, MALDICOES, CLASSES, TRILHAS, NIVEL_MIN, NIVEL_MAX, ATRIBUTO_MIN, ATRIBUTO_MAX, CATARSE_MAX,
-  ESCOLHAS_DE_PROFICIENCIA, bonusDeProficiencia, protecao, tipoDoDano, reducaoTotal, bonusDeReducao, deslocamentoTotal, iniciativaDaFicha, pvMaximo, peMaximo, pvAtual, peAtual, grauNaPericia, bonusDaPericia, expressaoDoTeste, atributoBase, aumentosDoAtributo, ehAumentoDeAtributo, periciasAutomaticas, idiomasAutomaticos, sincronizarAptidoes, equipamentoAutomatico, ATRIBUTO_MAX_COM_AUMENTO, protecoesAutomaticas, armasAutomaticas,
+  ESCOLHAS_DE_PROFICIENCIA, bonusDeProficiencia, protecao, tipoDoDano, reducaoTotal, bonusDeReducao, deslocamentoTotal, iniciativaDaFicha, pvMaximo, peMaximo, pvAtual, peAtual, grauNaPericia, bonusDaPericia, expressaoDoTeste, atributoBase, aumentosDoAtributo, ehAumentoDeAtributo, periciasAutomaticas, idiomasAutomaticos, sincronizarAptidoes, vagasDeInteligencia, escolhasDaInteligencia, equipamentoAutomatico, ATRIBUTO_MAX_COM_AUMENTO, protecoesAutomaticas, armasAutomaticas,
   rotuloDoTeste, fichaNova, normalizarFicha, nivelDaFicha, valorDoAtributo, PROTECOES_DA_CLASSE,
   pvCalculado, classeDaFicha, aptidoesDaFicha, bonusDaAptidao, dadoDeVida, progressao,
   TIPOS_DE_DANO, CAMADAS, TIPOS_DE_MODIFICACAO, ATRIBUTOS_DE_CONJURACAO, dadosValidos, bonusDeAtaque, expressaoDoAtaque, expressaoDoDano,
@@ -587,19 +587,21 @@ function ChipsDoPedido({ p, sel, gravar, chip, unico = false }) {
 function PainelDeEscolhas({ f, muda }) {
   const comPedidos = (f.habilidades || []).filter((h) => ESCOLHAS_DE_PROFICIENCIA[h.catalogo]);
   const temClasse = !!profDaClasse(f);
-  if (!temClasse && !comPedidos.length) return null;
+  const temInt = vagasDeInteligencia(f) > 0 || (f.escolhasInt || []).length > 0;
+  if (!temClasse && !comPedidos.length && !temInt) return null;
   const faltam = pedidosPendentes(f);
   return (
     <Bloco titulo="Escolhas de proficiência" extra={faltam ? `faltam ${faltam}` : "tudo escolhido"}>
       <div data-painel-escolhas style={{ display: "grid", gap: 8 }}>
         {temClasse && <EscolhasDaClasse f={f} muda={muda} />}
+        {temInt && <EscolhasDaInteligencia f={f} muda={muda} />}
         {comPedidos.map((h) => <EscolhasDeProficiencia key={h.id} f={f} muda={muda} h={h} />)}
       </div>
     </Bloco>
   );
 }
 function pedidosPendentes(f) {
-  let n = 0;
+  let n = escolhasDaInteligencia(f).length < vagasDeInteligencia(f) ? 1 : 0;
   const prof = profDaClasse(f);
   if (prof) for (const p of prof.pedidos) if (escolhidosDaClasse(f, p.id).length < p.quantos) n++;
   for (const h of f.habilidades || []) for (const p of ESCOLHAS_DE_PROFICIENCIA[h.catalogo] || []) {
@@ -607,6 +609,38 @@ function pedidosPendentes(f) {
     if (p.tipo === "arma" ? k === 0 : k < (p.quantos || 1)) n++;
   }
   return n;
+}
+
+// 11/12: Inteligência dá um truque ou uma perícia a cada 2 pontos positivos.
+function EscolhasDaInteligencia({ f, muda }) {
+  const vagas = vagasDeInteligencia(f);
+  const todas = Array.isArray(f.escolhasInt) ? f.escolhasInt.filter((x) => x && x.tipo && x.valor) : [];
+  const lista = f.habilidades || [];
+  const cheio = todas.length >= vagas;
+  const jaTem = new Set(lista.map((x) => x.catalogo).filter(Boolean));
+  const pericias = PERICIAS.filter((p) => !todas.some((e) => e.tipo === "pericia" && e.valor === p));
+  const truques = magiasPrincipais().filter((m) => m.camada === "Truque" && !jaTem.has(m.id));
+  const nome = (e) => (e.tipo === "truque" ? `Truque: ${magiasPrincipais().find((m) => m.id === e.valor)?.nome || e.valor}` : e.valor);
+  const porPericia = (v) => v && muda({ escolhasInt: [...todas, { tipo: "pericia", valor: v }] });
+  const porTruque = (id) => {
+    const m = magiasPrincipais().find((x) => x.id === id);
+    if (!m) return;
+    const novas = paraFicha(m, novoId).map((x, i) => (i === 0 ? { ...x, de: "Inteligência" } : x));
+    muda({ escolhasInt: [...todas, { tipo: "truque", valor: id, hab: novas[0].id }], habilidades: [...lista, ...novas] });
+  };
+  const tirar = (i) => {
+    const e = todas[i];
+    muda({ escolhasInt: todas.filter((_, j) => j !== i), ...(e.tipo === "truque" ? { habilidades: lista.filter((x) => x.id !== e.hab) } : {}) });
+  };
+  const sel = { ...pequeno, width: "auto", padding: "2px 4px" };
+  return (
+    <div data-escolhas-int style={{ display: "flex", gap: 4, flexWrap: "wrap", alignItems: "center" }}>
+      <span style={{ fontFamily: fM, fontSize: 10.5, color: cheio ? C.ossoSuave : C.vela }}>{cheio ? "✓ " : "Escolha — "}Inteligência {sinal(valorDoAtributo(f, "int"))}: truque ou perícia a cada 2 pontos ({Math.min(todas.length, vagas)}/{vagas}):</span>
+      {todas.map((e, i) => <button key={i} type="button" aria-label={`Tirar ${nome(e)}`} title={i >= vagas ? "A mais: a INT não dá mais essa escolha" : "Clique para tirar"} onClick={() => tirar(i)} style={{ ...estiloChip(i < vagas, false), ...(i >= vagas ? { borderColor: C.sangue, color: C.sangue } : {}) }}>{nome(e)} ×</button>)}
+      {!cheio && <select aria-label="Inteligência: perícia" value="" onChange={(e) => porPericia(e.target.value)} style={sel}><option value="">+ perícia…</option>{pericias.map((p) => <option key={p} value={p}>{p}</option>)}</select>}
+      {!cheio && <select aria-label="Inteligência: truque" value="" onChange={(e) => porTruque(e.target.value)} style={sel}><option value="">+ truque…</option>{truques.map((m) => <option key={m.id} value={m.id}>{m.nome}</option>)}</select>}
+    </div>
+  );
 }
 
 // 11/12: idiomas como etiquetas; escolhe dos conhecidos (livro + outras
@@ -617,6 +651,8 @@ function CampoIdiomas({ f, muda, fichas = [] }) {
   const tem = new Set(lista.map((x) => chaveIdioma(x)));
   const fixos = new Set(idiomasAutomaticos(f).map((x) => x.toLowerCase()));
   const sugestoes = sugestoesDeIdiomas(fichas).filter((x) => !tem.has(chaveIdioma(x)));
+  // 11/12: todos os idiomas (livro + outras fichas + os desta) sempre como opção.
+  const todasAsOpcoes = sugestoesDeIdiomas([...fichas, f]);
   const por = (v) => { const n = String(v || "").trim(); if (n && !tem.has(chaveIdioma(n))) muda({ idiomas: juntarIdiomas([...lista, n]) }); setTexto(""); };
   const tirar = (v) => muda({ idiomas: juntarIdiomas(lista.filter((x) => x !== v)) });
   const a = antecedentePorNome(f.antecedente);
@@ -634,11 +670,12 @@ function CampoIdiomas({ f, muda, fichas = [] }) {
         <datalist id="dod-idiomas">{sugestoes.map((x) => <option key={x} value={x} />)}</datalist>
         <button type="button" onClick={() => por(texto)} disabled={!texto.trim()} style={estiloChip(false, !texto.trim())}>Pôr</button>
       </div>
-      {sugestoes.length > 0 && (
-        <div style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
-          {sugestoes.map((x) => <button key={x} type="button" aria-label={`Pôr idioma ${x}`} onClick={() => por(x)} style={estiloChip(false, false)}>+ {x}</button>)}
-        </div>
-      )}
+      <div data-idiomas-opcoes style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
+        {todasAsOpcoes.map((x) => {
+          const marcado = tem.has(chaveIdioma(x));
+          return <button key={x} type="button" aria-pressed={marcado} aria-label={`${marcado ? "Tirar" : "Pôr"} idioma ${x}`} onClick={() => (marcado ? tirar(lista.find((y) => chaveIdioma(y) === chaveIdioma(x))) : por(x))} style={estiloChip(marcado, false)}>{marcado ? "✓" : "+"} {x}</button>;
+        })}
+      </div>
       {fontes.length > 0 && <div data-idiomas-fontes style={{ fontFamily: fM, fontSize: 10, color: lista.length < esperado ? C.vela : C.ossoSuave }}>{fontes.join(" · ")}{esperado ? ` — ${lista.length} de ${esperado}` : ""}</div>}
     </div>
   );

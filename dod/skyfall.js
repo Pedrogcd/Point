@@ -77,12 +77,26 @@ export function periciasAutomaticas(f) {
       out[p] = { grau: g === "expert" || a.grau === "expert" ? "expert" : "prof", fontes: [...a.fontes, h.nome] };
     }
   }
+  // 11/12: Inteligência — uma perícia (ou truque) a cada 2 pontos positivos.
+  for (const e of escolhasDaInteligencia(f)) {
+    if (e.tipo !== "pericia" || !PERICIAS.includes(e.valor)) continue;
+    const a = out[e.valor] || { grau: "prof", fontes: [] };
+    out[e.valor] = { grau: a.grau, fontes: [...a.fontes, "Inteligência"] };
+  }
   // 11/12: perícias da classe (fixas e escolhidas).
   for (const [p, fonte] of periciasDaClasse(f)) {
     const a = out[p] || { grau: "prof", fontes: [] };
     out[p] = { grau: a.grau, fontes: [...a.fontes, fonte] };
   }
   return out;
+}
+// 11/12: "Inteligência fornece um truque mágico ou proficiência em perícia
+// para cada dois pontos positivos" (Livro Básico, atributos). f.escolhasInt =
+// [{ tipo: "pericia", valor } | { tipo: "truque", valor: id da magia, hab: id na ficha }].
+export function vagasDeInteligencia(f) { return Math.floor(Math.max(0, valorDoAtributo(f, "int")) / 2); }
+export function escolhasDaInteligencia(f) {
+  const l = Array.isArray(f?.escolhasInt) ? f.escolhasInt.filter((x) => x && x.tipo && x.valor) : [];
+  return l.slice(0, vagasDeInteligencia(f));
 }
 // 11/12: cada "Aptidão" que vem de escolha (antecedente, legado, classe) ou
 // direto da classe ocupa uma linha de Aptidão da ficha, já proficiente.
@@ -99,6 +113,7 @@ export function aptidoesAutomaticas(f) {
       out.push({ chave: `${h.catalogo}:${pedido.id || "segredo"}:${i}`, fonte, sugestao: sug ? sug[1].trim() : "", grau: pedido.grau === "expert" ? "expert" : "prof" });
     });
   }
+  escolhasDaInteligencia(f).forEach((e, i) => { if (e.valor === "Aptidão") out.push({ chave: `int:${i}`, fonte: "Inteligência", sugestao: "", grau: "prof" }); });
   const p = profDaClasse(f);
   if (p) {
     const fonte = nomeDaClasse(f.classe);

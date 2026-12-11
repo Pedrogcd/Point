@@ -84,3 +84,20 @@ describe("Armas, armaduras e escudos automáticos (11/12)", () => {
     assert.deepEqual([c.armas.length, c.armaduras.length, c.escudos.length], [2, 2, 1]);
   });
 });
+
+describe("Inteligência dá truque ou perícia a cada 2 pontos (11/12)", async () => {
+  const { vagasDeInteligencia, escolhasDaInteligencia, periciasAutomaticas, sincronizarAptidoes } = await import("./skyfall.js");
+  it("conta só pontos positivos, de 2 em 2", () => {
+    assert.deepEqual([-1, 0, 1, 2, 3, 4].map((v) => vagasDeInteligencia({ atributos: { int: v } })), [0, 0, 0, 1, 1, 2]);
+  });
+  it("perícia escolhida marca a ficha; a mais não conta", () => {
+    const f = { atributos: { int: 2 }, escolhasInt: [{ tipo: "pericia", valor: "Arcanismo" }, { tipo: "pericia", valor: "Cultura" }] };
+    assert.equal(escolhasDaInteligencia(f).length, 1);
+    assert.deepEqual(periciasAutomaticas(f).Arcanismo.fontes, ["Inteligência"]);
+    assert.equal(periciasAutomaticas(f).Cultura, undefined);
+  });
+  it("Aptidão pela Inteligência ocupa uma linha", () => {
+    const l = sincronizarAptidoes({ atributos: { int: 2 }, escolhasInt: [{ tipo: "pericia", valor: "Aptidão" }] });
+    assert.equal(l[0].autoFonte, "Inteligência");
+  });
+});

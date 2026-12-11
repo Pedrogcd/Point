@@ -6,7 +6,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Plus, Trash2, Dices, ArrowLeft, Heart, Flame, Moon, Sparkles, Shield, ScrollText, Feather, Swords, Wand2, Pencil, Check, Camera, BookOpen, Minus, Search, FileDown, X } from "lucide-react";
 import {
   ATRIBUTOS, PERICIAS, LEGADOS, MALDICOES, CLASSES, TRILHAS, NIVEL_MIN, NIVEL_MAX, ATRIBUTO_MIN, ATRIBUTO_MAX, CATARSE_MAX,
-  ESCOLHAS_DE_PROFICIENCIA, bonusDeProficiencia, protecao, tipoDoDano, reducaoTotal, bonusDeReducao, deslocamentoTotal, iniciativaDaFicha, pvMaximo, peMaximo, pvAtual, peAtual, grauNaPericia, bonusDaPericia, expressaoDoTeste, atributoBase, aumentosDoAtributo, ehAumentoDeAtributo, periciasAutomaticas, idiomasAutomaticos, ATRIBUTO_MAX_COM_AUMENTO, protecoesAutomaticas, armasAutomaticas,
+  ESCOLHAS_DE_PROFICIENCIA, bonusDeProficiencia, protecao, tipoDoDano, reducaoTotal, bonusDeReducao, deslocamentoTotal, iniciativaDaFicha, pvMaximo, peMaximo, pvAtual, peAtual, grauNaPericia, bonusDaPericia, expressaoDoTeste, atributoBase, aumentosDoAtributo, ehAumentoDeAtributo, periciasAutomaticas, idiomasAutomaticos, sincronizarAptidoes, ATRIBUTO_MAX_COM_AUMENTO, protecoesAutomaticas, armasAutomaticas,
   rotuloDoTeste, fichaNova, normalizarFicha, nivelDaFicha, valorDoAtributo, PROTECOES_DA_CLASSE,
   pvCalculado, classeDaFicha, aptidoesDaFicha, bonusDaAptidao, dadoDeVida, progressao,
   TIPOS_DE_DANO, CAMADAS, TIPOS_DE_MODIFICACAO, ATRIBUTOS_DE_CONJURACAO, dadosValidos, bonusDeAtaque, expressaoDoAtaque, expressaoDoDano,
@@ -15,6 +15,7 @@ import {
 import { baixarPdfContinuo, LARGURA_DO_PDF } from "./pdfDaFicha.js";
 import { HABILIDADES_DE_CLASSE, CLASSES_DO_CATALOGO, gruposDaClasse, habilidadeParaFicha } from "./habilidades.js";
 import { HABILIDADES_DE_TRILHA, gruposDaTrilha, trilhaParaFicha, CATEGORIAS_DE_TRILHA, PAGINA_DA_TRILHA } from "./trilhas.js";
+import { profDaClasse, escolhidosDaClasse, gravarEscolhaDaClasse, nomeDaClasse, idiomasDaClasse, separarIdiomas, juntarIdiomas, sugestoesDeIdiomas, idiomasLivresDoTexto } from "./classesProf.js";
 import { HABILIDADES_DE_LEGADO, MALDICOES_DO_CATALOGO, PAGINA_DO_LEGADO, gruposDoLegado, herancasDoLegado, legadoParaFicha, preencherOrigem, podeEscolherArma, TIPOS_DE_SEGREDO, porAptidaoNaFicha, tirarAptidaoDaFicha } from "./legados.js";
 import { ARMAS as ARMAS_DO_LIVRO } from "./compendio.js";
 import { NOMES_DOS_ANTECEDENTES, antecedentePorNome, habilidadesDoAntecedente, NOTA_DO_DINHEIRO, eventoAoTrocarAntecedente } from "./antecedentes.js";
@@ -504,6 +505,105 @@ function EscolhaDeAptidoes({ f, muda, h, p, sel, gravarComPatch, chip }) {
         </>
       )}
     </>
+  );
+}
+
+// 11/12: escolhas de perícia/Proteção/opção da classe (f.escolhasClasse).
+function EscolhasDaClasse({ f, muda }) {
+  const prof = profDaClasse(f);
+  if (!prof) return null;
+  const chip = estiloChip;
+  const fixas = [...prof.pericias, ...prof.protecoes.map((x) => `Proteção ${ATRIBUTOS.find((a) => a.id === x)?.sigla}`), ...prof.aptidoes.map((x) => `Aptidão (${x})`)];
+  return (
+    <div data-escolhas-classe={f.classe} style={{ display: "grid", gap: 5 }}>
+      {fixas.length > 0 && <div style={{ fontFamily: fM, fontSize: 10.5, color: C.ossoSuave }}>✓ {nomeDaClasse(f.classe)} (fixas): {fixas.join(", ")}</div>}
+      {prof.pedidos.map((p) => {
+        const sel = escolhidosDaClasse(f, p.id);
+        const cheio = sel.length >= p.quantos;
+        const gravar = (v) => muda(gravarEscolhaDaClasse(f, p.id, v));
+        return (
+          <div key={p.id} data-pedido={`classe:${p.id}`} style={{ display: "flex", gap: 4, flexWrap: "wrap", alignItems: "center" }}>
+            <span style={{ fontFamily: fM, fontSize: 10.5, color: cheio ? C.ossoSuave : C.vela }}>{cheio ? "✓ " : "Escolha — "}{p.rotulo} ({sel.length}/{p.quantos}):</span>
+            <ChipsDoPedido p={p} sel={sel} gravar={gravar} chip={chip} unico={p.tipo === "opcao"} />
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+const estiloChip = (marcado, desab) => ({ padding: "2px 7px", borderRadius: 6, fontFamily: fM, fontSize: 11, cursor: desab ? "not-allowed" : "pointer", opacity: desab ? 0.4 : 1,
+  border: `1px solid ${marcado ? C.vela : C.linha}`, background: marcado ? C.vela : "transparent", color: marcado ? C.noite : C.osso });
+function ChipsDoPedido({ p, sel, gravar, chip, unico = false }) {
+  const cheio = p.quantos && sel.length >= p.quantos;
+  const opcoes = p.opcoes || (p.tipo === "pericia" ? PERICIAS : ATRIBUTOS.map((a) => a.id));
+  return opcoes.map((v) => {
+    const marcado = sel.includes(v);
+    const desab = !marcado && cheio && !unico;
+    const nome = p.tipo === "protecao" ? ATRIBUTOS.find((a) => a.id === v)?.sigla : v;
+    const clicar = () => gravar(marcado ? sel.filter((x) => x !== v) : unico ? [v] : [...sel, v]);
+    return <button key={v} type="button" aria-pressed={marcado} disabled={desab} aria-label={`${p.rotulo}: ${nome}`} onClick={clicar} style={chip(marcado, desab)}>{nome}</button>;
+  });
+}
+
+// 11/12: num só lugar, tudo que dá proficiência "à escolha": classe,
+// antecedente, legado, herança, talentos. O que for escolhido já marca a ficha.
+function PainelDeEscolhas({ f, muda }) {
+  const comPedidos = (f.habilidades || []).filter((h) => ESCOLHAS_DE_PROFICIENCIA[h.catalogo]);
+  const temClasse = !!profDaClasse(f);
+  if (!temClasse && !comPedidos.length) return null;
+  const faltam = pedidosPendentes(f);
+  return (
+    <Bloco titulo="Escolhas de proficiência" extra={faltam ? `faltam ${faltam}` : "tudo escolhido"}>
+      <div data-painel-escolhas style={{ display: "grid", gap: 8 }}>
+        {temClasse && <EscolhasDaClasse f={f} muda={muda} />}
+        {comPedidos.map((h) => <EscolhasDeProficiencia key={h.id} f={f} muda={muda} h={h} />)}
+      </div>
+    </Bloco>
+  );
+}
+function pedidosPendentes(f) {
+  let n = 0;
+  const prof = profDaClasse(f);
+  if (prof) for (const p of prof.pedidos) if (escolhidosDaClasse(f, p.id).length < p.quantos) n++;
+  for (const h of f.habilidades || []) for (const p of ESCOLHAS_DE_PROFICIENCIA[h.catalogo] || []) {
+    const k = Array.isArray(h.escolhas?.[p.id]) ? h.escolhas[p.id].length : 0;
+    if (p.tipo === "arma" ? k === 0 : k < (p.quantos || 1)) n++;
+  }
+  return n;
+}
+
+// 11/12: idiomas como etiquetas; escolhe dos conhecidos (livro + outras
+// fichas) ou escreve um novo. Continua gravado como texto ("comum, élfico").
+function CampoIdiomas({ f, muda, fichas = [] }) {
+  const [texto, setTexto] = useState("");
+  const lista = separarIdiomas(f.idiomas);
+  const tem = new Set(lista.map((x) => x.toLowerCase()));
+  const fixos = new Set(idiomasAutomaticos(f).map((x) => x.toLowerCase()));
+  const sugestoes = sugestoesDeIdiomas(fichas).filter((x) => !tem.has(x.toLowerCase()));
+  const por = (v) => { const n = String(v || "").trim(); if (n && !tem.has(n.toLowerCase())) muda({ idiomas: juntarIdiomas([...lista, n]) }); setTexto(""); };
+  const tirar = (v) => muda({ idiomas: juntarIdiomas(lista.filter((x) => x !== v)) });
+  const a = antecedentePorNome(f.antecedente);
+  const livres = (a ? idiomasLivresDoTexto(a.idiomas) : 0) + idiomasDaClasse(f);
+  const esperado = livres + (a && /comum/i.test(a.idiomas) ? 1 : 0) + fixos.size;
+  const fontes = [a && `${a.nome}: ${a.idiomas}`, idiomasDaClasse(f) && `${nomeDaClasse(f.classe)}: ${idiomasDaClasse(f)} à escolha`, fixos.size && `legado: ${[...fixos].join(", ")}`].filter(Boolean);
+  return (
+    <div data-idiomas style={{ display: "grid", gap: 6 }}>
+      <div style={{ display: "flex", gap: 4, flexWrap: "wrap", alignItems: "center", minHeight: 24 }}>
+        {lista.length === 0 && <span style={{ fontFamily: fX, fontSize: 12.5, fontStyle: "italic", color: C.ossoSuave }}>nenhum idioma</span>}
+        {lista.map((v) => <button key={v} type="button" data-idioma={v} aria-label={`Tirar idioma ${v}`} title="Clique para tirar" onClick={() => tirar(v)} style={estiloChip(true, false)}>{v} ×</button>)}
+      </div>
+      <div style={{ display: "flex", gap: 4, alignItems: "center" }}>
+        <input aria-label="Novo idioma" list="dod-idiomas" value={texto} placeholder="adicionar idioma…" onChange={(e) => setTexto(e.target.value)} onKeyDown={(e) => e.key === "Enter" && por(texto)} style={{ ...pequeno, flex: 1, minWidth: 0, padding: "3px 6px" }} />
+        <datalist id="dod-idiomas">{sugestoes.map((x) => <option key={x} value={x} />)}</datalist>
+        <button type="button" onClick={() => por(texto)} disabled={!texto.trim()} style={estiloChip(false, !texto.trim())}>Pôr</button>
+      </div>
+      {sugestoes.length > 0 && (
+        <div style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
+          {sugestoes.map((x) => <button key={x} type="button" aria-label={`Pôr idioma ${x}`} onClick={() => por(x)} style={estiloChip(false, false)}>+ {x}</button>)}
+        </div>
+      )}
+      {fontes.length > 0 && <div data-idiomas-fontes style={{ fontFamily: fM, fontSize: 10, color: lista.length < esperado ? C.vela : C.ossoSuave }}>{fontes.join(" · ")}{esperado ? ` — ${lista.length} de ${esperado}` : ""}</div>}
+    </div>
   );
 }
 
@@ -1098,8 +1198,8 @@ function Pericias({ f, muda, rolar, atributoTeste }) {
       aptidoes.forEach((a, i) => linhas.push(
         <div key={`apt${i}`} data-pericia={`Aptidão ${i + 1}`} style={linha}>
           <BotaoGrau g={a.grau} rot={`Aptidão ${i + 1}`} onClick={() => mudaApt(i, { grau: proximoGrau(a.grau) })} />
-          <span style={{ fontFamily: fX, fontSize: 13, color: a.grau ? C.osso : C.ossoSuave }}>Aptidão</span>
-          <input aria-label={`Aptidão ${i + 1}: qual`} value={a.nome} placeholder="____" onChange={(e) => mudaApt(i, { nome: e.target.value })} style={{ ...pequeno, flex: 1, minWidth: 0, padding: "3px 6px" }} />
+          <span style={{ fontFamily: fX, fontSize: 13, color: a.grau ? C.osso : C.ossoSuave }}>Aptidão{a.auto && <span data-aptidao-auto={i + 1} title={`Proficiente por: ${a.autoFonte}`} style={{ fontFamily: fM, fontSize: 9.5, color: C.vela, marginLeft: 4, display: "inline-block", maxWidth: 76, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", verticalAlign: "bottom" }}>· {a.autoFonte}</span>}</span>
+          <input aria-label={`Aptidão ${i + 1}: qual`} value={a.nome} placeholder={a.auto ? "qual? (ex.: Navegação)" : "____"} onChange={(e) => mudaApt(i, { nome: e.target.value })} style={{ ...pequeno, flex: 1, minWidth: 0, padding: "3px 6px" }} />
           <input aria-label={`Aptidão ${i + 1}: outro`} type="number" value={a.outro || ""} onChange={(e) => mudaApt(i, { outro: e.target.value })} style={numero} />
           <span style={{ fontFamily: fM, fontSize: 12, color: C.osso, width: 30, textAlign: "right" }}>{total(bonusDaAptidao(f, i))}</span>
           <button type="button" aria-label={`Testar Aptidão ${a.nome || i + 1}`} onClick={() => rolar({ atributo: atributoTeste, pericia: `Aptidão${a.nome ? ` com ${a.nome}` : ""}`, bonus: bonusDaAptidao(f, i) })} style={{ border: "none", background: "transparent", color: C.vela, cursor: "pointer", padding: 0 }}><Dices size={14} /></button>
@@ -1342,8 +1442,9 @@ function FolhaFace({ f, fichas, muda, rolar, passarTurno, ataques, irPara, atrib
   return (
     <div style={grade(300)}>
       <div style={{ display: "grid", gap: 10 }}>
+        <PainelDeEscolhas f={f} muda={muda} />
         <Pericias f={f} muda={muda} rolar={rolar} atributoTeste={atributoTeste} />
-        <Bloco titulo="Idiomas" extra={idiomasAutomaticos(f).length ? `do legado: ${idiomasAutomaticos(f).join(", ")}` : undefined}><Texto f={f} muda={muda} k="idiomas" rot="Idiomas" linhas={2} /></Bloco>
+        <Bloco titulo="Idiomas"><CampoIdiomas f={f} muda={muda} fichas={fichas} /></Bloco>
         <Bloco titulo="Proficiências">
           <div style={{ display: "grid", gap: 6 }}>
             <Campo rot="Armas"><Linha f={f} muda={muda} k="profArmas" rot="Proficiência: armas" />
@@ -1721,6 +1822,7 @@ function FolhaClasse({ f, muda, rolarNoChat, gm }) {
           <Campo rot="PE por nível"><div style={campo}>3</div></Campo>
           <Campo rot="Multiclasse"><Linha f={f} muda={muda} k="multiclasse" rot="Multiclasse" /></Campo>
         </div>
+        {profDaClasse(f) && <div style={{ marginTop: 8 }}><div style={{ ...rotulo, marginBottom: 4 }}>Proficiências da classe</div><EscolhasDaClasse f={f} muda={muda} /></div>}
         {f.classe && <div style={{ marginTop: 8 }}><EquipamentoInicial f={f} muda={muda} rolarNoChat={rolarNoChat} gm={gm} fonte="classe" /></div>}
       </Bloco>
       <Bloco titulo="Recursos de classe" extra="ex.: Ataque Especializado · Artimanhas · Façanhas · Truques conhecidos">
@@ -1941,6 +2043,9 @@ export function Ficha({ f, salvar, rolarNoChat, falarNoChat, onVoltar, gm, rotul
       const faltam = idiomasAutomaticos(nova).filter((x) => !atual.toLowerCase().includes(x.toLowerCase()));
       if (faltam.length) nova.idiomas = [atual.trim(), ...faltam].filter(Boolean).join(", ");
     }
+    // 11/12: "Aptidão" escolhida (antecedente, legado, classe) marca uma linha de Aptidão.
+    const apt = sincronizarAptidoes(nova);
+    if (apt) nova.aptidoesLista = apt;
     salvar(nova);
   };
   // "Próximo turno" (09/12): o seu turno acabou e o próximo começa — desliga

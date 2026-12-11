@@ -10,6 +10,7 @@
 import { efeitosDaFicha, somaDeEfeitos, atributoDeEfeito, danoCondicional, FISICAS, MENTAIS } from "./efeitos.js";
 import { PROFICIENCIAS_DO_LEGADO as PROF_LEG, ESCOLHAS_DE_PROFICIENCIA as ESC_LEG } from "./legados.js";
 import { PROFICIENCIAS_DO_ANTECEDENTE, ESCOLHAS_DO_ANTECEDENTE, eventoInicial } from "./antecedentes.js";
+import { periciasDaClasse, protecoesDaClasse, aptidoesDaClasse, nomeDaClasse, escolhidosDaClasse, profDaClasse } from "./classesProf.js";
 
 // Proficiências fixas e "à sua escolha" do legado, herança, talento e antecedente.
 export const PROFICIENCIAS_DO_LEGADO = { ...PROF_LEG, ...PROFICIENCIAS_DO_ANTECEDENTE };
@@ -76,7 +77,68 @@ export function periciasAutomaticas(f) {
       out[p] = { grau: g === "expert" || a.grau === "expert" ? "expert" : "prof", fontes: [...a.fontes, h.nome] };
     }
   }
+  // 11/12: perícias da classe (fixas e escolhidas).
+  for (const [p, fonte] of periciasDaClasse(f)) {
+    const a = out[p] || { grau: "prof", fontes: [] };
+    out[p] = { grau: a.grau, fontes: [...a.fontes, fonte] };
+  }
   return out;
+}
+// 11/12: cada "Aptidão" que vem de escolha (antecedente, legado, classe) ou
+// direto da classe ocupa uma linha de Aptidão da ficha, já proficiente.
+// [{ chave, fonte, sugestao, grau }]
+export function aptidoesAutomaticas(f) {
+  const out = [];
+  for (const h of f?.habilidades || []) {
+    const fixa = PROFICIENCIAS_DO_LEGADO[h.catalogo]?.pericias?.["Aptidão"];
+    if (fixa) out.push({ chave: `${h.catalogo}:fixa`, fonte: h.nome, sugestao: "", grau: fixa === "expert" ? "expert" : "prof" });
+    escolhasDe(h, "pericia").forEach(([p, pedido], i) => {
+      if (p !== "Aptidão") return;
+      const sug = /Aptidão \(([^:)]+)/.exec(pedido.rotulo || "");
+      const fonte = /^Antecedente: /.test(h.de || "") ? h.de.slice(13) : h.nome;
+      out.push({ chave: `${h.catalogo}:${pedido.id || "segredo"}:${i}`, fonte, sugestao: sug ? sug[1].trim() : "", grau: pedido.grau === "expert" ? "expert" : "prof" });
+    });
+  }
+  const p = profDaClasse(f);
+  if (p) {
+    const fonte = nomeDaClasse(f.classe);
+    p.pedidos.filter((x) => x.tipo === "pericia").forEach((x) => {
+      if (escolhidosDaClasse(f, x.id).includes("Aptidão")) out.push({ chave: `classe:${f.classe}:${x.id}`, fonte, sugestao: "", grau: "prof" });
+    });
+    aptidoesDaClasse(f).forEach((a, i) => out.push({ chave: `classe:${f.classe}:apt${i}`, fonte, sugestao: a.sugestao, grau: "prof" }));
+  }
+  return out;
+}
+// Põe/tira as Aptidões automáticas nas linhas da ficha (marca a linha com
+// auto = chave). Devolve a lista nova ou null se nada mudou.
+export function sincronizarAptidoes(f) {
+  const l = Array.isArray(f?.aptidoesLista) ? f.aptidoesLista : [];
+  const linhas = Array.from({ length: Math.max(APTIDOES_NA_FICHA, l.length) }, (_, i) => ({ nome: "", grau: "", outro: 0, ...(l[i] || {}) }));
+  const autos = aptidoesAutomaticas(f);
+  const chaves = new Set(autos.map((a) => a.chave));
+  let mudou = false;
+  linhas.forEach((a, i) => {
+    if (a.auto && !chaves.has(a.auto)) {
+      const { auto, autoFonte, autoSug, ...resto } = a;
+      linhas[i] = { ...resto, grau: a.grau === "prof" ? "" : a.grau, nome: autoSug && a.nome === autoSug ? "" : a.nome };
+      mudou = true;
+    }
+  });
+  for (const a of autos) {
+    const j = linhas.findIndex((x) => x.auto === a.chave);
+    if (j >= 0) {
+      if (linhas[j].autoFonte !== a.fonte) { linhas[j] = { ...linhas[j], autoFonte: a.fonte }; mudou = true; }
+      continue;
+    }
+    const n = a.sugestao.toLowerCase();
+    let i = n ? linhas.findIndex((x) => !x.auto && String(x.nome).trim().toLowerCase() === n) : -1;
+    if (i < 0) i = linhas.findIndex((x) => !x.auto && !String(x.nome).trim() && !x.grau);
+    if (i < 0) continue; // sem linha livre
+    const x = linhas[i];
+    linhas[i] = { ...x, nome: String(x.nome).trim() ? x.nome : a.sugestao, grau: x.grau === "expert" || a.grau === "expert" ? "expert" : "prof", auto: a.chave, autoFonte: a.fonte, autoSug: a.sugestao };
+    mudou = true;
+  }
+  return mudou ? linhas : null;
 }
 // O que a habilidade guardou em h.escolhas para os pedidos de um tipo:
 // [[valor, pedido], ...].
@@ -92,6 +154,7 @@ function escolhasDe(h, tipo) {
 export function protecoesAutomaticas(f) {
   const out = {};
   for (const h of f?.habilidades || []) for (const [id] of escolhasDe(h, "protecao")) out[id] = [...(out[id] || []), h.nome];
+  for (const id of protecoesDaClasse(f)) out[id] = [...(out[id] || []), nomeDaClasse(f.classe)];
   return out;
 }
 export function armasAutomaticas(f) {
@@ -185,7 +248,8 @@ export function aptidoesDaFicha(f) {
   const l = Array.isArray(f?.aptidoesLista) ? f.aptidoesLista : [];
   return Array.from({ length: APTIDOES_NA_FICHA }, (_, i) => {
     const a = l[i] || {};
-    return { nome: String(a.nome || ""), grau: a.grau === "prof" || a.grau === "expert" ? a.grau : "", outro: Math.round(Number(a.outro) || 0) };
+    return { nome: String(a.nome || ""), grau: a.grau === "prof" || a.grau === "expert" ? a.grau : "", outro: Math.round(Number(a.outro) || 0),
+      ...(a.auto ? { auto: a.auto, autoFonte: a.autoFonte || "", autoSug: a.autoSug || "" } : {}) };
   });
 }
 export function bonusDaAptidao(f, i) { const a = aptidoesDaFicha(f)[i]; return a ? bonusDoGrau(f, a.grau) + a.outro : 0; }
@@ -226,6 +290,8 @@ export function normalizarFicha(f) {
     ataques: Array.isArray(f?.ataques) ? f.ataques.filter((a) => a && a.id) : [],
     habilidades: Array.isArray(f?.habilidades) ? f.habilidades.filter((h) => h && h.id) : [] };
   out.eventoMarcante = eventoInicial(f);
+  const apt = sincronizarAptidoes(out);
+  if (apt) out.aptidoesLista = apt;
   return out;
 }
 // Recursos atuais (vazio = cheio).

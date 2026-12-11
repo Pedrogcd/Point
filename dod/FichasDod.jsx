@@ -15,6 +15,7 @@ import {
 import { baixarPdfContinuo, LARGURA_DO_PDF } from "./pdfDaFicha.js";
 import { HABILIDADES_DE_CLASSE, CLASSES_DO_CATALOGO, gruposDaClasse, habilidadeParaFicha } from "./habilidades.js";
 import { HABILIDADES_DE_TRILHA, gruposDaTrilha, trilhaParaFicha, CATEGORIAS_DE_TRILHA, PAGINA_DA_TRILHA } from "./trilhas.js";
+import { ESTADOS_DO_ITEM, estadoDoItem, volumeDosItens, armaduraEquipada, reducaoDaArmadura, ataquesEquipados, itemDoAtaque, mudarEstadoDoItem } from "./equipamento.js";
 import { profDaClasse, escolhidosDaClasse, gravarEscolhaDaClasse, nomeDaClasse, idiomasDaClasse, separarIdiomas, juntarIdiomas, sugestoesDeIdiomas, idiomasLivresDoTexto } from "./classesProf.js";
 import { HABILIDADES_DE_LEGADO, MALDICOES_DO_CATALOGO, PAGINA_DO_LEGADO, gruposDoLegado, herancasDoLegado, legadoParaFicha, preencherOrigem, podeEscolherArma, TIPOS_DE_SEGREDO, porAptidaoNaFicha, tirarAptidaoDaFicha } from "./legados.js";
 import { ARMAS as ARMAS_DO_LIVRO } from "./compendio.js";
@@ -26,6 +27,7 @@ import { ganhoDoNivel, recursosDaClasse, resumoAutomatico, sincronizarHabilidade
 import { magiasPrincipais, paraFicha, CAMADAS_DE_MAGIA } from "./magias.js";
 import { uploadPortrait } from "../imageUpload.js";
 import AjustarRetrato from "./AjustarRetrato.jsx";
+import { RolagemNaMesa } from "../MesaView.jsx";
 import { CONDICOES_SKYFALL, criarConexaoMesa, ESPACO_DOD, novoId, juntarObjeto, tirarObjeto, rolarExpressao, mensagemDeRolagem, mensagemDeFala, lerCorDoDado } from "../mesa.js";
 
 import { C, forcarTema } from "./tema.js";
@@ -89,7 +91,9 @@ export function useFichasDod(supabase) {
     // 09/12: resumo de onde vem cada parcela ("7 arma + 3 FOR + 4 Ataque Poderoso").
     if (parcelas) { const t = parcelas(r); if (t) r.parcelas = t.slice(0, 200); }
     const autor = { id: `ficha:${f.id}`, nome: f.nome || "Ficha", img: f.retrato || null, tipo: "ficha" };
-    try { await conexao.enviarMensagem(mensagemDeRolagem(autor, r, { rotulo: rot, gm, cor: lerCorDoDado() })); } catch (e) { setErro("A rolagem não chegou ao chat da Mesa."); }
+    const m = mensagemDeRolagem(autor, r, { rotulo: rot, gm, cor: lerCorDoDado() });
+    mostrarRolagemNaFicha(m);
+    try { await conexao.enviarMensagem(m); } catch (e) { setErro("A rolagem não chegou ao chat da Mesa."); }
     return r;
   }
   async function falarNoChat(f, texto, { gm = false, tipo = "emote" } = {}) {
@@ -97,6 +101,32 @@ export function useFichasDod(supabase) {
     try { await conexao.enviarMensagem(mensagemDeFala(autor, texto, { gm, tipo })); } catch (e) { setErro("A mensagem não chegou ao chat da Mesa."); }
   }
   return { fichas, salvar, apagar, rolarNoChat, falarNoChat, erro };
+}
+
+// 11/12: a rolagem feita na ficha aparece animada por cima dela, igual à
+// Mesa (dados girando, 20/máximo e 1 natural destacados, total no fim).
+const ouvintesDeRolagem = new Set();
+function mostrarRolagemNaFicha(m) { for (const fn of ouvintesDeRolagem) fn(m); }
+function RolagensNaFicha() {
+  const [lista, setLista] = useState([]);
+  useEffect(() => {
+    const fn = (m) => {
+      const chave = `${m.id || Math.random()}`;
+      setLista((l) => [...l.slice(-2), { ...m, _k: chave }]);
+      setTimeout(() => setLista((l) => l.filter((x) => x._k !== chave)), 3300);
+    };
+    ouvintesDeRolagem.add(fn);
+    return () => ouvintesDeRolagem.delete(fn);
+  }, []);
+  if (!lista.length) return null;
+  return (
+    <div data-so-na-tela data-rolagens-na-ficha style={{ position: "fixed", left: "50%", top: "38%", transform: "translate(-50%, -50%)", zIndex: 900, display: "grid", gap: 8, justifyItems: "center", pointerEvents: "none" }}>
+      <style>{`@keyframes mesaRolaEntra { 0% { transform: translate(-160px, -60px) rotate(-620deg) scale(0.5); opacity: 0; } 55% { opacity: 1; } 75% { transform: translate(8px, 4px) rotate(18deg) scale(1.08); } 100% { transform: translate(0, 0) rotate(0deg) scale(1); opacity: 1; } }
+@keyframes mesaRolaTotal { 0% { transform: scale(0.4); opacity: 0; } 70% { transform: scale(1.15); opacity: 1; } 100% { transform: scale(1); opacity: 1; } }
+@keyframes mesaRolaSai { from { opacity: 1; } to { opacity: 0; } }`}</style>
+      {lista.map((m) => <RolagemNaMesa key={m._k} m={m} />)}
+    </div>
+  );
 }
 
 function Botao({ children, onClick, cor = C.vela, cheio = false, title, disabled, style }) {
@@ -181,6 +211,7 @@ async function rolarAtaqueCompleto({ f, atk, nome, vantagem, rolarNoChat, gm, me
 
 function Ataques({ f, muda, rolarNoChat, gm, vantagem, onResultado }) {
   const lista = f.ataques || [];
+  const { ativos, guardados } = ataquesEquipados(f);
   const mudaAtk = (id, p) => muda({ ataques: lista.map((a) => (a.id === id ? { ...a, ...p } : a)) });
   return (
     <section aria-label="Ataques" style={{ background: C.painel, border: `1px solid ${C.linha}`, borderRadius: 10, padding: 12, display: "grid", gap: 8, minWidth: 0 }}>
@@ -188,8 +219,14 @@ function Ataques({ f, muda, rolarNoChat, gm, vantagem, onResultado }) {
         <h3 style={{ margin: 0, fontFamily: fT, fontSize: 14, letterSpacing: 1.2, color: C.vermelho, display: "flex", alignItems: "center", gap: 6 }}><Swords size={15} /> Ataques</h3>
         <Botao onClick={() => muda({ ataques: [...lista, { id: novoId("atk"), nome: "Novo ataque", atributo: "for", proficiente: true, dano: "1d8", tipoDano: "Cortante", alcance: "1,5 m" }] })} style={{ marginLeft: "auto" }}><Plus size={13} /> Ataque</Botao>
       </div>
-      {lista.length === 0 && <div style={{ fontFamily: fX, fontStyle: "italic", color: C.ossoSuave, fontSize: 13 }}>Nenhum ataque ainda.</div>}
-      {lista.map((a0) => {
+      {ativos.length === 0 && <div style={{ fontFamily: fX, fontStyle: "italic", color: C.ossoSuave, fontSize: 13 }}>{guardados.length ? "Nenhuma arma equipada." : "Nenhum ataque ainda."}</div>}
+      {guardados.length > 0 && (
+        <div data-ataques-guardados style={{ display: "flex", gap: 4, flexWrap: "wrap", alignItems: "center", fontFamily: fM, fontSize: 10.5, color: C.ossoSuave }}>
+          não equipadas:
+          {guardados.map((a) => { const x = itemDoAtaque(f, a); return <button key={a.id} type="button" aria-label={`Equipar ${a.nome}`} title="Equipar (Inventário)" onClick={() => muda(mudarEstadoDoItem(f, x.id, "equipado", novoId))} style={estiloChip(false, false)}>{a.nome} · equipar</button>; })}
+        </div>
+      )}
+      {ativos.map((a0) => {
         const a = { ...a0, arma: true }; // ataques da lista são com arma (Estado de Fluidez etc.)
         const valido = dadosValidos(a.dano);
         return (
@@ -1012,7 +1049,11 @@ function TabelaEditavel({ linhas, colunas, onMudar, novo, rot }) {
               <tr key={x.id}>
                 {colunas.map((c) => (
                   <td key={c.k} style={{ padding: 2 }}>
-                    <input aria-label={`${rot}: ${c.rotulo}`} value={x[c.k] ?? ""} onChange={(e) => muda(x.id, { [c.k]: e.target.value })} style={{ ...pequeno, padding: "4px 6px" }} />
+                    {c.opcoes
+                      ? <select aria-label={`${rot}: ${c.rotulo}${x.nome ? ` (${x.nome})` : ""}`} value={c.valor ? c.valor(x) : x[c.k] ?? ""} onChange={(e) => (c.aoMudar ? c.aoMudar(x, e.target.value) : muda(x.id, { [c.k]: e.target.value }))} style={{ ...pequeno, padding: "3px 2px", ...(c.estilo ? c.estilo(x) : {}) }}>
+                          {c.opcoes.map(([v, t]) => <option key={v} value={v}>{t}</option>)}
+                        </select>
+                      : <input aria-label={`${rot}: ${c.rotulo}`} value={x[c.k] ?? ""} onChange={(e) => muda(x.id, { [c.k]: e.target.value })} style={{ ...pequeno, padding: "4px 6px" }} />}
                   </td>
                 ))}
                 <td><button type="button" aria-label={`Remover linha de ${rot}`} onClick={() => onMudar(l.filter((y) => y.id !== x.id))} style={{ border: "none", background: "transparent", color: C.ossoSuave, cursor: "pointer" }}><Trash2 size={12} /></button></td>
@@ -1323,6 +1364,7 @@ function Combate({ f, fichas, muda, rolar, passarTurno }) {
   const sigla = (id) => ATRIBUTOS.find((a) => a.id === id)?.sigla || id;
   const desl = deslocamentoTotal(f);
   const redBonus = bonusDeReducao(f);
+  const redArm = armaduraEquipada(f);
   const notinha = { fontFamily: fM, fontSize: 10, color: C.espectro, marginTop: 3 };
   return (
     <div style={{ display: "grid", gap: 10 }}>
@@ -1335,8 +1377,10 @@ function Combate({ f, fichas, muda, rolar, passarTurno }) {
         </div>
         <div style={caixa}><div style={rotulo}>Desloc. m·q</div><Linha f={f} muda={muda} k="deslocamento" rot="Deslocamento" />
           {desl.bonus ? <div data-deslocamento-total style={notinha}>com habilidades: {desl.texto}</div> : null}</div>
-        <div style={caixa}><div style={rotulo}>Red. dano</div><input aria-label="Redução de dano" type="number" value={f.reducaoDano ?? ""} onChange={(e) => muda({ reducaoDano: e.target.value })} style={{ ...campo, textAlign: "center", fontFamily: fT, fontSize: 18 }} />
-          {redBonus ? <div data-reducao-total style={notinha}>com habilidades: {reducaoTotal(f)}</div> : null}</div>
+        <div style={caixa}><div style={rotulo}>Red. dano</div>
+          <div data-reducao-total title="armadura e escudo equipados (com proficiência) + habilidades + outro" style={{ fontFamily: fT, fontSize: 22, color: C.osso, textAlign: "center" }}>{reducaoTotal(f) + reducaoDaArmadura(f)}</div>
+          {(redArm.armadura || redArm.escudo || redBonus) ? <div style={notinha}>{[redArm.armadura && `${redArm.armadura.nome} ${redArm.armadura.proficiente ? redArm.armadura.rd : "0 (sem prof.)"}`, redArm.escudo && `${redArm.escudo.nome} ${redArm.escudo.proficiente ? redArm.escudo.rd : "0 (sem prof.)"}`, redBonus && `habilidades ${redBonus}`].filter(Boolean).join(" · ")}</div> : null}
+          <input aria-label="Redução de dano" type="number" value={f.reducaoDano ?? ""} placeholder="outro" onChange={(e) => muda({ reducaoDano: e.target.value })} style={{ ...pequeno, padding: "2px 4px", textAlign: "center" }} /></div>
       </div>
       <EfeitosDeHabilidades f={f} fichas={fichas} muda={muda} passarTurno={passarTurno} />
 
@@ -1936,6 +1980,9 @@ function FolhaInventario({ f, muda, rolarNoChat, gm }) {
   const car = valorDoAtributo(f, "car");
   const prof = bonusDeProficiencia(nivelDaFicha(f));
   const limiteVol = Number(f.volumeLimite) || 0;
+  const vol = volumeDosItens(f);
+  const arm = armaduraEquipada(f);
+  const corEstado = (x) => ({ equipado: { color: C.vela, fontWeight: 700 }, guardado: { color: C.ossoSuave, fontStyle: "italic" } })[estadoDoItem(x)] || {};
   return (
     <div style={{ display: "grid", gap: 10 }}>
       <div style={grade(240)}>
@@ -1948,11 +1995,12 @@ function FolhaInventario({ f, muda, rolarNoChat, gm }) {
         </Bloco>
         <Bloco titulo="Volume" extra="limite pela FOR (tab. 3-1)">
           <div style={{ display: "grid", gap: 8, gridTemplateColumns: "repeat(3, minmax(0, 1fr))" }}>
-            <Campo rot="Atual"><input aria-label="Volume atual" type="number" value={f.volumeAtual ?? ""} onChange={(e) => muda({ volumeAtual: e.target.value })} style={{ ...campo, textAlign: "center" }} /></Campo>
+            <Campo rot="Atual"><div data-volume-atual style={{ ...campo, textAlign: "center", color: limiteVol && vol.total > limiteVol ? C.sangue : C.osso }}>{vol.total}</div></Campo>
             <Campo rot="Limite"><input aria-label="Limite de volume" type="number" value={f.volumeLimite ?? ""} onChange={(e) => muda({ volumeLimite: e.target.value })} style={{ ...campo, textAlign: "center" }} /></Campo>
             <Campo rot="Máx. (2×)"><div style={{ ...campo, textAlign: "center" }}>{limiteVol ? limiteVol * 2 : "—"}</div></Campo>
           </div>
-          <div style={{ fontFamily: fM, fontSize: 9.5, color: C.ossoSuave, marginTop: 6 }}>acima do limite: desloc. ½, desvantagem em testes físicos, Desprotegido (físico)</div>
+          <div style={{ fontFamily: fM, fontSize: 10, color: C.ossoSuave, marginTop: 6 }}>equipado {vol.equipado} + carregado {vol.carregado}{vol.guardado ? ` · guardado ${vol.guardado} (não conta)` : ""}</div>
+          <div style={{ fontFamily: fM, fontSize: 9.5, color: limiteVol && vol.total > limiteVol ? C.sangue : C.ossoSuave, marginTop: 3 }}>acima do limite: desloc. ½, desvantagem em testes físicos, Desprotegido (físico)</div>
         </Bloco>
         <Bloco titulo="Fragmentação" extra="CAR + (prof. × 2)">
           <div style={{ display: "grid", gap: 8, gridTemplateColumns: "repeat(2, minmax(0, 1fr))" }}>
@@ -1961,14 +2009,22 @@ function FolhaInventario({ f, muda, rolarNoChat, gm }) {
           </div>
         </Bloco>
       </div>
-      <Bloco titulo="Armadura & escudo">
-        <div style={{ display: "grid", gap: 8, gridTemplateColumns: "repeat(auto-fit, minmax(min(140px, 100%), 1fr))" }}>
+      <Bloco titulo="Armadura & escudo" extra={arm.armadura || arm.escudo ? "do que está equipado no Equipamento" : "marque no Equipamento o que está equipado"}>
+        {(arm.armadura || arm.escudo) ? (
+          <div data-armadura-equipada style={{ display: "grid", gap: 8, gridTemplateColumns: "repeat(auto-fit, minmax(min(140px, 100%), 1fr))" }}>
+            <Campo rot="Armadura"><div style={campo}>{arm.armadura?.nome || "—"}</div></Campo>
+            <Campo rot="RD"><div style={{ ...campo, color: arm.armadura && !arm.armadura.proficiente ? C.sangue : C.osso }}>{arm.armadura ? (arm.armadura.proficiente ? arm.armadura.rd : `0 (sem proficiência em ${arm.armadura.tipo.toLowerCase()})`) : "—"}</div></Campo>
+            <Campo rot="Descritores"><div style={campo}>{arm.armadura?.descritores || "—"}</div></Campo>
+            <Campo rot="Escudo"><div style={campo}>{arm.escudo?.nome || "—"}</div></Campo>
+            <Campo rot="Bônus"><div style={{ ...campo, color: arm.escudo && !arm.escudo.proficiente ? C.sangue : C.osso }}>{arm.escudo ? (arm.escudo.proficiente ? arm.escudo.rd : "0 (sem proficiência)") : "—"}</div></Campo>
+          </div>
+        ) : <div style={{ display: "grid", gap: 8, gridTemplateColumns: "repeat(auto-fit, minmax(min(140px, 100%), 1fr))" }}>
           <Campo rot="Armadura"><Linha f={f} muda={muda} k="armadura" rot="Armadura" /></Campo>
           <Campo rot="RD"><Linha f={f} muda={muda} k="armaduraRd" rot="RD da armadura" /></Campo>
           <Campo rot="Descritores"><Linha f={f} muda={muda} k="armaduraDescritores" rot="Descritores da armadura" /></Campo>
           <Campo rot="Escudo"><Linha f={f} muda={muda} k="escudo" rot="Escudo" /></Campo>
           <Campo rot="Bônus"><Linha f={f} muda={muda} k="escudoBonus" rot="Bônus do escudo" /></Campo>
-        </div>
+        </div>}
       </Bloco>
       <Bloco titulo="Equipamento">
         {(pacoteInicial(f, "classe") || pacoteInicial(f, "antecedente")) && !(f.equipamentoInicial?.classe === f.classe && f.equipamentoInicial?.antecedente === antecedentePorNome(f.antecedente)?.nome) && (
@@ -1978,7 +2034,7 @@ function FolhaInventario({ f, muda, rolarNoChat, gm }) {
           </div>
         )}
         <TabelaEditavel rot="Equipamento" linhas={f.itens} onMudar={(l) => muda({ itens: l })} novo={{ nome: "", qtd: "1", vol: "", frag: "", descritores: "" }}
-          colunas={[{ k: "nome", rotulo: "Item" }, { k: "qtd", rotulo: "Qtd", largura: 50 }, { k: "vol", rotulo: "Vol", largura: 50 }, { k: "frag", rotulo: "Frag", largura: 50 }, { k: "descritores", rotulo: "Descritores" }]} />
+          colunas={[{ k: "estado", rotulo: "Estado", largura: 104, opcoes: ESTADOS_DO_ITEM, valor: estadoDoItem, estilo: corEstado, aoMudar: (x, v) => muda(mudarEstadoDoItem(f, x.id, v, novoId)) }, { k: "nome", rotulo: "Item" }, { k: "qtd", rotulo: "Qtd", largura: 50 }, { k: "vol", rotulo: "Vol", largura: 50 }, { k: "frag", rotulo: "Frag", largura: 50 }, { k: "descritores", rotulo: "Descritores" }]} />
         {f.equipamento ? <div style={{ marginTop: 8 }}><span style={rotulo}>Notas de equipamento</span><Texto f={f} muda={muda} k="equipamento" rot="Notas de equipamento" linhas={3} /></div> : null}
       </Bloco>
       <Bloco titulo="Sigilos & itens encantados" extra="até 2 prefixos + 2 sufixos por item">
@@ -2087,6 +2143,7 @@ export function Ficha({ f, salvar, rolarNoChat, falarNoChat, onVoltar, gm, rotul
     // key: ao entrar/sair do PDF claro a ficha remonta, senão os campos com
     // style={campo} (mesmo objeto) não releem a paleta.
     <div key={pdf === "claro" ? "papel" : "tema"} ref={noDaFicha} data-ficha-aberta={f.nome} data-ficha-pdf={pdf ? "sim" : undefined} style={{ display: "grid", gap: 12, ...(pdf ? { background: C.noite, padding: 16, width: LARGURA_DO_PDF, maxWidth: "none", boxSizing: "border-box" } : {}) }}>
+      <RolagensNaFicha />
       {pdf && (
         <div data-so-na-tela role="status" style={{ position: "fixed", left: 16, bottom: 16, zIndex: 50, display: "flex", alignItems: "center", gap: 10, padding: "10px 14px", borderRadius: 10, background: C.painel, border: `1px solid ${C.vela}`, color: C.osso, fontFamily: fX, fontSize: 14, boxShadow: "0 6px 20px #0006" }}>
           <FileDown size={16} color={C.vela} /> Gerando o PDF…

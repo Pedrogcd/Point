@@ -230,7 +230,7 @@ export function dadosDaRolagem(rol) {
   }
   return (rol.faces || []).map((v) => ({ lados: 10, valor: v, apagado: false, max: v === 10, um: v === 1, sucesso: v === 10 || v >= rol.alvo }));
 }
-function RolagemNaMesa({ m }) {
+export function RolagemNaMesa({ m }) {
   const dados = dadosDaRolagem(m.rolagem).slice(0, 12);
   const pouso = 900 + dados.length * 80;
   const [rolando, setRolando] = useState(true);

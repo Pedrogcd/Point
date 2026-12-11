@@ -3,7 +3,7 @@
 // Cada linha da classe é um item fixo ou uma escolha (a)/(b).
 import { ARMAS, ARMADURAS } from "./compendio.js";
 import { antecedentePorNome } from "./antecedentes.js";
-import { armasAutomaticas, TIPOS_DE_DANO } from "./skyfall.js";
+import { armasAutomaticas, TIPOS_DE_DANO, equipamentoAutomatico } from "./skyfall.js";
 
 export const EQUIPAMENTO_DA_CLASSE = {
   combatente: { pagina: 132, dinheiro: "3d6+10", linhas: [
@@ -102,6 +102,11 @@ export function porPacoteNaFicha(f, pacote, escolhas, total, novoId, trocas = {}
     if (c.tipo === "Escudo" && !f.escudo && !extra.escudo) Object.assign(extra, { escudo: c.nome, escudoBonus: String(c.reducao) });
     if (c.tipo !== "Escudo" && !f.armadura && !extra.armadura) Object.assign(extra, { armadura: c.nome, armaduraRd: String(c.reducao), ...(c.descritores !== "—" ? { armaduraDescritores: c.descritores } : {}) });
   }
+  // 11/12: armas do pacote e a armadura/escudo postos nos campos já vêm equipados.
+  for (const x of itens) {
+    const n = x.nome.toLowerCase();
+    if ((ARMA_DO_COMPENDIO.has(n) && !NAO_E_ESCOLHA.has(ARMA_DO_COMPENDIO.get(n).nome)) || n === String(extra.armadura || "").toLowerCase() || n === String(extra.escudo || "").toLowerCase()) x.estado = "equipado";
+  }
   if (pacote.devedor && total != null) itens.push({ id: novoId("item"), nome: `Dívida: T$ ${total * 10}`, qtd: "1", vol: "", frag: "", descritores: "", inicial: pacote.fonte });
   const moedas = { ...(f.moedas || {}) };
   if (total != null) moedas.t = String((Number(moedas.t) || 0) + total);
@@ -113,3 +118,69 @@ export function porPacoteNaFicha(f, pacote, escolhas, total, novoId, trocas = {}
     equipamentoInicial: { ...(f.equipamentoInicial || {}), [pacote.fonte]: pacote.nome },
   };
 }
+
+// ---- 11/12: itens equipados, carregados ou guardados -------------------
+// item.estado: "equipado" | "carregado" (padrão) | "guardado". Guardado não
+// conta no Volume; só o equipado conta na armadura, na redução e nos ataques.
+export const ESTADOS_DO_ITEM = [["equipado", "Equipado"], ["carregado", "Carregado"], ["guardado", "Guardado"]];
+export const estadoDoItem = (x) => (x?.estado === "equipado" || x?.estado === "guardado" ? x.estado : "carregado");
+const numero = (v) => { const n = Number(String(v ?? "").replace(",", ".")); return Number.isFinite(n) ? n : 0; };
+const qtdDe = (x) => { const q = numero(x?.qtd); return String(x?.qtd ?? "").trim() === "" ? 1 : Math.max(0, q); };
+export function volumeDosItens(f) {
+  const out = { equipado: 0, carregado: 0, guardado: 0 };
+  for (const x of Array.isArray(f?.itens) ? f.itens : []) out[estadoDoItem(x)] += qtdDe(x) * numero(x.vol);
+  const r = (n) => Math.round(n * 100) / 100;
+  return { equipado: r(out.equipado), carregado: r(out.carregado), guardado: r(out.guardado), total: r(out.equipado + out.carregado) };
+}
+const equipados = (f) => (Array.isArray(f?.itens) ? f.itens : []).filter((x) => estadoDoItem(x) === "equipado");
+export const itemDoCompendio = (nome) => DO_COMPENDIO.get(String(nome || "").trim().toLowerCase()) || null;
+const armaduraDoCompendio = (nome) => ARMADURAS.itens.find((y) => y.nome.toLowerCase() === String(nome || "").trim().toLowerCase()) || null;
+// Proficiente na armadura/escudo? (classe, habilidades, campos de texto da ficha)
+export function proficienteNaArmadura(f, c) {
+  const auto = equipamentoAutomatico(f);
+  const txt = (l, k) => [...l.map((x) => x.nome), String(f?.[k] || "")].join(" ").toLowerCase();
+  if (c.tipo === "Escudo") return /escudo/.test(txt(auto.escudos, "profEscudos"));
+  const t = txt(auto.armaduras, "profArmaduras");
+  return c.tipo === "Leve" ? /leve/.test(t) : /pesad/.test(t);
+}
+// Armadura e escudo equipados no Inventário (os do compêndio).
+// { armadura: { nome, rd, tipo, descritores, proficiente } | null, escudo: ... }
+export function armaduraEquipada(f) {
+  const out = { armadura: null, escudo: null };
+  for (const x of equipados(f)) {
+    const c = armaduraDoCompendio(x.nome);
+    if (!c) continue;
+    const k = c.tipo === "Escudo" ? "escudo" : "armadura";
+    if (out[k]) continue;
+    out[k] = { nome: c.nome, rd: c.reducao, tipo: c.tipo, descritores: x.descritores || (c.descritores !== "—" ? c.descritores : ""), proficiente: proficienteNaArmadura(f, c) };
+  }
+  return out;
+}
+// Redução da armadura + escudo equipados (sem proficiência, não reduz).
+export function reducaoDaArmadura(f) {
+  const { armadura, escudo } = armaduraEquipada(f);
+  return [armadura, escudo].reduce((s, a) => s + (a && a.proficiente ? a.rd : 0), 0);
+}
+// Ataque que é de um item do Inventário só aparece com o item equipado.
+// Ataques sem item com o mesmo nome (desarmado, magia, criados à mão) ficam.
+export function itemDoAtaque(f, a) {
+  const n = String(a?.nome || "").trim().toLowerCase();
+  return (Array.isArray(f?.itens) ? f.itens : []).find((x) => String(x.nome || "").trim().toLowerCase() === n) || null;
+}
+export function ataquesEquipados(f) {
+  const l = Array.isArray(f?.ataques) ? f.ataques : [];
+  return { ativos: l.filter((a) => { const x = itemDoAtaque(f, a); return !x || estadoDoItem(x) === "equipado"; }),
+    guardados: l.filter((a) => { const x = itemDoAtaque(f, a); return x && estadoDoItem(x) !== "equipado"; }) };
+}
+// Mudar o estado de um item: equipar uma arma do compêndio sem ataque cria o ataque.
+export function mudarEstadoDoItem(f, id, estado, novoId) {
+  const itens = (Array.isArray(f?.itens) ? f.itens : []).map((x) => (x.id === id ? { ...x, estado } : x));
+  const item = itens.find((x) => x.id === id);
+  const patch = { itens };
+  if (item && estado === "equipado" && !itemDoAtaqueExiste(f, item.nome)) {
+    const atk = ataqueDaArma(f, item.nome, novoId);
+    if (atk) patch.ataques = [...(Array.isArray(f.ataques) ? f.ataques : []), atk];
+  }
+  return patch;
+}
+const itemDoAtaqueExiste = (f, nome) => (Array.isArray(f?.ataques) ? f.ataques : []).some((a) => String(a.nome).trim().toLowerCase() === String(nome).trim().toLowerCase());

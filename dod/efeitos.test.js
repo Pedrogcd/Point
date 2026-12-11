@@ -200,13 +200,22 @@ t("Mestre Proficiente: +2 só nos ATAQUES com arma", () => {
   assert.equal(bonusDeAtaque(f, { ...atk, arma: true }) - bonusDeAtaque(base, atk), 2);
   assert.equal(bonusDeAtaque(f, atk), bonusDeAtaque(base, atk));
 });
-t("Especialização em Arma e Pew Pew só com a situação ligada", () => {
+t("Especialização em Arma: +2 só nos ataques com a arma escolhida em cada cópia", () => {
+  const besta = { nome: "Besta leve", atributo: "des", dano: "1d8", arma: true };
+  const espada = { nome: "Espada longa", atributo: "for", dano: "1d8", arma: true };
+  const h = com("cls-especializacao-em-arma")[0];
+  assert.equal(bonusDeAtaque({ nivel: 1, atributos: {}, habilidades: [h] }, besta), 0);
+  const f = { nivel: 1, atributos: {}, habilidades: [{ ...h, armaEscolhida: "besta leve" }, { ...h, id: "h2", armaEscolhida: "Espada longa" }] };
+  assert.equal(bonusDeAtaque(f, besta), 2);
+  assert.equal(bonusDeAtaque(f, espada), 2);
+  assert.equal(bonusDeAtaque(f, { ...besta, nome: "Arco curto" }), 0);
+  assert.deepEqual(fontesDeAcerto(f, besta), [{ nome: "Especialização em Arma (besta leve)", valor: 2 }]);
+});
+t("Pew Pew só com a situação ligada", () => {
   const atk = { nome: "Adaga", atributo: "des", dano: "1d4", descritores: "ARREMESSÁVEL", arma: true };
-  const f = { nivel: 1, atributos: {}, habilidades: com("cls-especializacao-em-arma", "cls-pew-pew") };
-  assert.equal(bonusDeAtaque(f, atk), 0);
+  const f = { nivel: 1, atributos: {}, habilidades: com("cls-pew-pew") };
   assert.equal(extrasDoAtaque(f, { arma: true, atk }).length, 0);
-  const g = { ...f, situacoes: ["cls-especializacao-em-arma", "cls-pew-pew"] };
-  assert.equal(bonusDeAtaque(g, atk), 2);
+  const g = { ...f, situacoes: ["cls-pew-pew"] };
   assert.ok(extrasDoAtaque(g, { arma: true, atk }).some((x) => x.dados === "1d6" && /Pew Pew/.test(x.rotulo)));
   assert.equal(extrasDoAtaque(g, { arma: true, atk: { ...atk, descritores: "CORTANTE" } }).length, 0);
 });

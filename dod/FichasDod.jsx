@@ -6,7 +6,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Plus, Trash2, Dices, ArrowLeft, Heart, Flame, Moon, Sparkles, Shield, ScrollText, Feather, Swords, Wand2, Pencil, Check, Camera, BookOpen, Minus, Search, FileDown, X } from "lucide-react";
 import {
   ATRIBUTOS, PERICIAS, LEGADOS, MALDICOES, CLASSES, TRILHAS, NIVEL_MIN, NIVEL_MAX, ATRIBUTO_MIN, ATRIBUTO_MAX, CATARSE_MAX,
-  ESCOLHAS_DE_PROFICIENCIA, bonusDeProficiencia, protecao, tipoDoDano, reducaoTotal, bonusDeReducao, deslocamentoTotal, iniciativaDaFicha, pvMaximo, peMaximo, pvAtual, peAtual, grauNaPericia, bonusDaPericia, expressaoDoTeste, atributoBase, aumentosDoAtributo, ehAumentoDeAtributo, periciasAutomaticas, idiomasAutomaticos, sincronizarAptidoes, ATRIBUTO_MAX_COM_AUMENTO, protecoesAutomaticas, armasAutomaticas,
+  ESCOLHAS_DE_PROFICIENCIA, bonusDeProficiencia, protecao, tipoDoDano, reducaoTotal, bonusDeReducao, deslocamentoTotal, iniciativaDaFicha, pvMaximo, peMaximo, pvAtual, peAtual, grauNaPericia, bonusDaPericia, expressaoDoTeste, atributoBase, aumentosDoAtributo, ehAumentoDeAtributo, periciasAutomaticas, idiomasAutomaticos, sincronizarAptidoes, equipamentoAutomatico, ATRIBUTO_MAX_COM_AUMENTO, protecoesAutomaticas, armasAutomaticas,
   rotuloDoTeste, fichaNova, normalizarFicha, nivelDaFicha, valorDoAtributo, PROTECOES_DA_CLASSE,
   pvCalculado, classeDaFicha, aptidoesDaFicha, bonusDaAptidao, dadoDeVida, progressao,
   TIPOS_DE_DANO, CAMADAS, TIPOS_DE_MODIFICACAO, ATRIBUTOS_DE_CONJURACAO, dadosValidos, bonusDeAtaque, expressaoDoAtaque, expressaoDoDano,
@@ -1438,7 +1438,21 @@ function IndiceHabilidades({ f, irPara }) {
   );
 }
 
+// 11/12: o que a ficha já dá (classe, legado, habilidades) aparece sozinho.
+function ProfAutomatica({ itens, vazio = null }) {
+  if (!itens.length) return vazio ? <div style={{ ...campo, color: C.ossoSuave }}>{vazio}</div> : null;
+  return (
+    <div data-prof-auto style={{ display: "flex", flexWrap: "wrap", gap: 4, marginBottom: 4 }}>
+      {itens.map((x) => <span key={x.nome} title={`por: ${x.fonte}`} style={{ fontFamily: fM, fontSize: 11.5, padding: "2px 7px", borderRadius: 6, border: `1px solid ${C.vela}88`, color: C.osso }}>{x.nome} <span style={{ fontSize: 9.5, color: C.vela }}>· {x.fonte}</span></span>)}
+    </div>
+  );
+}
+function protecoesComFonte(f) {
+  const auto = protecoesAutomaticas(f);
+  return ATRIBUTOS.filter((a) => (f.protecoes || []).includes(a.id) || auto[a.id]).map((a) => ({ nome: a.sigla, fonte: auto[a.id]?.join(", ") || "ficha" }));
+}
 function FolhaFace({ f, fichas, muda, rolar, passarTurno, ataques, irPara, atributoTeste }) {
+  const auto = equipamentoAutomatico(f);
   return (
     <div style={grade(300)}>
       <div style={{ display: "grid", gap: 10 }}>
@@ -1447,11 +1461,10 @@ function FolhaFace({ f, fichas, muda, rolar, passarTurno, ataques, irPara, atrib
         <Bloco titulo="Idiomas"><CampoIdiomas f={f} muda={muda} fichas={fichas} /></Bloco>
         <Bloco titulo="Proficiências">
           <div style={{ display: "grid", gap: 6 }}>
-            <Campo rot="Armas"><Linha f={f} muda={muda} k="profArmas" rot="Proficiência: armas" />
-              {armasAutomaticas(f).length > 0 && <div data-armas-auto style={{ fontFamily: fM, fontSize: 10.5, color: C.vela, marginTop: 3 }}>do legado: {armasAutomaticas(f).map((a) => a.nome).join(", ")}</div>}</Campo>
-            <Campo rot="Armaduras"><Linha f={f} muda={muda} k="profArmaduras" rot="Proficiência: armaduras" /></Campo>
-            <Campo rot="Escudos"><Linha f={f} muda={muda} k="profEscudos" rot="Proficiência: escudos" /></Campo>
-            <Campo rot="Proteções"><div style={{ ...campo, color: C.ossoSuave }}>{[...new Set([...(f.protecoes || []), ...Object.keys(protecoesAutomaticas(f))])].map((p) => ATRIBUTOS.find((a) => a.id === p)?.sigla).join(", ") || "—"}</div></Campo>
+            <Campo rot="Armas"><ProfAutomatica itens={auto.armas} /><Linha f={f} muda={muda} k="profArmas" rot="Proficiência: armas" placeholder="outras armas" /></Campo>
+            <Campo rot="Armaduras"><ProfAutomatica itens={auto.armaduras} /><Linha f={f} muda={muda} k="profArmaduras" rot="Proficiência: armaduras" placeholder="outras armaduras" /></Campo>
+            <Campo rot="Escudos"><ProfAutomatica itens={auto.escudos} /><Linha f={f} muda={muda} k="profEscudos" rot="Proficiência: escudos" placeholder="outros escudos" /></Campo>
+            <Campo rot="Proteções"><ProfAutomatica itens={protecoesComFonte(f)} vazio="—" /></Campo>
             <Campo rot="Outras"><Texto f={f} muda={muda} k="profOutras" rot="Outras proficiências" linhas={2} /></Campo>
           </div>
         </Bloco>

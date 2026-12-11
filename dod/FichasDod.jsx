@@ -3,7 +3,7 @@
 // com tempo real e já visíveis no "Falar como" da Mesa. Os testes rolam no
 // chat da Mesa do DoD, falando como a ficha. Cálculos em dod/skyfall.js.
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Plus, Trash2, Dices, ArrowLeft, Heart, Flame, Moon, Sparkles, Shield, ScrollText, Feather, Swords, Wand2, Pencil, Check, Camera, BookOpen, Minus, Search, FileDown, X } from "lucide-react";
+import { Plus, Trash2, Dices, ArrowLeft, Heart, Flame, Moon, Sparkles, Shield, ScrollText, Feather, Swords, Wand2, Pencil, Check, Camera, BookOpen, Minus, Search, FileDown, X, GripHorizontal } from "lucide-react";
 import {
   ATRIBUTOS, PERICIAS, LEGADOS, MALDICOES, CLASSES, TRILHAS, NIVEL_MIN, NIVEL_MAX, ATRIBUTO_MIN, ATRIBUTO_MAX, CATARSE_MAX,
   ESCOLHAS_DE_PROFICIENCIA, bonusDeProficiencia, protecao, tipoDoDano, reducaoTotal, bonusDeReducao, deslocamentoTotal, iniciativaDaFicha, pvMaximo, peMaximo, pvAtual, peAtual, grauNaPericia, bonusDaPericia, expressaoDoTeste, atributoBase, aumentosDoAtributo, ehAumentoDeAtributo, periciasAutomaticas, idiomasAutomaticos, sincronizarAptidoes, equipamentoAutomatico, ATRIBUTO_MAX_COM_AUMENTO, protecoesAutomaticas, armasAutomaticas,
@@ -15,7 +15,7 @@ import {
 import { baixarPdfContinuo, LARGURA_DO_PDF } from "./pdfDaFicha.js";
 import { HABILIDADES_DE_CLASSE, CLASSES_DO_CATALOGO, gruposDaClasse, habilidadeParaFicha } from "./habilidades.js";
 import { HABILIDADES_DE_TRILHA, gruposDaTrilha, trilhaParaFicha, CATEGORIAS_DE_TRILHA, PAGINA_DA_TRILHA } from "./trilhas.js";
-import { ESTADOS_DO_ITEM, estadoDoItem, volumeDosItens, armaduraEquipada, reducaoDaArmadura, ataquesEquipados, itemDoAtaque, mudarEstadoDoItem } from "./equipamento.js";
+import { moverNaLista, limiteDeVolume, ESTADOS_DO_ITEM, estadoDoItem, volumeDosItens, armaduraEquipada, reducaoDaArmadura, ataquesEquipados, itemDoAtaque, mudarEstadoDoItem } from "./equipamento.js";
 import { profDaClasse, escolhidosDaClasse, gravarEscolhaDaClasse, nomeDaClasse, idiomasDaClasse, separarIdiomas, juntarIdiomas, sugestoesDeIdiomas, idiomasLivresDoTexto } from "./classesProf.js";
 import { HABILIDADES_DE_LEGADO, MALDICOES_DO_CATALOGO, PAGINA_DO_LEGADO, gruposDoLegado, herancasDoLegado, legadoParaFicha, preencherOrigem, podeEscolherArma, TIPOS_DE_SEGREDO, porAptidaoNaFicha, tirarAptidaoDaFicha } from "./legados.js";
 import { ARMAS as ARMAS_DO_LIVRO } from "./compendio.js";
@@ -952,6 +952,10 @@ function Habilidades({ f, muda, rolarNoChat, falarNoChat, gm, vantagem, onResult
   const lista = f.habilidades || [];
   const [catalogo, setCatalogo] = useState(false);
   const [catalogoHab, setCatalogoHab] = useState(false);
+  // 11/12: arrastar pela alça (⋯ no topo do cartão) muda a ordem.
+  const [pegando, setPegando] = useState(null);
+  const [arrastando, setArrastando] = useState(null);
+  const [sobre, setSobre] = useState(null);
   const jaTem = lista.map((h) => h.catalogo).filter(Boolean);
   const nova = (tipo) => muda({ habilidades: [...lista, { id: novoId("hab"), nome: "", tipo, camada: tipo === "magia" ? "Superficial" : "", custo: tipo === "magia" ? 2 : 1, efeito: "", modificacoes: [], ataque: null, _nova: true }] });
   return (
@@ -968,7 +972,20 @@ function Habilidades({ f, muda, rolarNoChat, falarNoChat, gm, vantagem, onResult
       {catalogo && <SeletorDeMagias jaTem={jaTem} onFechar={() => setCatalogo(false)} onCriarDoZero={() => { setCatalogo(false); nova("magia"); }} onEscolher={(m) => muda({ habilidades: [...lista, ...paraFicha(m, novoId)] })} />}
       {lista.length === 0 && <div style={{ fontFamily: fX, fontStyle: "italic", color: C.ossoSuave, fontSize: 13 }}>Nenhuma habilidade ou magia ainda.</div>}
       <div style={{ display: "grid", gap: 8, gridTemplateColumns: "repeat(auto-fit, minmax(min(340px, 100%), 1fr))", alignItems: "start" }}>
-      {lista.map((h) => <CartaoHabilidade key={h.id} f={f} h={h} muda={muda} rolarNoChat={rolarNoChat} falarNoChat={falarNoChat} gm={gm} vantagem={vantagem} onResultado={onResultado} />)}
+      {lista.map((h) => (
+        <div key={h.id} data-arrastar-hab={h.id} draggable={pegando === h.id}
+          onDragStart={(e) => { e.dataTransfer.effectAllowed = "move"; try { e.dataTransfer.setData("text/plain", h.id); } catch (x) { /* ok */ } setArrastando(h.id); }}
+          onDragEnd={() => { setArrastando(null); setPegando(null); setSobre(null); }}
+          onDragOver={(e) => { if (!arrastando || arrastando === h.id) return; e.preventDefault(); e.dataTransfer.dropEffect = "move"; if (sobre !== h.id) setSobre(h.id); }}
+          onDragLeave={() => sobre === h.id && setSobre(null)}
+          onDrop={(e) => { e.preventDefault(); if (arrastando && arrastando !== h.id) muda({ habilidades: moverNaLista(lista, arrastando, h.id) }); setArrastando(null); setPegando(null); setSobre(null); }}
+          style={{ position: "relative", opacity: arrastando === h.id ? 0.45 : 1, outline: sobre === h.id ? `2px dashed ${C.vela}` : "none", outlineOffset: 2, borderRadius: 10 }}>
+          <button type="button" data-so-na-tela aria-label={`Arrastar ${h.nome || "habilidade"}`} title="Arraste para mudar a ordem"
+            onPointerDown={() => setPegando(h.id)} onPointerUp={() => !arrastando && setPegando(null)}
+            style={{ position: "absolute", top: 4, left: "50%", transform: "translateX(-50%)", zIndex: 2, border: "none", background: "transparent", color: C.ossoSuave, cursor: "grab", padding: "0 10px", lineHeight: 0 }}><GripHorizontal size={14} /></button>
+          <CartaoHabilidade f={f} h={h} muda={muda} rolarNoChat={rolarNoChat} falarNoChat={falarNoChat} gm={gm} vantagem={vantagem} onResultado={onResultado} />
+        </div>
+      ))}
       </div>
     </section>
   );
@@ -1979,7 +1996,8 @@ function FolhaInventario({ f, muda, rolarNoChat, gm }) {
   const moedas = f.moedas || {};
   const car = valorDoAtributo(f, "car");
   const prof = bonusDeProficiencia(nivelDaFicha(f));
-  const limiteVol = Number(f.volumeLimite) || 0;
+  const lim = limiteDeVolume(f);
+  const limiteVol = lim.total;
   const vol = volumeDosItens(f);
   const arm = armaduraEquipada(f);
   const corEstado = (x) => ({ equipado: { color: C.vela, fontWeight: 700 }, guardado: { color: C.ossoSuave, fontStyle: "italic" } })[estadoDoItem(x)] || {};
@@ -1993,10 +2011,11 @@ function FolhaInventario({ f, muda, rolarNoChat, gm }) {
             ))}
           </div>
         </Bloco>
-        <Bloco titulo="Volume" extra="limite pela FOR (tab. 3-1)">
+        <Bloco titulo="Volume" extra={`limite pela FOR (tab. 3-1): ${lim.tabela}${lim.manual != null ? " · editado" : ""}`}>
           <div style={{ display: "grid", gap: 8, gridTemplateColumns: "repeat(3, minmax(0, 1fr))" }}>
             <Campo rot="Atual"><div data-volume-atual style={{ ...campo, textAlign: "center", color: limiteVol && vol.total > limiteVol ? C.sangue : C.osso }}>{vol.total}</div></Campo>
-            <Campo rot="Limite"><input aria-label="Limite de volume" type="number" value={f.volumeLimite ?? ""} onChange={(e) => muda({ volumeLimite: e.target.value })} style={{ ...campo, textAlign: "center" }} /></Campo>
+            <Campo rot="Limite"><input aria-label="Limite de volume" type="number" value={f.volumeLimite ?? ""} placeholder={String(lim.tabela)} title={`pela FOR: ${lim.tabela} (vazio = usa a tabela)`} onChange={(e) => muda({ volumeLimite: e.target.value })} style={{ ...campo, textAlign: "center" }} />
+              {lim.bonus ? <div data-volume-limite-total title={lim.fontes.join(", ")} style={{ fontFamily: fM, fontSize: 10, color: C.espectro, marginTop: 3, textAlign: "center" }}>com habilidades: {lim.total}</div> : null}</Campo>
             <Campo rot="Máx. (2×)"><div style={{ ...campo, textAlign: "center" }}>{limiteVol ? limiteVol * 2 : "—"}</div></Campo>
           </div>
           <div style={{ fontFamily: fM, fontSize: 10, color: C.ossoSuave, marginTop: 6 }}>equipado {vol.equipado} + carregado {vol.carregado}{vol.guardado ? ` · guardado ${vol.guardado} (não conta)` : ""}</div>

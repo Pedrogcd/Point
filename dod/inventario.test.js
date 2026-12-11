@@ -45,3 +45,22 @@ describe("Itens equipados, carregados e guardados (11/12)", () => {
     assert.ok(r.itens.some((x) => !x.estado));
   });
 });
+
+describe("Limite de volume pela FOR (11/12)", async () => {
+  const { limitePorFor, limiteDeVolume, moverNaLista } = await import("./equipamento.js");
+  it("segue a tabela 3-1", () => {
+    assert.deepEqual([-3, -2, -1, 0, 1, 2, 3, 4, 5].map(limitePorFor), [10, 12, 14, 16, 19, 22, 25, 28, 31]);
+  });
+  it("campo editado troca a base; habilidades somam por cima", () => {
+    const f = { atributos: { for: 2 }, habilidades: [{ id: "a", nome: "Caminho do Andarilho" }] };
+    assert.deepEqual([limiteDeVolume(f).tabela, limiteDeVolume(f).total], [22, 31]);
+    assert.equal(limiteDeVolume({ ...f, volumeLimite: "20" }).total, 29);
+    assert.equal(limiteDeVolume({ atributos: { for: 0 }, habilidades: [{ id: "b", nome: "Espaço Extra" }] }).total, 18);
+    assert.equal(limiteDeVolume({ atributos: { for: 0, int: 3 }, habilidades: [{ id: "c", nome: "Transporte de Mercadorias" }] }).total, 27);
+  });
+  it("arrastar muda a ordem", () => {
+    const l = [{ id: 1 }, { id: 2 }, { id: 3 }];
+    assert.deepEqual(moverNaLista(l, 1, 3).map((x) => x.id), [2, 3, 1]);
+    assert.deepEqual(moverNaLista(l, 3, 1).map((x) => x.id), [3, 1, 2]);
+  });
+});

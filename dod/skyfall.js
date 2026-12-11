@@ -496,6 +496,68 @@ export function parcelasDoDano(partes, r) {
   if (gi !== r.grupos.length || lista.reduce((a, x) => a + x.valor, 0) !== r.total) return null;
   return lista;
 }
+// 11/12: decomposição da rolagem para mostrar como se chegou no total:
+// cada parte ([{ rotulo, expr, semExpr }]) com os dados que saíram nela e os
+// números fixos. Devolve null se as contas não fecharem com o total.
+export function detalheDaRolagem(partes, r) {
+  if (!r || !Array.isArray(r.grupos)) return null;
+  let gi = 0;
+  const lista = [];
+  for (const p of partes || []) {
+    const termos = String(p.expr ?? "").replace(/\s+/g, "").match(/[+-]?[^+-]+/g) || [];
+    let valor = 0, fixo = 0;
+    const dados = [];
+    for (const t of termos) {
+      const sinal = t.startsWith("-") ? -1 : 1;
+      const corpo = t.replace(/^[+-]/, "");
+      if (/^\d+$/.test(corpo)) { valor += sinal * Number(corpo); fixo += sinal * Number(corpo); continue; }
+      const g = r.grupos[gi++];
+      if (!g) return null;
+      valor += sinal * g.subtotal;
+      dados.push({ sinal, texto: g.texto.replace(/^-/, ""), faces: g.faces, mantidos: g.mantidos, subtotal: g.subtotal });
+    }
+    if (!termos.length || (!dados.length && valor === 0)) continue;
+    lista.push({ rotulo: String(p.rotulo || ""), expr: String(p.expr ?? "").replace(/\s+/g, ""), semExpr: !!p.semExpr, dados, fixo, valor });
+  }
+  if (gi !== r.grupos.length || lista.reduce((a, x) => a + x.valor, 0) !== r.total) return null;
+  return lista;
+}
+// "d20: 14 (9 descartado) + DES 3 + proficiência 2 + Mestre Proficiente 2"
+export function textoDoDetalhe(lista) {
+  const facesDe = (g) => {
+    const k = g.faces.filter((_, i) => g.mantidos.includes(i));
+    const fora = g.faces.filter((_, i) => !g.mantidos.includes(i));
+    return `${k.join("+") || "0"}${fora.length ? ` (${fora.join(", ")} descartado${fora.length > 1 ? "s" : ""})` : ""}`;
+  };
+  return (lista || []).map((x, i) => {
+    const neg = x.valor < 0;
+    const sep = i === 0 ? (neg ? "− " : "") : neg ? " − " : " + ";
+    if (!x.dados.length) return `${sep}${x.rotulo ? `${x.rotulo} ` : ""}${Math.abs(x.valor)}`;
+    const nome = [x.rotulo, x.semExpr ? "" : x.expr].filter(Boolean).join(" ");
+    const faces = x.dados.map((g, j) => `${j ? (g.sinal < 0 ? " − " : " + ") : ""}${facesDe(g)}`).join("") + (x.fixo ? ` ${x.fixo < 0 ? "−" : "+"} ${Math.abs(x.fixo)}` : "");
+    const somou = x.fixo || x.dados.length > 1 || x.dados.some((g) => g.mantidos.length > 1);
+    return `${sep}${nome ? `${nome}: ` : ""}${faces}${somou ? ` = ${Math.abs(x.valor)}` : ""}`;
+  }).join("");
+}
+// Partes do acerto de um ataque: d20, atributo, proficiência e habilidades.
+export function partesDoAcerto(f, atk, vantagem = "") {
+  const d = vantagem === "vantagem" ? "2d20kh1" : vantagem === "desvantagem" ? "2d20kl1" : "1d20";
+  const id = atributoDoAtaque(f, atk);
+  const prof = atk?.proficiente ? bonusDeProficiencia(nivelDaFicha(f)) : 0;
+  return [{ rotulo: vantagem ? `d20 (${vantagem})` : "d20", expr: d, semExpr: true },
+    { rotulo: ATRIBUTOS.find((x) => x.id === id)?.sigla || String(id).toUpperCase(), expr: String(valorDoAtributo(f, id)) },
+    { rotulo: "proficiência", expr: String(prof) },
+    ...fontesDeAcerto(f, atk).map((x) => ({ rotulo: x.nome, expr: String(x.valor) }))];
+}
+// Partes de um teste: d20, atributo e perícia (ou bônus) e dados extras.
+export function partesDoTeste(f, { atributo, pericia = null, vantagem = "", bonus = null, dadosExtras = [] } = {}) {
+  const d = vantagem === "vantagem" ? "2d20kh1" : vantagem === "desvantagem" ? "2d20kl1" : "1d20";
+  const id = atributoDeEfeito(f, "atributoTestes") || atributo;
+  return [{ rotulo: vantagem ? `d20 (${vantagem})` : "d20", expr: d, semExpr: true },
+    { rotulo: ATRIBUTOS.find((x) => x.id === id)?.sigla || String(id).toUpperCase(), expr: String(valorDoAtributo(f, id)) },
+    bonus != null ? { rotulo: "bônus", expr: String(bonus) } : pericia ? { rotulo: pericia, expr: String(bonusDaPericia(f, pericia)) } : null,
+    ...dadosExtras.map((x) => ({ rotulo: "extra", expr: x }))].filter(Boolean);
+}
 export function textoDasParcelas(lista) {
   return (lista || []).map((x, i) => `${i === 0 ? (x.valor < 0 ? "−" : "") : x.valor < 0 ? "− " : "+ "}${Math.abs(x.valor)} ${x.rotulo}${x.vezes > 1 ? ` ×${x.vezes}` : ""}`).join(" ");
 }

@@ -10,7 +10,7 @@ import {
   rotuloDoTeste, fichaNova, normalizarFicha, nivelDaFicha, valorDoAtributo, PROTECOES_DA_CLASSE,
   pvCalculado, classeDaFicha, aptidoesDaFicha, bonusDaAptidao, dadoDeVida, progressao,
   TIPOS_DE_DANO, CAMADAS, TIPOS_DE_MODIFICACAO, ATRIBUTOS_DE_CONJURACAO, dadosValidos, bonusDeAtaque, fontesDeAcerto, expressaoDoAtaque, expressaoDoDano,
-  atributoDoAtaqueComMotivo, textoDoAtributoNoChat, textoDoDanoNoChat, partesDoDano, parcelasDoDano, textoDasParcelas, previaDasParcelas, textoDaMedia, descritoresDeTroca, temDoisModos, ehDistancia, resultadoNatural, custoTotal, motivoParaNaoUsar, textoDoUso, ataqueComMods, rolagemComMods, ampliacoesAtivas, extrasDoAtaque, modsAutomaticas, valorFixo, camadaDaFicha, dobrarDados,
+  atributoDoAtaqueComMotivo, textoDoAtributoNoChat, textoDoDanoNoChat, partesDoDano, parcelasDoDano, textoDasParcelas, detalheDaRolagem, textoDoDetalhe, partesDoAcerto, partesDoTeste, previaDasParcelas, textoDaMedia, descritoresDeTroca, temDoisModos, ehDistancia, resultadoNatural, custoTotal, motivoParaNaoUsar, textoDoUso, ataqueComMods, rolagemComMods, ampliacoesAtivas, extrasDoAtaque, modsAutomaticas, valorFixo, camadaDaFicha, dobrarDados,
 } from "./skyfall.js";
 import { baixarPdfContinuo, LARGURA_DO_PDF } from "./pdfDaFicha.js";
 import { HABILIDADES_DE_CLASSE, CLASSES_DO_CATALOGO, gruposDaClasse, habilidadeParaFicha } from "./habilidades.js";
@@ -85,11 +85,16 @@ export function useFichasDod(supabase) {
     setFichas((l) => tirarObjeto(l, id));
     try { await conexao.apagarObjeto(id); } catch (e) { setErro("Falhou ao apagar."); }
   }
-  async function rolarNoChat(f, expressao, rot, { gm = false, parcelas = null } = {}) {
+  async function rolarNoChat(f, expressao, rot, { gm = false, parcelas = null, detalhe = null } = {}) {
     const r = rolarExpressao(expressao);
     if (!r) return null;
+    // 11/12: decomposição ("d20: 14 + DES 3 + proficiência 2 + ...") no chat e na ficha.
+    const lista = detalhe ? detalheDaRolagem(detalhe, r) : null;
+    const texto = lista ? textoDoDetalhe(lista) : null;
+    if (texto) r.parcelas = texto.slice(0, 300);
     // 09/12: resumo de onde vem cada parcela ("7 arma + 3 FOR + 4 Ataque Poderoso").
-    if (parcelas) { const t = parcelas(r); if (t) r.parcelas = t.slice(0, 200); }
+    else if (parcelas) { const t = parcelas(r); if (t) r.parcelas = t.slice(0, 200); }
+    r.detalheTexto = texto || textoDoDetalhe(detalheDaRolagem([{ rotulo: "", expr: r.expressao }], r) || []);
     const autor = { id: `ficha:${f.id}`, nome: f.nome || "Ficha", img: f.retrato || null, tipo: "ficha" };
     const m = mensagemDeRolagem(autor, r, { rotulo: rot, gm, cor: lerCorDoDado() });
     mostrarRolagemNaFicha(m);
@@ -191,10 +196,11 @@ const pequeno = { width: "100%", boxSizing: "border-box", borderRadius: 8, get b
 // Rola acerto e dano no chat: 20 natural = crítico (dados dobrados), 1
 // natural = erro crítico (sem dano). Magia com "metade no erro" avisa no rótulo.
 async function rolarAtaqueCompleto({ f, atk, nome, vantagem, rolarNoChat, gm, metadeNoErro = false, arma = false }) {
-  const r = await rolarNoChat(f, expressaoDoAtaque(f, atk, vantagem), `${nome}: acerto contra a Proteção${vantagem ? ` (${vantagem})` : ""} — ${textoDoAtributoNoChat(f, atk)}`, { gm });
+  const r = await rolarNoChat(f, expressaoDoAtaque(f, atk, vantagem), `${nome}: acerto contra a Proteção${vantagem ? ` (${vantagem})` : ""} — ${textoDoAtributoNoChat(f, atk)}`, { gm, detalhe: partesDoAcerto(f, atk, vantagem) });
   if (!r) return null;
   const nat = resultadoNatural(r.natural);
-  if (nat === "erro") return { acerto: r.total, nat };
+  const detAcerto = r.detalheTexto;
+  if (nat === "erro") return { acerto: r.total, nat, detAcerto };
   // 10/12: Ataque Poderoso e Ataque Especializado somam dados sozinhos.
   const extras = dadosValidos(atk.dano) ? extrasDoAtaque(f, { arma, vantagem, total: r.total, atk }) : [];
   const tipo = tipoDoDano(f, atk);
@@ -203,10 +209,10 @@ async function rolarAtaqueCompleto({ f, atk, nome, vantagem, rolarNoChat, gm, me
   let dano = null;
   if (expr) {
     const rot = `${nome}: dano${tipo ? ` ${tipo.toLowerCase()}` : ""}${extras.length ? ` + ${extras.map((x) => x.rotulo).join(" + ")}` : ""}${nat === "critico" ? " (crítico, dados dobrados)" : ""}${metadeNoErro ? " — se errar, metade" : ""}${textoDoDanoNoChat(f, atk) ? ` — ${textoDoDanoNoChat(f, atk)}` : ""}`;
-    const partes = extras.length || atk.partesDano ? partesDoDano(f, atk, extras, { critico: nat === "critico" }) : null;
-    dano = await rolarNoChat(f, expr, rot, { gm, parcelas: partes ? (rr) => textoDasParcelas(parcelasDoDano(partes, rr)) : null });
+    const partes = partesDoDano(f, atk, extras, { critico: nat === "critico" });
+    dano = await rolarNoChat(f, expr, rot, { gm, detalhe: partes, parcelas: (rr) => textoDasParcelas(parcelasDoDano(partes, rr)) });
   }
-  return { acerto: r.total, nat, dano: dano?.total ?? null };
+  return { acerto: r.total, nat, dano: dano?.total ?? null, detAcerto, detDano: dano?.detalheTexto || null };
 }
 
 function Ataques({ f, muda, rolarNoChat, gm, vantagem, onResultado }) {
@@ -783,8 +789,8 @@ function CartaoHabilidade({ f, h, muda, rolarNoChat, falarNoChat, gm, vantagem, 
     if (fixo != null) await falarNoChat(f, `${h.nome}${rol.rotulo ? `: ${rol.rotulo}` : ""} = ${fixo}`, { gm });
     else if (rol && dadosValidos(rol.expressao)) {
       for (let i = 0; i < rol.vezes; i++) {
-        const r = await rolarNoChat(f, rol.expressao, `${h.nome}${rol.rotulo ? `: ${rol.rotulo}` : ""}${rol.vezes > 1 ? ` (${i + 1}/${rol.vezes})` : ""}`, { gm, parcelas: rol.partes ? (rr) => textoDasParcelas(parcelasDoDano(rol.partes, rr)) : null });
-        if (!res && r) res = { dano: r.total };
+        const r = await rolarNoChat(f, rol.expressao, `${h.nome}${rol.rotulo ? `: ${rol.rotulo}` : ""}${rol.vezes > 1 ? ` (${i + 1}/${rol.vezes})` : ""}`, { gm, detalhe: rol.partes || null, parcelas: rol.partes ? (rr) => textoDasParcelas(parcelasDoDano(rol.partes, rr)) : null });
+        if (!res && r) res = { dano: r.total, detDano: r.detalheTexto };
       }
     }
     onResultado({ nome: `${h.nome} (−${c.total} PE${c.catarse ? `, −${c.catarse} catarse` : ""})`, ...(res || {}) });
@@ -2217,10 +2223,11 @@ export function Ficha({ f, salvar, rolarNoChat, falarNoChat, onVoltar, gm, rotul
   async function rolar({ atributo, pericia = null, bonus = null, expressao = null, rotuloExtra = null, depois = null, dadosExtras = [] }) {
     const expr = expressao || [expressaoDoTeste(f, { atributo, pericia, vantagem: teste.vantagem, bonus }), ...dadosExtras].join("+");
     const rot = rotuloExtra && !atributo ? rotuloExtra : `${rotuloExtra ? `${rotuloExtra}: ` : ""}${rotuloDoTeste({ atributo, pericia, vantagem: teste.vantagem })}`;
-    const r = await rolarNoChat(f, expr, rot, { gm });
-    if (r) { setUltimo({ rot, total: r.total, expr, natural: r.natural }); if (depois) depois(); }
+    const r = await rolarNoChat(f, expr, rot, { gm, detalhe: expressao ? null : partesDoTeste(f, { atributo, pericia, vantagem: teste.vantagem, bonus, dadosExtras }) });
+    if (r) { setUltimo({ rot, total: r.total, expr, natural: r.natural, detalhes: r.detalheTexto ? [`${r.detalheTexto} = ${r.total}`] : [] }); if (depois) depois(); }
   }
-  const resultado = (r) => setUltimo({ rot: r.nome, total: r.acerto ?? "usado", expr: r.acerto == null ? "enviado ao chat" : r.nat === "critico" ? "crítico!" : r.nat === "erro" ? "erro crítico" : `dano ${r.dano ?? "—"}`, natural: r.nat === "critico" ? 20 : r.nat === "erro" ? 1 : null });
+  const resultado = (r) => setUltimo({ rot: r.nome, total: r.acerto ?? (r.dano != null ? r.dano : "usado"), expr: r.acerto == null ? (r.dano != null ? "rolagem" : "enviado ao chat") : r.nat === "critico" ? "crítico!" : r.nat === "erro" ? "erro crítico" : `dano ${r.dano ?? "—"}`, natural: r.nat === "critico" ? 20 : r.nat === "erro" ? 1 : null,
+    detalhes: [r.detAcerto && `acerto: ${r.detAcerto} = ${r.acerto}`, r.detDano && `${r.acerto != null ? "dano" : "rolagem"}: ${r.detDano} = ${r.dano}`].filter(Boolean) });
   const ataques = <Ataques f={f} muda={muda} rolarNoChat={rolarNoChat} gm={gm} vantagem={teste.vantagem} onResultado={resultado} />;
   const habilidades = <Habilidades f={f} muda={muda} rolarNoChat={rolarNoChat} falarNoChat={falarNoChat} gm={gm} vantagem={teste.vantagem} onResultado={resultado} />;
   const classe = classeDaFicha(f);
@@ -2290,6 +2297,11 @@ export function Ficha({ f, salvar, rolarNoChat, falarNoChat, onVoltar, gm, rotul
           <span data-ultimo-teste={ultimo.total} style={{ marginLeft: "auto", fontFamily: fX, fontSize: 13.5, color: C.osso }}>
             {ultimo.rot}: <strong style={{ fontFamily: fT, fontSize: 18, color: ultimo.natural === 20 ? C.espectro : ultimo.natural === 1 ? C.vermelho : C.vela }}>{ultimo.total}</strong> <span style={{ fontFamily: fM, fontSize: 10.5, color: C.ossoSuave }}>({ultimo.expr}) · no chat da Mesa</span>
           </span>
+        )}
+        {ultimo?.detalhes?.length > 0 && (
+          <div data-detalhe-da-rolagem style={{ flexBasis: "100%", display: "grid", gap: 2, fontFamily: fM, fontSize: 11.5, color: C.osso, borderTop: `1px dashed ${C.linha}`, paddingTop: 4 }}>
+            {ultimo.detalhes.map((d, i) => <div key={i}>{d}</div>)}
+          </div>
         )}
       </div>
       {folha === "face" && (

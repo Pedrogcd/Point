@@ -4,7 +4,9 @@ import { HABILIDADES_DE_LEGADO } from "./legados.js";
 import { HABILIDADES_DE_TRILHA } from "./trilhas.js";
 import { HABILIDADES_DE_CLASSE } from "./habilidades.js";
 import { HABILIDADES_DE_BENCAO } from "./bencaos.js";
-import { protecao, pvCalculado, reducaoTotal, deslocamentoTotal, iniciativaDaFicha, extrasDoAtaque, bonusDeAtaque, fontesDeAcerto, rolagemComMods, periciasAutomaticas, expressaoDoTeste, expressaoDoDano, tipoDoDano } from "./skyfall.js";
+import { rolarExpressao } from "../mesa.js";
+import { detalheDaRolagem, textoDoDetalhe, partesDoAcerto, partesDoTeste } from "./skyfall.js";
+import { protecao, pvCalculado, reducaoTotal, deslocamentoTotal, iniciativaDaFicha, extrasDoAtaque, bonusDeAtaque, fontesDeAcerto, partesDoDano, rolagemComMods, periciasAutomaticas, expressaoDoTeste, expressaoDoDano, tipoDoDano } from "./skyfall.js";
 
 let n = 0;
 const t = (nome, fn) => { fn(); n++; };
@@ -248,6 +250,24 @@ t("Malandro do Bom / Malícia Aumentando somam +1d6 no Atacante Malicioso; Supor
 t("Som do Silêncio dá Furtividade e Preparo Físico", () => {
   const p = periciasAutomaticas({ nivel: 1, atributos: {}, habilidades: com("cls-som-do-silencio") });
   assert.ok(JSON.stringify(p).includes("Furtividade") && JSON.stringify(p).includes("Preparo Físico"));
+});
+
+// 11/12: decomposição da rolagem (dado a dado e cada soma com o nome).
+t("detalhe da rolagem: acerto, dano e teste fecham com o total", () => {
+  const seq = (vals) => { let i = 0; return () => vals[i++ % vals.length]; };
+  const f = { nivel: 1, atributos: { des: 3 }, habilidades: com("tri-mestre-das-armas-mestre-proficiente") };
+  const atk = { nome: "Arco longo", atributo: "des", proficiente: true, dano: "1d8", arma: true };
+  // d20 com vantagem: 0.6 → 13, 0.3 → 7
+  const r = rolarExpressao(bonusDeAtaque(f, atk) > 0 ? `2d20kh1+${bonusDeAtaque(f, atk)}` : "2d20kh1", seq([0.6, 0.3]));
+  const l = detalheDaRolagem(partesDoAcerto(f, atk, "vantagem"), r);
+  assert.equal(textoDoDetalhe(l), "d20 (vantagem): 13 (7 descartado) + DES 3 + proficiência 2 + Mestre Proficiente 2");
+  assert.equal(r.total, 20);
+  const extras = [{ dados: "2d6", rotulo: "Ataque Poderoso (Ampliar 15+)" }];
+  const rd = rolarExpressao(`${expressaoDoDano(f, atk)}+2d6`, seq([0.5, 0.0, 0.99]));
+  assert.equal(textoDoDetalhe(detalheDaRolagem(partesDoDano(f, atk, extras), rd)), "arma 1d8: 5 + DES 3 + Ataque Poderoso 2d6: 1+6 = 7");
+  const rt = rolarExpressao("1d20+3", seq([0.45]));
+  assert.equal(textoDoDetalhe(detalheDaRolagem(partesDoTeste(f, { atributo: "des", pericia: "Furtividade" }), rt)), "d20: 10 + DES 3");
+  assert.equal(detalheDaRolagem([{ rotulo: "d20", expr: "1d20" }], rt), null); // não fecha → null
 });
 
 console.log(`efeitos.test.js: ${n} ok`);

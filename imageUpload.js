@@ -46,11 +46,11 @@ function pathFromPublicUrl(publicUrl) {
 }
 
 // Redimensiona, sobe pro bucket "retratos" e devolve a URL pública.
-export async function uploadPortrait(file, characterId) {
+export async function uploadPortrait(file, characterId, maxDim = MAX_DIM) {
   if (!supabase) throw new Error("Supabase não configurado — não dá pra subir imagem agora.");
-  const blob = await resizeToJpeg(file);
+  const blob = await resizeToJpeg(file, maxDim);
   const safeId = (characterId || "personagem").toString().replace(/[^a-z0-9_-]/gi, "_");
-  const path = `${safeId}/${Date.now()}.jpg`;
+  const path = `${safeId}/${Date.now()}${maxDim > MAX_DIM ? "-original" : ""}.jpg`;
 
   const { error } = await supabase.storage.from(BUCKET).upload(path, blob, {
     contentType: "image/jpeg",

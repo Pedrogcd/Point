@@ -16,7 +16,7 @@ import { baixarPdfContinuo, LARGURA_DO_PDF } from "./pdfDaFicha.js";
 import { HABILIDADES_DE_CLASSE, CLASSES_DO_CATALOGO, gruposDaClasse, habilidadeParaFicha } from "./habilidades.js";
 import { HABILIDADES_DE_TRILHA, gruposDaTrilha, trilhaParaFicha, CATEGORIAS_DE_TRILHA, PAGINA_DA_TRILHA } from "./trilhas.js";
 import { moverNaLista, limiteDeVolume, ESTADOS_DO_ITEM, estadoDoItem, volumeDosItens, armaduraEquipada, reducaoDaArmadura, ataquesEquipados, itemDoAtaque, mudarEstadoDoItem } from "./equipamento.js";
-import { profDaClasse, escolhidosDaClasse, gravarEscolhaDaClasse, nomeDaClasse, idiomasDaClasse, separarIdiomas, juntarIdiomas, sugestoesDeIdiomas, idiomasLivresDoTexto } from "./classesProf.js";
+import { chaveIdioma, profDaClasse, escolhidosDaClasse, gravarEscolhaDaClasse, nomeDaClasse, idiomasDaClasse, separarIdiomas, juntarIdiomas, sugestoesDeIdiomas, idiomasLivresDoTexto } from "./classesProf.js";
 import { HABILIDADES_DE_LEGADO, MALDICOES_DO_CATALOGO, PAGINA_DO_LEGADO, gruposDoLegado, herancasDoLegado, legadoParaFicha, preencherOrigem, podeEscolherArma, TIPOS_DE_SEGREDO, porAptidaoNaFicha, tirarAptidaoDaFicha } from "./legados.js";
 import { ARMAS as ARMAS_DO_LIVRO } from "./compendio.js";
 import { NOMES_DOS_ANTECEDENTES, antecedentePorNome, habilidadesDoAntecedente, NOTA_DO_DINHEIRO, eventoAoTrocarAntecedente } from "./antecedentes.js";
@@ -614,10 +614,10 @@ function pedidosPendentes(f) {
 function CampoIdiomas({ f, muda, fichas = [] }) {
   const [texto, setTexto] = useState("");
   const lista = separarIdiomas(f.idiomas);
-  const tem = new Set(lista.map((x) => x.toLowerCase()));
+  const tem = new Set(lista.map((x) => chaveIdioma(x)));
   const fixos = new Set(idiomasAutomaticos(f).map((x) => x.toLowerCase()));
-  const sugestoes = sugestoesDeIdiomas(fichas).filter((x) => !tem.has(x.toLowerCase()));
-  const por = (v) => { const n = String(v || "").trim(); if (n && !tem.has(n.toLowerCase())) muda({ idiomas: juntarIdiomas([...lista, n]) }); setTexto(""); };
+  const sugestoes = sugestoesDeIdiomas(fichas).filter((x) => !tem.has(chaveIdioma(x)));
+  const por = (v) => { const n = String(v || "").trim(); if (n && !tem.has(chaveIdioma(n))) muda({ idiomas: juntarIdiomas([...lista, n]) }); setTexto(""); };
   const tirar = (v) => muda({ idiomas: juntarIdiomas(lista.filter((x) => x !== v)) });
   const a = antecedentePorNome(f.antecedente);
   const livres = (a ? idiomasLivresDoTexto(a.idiomas) : 0) + idiomasDaClasse(f);

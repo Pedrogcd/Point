@@ -72,3 +72,15 @@ describe("Aptidão escolhida marca a linha da ficha (11/12)", () => {
     assert.equal(aptidoesDaFicha(f).filter((a) => a.auto).length, 2);
   });
 });
+
+describe("Armas, armaduras e escudos automáticos (11/12)", () => {
+  it("vêm da classe e das habilidades, sem repetir", async () => {
+    const { equipamentoAutomatico } = await import("./skyfall.js");
+    const e = equipamentoAutomatico({ classe: "especialista", habilidades: [{ id: "a", nome: "Armeiro" }, { id: "b", nome: "Honrar Promessa" }] });
+    assert.deepEqual(e.armas.map((x) => x.nome), ["simples", "marciais"]);
+    assert.deepEqual(e.armaduras.map((x) => [x.nome, x.fonte]), [["leves", "Especialista"], ["pesadas", "Armeiro"]]);
+    assert.deepEqual(e.escudos.map((x) => x.nome), ["todos os escudos"]);
+    const c = equipamentoAutomatico({ classe: "combatente" });
+    assert.deepEqual([c.armas.length, c.armaduras.length, c.escudos.length], [2, 2, 1]);
+  });
+});

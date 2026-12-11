@@ -10,7 +10,7 @@
 import { efeitosDaFicha, somaDeEfeitos, atributoDeEfeito, danoCondicional, FISICAS, MENTAIS } from "./efeitos.js";
 import { PROFICIENCIAS_DO_LEGADO as PROF_LEG, ESCOLHAS_DE_PROFICIENCIA as ESC_LEG } from "./legados.js";
 import { PROFICIENCIAS_DO_ANTECEDENTE, ESCOLHAS_DO_ANTECEDENTE, eventoInicial } from "./antecedentes.js";
-import { periciasDaClasse, protecoesDaClasse, aptidoesDaClasse, nomeDaClasse, escolhidosDaClasse, profDaClasse } from "./classesProf.js";
+import { EQUIPAMENTO_DE_HABILIDADE, periciasDaClasse, protecoesDaClasse, aptidoesDaClasse, nomeDaClasse, escolhidosDaClasse, profDaClasse } from "./classesProf.js";
 
 // Proficiências fixas e "à sua escolha" do legado, herança, talento e antecedente.
 export const PROFICIENCIAS_DO_LEGADO = { ...PROF_LEG, ...PROFICIENCIAS_DO_ANTECEDENTE };
@@ -159,6 +159,27 @@ export function protecoesAutomaticas(f) {
 }
 export function armasAutomaticas(f) {
   return (f?.habilidades || []).flatMap((h) => escolhasDe(h, "arma").map(([nome]) => ({ nome, fonte: h.nome })));
+}
+// 11/12: proficiências de armas, armaduras e escudos pelo que a ficha tem
+// (classe, habilidades, escolhas de arma do legado). { armas: [{ nome, fonte }], armaduras, escudos }
+export function equipamentoAutomatico(f) {
+  const out = { armas: [], armaduras: [], escudos: [] };
+  const por = (k, nome, fonte) => { if (!out[k].some((x) => x.nome.toLowerCase() === nome.toLowerCase())) out[k].push({ nome, fonte }); };
+  const p = profDaClasse(f);
+  if (p) for (const k of ["armas", "armaduras", "escudos"]) for (const n of p[k] || []) por(k, n, nomeDaClasse(f.classe));
+  for (const h of f?.habilidades || []) {
+    const e = EQUIPAMENTO_DE_HABILIDADE[h.nome];
+    if (e) for (const k of ["armas", "armaduras", "escudos"]) for (const n of e[k] || []) por(k, n, h.nome);
+  }
+  for (const a of armasAutomaticas(f)) {
+    const n = a.nome.toLowerCase();
+    if (n.startsWith("armaduras")) {
+      if (n.includes("leves")) por("armaduras", "leves", a.fonte);
+      if (n.includes("pesadas")) por("armaduras", "pesadas", a.fonte);
+      if (n.includes("escudos")) por("escudos", "escudos", a.fonte);
+    } else por("armas", a.nome, a.fonte);
+  }
+  return out;
 }
 export function idiomasAutomaticos(f) {
   return [...new Set((f?.habilidades || []).flatMap((h) => PROFICIENCIAS_DO_LEGADO[h.catalogo]?.idiomas || []))];

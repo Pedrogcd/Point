@@ -3,6 +3,7 @@
 // ({ classe, <pedido.id>: [...] }) e só valem para a classe gravada lá.
 export const PROFICIENCIAS_DA_CLASSE = {
   combatente: {
+    armas: ["simples", "marciais"], armaduras: ["leves", "pesadas"], escudos: ["escudos"],
     pericias: ["Preparo Físico"],
     protecoes: ["con"],
     aptidoes: ["Navegação"],
@@ -13,6 +14,7 @@ export const PROFICIENCIAS_DA_CLASSE = {
     ],
   },
   especialista: {
+    armas: ["simples"], armaduras: ["leves"], escudos: [],
     pericias: [],
     protecoes: [],
     aptidoes: [],
@@ -24,6 +26,7 @@ export const PROFICIENCIAS_DA_CLASSE = {
     ],
   },
   ocultista: {
+    armas: ["simples"], armaduras: [], escudos: [],
     pericias: [],
     protecoes: [],
     aptidoes: [],
@@ -107,3 +110,14 @@ export function idiomasLivresDoTexto(texto) {
   const m = /mais (\w+) à escolha/i.exec(String(texto || ""));
   return m ? POR_EXTENSO[m[1].toLowerCase()] || 0 : 0;
 }
+
+// 11/12: armas, armaduras e escudos que habilidades na ficha dão direto
+// (pelo nome da habilidade; só as sem "ou").
+export const EQUIPAMENTO_DE_HABILIDADE = {
+  "Armeiro": { armas: ["marciais"], armaduras: ["pesadas"] },
+  "Caminho das Pedras": { armaduras: ["leves", "pesadas"] },
+  "Em Guarda Constante": { armas: ["de fogo"] },
+  "Armadura Divina": { armaduras: ["leves", "pesadas"], escudos: ["escudos"] },
+  "Troca Agilizada": { armas: ["marciais"] },
+  "Honrar Promessa": { escudos: ["todos os escudos"] },
+};

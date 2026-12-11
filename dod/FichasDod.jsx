@@ -195,14 +195,14 @@ const pequeno = { width: "100%", boxSizing: "border-box", borderRadius: 8, get b
 
 // Rola acerto e dano no chat: 20 natural = crítico (dados dobrados), 1
 // natural = erro crítico (sem dano). Magia com "metade no erro" avisa no rótulo.
-async function rolarAtaqueCompleto({ f, atk, nome, vantagem, rolarNoChat, gm, metadeNoErro = false, arma = false }) {
+export async function rolarAtaqueCompleto({ f, atk, nome, vantagem, rolarNoChat, gm, metadeNoErro = false, arma = false }) {
   const r = await rolarNoChat(f, expressaoDoAtaque(f, atk, vantagem), `${nome}: acerto contra a Proteção${vantagem ? ` (${vantagem})` : ""} — ${textoDoAtributoNoChat(f, atk)}`, { gm, detalhe: partesDoAcerto(f, atk, vantagem) });
   if (!r) return null;
   const nat = resultadoNatural(r.natural);
   const detAcerto = r.detalheTexto;
   if (nat === "erro") return { acerto: r.total, nat, detAcerto };
   // 10/12: Ataque Poderoso e Ataque Especializado somam dados sozinhos.
-  const extras = dadosValidos(atk.dano) ? extrasDoAtaque(f, { arma, vantagem, total: r.total, atk }) : [];
+  const extras = dadosValidos(atk.dano) ? extrasDoAtaque(f, { arma, vantagem, natural: r.natural, atk }) : [];
   const tipo = tipoDoDano(f, atk);
   const base = expressaoDoDano(f, atk, { critico: nat === "critico" });
   const expr = base && extras.length ? `${base}+${extras.map((x) => (nat === "critico" ? dobrarDados(x.dados) : x.dados)).join("+")}` : base;

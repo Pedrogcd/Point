@@ -266,7 +266,12 @@ t("detalhe da rolagem: acerto, dano e teste fecham com o total", () => {
   const rd = rolarExpressao(`${expressaoDoDano(f, atk)}+2d6`, seq([0.5, 0.0, 0.99]));
   assert.equal(textoDoDetalhe(detalheDaRolagem(partesDoDano(f, atk, extras), rd)), "arma 1d8: 5 + DES 3 + Ataque Poderoso 2d6: 1+6 = 7");
   const rt = rolarExpressao("1d20+3", seq([0.45]));
-  assert.equal(textoDoDetalhe(detalheDaRolagem(partesDoTeste(f, { atributo: "des", pericia: "Furtividade" }), rt)), "d20: 10 + DES 3");
+  assert.equal(textoDoDetalhe(detalheDaRolagem(partesDoTeste(f, { atributo: "des", pericia: "Furtividade" }), rt)), "d20: 10 + DES 3 + Furtividade 0");
+  const g = { nivel: 1, atributos: {} };
+  const r0 = rolarExpressao(expressaoDoDano(g, { ...atk, atributo: "for" }), seq([0.5]));
+  assert.equal(textoDoDetalhe(detalheDaRolagem(partesDoDano(g, { ...atk, atributo: "for" }), r0)), "arma 1d8: 5 + FOR 0");
+  const ra = rolarExpressao("1d20", seq([0.5]));
+  assert.equal(textoDoDetalhe(detalheDaRolagem(partesDoAcerto(g, { ...atk, atributo: "for", proficiente: false }), ra)), "d20: 11 + FOR 0 + proficiência 0");
   assert.equal(detalheDaRolagem([{ rotulo: "d20", expr: "1d20" }], rt), null); // não fecha → null
 });
 

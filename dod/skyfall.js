@@ -516,7 +516,8 @@ export function detalheDaRolagem(partes, r) {
       valor += sinal * g.subtotal;
       dados.push({ sinal, texto: g.texto.replace(/^-/, ""), faces: g.faces, mantidos: g.mantidos, subtotal: g.subtotal });
     }
-    if (!termos.length || (!dados.length && valor === 0)) continue;
+    // 11/12: somas de valor 0 também aparecem ("FOR 0"), para ver a conta toda.
+    if (!termos.length) continue;
     lista.push({ rotulo: String(p.rotulo || ""), expr: String(p.expr ?? "").replace(/\s+/g, ""), semExpr: !!p.semExpr, dados, fixo, valor });
   }
   if (gi !== r.grupos.length || lista.reduce((a, x) => a + x.valor, 0) !== r.total) return null;
@@ -622,7 +623,7 @@ export function partesDoDano(f, atk, extras = [], { critico = false } = {}) {
   if (atk.somaAtributo !== false) {
     const id = atributoDoAtaqueComMotivo(f, atk, { dano: true }).atributo;
     const v = valorDoAtributo(f, id);
-    if (v) partes.push({ rotulo: ATRIBUTOS.find((x) => x.id === id)?.sigla || String(id).toUpperCase(), expr: String(v) });
+    partes.push({ rotulo: ATRIBUTOS.find((x) => x.id === id)?.sigla || String(id).toUpperCase(), expr: String(v) });
   }
   for (const x of extras) partes.push({ rotulo: String(x.rotulo || "extra").replace(/\s*\(.*\)\s*$/, ""), expr: critico ? dobrarDados(x.dados) : x.dados });
   return partes;
@@ -696,12 +697,14 @@ export function valorFixo(expr) {
 }
 const temHabilidade = (f, auto) => (f?.habilidades || []).some((h) => h.auto === auto);
 // Dados extras automáticos de classe num ataque já rolado.
-export function extrasDoAtaque(f, { arma = false, vantagem = "", total = 0, atk = null } = {}) {
+// 11/12 (Pedro): o Ampliar do Ataque Poderoso olha só o d20 natural (o dado
+// mantido, na vantagem), não o total com os bônus.
+export function extrasDoAtaque(f, { arma = false, vantagem = "", natural = 0, atk = null } = {}) {
   const extras = [];
   if (arma && temHabilidade(f, "ataquePoderoso")) {
     const p = ataquePoderoso(nivelDaFicha(f));
     const n = temHabilidade(f, "golpeMaisPoderoso") ? 2 : 1;
-    if (total >= p.ampliar) extras.push({ dados: `${n}${p.dado}`, rotulo: `Ataque Poderoso (Ampliar ${p.ampliar}+)` });
+    if ((Number(natural) || 0) >= p.ampliar) extras.push({ dados: `${n}${p.dado}`, rotulo: `Ataque Poderoso (d20 ${natural}, Ampliar ${p.ampliar}+)` });
   }
   if (vantagem === "vantagem" && temHabilidade(f, "ataqueEspecializado")) extras.push({ dados: dadoEspecializado(nivelDaFicha(f)), rotulo: "Ataque Especializado (1×/turno)" });
   // Legados, trilhas, classes e bênçãos (dod/efeitos.js): fixos e situacionais ligados.

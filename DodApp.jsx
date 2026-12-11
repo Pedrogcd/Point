@@ -11,6 +11,7 @@ import { SISTEMA_DOD, resumirDescricao } from "./mesa.js";
 import { supabase } from "./supabaseClient.js";
 import { senhaGmConfere, gmLiberadoNoNavegador, liberarGmComSenha, bloquearGmNoNavegador } from "./gmSenha.js";
 import FichasDod, { useFichasDod, Ficha as FichaDod } from "./dod/FichasDod.jsx";
+import { RolagemDod, RolagensNaMiniFicha } from "./dod/MiniFichaRolagens.jsx";
 import CompendioDod from "./dod/CompendioDod.jsx";
 import { C, aplicarTema, lerTemaDod, salvarTemaDod } from "./dod/tema.js";
 import { ATRIBUTOS as ATR_SKY, valorDoAtributo, protecao, pvAtual, pvMaximo, peAtual, peMaximo, CLASSES as CLASSES_SKY, CATARSE_MAX, iniciativaDaFicha, expressaoDoTeste } from "./dod/skyfall.js";
@@ -259,6 +260,7 @@ function ResumoFichaDod({ ficha, onMudar = null }) {
           </div>
         ))}
       </div>
+      {onMudar && <RolagensNaMiniFicha f={f} />}
     </div>
   );
 }
@@ -339,12 +341,14 @@ export default function DodApp({ onTrocarSite }) {
       </header>
       {aba === "mesa" && (
         <main style={{ padding: "16px 16px 12px" }}>
+          <RolagemDod.Provider value={{ rolarNoChat: dadosFichas.rolarNoChat, gm: modo === "gm" }}>
           <MesaView cartaoPublico={cartaoPublicoDod} gm={modo === "gm"} personagens={personagensMesa} npcs={npcsDaMesa} supabase={supabase} resolverImagem={(u) => u} sistema={SISTEMA_DOD}
             ResumoFicha={ResumoFichaDod} onAbrirFicha={(id) => setFichaPopupId(id)}
             onAtualizarFicha={(id, patch) => { const f = dadosFichas.fichas.find((x) => x.id === id); if (f) dadosFichas.salvar({ ...f, ...patch }); }}
             aoPassarTurno={({ sai, entra }) => dadosFichas.fichas.forEach((f) => { const situacoes = expirarEfeitos(f, { sai, entra }); if (situacoes) dadosFichas.salvar({ ...f, situacoes }); })}
             aoFimDoCombate={() => dadosFichas.fichas.map((f) => { const r = fimDaCena(f); if (!r) return null; dadosFichas.salvar({ ...f, situacoes: r.situacoes }); return { nome: f.nome || "Ficha", efeitos: r.nomes }; }).filter(Boolean)}
             iniciativaDe={(id) => { const f = dadosFichas.fichas.find((x) => x.id === id); return f ? expressaoDaIniciativa(f) : null; }} />
+          </RolagemDod.Provider>
         </main>
       )}
       {aba === "mesa" && fichaPopup && <FichaPopup ficha={fichaPopup} dados={dadosFichas} gm={modo === "gm"} onFechar={() => setFichaPopupId(null)} />}

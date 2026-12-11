@@ -38,10 +38,10 @@ describe("regras automáticas de classe", () => {
   it("extras entram só quando a ficha tem a habilidade e a condição bate", () => {
     const poderoso = { auto: "ataquePoderoso" };
     const f = { nivel: 6, habilidades: [poderoso] };
-    assert.deepEqual(extrasDoAtaque(f, { arma: true, total: 12 }).map((x) => x.dados), ["1d8"]);
-    assert.deepEqual(extrasDoAtaque(f, { arma: true, total: 11 }), []);
-    assert.deepEqual(extrasDoAtaque(f, { arma: false, total: 20 }), []);
-    assert.deepEqual(extrasDoAtaque({ ...f, habilidades: [poderoso, { auto: "golpeMaisPoderoso" }] }, { arma: true, total: 15 }).map((x) => x.dados), ["2d8"]);
+    assert.deepEqual(extrasDoAtaque(f, { arma: true, natural: 12 }).map((x) => x.dados), ["1d8"]);
+    assert.deepEqual(extrasDoAtaque(f, { arma: true, natural: 11 }), []);
+    assert.deepEqual(extrasDoAtaque(f, { arma: false, natural: 20 }), []);
+    assert.deepEqual(extrasDoAtaque({ ...f, habilidades: [poderoso, { auto: "golpeMaisPoderoso" }] }, { arma: true, natural: 15 }).map((x) => x.dados), ["2d8"]);
     const esp = { nivel: 4, habilidades: [{ auto: "ataqueEspecializado" }] };
     assert.deepEqual(extrasDoAtaque(esp, { vantagem: "vantagem" }).map((x) => x.dados), ["1d8"]);
     assert.deepEqual(extrasDoAtaque(esp, { vantagem: "" }), []);

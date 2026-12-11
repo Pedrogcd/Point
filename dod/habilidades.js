@@ -32,7 +32,7 @@ const C = "combatente", E = "especialista", O = "ocultista";
 
 const RAW = [
   // ===== COMBATENTE (p. 131) ==================================================
-  passiva("Ataque Poderoso", C, "Nível 1", 133, "Seus ATAQUES com ARMA ganham Ampliar: se o ataque der o valor da tabela ou mais, +1 dado de dano do mesmo tipo. Nível 1–2: 15+ (1d6); 3–5: 15+ (1d8); 6–8: 12+ (1d8); 9–11: 12+ (1d10); 12: 10+ (1d10).",
+  passiva("Ataque Poderoso", C, "Nível 1", 133, "Seus ATAQUES com ARMA ganham Ampliar: se o d20 do ataque (sem somar bônus) der o valor da tabela ou mais, +1 dado de dano do mesmo tipo. Nível 1–2: 15+ (1d6); 3–5: 15+ (1d8); 6–8: 12+ (1d8); 9–11: 12+ (1d10); 12: 10+ (1d10).",
     { auto: "ataquePoderoso", especial: "A ficha rola o dado extra sozinha nos ataques com arma quando o Ampliar bate." }),
   passiva("Façanhas de Combate", C, "Nível 1", 133, "Você recebe a façanha do seu estilo de combate e mais façanhas pela tabela (1 no 1º ao 3º nível, 3 no 7º, 4 no 10º). Escolha na lista de façanhas."),
   // Estilos (escolha um)

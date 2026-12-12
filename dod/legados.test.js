@@ -337,5 +337,14 @@ t("12/12: Combate Hiperdanoso sobe o dado e soma com Muitos Músculos", () => {
   assert.equal(SKY.expressaoDoDano({ habilidades: [hip, musc] }, espada), "1d12");
   assert.equal(SKY.partesDoDano({ habilidades: [musc, hip] }, espada)[0].rotulo, "arma (Muitos Músculos, Combate Hiperdanoso)");
 });
+t("12/12: Imparável sobe o dado só do ataque desarmado", () => {
+  assert.ok(HABILIDADES_DE_TRILHA.some((h) => h.id === "tri-pugilista-imparavel"));
+  const imp = { id: "i", catalogo: "tri-pugilista-imparavel", nome: "Imparável" };
+  const soco = { nome: "Ataque desarmado", dano: "1d6", alcance: "1,5 m", atributo: "for", arma: true };
+  assert.equal(SKY.expressaoDoDano({ habilidades: [imp] }, soco), "1d8");
+  assert.equal(SKY.expressaoDoDano({ habilidades: [imp] }, { ...soco, nome: "Espada" }), "1d6");
+  assert.equal(SKY.expressaoDoDano({ habilidades: [imp] }, { ...soco, nome: "Soco", descritores: "ARMA, DESARMADO" }), "1d8");
+  assert.equal(SKY.expressaoDoDano({ habilidades: [imp, { id: "c", catalogo: "cls-combate-hiperdanoso", nome: "Combate Hiperdanoso" }] }, soco), "1d10");
+});
 console.log(`legados.test.js: ${n} ok`);
 

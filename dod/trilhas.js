@@ -435,7 +435,7 @@ const RAW = [
   tr("Rápido como um Raio", PUG, "Inicial", 203, { custo: 1, execucao: "L", alcance: "pessoal", alvo: "você", gatilho: "você faz um ATAQUE desarmado",
     efeito: "\"Ataque Corpo a Corpo\" desarmado extra como ação livre contra criatura na sua área de ameaça.", especial: "Até o bônus de proficiência por rodada; custa +1 PE a cada uso na mesma rodada." }),
   heroi(PUG, 204),
-  passiva("Imparável", PUG, "Avançada", 204, "O dado do ataque desarmado sobe uma categoria (d6→d8→d10→d12)."),
+  passiva("Imparável", PUG, "Avançada", 204, "O dado do ataque desarmado sobe uma categoria (d6→d8→d10→d12).", { especial: "Já aplicado no ataque da lista com \"desarmado\" no nome." }),
   passiva("Boxeador Superior", PUG, "Talento", 204, "Ataques desarmados ganham [AMPLIAR 15+]: no acerto, aplica um efeito de \"Ataque de Superioridade\" depois do dano.", { prereq: "combatente" }),
   tr("Apanhar e Continuar", PUG, "Talento", 204, { execucao: "R", alcance: "pessoal", alvo: "você", gatilho: "você é alvo de ATAQUE contra CON ou DES",
     efeito: "O ATAQUE vai contra sua FOR.", especial: "Talento Força Defensiva." }),

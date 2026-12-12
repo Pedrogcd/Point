@@ -292,3 +292,51 @@ export function escolhasDaFicha(f) {
   }
   return vagas.filter((v) => v.opcoes.length && !v.so);
 }
+
+// 12/12: usos limitados ("uma vez por descanso", "uma vez por cena").
+// Contador na ficha: f.usosGastos[h.id] = quantos já gastou. Volta no
+// descanso (ou no fim da cena, para os "por cena"). Quantos: base,
+// +1 por aumento do bônus de proficiência (porAumento) ou por nível.
+const POR_CENA = { recarga: "cena", base: 1 };
+const POR_DESCANSO = { recarga: "descanso", base: 1 };
+export const USOS_DA_HABILIDADE = {
+  "leg-humani-mortalha-energizante": POR_DESCANSO,
+  "leg-tora-teimosia": POR_DESCANSO,
+  "leg-urodelo-regenerar-ferimentos": POR_DESCANSO,
+  "leg-aetherideo-combustivel-arcano": POR_DESCANSO,
+  "leg-retornado-virar-uma-pilha-de-ossos": POR_DESCANSO,
+  "leg-gorgon-olhar-petrificante": { recarga: "longo", base: 1 },
+  "tri-elementalista-recarga-elemental": { recarga: "descanso", base: 1, porAumento: true },
+  "cls-convergencia-estelar": { recarga: "descanso", base: 1, porNivel: [[7, 2], [11, 3]] },
+  "leg-sanguir-modificar-com-sangue": POR_CENA,
+  "leg-retornado-fluxo-de-memorias-passadas": POR_CENA,
+  "tri-elementalista-expandir-aura-elemental": POR_CENA,
+  "tri-guerreiro-koi-invocacao-carpal": POR_CENA,
+  "tri-magitecnico-empoderamento-magitec": POR_CENA,
+  "tri-necromante-armadura-de-ossos": POR_CENA,
+  "cls-surto-de-adrenalina": POR_CENA,
+  "cls-ataque-carregado": POR_CENA,
+};
+export const ROTULO_DA_RECARGA = { cena: "por cena", descanso: "por descanso", longo: "por descanso longo" };
+export function usosDaHabilidade(f, h) {
+  const u = USOS_DA_HABILIDADE[h?.catalogo];
+  if (!u) return null;
+  const nivel = nivelDaFicha(f);
+  let max = u.base;
+  if (u.porAumento) max += Math.max(0, bonusDeProficiencia(nivel) - 2);
+  for (const [n, v] of u.porNivel || []) if (nivel >= n) max = v;
+  const gastos = Math.min(max, Math.max(0, Number(f?.usosGastos?.[h.id]) || 0));
+  return { max, gastos, restantes: max - gastos, recarga: u.recarga, rotulo: ROTULO_DA_RECARGA[u.recarga] };
+}
+// Recargas que cada pausa devolve: o descanso longo também conta como
+// descanso e como fim de cena; a cena de descanso também fecha a cena.
+const DEVOLVE = { cena: ["cena"], descanso: ["cena", "descanso"], longo: ["cena", "descanso", "longo"] };
+export function usosAposDescanso(f, tipo) {
+  const vale = new Set(DEVOLVE[tipo] || []);
+  const gastos = { ...(f?.usosGastos || {}) };
+  for (const h of f?.habilidades || []) {
+    const u = USOS_DA_HABILIDADE[h.catalogo];
+    if (u && vale.has(u.recarga)) delete gastos[h.id];
+  }
+  return gastos;
+}

@@ -6,7 +6,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Plus, Trash2, Dices, ArrowLeft, Heart, Flame, Moon, Sparkles, Shield, ScrollText, Feather, Swords, Wand2, Pencil, Check, Camera, BookOpen, Minus, Search, FileDown, X, GripHorizontal, Maximize2, ChevronDown, ChevronRight } from "lucide-react";
 import {
   ATRIBUTOS, PERICIAS, LEGADOS, MALDICOES, CLASSES, TRILHAS, NIVEL_MIN, NIVEL_MAX, ATRIBUTO_MIN, ATRIBUTO_MAX, CATARSE_MAX,
-  ESCOLHAS_DE_PROFICIENCIA, magiaServeNoPedido, bonusDeProficiencia, protecao, tipoDoDano, reducaoTotal, bonusDeReducao, deslocamentoTotal, iniciativaDaFicha, pvMaximo, peMaximo, pvAtual, peAtual, grauNaPericia, bonusDaPericia, expressaoDoTeste, atributoBase, aumentosDoAtributo, ehAumentoDeAtributo, periciasAutomaticas, idiomasAutomaticos, sincronizarAptidoes, vagasDeInteligencia, escolhasDaInteligencia, equipamentoAutomatico, ATRIBUTO_MAX_COM_AUMENTO, protecoesAutomaticas, armasAutomaticas,
+  ESCOLHAS_DE_PROFICIENCIA, pedidosDaHabilidade, magiaServeNoPedido, bonusDeProficiencia, protecao, tipoDoDano, reducaoTotal, bonusDeReducao, deslocamentoTotal, iniciativaDaFicha, pvMaximo, peMaximo, pvAtual, peAtual, grauNaPericia, bonusDaPericia, expressaoDoTeste, atributoBase, aumentosDoAtributo, ehAumentoDeAtributo, periciasAutomaticas, idiomasAutomaticos, sincronizarAptidoes, vagasDeInteligencia, escolhasDaInteligencia, equipamentoAutomatico, ATRIBUTO_MAX_COM_AUMENTO, protecoesAutomaticas, armasAutomaticas,
   rotuloDoTeste, fichaNova, normalizarFicha, nivelDaFicha, valorDoAtributo, PROTECOES_DA_CLASSE,
   pvCalculado, classeDaFicha, aptidoesDaFicha, bonusDaAptidao, dadoDeVida, progressao,
   TIPOS_DE_DANO, CAMADAS, TIPOS_DE_MODIFICACAO, ATRIBUTOS_DE_CONJURACAO, dadosValidos, bonusDeAtaque, fontesDeAcerto, expressaoDoAtaque, expressaoDoDano,
@@ -638,7 +638,7 @@ function pedidosPendentes(f) {
   let n = escolhasDaInteligencia(f).length < vagasDeInteligencia(f) ? 1 : 0;
   const prof = profDaClasse(f);
   if (prof) for (const p of prof.pedidos) if (escolhidosDaClasse(f, p.id).length < p.quantos) n++;
-  for (const h of f.habilidades || []) for (const p of ESCOLHAS_DE_PROFICIENCIA[h.catalogo] || []) {
+  for (const h of f.habilidades || []) for (const p of pedidosDaHabilidade(f, h)) {
     const k = Array.isArray(h.escolhas?.[p.id]) ? h.escolhas[p.id].length : 0;
     if (p.tipo === "arma" ? k === 0 : k < (p.quantos || 1)) n++;
   }
@@ -716,8 +716,8 @@ function CampoIdiomas({ f, muda, fichas = [] }) {
 }
 
 function EscolhasDeProficiencia({ f, muda, h }) {
-  const pedidos = ESCOLHAS_DE_PROFICIENCIA[h.catalogo];
-  if (!pedidos) return null;
+  const pedidos = pedidosDaHabilidade(f, h);
+  if (!pedidos.length) return null;
   const lista = f.habilidades || [];
   const atual = (p) => (Array.isArray(h.escolhas?.[p.id]) ? h.escolhas[p.id] : []);
   const gravar = (p, valores) => muda({ habilidades: lista.map((x) => (x.id === h.id ? { ...x, escolhas: { ...(x.escolhas || {}), [p.id]: valores } } : x)) });

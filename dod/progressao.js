@@ -13,7 +13,7 @@ import { HABILIDADES_DE_TRILHA, trilhaParaFicha } from "./trilhas.js";
 import { HABILIDADES_DE_LEGADO, legadoParaFicha } from "./legados.js";
 import { HABILIDADES_DE_BENCAO, bencaoParaFicha } from "./bencaos.js";
 import { magiaPorNome, paraFicha as magiaParaFicha } from "./magias.js";
-import { nivelDaFicha, grauNaPericia, ESCOLHAS_DE_MAGIA } from "./skyfall.js";
+import { nivelDaFicha, grauNaPericia, pedidosDaHabilidade } from "./skyfall.js";
 import { MAGIAS } from "./magias.js";
 import { habilidadesDoAntecedente, antecedenteParaFicha } from "./antecedentes.js";
 
@@ -162,7 +162,7 @@ export function magiasDeTalentos(f) {
       out.push({ m, talento: h.catalogo, nomeTalento: h.nome, nota });
     }
     // 12/12: magias escolhidas no cartão do talento (ESCOLHAS_DE_MAGIA).
-    for (const p of ESCOLHAS_DE_MAGIA[h.catalogo] || []) {
+    for (const p of pedidosDaHabilidade(f, h).filter((x) => x.tipo === "magia")) {
       const ids = Array.isArray(h.escolhas?.[p.id]) ? h.escolhas[p.id].slice(0, p.quantos || 99) : [];
       for (const idM of ids) {
         const m = MAGIAS.find((x) => x.id === idM);

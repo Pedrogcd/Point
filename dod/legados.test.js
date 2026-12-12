@@ -329,5 +329,13 @@ t("12/12: Grande como um Bloco (+5 volume, +1,5 m corpo a corpo) e Muitos Múscu
   assert.equal(SKY.alcanceDoAtaque(f, { ...espada, alcance: "18 m" }), null);
   assert.equal(SKY.alcanceDoAtaque({ habilidades: [] }, espada), null);
 });
+t("12/12: Combate Hiperdanoso sobe o dado e soma com Muitos Músculos", () => {
+  const hip = { id: "c", catalogo: "cls-combate-hiperdanoso", nome: "Combate Hiperdanoso" };
+  const musc = { id: "m", catalogo: "leg-jotun-muitos-musculos", nome: "Muitos Músculos" };
+  const espada = { nome: "Espada", dano: "1d8", alcance: "1,5 m", atributo: "for", arma: true };
+  assert.equal(SKY.expressaoDoDano({ habilidades: [hip] }, espada), "1d10");
+  assert.equal(SKY.expressaoDoDano({ habilidades: [hip, musc] }, espada), "1d12");
+  assert.equal(SKY.partesDoDano({ habilidades: [musc, hip] }, espada)[0].rotulo, "arma (Muitos Músculos, Combate Hiperdanoso)");
+});
 console.log(`legados.test.js: ${n} ok`);
 

@@ -521,7 +521,8 @@ export function subirCategoria(dano, n = 1) {
   return CATEGORIAS_DE_DANO[Math.min(CATEGORIAS_DE_DANO.length - 1, i + n)] + e.slice(m[0].length);
 }
 // Habilidades que sobem o dado dos ATAQUES com arma (os da lista de Ataques).
-const SOBE_DADO_DA_ARMA = { "leg-jotun-muitos-musculos": "Muitos Músculos" };
+// Somam entre si (12/12, Pedro): com os dois, sobe duas categorias.
+const SOBE_DADO_DA_ARMA = { "leg-jotun-muitos-musculos": "Muitos Músculos", "cls-combate-hiperdanoso": "Combate Hiperdanoso" };
 export function fontesDeCategoria(f, atk) {
   if (!atk?.arma || (Array.isArray(atk.partesDano) && atk.partesDano.length)) return [];
   return (f?.habilidades || []).filter((h) => SOBE_DADO_DA_ARMA[h.catalogo]).map((h) => h.nome);

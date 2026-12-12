@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { HABILIDADES_DE_LEGADO, MALDICOES_DO_CATALOGO, PAGINA_DO_LEGADO, herancasDoLegado, gruposDoLegado, legadoParaFicha, origemDaFicha, preencherOrigem, TRACOS_DO_LEGADO, ESCOLHAS_DE_PROFICIENCIA, podeEscolherArma, TIPOS_DE_SEGREDO, porAptidaoNaFicha, tirarAptidaoDaFicha } from "./legados.js";
 import { LEGADOS, MALDICOES, grauNaPericia, periciasAutomaticas, idiomasAutomaticos, valorDoAtributo, atributoBase, ehAumentoDeAtributo, protecao, protecoesAutomaticas, armasAutomaticas } from "./skyfall.js";
-import { sincronizarHabilidades, habilidadesAutomaticas, resumoAutomatico, escolhasDaFicha, MAGIAS_DA_HABILIDADE, sincronizarMagiasDeTalentos, quantosDaTrilha, usosDaHabilidade, usosAposDescanso, descansoDaFicha } from "./progressao.js";
+import { sincronizarHabilidades, habilidadesAutomaticas, resumoAutomatico, escolhasDaFicha, MAGIAS_DA_HABILIDADE, sincronizarMagiasDeTalentos, quantosDaTrilha, usosDaHabilidade, usosAposDescanso, descansoDaFicha, sincronizarArmasNaturais } from "./progressao.js";
 import { magiaPorNome, magiasPrincipais } from "./magias.js";
 import * as SKY from "./skyfall.js";
 import { HABILIDADES_DE_TRILHA } from "./trilhas.js";
@@ -298,6 +298,20 @@ t("12/12: 5 legados de universos alternativos e a herança Corte do Crepúsculo"
   assert.match(o.herancaDetalhe, /Filho da Lua/);
   assert.equal(grauNaPericia({ habilidades: [{ catalogo: "leg-querub-apaziguador" }] }, "Diplomacia"), "prof");
   assert.equal(usosDaHabilidade({ habilidades: [] }, { id: "x", catalogo: "leg-naga-melancolia-o-velho-e-o-novo" }).recarga, "cena");
+});
+t("12/12: armas naturais dos legados viram ataque e seguem o tipo escolhido", () => {
+  const chifre = { id: "h1", catalogo: "leg-herculen-chifres-metalicos", nome: "Chifres Metálicos" };
+  const dentes = { id: "h2", catalogo: "leg-gnomo-dentes-afiados", nome: "Dentes Afiados" };
+  const a1 = sincronizarArmasNaturais({ habilidades: [chifre, dentes], ataques: [{ id: "x", nome: "Espada" }] }, novoId);
+  assert.equal(a1.length, 3);
+  const c = a1.find((a) => a.natural === "h1");
+  assert.equal(c.dano, "1d8"); assert.equal(c.tipoDano, "Contundente"); assert.equal(c.nome, "Chifres Metálicos");
+  assert.equal(a1.find((a) => a.natural === "h2").tipoDano, "Perfurante");
+  assert.equal(sincronizarArmasNaturais({ habilidades: [chifre, dentes], ataques: a1 }, novoId), null);
+  const a2 = sincronizarArmasNaturais({ habilidades: [{ ...chifre, tipoNatural: "Cortante" }], ataques: a1 }, novoId);
+  assert.deepEqual(a2.map((a) => [a.nome, a.tipoDano || ""]), [["Espada", ""], ["Chifres Metálicos", "Cortante"]]);
+  const osso = sincronizarArmasNaturais({ habilidades: [{ id: "h3", catalogo: "leg-jotun-armas-osseas" }], ataques: [] }, novoId)[0];
+  assert.equal(osso.dano, "1d10"); assert.match(osso.descritores, /PESADA/);
 });
 console.log(`legados.test.js: ${n} ok`);
 

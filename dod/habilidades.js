@@ -70,7 +70,7 @@ const RAW = [
     efeito: "Quem atacou repete o ataque.", especial: "Uma vez por rodada. Combate Ultraprotegido também dá proficiência numa Proteção." }),
   hab("Ataque Carregado", C, "Estilo de combate avançado", 136, { custo: 4, execucao: "A", descritores: "COMBATENTE, MOVIMENTO", alcance: "pessoal", alvo: "você",
     efeito: "Avança até seu deslocamento e faz \"Atacar em Sequência\" contra a criatura: todos os ataques com vantagem e +2d6 de dano do mesmo tipo.", especial: "Uma vez por cena; recupera se matar alguém com esses ataques (Combate Supercarregado)." }),
-  passiva("Combate Hiperdanoso", C, "Estilo de combate avançado", 136, "Os dados de dano das suas ARMAS sobem uma categoria (tabela 3-17)."),
+  passiva("Combate Hiperdanoso", C, "Estilo de combate avançado", 136, "Os dados de dano das suas ARMAS sobem uma categoria (tabela 3-17).", { especial: "Já aplicado no dano dos ataques da lista; soma com Muitos Músculos." }),
   passiva("Pináculo Defensivo", C, "Estilo de combate avançado", 136, "+1 na redução da armadura que veste e do escudo que empunha."),
   passiva("Combate Megacrítico", C, "Estilo de combate avançado", 136, "Seus ATAQUES fazem crítico com 18–20."),
   // Talentos

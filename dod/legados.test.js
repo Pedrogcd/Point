@@ -219,4 +219,18 @@ t("magia à escolha do talento: só as que servem, entra e sai com a escolha", (
   assert.ok(!sem.some((h) => h.catalogo === "luz"));
 });
 
+t("Manifestação Arcana: 2ª superficial só com outro talento de aetherídeo", () => {
+  const man = { id: "t1", catalogo: "leg-aetherideo-manifestacao-arcana", nome: "Manifestação Arcana", escolhas: { superficial: ["alarme", "presas"] } };
+  const sup = (f) => SKY.pedidosDaHabilidade(f, man).find((p) => p.id === "superficial");
+  assert.equal(sup({ habilidades: [man] }).quantos, 1);
+  const outro = { id: "t2", catalogo: "leg-aetherideo-protuberancias-cristalizadas", nome: "Protuberâncias Cristalizadas" };
+  assert.ok(HABILIDADES_DE_LEGADO.some((h) => h.id === outro.catalogo));
+  assert.equal(sup({ habilidades: [man, outro] }).quantos, 2);
+  let k = 0; const id = () => `z${++k}`;
+  const so1 = sincronizarMagiasDeTalentos({ habilidades: [man] }, id);
+  assert.deepEqual(so1.filter((h) => h.deTalento).map((h) => h.catalogo), ["alarme"]);
+  const com2 = sincronizarMagiasDeTalentos({ habilidades: [man, outro] }, id);
+  assert.deepEqual(com2.filter((h) => h.deTalento).map((h) => h.catalogo), ["alarme", "presas"]);
+});
+
 console.log(`legados.test.js: ${n} ok`);

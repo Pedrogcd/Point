@@ -9,7 +9,7 @@
 //   - catarse até 5; sombra começa com 5.
 import { efeitosDaFicha, somaDeEfeitos, atributoDeEfeito, danoCondicional, acertosDoAtaque, FISICAS, MENTAIS } from "./efeitos.js";
 import { ARMADURAS } from "./compendio.js";
-import { PROFICIENCIAS_DO_LEGADO as PROF_LEG, ESCOLHAS_DE_PROFICIENCIA as ESC_LEG } from "./legados.js";
+import { PROFICIENCIAS_DO_LEGADO as PROF_LEG, ESCOLHAS_DE_PROFICIENCIA as ESC_LEG, HABILIDADES_DE_LEGADO } from "./legados.js";
 import { PROFICIENCIAS_DO_ANTECEDENTE, ESCOLHAS_DO_ANTECEDENTE, eventoInicial } from "./antecedentes.js";
 import { EQUIPAMENTO_DE_HABILIDADE, periciasDaClasse, protecoesDaClasse, aptidoesDaClasse, nomeDaClasse, escolhidosDaClasse, profDaClasse } from "./classesProf.js";
 
@@ -29,7 +29,9 @@ export const ESCOLHAS_DE_MAGIA = {
   "leg-kishin-marca-arcana-pessoal": [{ id: "truque", tipo: "magia", camadas: ["Truque"], quantos: 1, rotulo: "Marca Arcana Pessoal: 1 truque" }],
   "leg-aetherideo-manifestacao-arcana": [
     { id: "truque", tipo: "magia", camadas: ["Truque"], quantos: 1, rotulo: "Manifestação Arcana: 1 truque" },
-    { id: "superficial", tipo: "magia", camadas: ["Superficial"], quantos: 1, rotulo: "Manifestação Arcana: 1 magia superficial" },
+    // 12/12: +1 superficial quando a ficha tem outro talento de aetherídeo.
+    { id: "superficial", tipo: "magia", camadas: ["Superficial"], quantos: 1, rotulo: "Manifestação Arcana: 1 magia superficial",
+      extraSe: "outroTalentoAetherideo", rotuloExtra: "Manifestação Arcana: 2 magias superficiais (outro talento de aetherídeo)" },
   ],
   "tri-herdeiro-ancestral-linhagem-demoniaca": [{ id: "superficial", tipo: "magia", camadas: ["Superficial"], descritores: ["ÁCIDO", "ÁCIDA", "NECRÓTICO", "NECRÓTICA", "CONTROLE"], quantos: 1, rotulo: "Linhagem Demoníaca: 1 magia superficial ÁCIDA, NECRÓTICA ou de CONTROLE" }],
   "tri-pactuado-pacto-arcano": [
@@ -43,6 +45,16 @@ export function magiaServeNoPedido(m, p) {
   return (p.camadas || []).includes(m?.camada) && (!p.descritores || p.descritores.some((d) => desc.includes(d)));
 }
 export const ESCOLHAS_DE_PROFICIENCIA = { ...ESC_LEG, ...ESCOLHAS_DO_ANTECEDENTE, ...ESCOLHAS_DE_MAGIA };
+// Condições que abrem uma vaga a mais num pedido (extraSe).
+const TALENTOS_AETHERIDEO = new Set(HABILIDADES_DE_LEGADO.filter((h) => h.legado === "Aetherídeo" && h.grupo === "Talento" && h.id !== "leg-aetherideo-manifestacao-arcana").map((h) => h.id));
+const CONDICOES_DE_EXTRA = {
+  outroTalentoAetherideo: (f) => (f?.habilidades || []).some((h) => TALENTOS_AETHERIDEO.has(h.catalogo)),
+};
+// Pedidos de escolha de uma habilidade nesta ficha (com as vagas extras resolvidas).
+export function pedidosDaHabilidade(f, h) {
+  return (ESCOLHAS_DE_PROFICIENCIA[h?.catalogo] || []).map((p) => (p.extraSe && CONDICOES_DE_EXTRA[p.extraSe]?.(f)
+    ? { ...p, quantos: (p.quantos || 1) + 1, rotulo: p.rotuloExtra || p.rotulo } : p));
+}
 
 export const ATRIBUTOS = [
   { id: "for", sigla: "FOR", nome: "Força" },

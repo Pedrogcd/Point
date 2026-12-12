@@ -6,7 +6,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Plus, Trash2, Dices, ArrowLeft, Heart, Flame, Moon, Sparkles, Shield, ScrollText, Feather, Swords, Wand2, Pencil, Check, Camera, BookOpen, Minus, Search, FileDown, X, GripHorizontal, Maximize2, ChevronDown, ChevronRight } from "lucide-react";
 import {
   ATRIBUTOS, PERICIAS, LEGADOS, MALDICOES, CLASSES, TRILHAS, NIVEL_MIN, NIVEL_MAX, ATRIBUTO_MIN, ATRIBUTO_MAX, CATARSE_MAX,
-  ESCOLHAS_DE_PROFICIENCIA, bonusDeProficiencia, protecao, tipoDoDano, reducaoTotal, bonusDeReducao, deslocamentoTotal, iniciativaDaFicha, pvMaximo, peMaximo, pvAtual, peAtual, grauNaPericia, bonusDaPericia, expressaoDoTeste, atributoBase, aumentosDoAtributo, ehAumentoDeAtributo, periciasAutomaticas, idiomasAutomaticos, sincronizarAptidoes, vagasDeInteligencia, escolhasDaInteligencia, equipamentoAutomatico, ATRIBUTO_MAX_COM_AUMENTO, protecoesAutomaticas, armasAutomaticas,
+  ESCOLHAS_DE_PROFICIENCIA, magiaServeNoPedido, bonusDeProficiencia, protecao, tipoDoDano, reducaoTotal, bonusDeReducao, deslocamentoTotal, iniciativaDaFicha, pvMaximo, peMaximo, pvAtual, peAtual, grauNaPericia, bonusDaPericia, expressaoDoTeste, atributoBase, aumentosDoAtributo, ehAumentoDeAtributo, periciasAutomaticas, idiomasAutomaticos, sincronizarAptidoes, vagasDeInteligencia, escolhasDaInteligencia, equipamentoAutomatico, ATRIBUTO_MAX_COM_AUMENTO, protecoesAutomaticas, armasAutomaticas,
   rotuloDoTeste, fichaNova, normalizarFicha, nivelDaFicha, valorDoAtributo, PROTECOES_DA_CLASSE,
   pvCalculado, classeDaFicha, aptidoesDaFicha, bonusDaAptidao, dadoDeVida, progressao,
   TIPOS_DE_DANO, CAMADAS, TIPOS_DE_MODIFICACAO, ATRIBUTOS_DE_CONJURACAO, dadosValidos, bonusDeAtaque, fontesDeAcerto, expressaoDoAtaque, expressaoDoDano,
@@ -732,6 +732,22 @@ function EscolhasDeProficiencia({ f, muda, h }) {
         let corpo;
         if (p.tipo === "segredo") {
           corpo = <EscolhaDeSegredos f={f} muda={muda} h={h} p={p} chip={chip} />;
+        } else if (p.tipo === "magia") {
+          // 12/12: magia à escolha do talento: a ficha põe a magia sozinha.
+          const nomeM = (id) => magiasPrincipais().find((m) => m.id === id)?.nome || id;
+          const jaTem = new Set(lista.map((x) => x.catalogo).filter(Boolean));
+          const livres = magiasPrincipais().filter((m) => magiaServeNoPedido(m, p) && !sel.includes(m.id) && !jaTem.has(m.id));
+          corpo = (
+            <>
+              {sel.map((v) => <button key={v} type="button" aria-pressed aria-label={`Tirar ${nomeM(v)}`} title="Clique para tirar (sai da ficha)" onClick={() => alternar(v)} style={chip(true, false)}>{nomeM(v)} ×</button>)}
+              {!cheio && (
+                <select aria-label={p.rotulo} value="" onChange={(e) => e.target.value && alternar(e.target.value)} style={{ ...pequeno, width: "auto", padding: "2px 4px" }}>
+                  <option value="">+ escolher magia…</option>
+                  {livres.map((m) => <option key={m.id} value={m.id}>{m.nome}{p.camadas.length > 1 ? ` (${m.camada})` : ""}</option>)}
+                </select>
+              )}
+            </>
+          );
         } else if (p.tipo === "aptidao") {
           const gravarComPatch = (valores, patch) => muda({ ...patch, habilidades: lista.map((x) => (x.id === h.id ? { ...x, escolhas: { ...(x.escolhas || {}), [p.id]: valores } } : x)) });
           corpo = <EscolhaDeAptidoes f={f} muda={muda} h={h} p={p} sel={sel} gravarComPatch={gravarComPatch} chip={chip} />;

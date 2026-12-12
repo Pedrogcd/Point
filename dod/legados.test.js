@@ -23,11 +23,11 @@ t("todo legado e toda maldição do app têm catálogo e página", () => {
     assert.ok(PAGINA_DO_LEGADO[m] >= 112, m);
   }
 });
-t("ids únicos, páginas 65–120, origem LEG/MAL", () => {
+t("ids únicos, páginas 65–120 (ou 416–430, cap. 7), origem LEG/MAL", () => {
   const ids = HABILIDADES_DE_LEGADO.map((h) => h.id);
   assert.equal(new Set(ids).size, ids.length);
   for (const h of HABILIDADES_DE_LEGADO) {
-    assert.ok(h.pagina >= 65 && h.pagina <= 120, h.id);
+    assert.ok((h.pagina >= 65 && h.pagina <= 120) || (h.pagina >= 416 && h.pagina <= 430), h.id);
     assert.equal(h.origem, MALDICOES.includes(h.legado) ? "MAL" : "LEG", h.id);
     for (const m of h.modificacoes) assert.ok(m.id.startsWith(h.id), m.id);
   }
@@ -280,6 +280,24 @@ t("12/12: Melancolia 1/cena dá catarse; Cena de descanso enche os PE", () => {
   assert.deepEqual(descansoDaFicha(f, "cena"), { usosGastos: {} });
   assert.deepEqual(descansoDaFicha(f, "descanso"), { usosGastos: {}, pe: 9 });
   assert.equal(descansoDaFicha(f, "longo").pe, 9);
+});
+t("12/12: 5 legados de universos alternativos e a herança Corte do Crepúsculo", () => {
+  for (const l of ["Herculen", "Petalin", "Jotun", "Naga", "Querub"]) {
+    assert.ok(LEGADOS.includes(l), l);
+    assert.ok(TRACOS_DO_LEGADO[l], l);
+    assert.ok(PAGINA_DO_LEGADO[l] >= 416, l);
+    assert.equal(herancasDoLegado(l).length, 2, l);
+    assert.ok(HABILIDADES_DE_LEGADO.some((h) => h.legado === l && h.nome.startsWith("Melancolia: ")), l);
+    assert.ok(HABILIDADES_DE_LEGADO.some((h) => h.legado === l && h.grupo === "Talento"), l);
+  }
+  assert.ok(herancasDoLegado("Elfe").includes("Corte do Crepúsculo"));
+  const ids = HABILIDADES_DE_LEGADO.map((h) => h.id);
+  assert.equal(new Set(ids).size, ids.length);
+  const o = origemDaFicha({ legado: "Naga", heranca: "Altiva" });
+  assert.match(o.melancolia, /^O Velho e o Novo/);
+  assert.match(o.herancaDetalhe, /Filho da Lua/);
+  assert.equal(grauNaPericia({ habilidades: [{ catalogo: "leg-querub-apaziguador" }] }, "Diplomacia"), "prof");
+  assert.equal(usosDaHabilidade({ habilidades: [] }, { id: "x", catalogo: "leg-naga-melancolia-o-velho-e-o-novo" }).recarga, "cena");
 });
 console.log(`legados.test.js: ${n} ok`);
 

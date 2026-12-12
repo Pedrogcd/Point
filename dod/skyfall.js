@@ -523,9 +523,13 @@ export function subirCategoria(dano, n = 1) {
 // Habilidades que sobem o dado dos ATAQUES com arma (os da lista de Ataques).
 // Somam entre si (12/12, Pedro): com os dois, sobe duas categorias.
 const SOBE_DADO_DA_ARMA = { "leg-jotun-muitos-musculos": "Muitos Músculos", "cls-combate-hiperdanoso": "Combate Hiperdanoso" };
+// Só no ataque desarmado (nome ou descritor "desarmado"): Imparável (Pugilista).
+const SOBE_DADO_DESARMADO = { "tri-pugilista-imparavel": "Imparável" };
+export const ehDesarmado = (atk) => /desarmad/i.test(`${atk?.nome || ""} ${atk?.descritores || ""}`);
 export function fontesDeCategoria(f, atk) {
   if (!atk?.arma || (Array.isArray(atk.partesDano) && atk.partesDano.length)) return [];
-  return (f?.habilidades || []).filter((h) => SOBE_DADO_DA_ARMA[h.catalogo]).map((h) => h.nome);
+  const desarmado = ehDesarmado(atk);
+  return (f?.habilidades || []).filter((h) => SOBE_DADO_DA_ARMA[h.catalogo] || (desarmado && SOBE_DADO_DESARMADO[h.catalogo])).map((h) => h.nome);
 }
 export function danoDaArma(f, atk) {
   return subirCategoria(atk?.dano, fontesDeCategoria(f, atk).length);

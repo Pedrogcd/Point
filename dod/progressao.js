@@ -127,9 +127,51 @@ export function sincronizarHabilidades(f, novoId) {
   const recusadas = new Set(f?.autoRemovidas || []);
   const alvo = habilidadesAutomaticas(f);
   const querIds = new Set(alvo.map((x) => x.h.id));
-  const mantidas = lista.filter((x) => !x.automatica || querIds.has(x.catalogo));
+  const mantidas = lista.filter((x) => !x.automatica || x.deTalento || querIds.has(x.catalogo));
   const tem = new Set(mantidas.map((x) => x.catalogo).filter(Boolean));
   const novas = alvo.filter((x) => !tem.has(x.h.id) && !recusadas.has(x.h.id)).map((x) => ({ ...x.paraFicha(x.h, novoId), automatica: true }));
+  if (!novas.length && mantidas.length === lista.length) return null;
+  return [...mantidas, ...novas];
+}
+
+// 12/12: magias que um talento/habilidade ensina ("aprende 'Luz' e 'Presas'").
+// Entram sozinhas quando a habilidade está na ficha (venha sozinha ou à mão)
+// e saem se ela sair. Nota: elemento ou detalhe que o texto fixa.
+export const MAGIAS_DA_HABILIDADE = {
+  "leg-humani-mauna-caravela": [["Luz"], ["Presas"]],
+  "leg-humani-mauna-iguana": [["Raio Elemental", "elemento terra"], ["Alarme"]],
+  "leg-humani-mauna-polvo": [["Mãos Mágicas"], ["Escuridão"]],
+  "leg-humani-mauna-tubarao": [["Marca de Sangue"], ["Infligir Ferimentos"]],
+  "leg-tatsunoko-criado-para-matar": [["Transmutar em Arma"]],
+  "leg-urodelo-em-guarda-constante": [["Barreira de Proteção"], ["Alarme"]],
+  "leg-gorgon-envenenar-corpo-e-mente": [["Raio Elemental", "elemento terra"], ["Corrente Psiônica"]],
+  "tri-artesao-de-guilda-artesao-arcano": [["Reparar"], ["Transmutar em Arma"]],
+  "tri-cavaleiro-toptero-efeito-libelula": [["Tufão", "só conjurável montado na libélula"]],
+  "tri-herdeiro-ancestral-linhagem-celeste": [["Curar Ferimentos", "+0 PE [MUDA]: ataque RADIANTE (Linhagem Celeste)"]],
+  "tri-pactuado-disparador-arcano": [["Disparo Arcano"]],
+};
+export function magiasDeTalentos(f) {
+  const out = [];
+  const vistas = new Set();
+  for (const h of Array.isArray(f?.habilidades) ? f.habilidades : []) {
+    for (const [nome, nota] of MAGIAS_DA_HABILIDADE[h.catalogo] || []) {
+      const m = magiaPorNome(nome);
+      if (!m || vistas.has(m.id)) continue;
+      vistas.add(m.id);
+      out.push({ m, talento: h.catalogo, nomeTalento: h.nome, nota });
+    }
+  }
+  return out;
+}
+export function sincronizarMagiasDeTalentos(f, novoId) {
+  const lista = Array.isArray(f?.habilidades) ? f.habilidades : [];
+  const recusadas = new Set(f?.autoRemovidas || []);
+  const alvo = magiasDeTalentos(f);
+  const quer = new Set(alvo.map((x) => x.m.id));
+  const mantidas = lista.filter((x) => !x.deTalento || quer.has(x.catalogo));
+  const tem = new Set(mantidas.map((x) => x.catalogo).filter(Boolean));
+  const novas = alvo.filter((x) => !tem.has(x.m.id) && !recusadas.has(x.m.id)).flatMap((x) => magiaParaFicha(x.m, novoId)
+    .map((y, i) => ({ ...y, automatica: true, deTalento: x.talento, ...(i === 0 ? { de: `${x.nomeTalento}${x.nota ? ` · ${x.nota}` : ""}` } : {}) })));
   if (!novas.length && mantidas.length === lista.length) return null;
   return [...mantidas, ...novas];
 }

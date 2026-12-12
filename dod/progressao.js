@@ -354,3 +354,39 @@ export function usosAposDescanso(f, tipo) {
   }
   return gastos;
 }
+
+// 12/12: armas naturais de legado viram um ataque na ficha enquanto a
+// habilidade estiver lá (sai junto com ela). Tipo de dano: escolhido no
+// cartão da habilidade (h.tipoNatural); sem escolha, o primeiro da lista.
+export const ARMAS_NATURAIS = {
+  "leg-herculen-chifres-metalicos": { nome: "Chifres Metálicos", dano: "1d8", descritores: "ARMA, LEVE, LETAL", tipos: ["Contundente", "Perfurante", "Cortante"] },
+  "leg-jotun-armas-osseas": { nome: "Armas Ósseas", dano: "1d10", descritores: "ARMA, PESADA, LETAL", tipos: ["Contundente", "Perfurante", "Cortante"] },
+  "leg-gnomo-dentes-afiados": { nome: "Dentes Afiados", dano: "1d6", descritores: "ARMA, LEVE, LETAL", tipos: ["Perfurante"] },
+};
+export function tipoDaArmaNatural(h) {
+  const d = ARMAS_NATURAIS[h?.catalogo];
+  if (!d) return null;
+  return d.tipos.includes(h.tipoNatural) ? h.tipoNatural : d.tipos[0];
+}
+export function sincronizarArmasNaturais(f, novoId) {
+  const ataques = Array.isArray(f?.ataques) ? f.ataques : [];
+  const habs = (f?.habilidades || []).filter((h) => ARMAS_NATURAIS[h.catalogo]);
+  const ids = new Set(habs.map((h) => h.id));
+  let mudou = false;
+  const out = ataques.filter((a) => {
+    if (a.natural && !ids.has(a.natural)) { mudou = true; return false; }
+    return true;
+  }).map((a) => {
+    const h = a.natural && habs.find((x) => x.id === a.natural);
+    const tipo = h && tipoDaArmaNatural(h);
+    if (h && a.tipoDano !== tipo) { mudou = true; return { ...a, tipoDano: tipo }; }
+    return a;
+  });
+  for (const h of habs) {
+    if (out.some((a) => a.natural === h.id)) continue;
+    const d = ARMAS_NATURAIS[h.catalogo];
+    out.push({ id: novoId("atk"), nome: d.nome, natural: h.id, atributo: "for", proficiente: true, dano: d.dano, tipoDano: tipoDaArmaNatural(h), alcance: "1,5 m", descritores: d.descritores });
+    mudou = true;
+  }
+  return mudou ? out : null;
+}

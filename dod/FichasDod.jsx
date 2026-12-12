@@ -23,7 +23,7 @@ import { NOMES_DOS_ANTECEDENTES, antecedentePorNome, habilidadesDoAntecedente, N
 import { pacoteInicial, porPacoteNaFicha, nomesDoPacote, escolhaDoItem, rotuloDaOpcao } from "./equipamento.js";
 import { HABILIDADES_DE_BENCAO, NOMES_DAS_DEUSAS, bencaosDaDeusa, bencaoParaFicha } from "./bencaos.js";
 import { efeitosDaFicha, alternarSituacao, expirarEfeitos, EFEITOS_RECEBIDOS, quemDa, especializacoesDaFicha } from "./efeitos.js";
-import { ganhoDoNivel, recursosDaClasse, resumoAutomatico, sincronizarHabilidades, sincronizarMagiasDeTalentos, escolhasDaFicha, travaDaOpcao, usosDaHabilidade, descansoDaFicha } from "./progressao.js";
+import { ganhoDoNivel, recursosDaClasse, resumoAutomatico, sincronizarHabilidades, sincronizarMagiasDeTalentos, escolhasDaFicha, travaDaOpcao, usosDaHabilidade, descansoDaFicha, sincronizarArmasNaturais, ARMAS_NATURAIS, tipoDaArmaNatural } from "./progressao.js";
 import { magiasPrincipais, paraFicha, CAMADAS_DE_MAGIA } from "./magias.js";
 import { uploadPortrait } from "../imageUpload.js";
 import AjustarRetrato from "./AjustarRetrato.jsx";
@@ -218,7 +218,11 @@ export async function rolarAtaqueCompleto({ f, atk, nome, vantagem, rolarNoChat,
 function Ataques({ f, muda, rolarNoChat, gm, vantagem, onResultado }) {
   const lista = f.ataques || [];
   const { ativos, guardados } = ataquesEquipados(f);
-  const mudaAtk = (id, p) => muda({ ataques: lista.map((a) => (a.id === id ? { ...a, ...p } : a)) });
+  const mudaAtk = (id, p) => {
+    const nat = "tipoDano" in p && lista.find((a) => a.id === id)?.natural;
+    // Arma natural: o tipo escolhido aqui também vai para a habilidade (fonte do ataque).
+    muda({ ataques: lista.map((a) => (a.id === id ? { ...a, ...p } : a)), ...(nat ? { habilidades: (f.habilidades || []).map((h) => (h.id === nat ? { ...h, tipoNatural: p.tipoDano } : h)) } : {}) });
+  };
   return (
     <section aria-label="Ataques" style={{ background: C.painel, border: `1px solid ${C.linha}`, borderRadius: 10, padding: 12, display: "grid", gap: 8, minWidth: 0 }}>
       <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
@@ -882,6 +886,16 @@ function CartaoHabilidade({ f, h, muda, rolarNoChat, falarNoChat, gm, vantagem, 
                 onClick={() => muda({ catarse: Math.min(CATARSE_MAX, (f.catarse || 0) + usos.catarse), usosGastos: { ...(f.usosGastos || {}), [h.id]: usos.gastos + 1 } })}
                 style={{ padding: "1px 7px", borderRadius: 6, fontFamily: fM, fontSize: 10.5, cursor: "pointer", border: `1px solid ${cor}`, background: "transparent", color: C.osso }}>Ganhar {usos.catarse} catarse</button>}
               <span style={{ color: C.ossoSuave, fontSize: 10 }}>{usos.recarga === "cena" ? "volta no fim da cena" : usos.recarga === "longo" ? "volta no descanso longo" : "volta no descanso"}</span>
+            </div>
+          )}
+          {ARMAS_NATURAIS[h.catalogo] && (
+            <div data-arma-natural={h.catalogo} style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap", marginTop: 5, fontFamily: fM, fontSize: 11, color: C.ossoSuave }}>
+              <span>Ataque <strong style={{ color: C.osso }}>{ARMAS_NATURAIS[h.catalogo].nome}</strong> ({ARMAS_NATURAIS[h.catalogo].dano}) na lista de Ataques · dano:</span>
+              {ARMAS_NATURAIS[h.catalogo].tipos.length > 1
+                ? <select aria-label={`Tipo de dano de ${h.nome}`} value={tipoDaArmaNatural(h)} onChange={(e) => muda({ habilidades: lista.map((x) => (x.id === h.id ? { ...x, tipoNatural: e.target.value } : x)) })} style={{ ...pequeno, width: "auto", padding: "2px 4px" }}>
+                    {ARMAS_NATURAIS[h.catalogo].tipos.map((t) => <option key={t} value={t}>{t}</option>)}
+                  </select>
+                : <span style={{ color: C.osso }}>{tipoDaArmaNatural(h)}</span>}
             </div>
           )}
           {h.catalogo && <div style={{ marginTop: 4 }}><EscolhasDoLivro f={f} muda={muda} filtro={(v) => v.de === h.catalogo} /></div>}
@@ -2341,6 +2355,8 @@ export function Ficha({ f, salvar, rolarNoChat, falarNoChat, onVoltar, gm, rotul
     if (nova.habilidades !== f.habilidades) {
       const comMagias = sincronizarMagiasDeTalentos(nova, novoId);
       if (comMagias) nova.habilidades = comMagias;
+      const comNaturais = sincronizarArmasNaturais(nova, novoId);
+      if (comNaturais) nova.ataques = comNaturais;
     }
     // 09/12: idiomas que o legado dá entram sozinhos no campo Idiomas.
     if ("habilidades" in p || nova.habilidades !== f.habilidades) {
@@ -2357,6 +2373,7 @@ export function Ficha({ f, salvar, rolarNoChat, falarNoChat, onVoltar, gm, rotul
   useEffect(() => {
     const l = sincronizarMagiasDeTalentos(f, novoId);
     if (l) muda({ habilidades: l });
+    else { const a = sincronizarArmasNaturais(f, novoId); if (a) muda({ ataques: a }); }
   }, [f.id]); // eslint-disable-line react-hooks/exhaustive-deps
   // "Próximo turno" (09/12): o seu turno acabou e o próximo começa — desliga
   // os efeitos curtos desta ficha e os Comandos Táticos que ela deu a outras.

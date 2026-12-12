@@ -508,9 +508,43 @@ export function expressaoDoAtaque(f, atk, vantagem = "") {
   const d = vantagem === "vantagem" ? "2d20kh1" : vantagem === "desvantagem" ? "2d20kl1" : "1d20";
   return comMod(d, bonusDeAtaque(f, atk));
 }
+// 12/12: categorias de dano (tabela 3-17, p. 240): d3, d4, d6, d8, d10, d12,
+// 2d6, 2d8, 2d10, 2d12. Sobe o primeiro grupo de dados da expressão.
+export const CATEGORIAS_DE_DANO = ["1d3", "1d4", "1d6", "1d8", "1d10", "1d12", "2d6", "2d8", "2d10", "2d12"];
+export function subirCategoria(dano, n = 1) {
+  const e = String(dano || "").replace(/\s+/g, "");
+  const m = /^(\d*)d(\d+)/i.exec(e);
+  if (!m || n <= 0) return e;
+  const atual = `${m[1] || "1"}d${m[2]}`;
+  const i = CATEGORIAS_DE_DANO.indexOf(atual);
+  if (i < 0) return e;
+  return CATEGORIAS_DE_DANO[Math.min(CATEGORIAS_DE_DANO.length - 1, i + n)] + e.slice(m[0].length);
+}
+// Habilidades que sobem o dado dos ATAQUES com arma (os da lista de Ataques).
+const SOBE_DADO_DA_ARMA = { "leg-jotun-muitos-musculos": "Muitos Músculos" };
+export function fontesDeCategoria(f, atk) {
+  if (!atk?.arma || (Array.isArray(atk.partesDano) && atk.partesDano.length)) return [];
+  return (f?.habilidades || []).filter((h) => SOBE_DADO_DA_ARMA[h.catalogo]).map((h) => h.nome);
+}
+export function danoDaArma(f, atk) {
+  return subirCategoria(atk?.dano, fontesDeCategoria(f, atk).length);
+}
+// Grande como um Bloco (Jotun): +1,5 m no alcance corpo a corpo (o campo
+// guarda o da arma; aqui é o que vale na mesa).
+const ALCANCE_CORPO = { "leg-jotun-grande-como-um-bloco": 1.5 };
+export function alcanceDoAtaque(f, atk) {
+  const txt = String(atk?.alcance || "");
+  if (ehDistancia(atk)) return null;
+  const extra = (f?.habilidades || []).reduce((n, h) => n + (ALCANCE_CORPO[h.catalogo] || 0), 0);
+  const m = /(\d+(?:[.,]\d+)?)\s*m\b/.exec(txt.split("/")[0]);
+  if (!extra || !m) return null;
+  const v = Number(m[1].replace(",", ".")) + extra;
+  const fmt = (x) => String(x).replace(".", ",");
+  return { texto: `${fmt(v)} m (${fmt(v / 1.5)} q)`, fontes: (f.habilidades || []).filter((h) => ALCANCE_CORPO[h.catalogo]).map((h) => h.nome) };
+}
 export function expressaoDoDano(f, atk, { critico = false } = {}) {
   if (!dadosValidos(atk?.dano)) return null;
-  const base = String(atk.dano).replace(/\s+/g, "");
+  const base = danoDaArma(f, atk);
   const dados = critico ? dobrarDados(base) : base;
   const mod = atk.somaAtributo === false ? 0 : valorDoAtributo(f, atributoDoAtaqueComMotivo(f, atk, { dano: true }).atributo);
   return comMod(dados, mod);
@@ -661,11 +695,12 @@ export function textoDaMedia(partes, partesDoCritico = null) {
 // Partes do dano do ataque, na mesma ordem de expressaoDoDano + extras.
 export function partesDoDano(f, atk, extras = [], { critico = false } = {}) {
   if (!dadosValidos(atk?.dano)) return [];
-  const base = String(atk.dano).replace(/\s+/g, "");
+  const base = danoDaArma(f, atk);
+  const subiu = fontesDeCategoria(f, atk);
   const dobra = (e) => (critico ? dobrarDados(e) : e);
   const partes = Array.isArray(atk.partesDano) && atk.partesDano.length
     ? atk.partesDano.map((p) => ({ rotulo: p.rotulo, expr: dobra(String(p.expr).replace(/\s+/g, "")) }))
-    : [{ rotulo: atk?.arma ? "arma" : "dados", expr: dobra(base) }];
+    : [{ rotulo: atk?.arma ? (subiu.length ? `arma (${subiu.join(", ")})` : "arma") : "dados", expr: dobra(base) }];
   if (atk.somaAtributo !== false) {
     const id = atributoDoAtaqueComMotivo(f, atk, { dano: true }).atributo;
     const v = valorDoAtributo(f, id);

@@ -10,7 +10,7 @@ import {
   rotuloDoTeste, fichaNova, normalizarFicha, nivelDaFicha, valorDoAtributo, PROTECOES_DA_CLASSE,
   pvCalculado, classeDaFicha, aptidoesDaFicha, bonusDaAptidao, dadoDeVida, progressao,
   TIPOS_DE_DANO, CAMADAS, TIPOS_DE_MODIFICACAO, ATRIBUTOS_DE_CONJURACAO, dadosValidos, bonusDeAtaque, fontesDeAcerto, expressaoDoAtaque, expressaoDoDano,
-  atributoDoAtaqueComMotivo, textoDoAtributoNoChat, textoDoDanoNoChat, partesDoDano, parcelasDoDano, textoDasParcelas, detalheDaRolagem, textoDoDetalhe, partesDoAcerto, partesDoTeste, previaDasParcelas, textoDaMedia, descritoresDeTroca, temDoisModos, ehDistancia, resultadoNatural, custoTotal, motivoParaNaoUsar, textoDoUso, ataqueComMods, rolagemComMods, ampliacoesAtivas, extrasDoAtaque, modsAutomaticas, valorFixo, camadaDaFicha, dobrarDados,
+  atributoDoAtaqueComMotivo, textoDoAtributoNoChat, textoDoDanoNoChat, partesDoDano, parcelasDoDano, textoDasParcelas, detalheDaRolagem, textoDoDetalhe, partesDoAcerto, partesDoTeste, previaDasParcelas, textoDaMedia, descritoresDeTroca, temDoisModos, ehDistancia, resultadoNatural, custoTotal, motivoParaNaoUsar, fontesDeCategoria, danoDaArma, alcanceDoAtaque, textoDoUso, ataqueComMods, rolagemComMods, ampliacoesAtivas, extrasDoAtaque, modsAutomaticas, valorFixo, camadaDaFicha, dobrarDados,
 } from "./skyfall.js";
 import { baixarPdfContinuo, LARGURA_DO_PDF } from "./pdfDaFicha.js";
 import { HABILIDADES_DE_CLASSE, CLASSES_DO_CATALOGO, gruposDaClasse, habilidadeParaFicha } from "./habilidades.js";
@@ -264,6 +264,17 @@ function Ataques({ f, muda, rolarNoChat, gm, vantagem, onResultado }) {
             </div>
             {(() => {
               const bon = fontesDeAcerto(f, a);
+              const cat = fontesDeCategoria(f, a);
+              const alc = alcanceDoAtaque(f, a);
+              const extra = (cat.length || alc) && (
+                <div data-ajuste-do-ataque={a.nome} style={{ fontFamily: fM, fontSize: 10.5, color: C.vela }}>
+                  {cat.length > 0 && <span data-dano-subido>dano {danoDaArma(f, a)} ({cat.join(", ")})</span>}
+                  {cat.length > 0 && alc && " · "}
+                  {alc && <span data-alcance-efetivo>alcance {alc.texto} ({alc.fontes.join(", ")})</span>}
+                </div>
+              );
+              if (extra && bon.length) return <>{extra}<div data-acerto-de={a.nome} style={{ fontFamily: fM, fontSize: 10.5, color: C.vela }}>acerto: {bon.map((x) => `${sinal(x.valor)} ${x.nome}`).join(" · ")}</div></>;
+              if (extra) return extra;
               return bon.length ? <div data-acerto-de={a.nome} style={{ fontFamily: fM, fontSize: 10.5, color: C.vela }}>acerto: {bon.map((x) => `${sinal(x.valor)} ${x.nome}`).join(" · ")}</div> : null;
             })()}
             {(() => {

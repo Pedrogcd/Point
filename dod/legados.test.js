@@ -313,5 +313,21 @@ t("12/12: armas naturais dos legados viram ataque e seguem o tipo escolhido", ()
   const osso = sincronizarArmasNaturais({ habilidades: [{ id: "h3", catalogo: "leg-jotun-armas-osseas" }], ataques: [] }, novoId)[0];
   assert.equal(osso.dano, "1d10"); assert.match(osso.descritores, /PESADA/);
 });
+t("12/12: Grande como um Bloco (+5 volume, +1,5 m corpo a corpo) e Muitos Músculos (dado +1 categoria)", () => {
+  assert.equal(SKY.subirCategoria("1d8"), "1d10");
+  assert.equal(SKY.subirCategoria("1d12+2"), "2d6+2");
+  assert.equal(SKY.subirCategoria("d4"), "1d6");
+  assert.equal(SKY.subirCategoria("2d12"), "2d12");
+  const bloco = { id: "b", catalogo: "leg-jotun-grande-como-um-bloco", nome: "Grande como um Bloco" };
+  const musc = { id: "m", catalogo: "leg-jotun-muitos-musculos", nome: "Muitos Músculos" };
+  const f = { habilidades: [bloco, musc], atributos: { for: 2 } };
+  const espada = { nome: "Espada", dano: "1d8", alcance: "1,5 m", atributo: "for", arma: true };
+  assert.equal(SKY.expressaoDoDano(f, espada), "1d10+2");
+  assert.equal(SKY.partesDoDano(f, espada)[0].rotulo, "arma (Muitos Músculos)");
+  assert.equal(SKY.expressaoDoDano(f, { ...espada, arma: false }), "1d8+2");
+  assert.equal(SKY.alcanceDoAtaque(f, espada).texto, "3 m (2 q)");
+  assert.equal(SKY.alcanceDoAtaque(f, { ...espada, alcance: "18 m" }), null);
+  assert.equal(SKY.alcanceDoAtaque({ habilidades: [] }, espada), null);
+});
 console.log(`legados.test.js: ${n} ok`);
 

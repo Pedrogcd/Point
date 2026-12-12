@@ -57,6 +57,7 @@ describe("Limite de volume pela FOR (11/12)", async () => {
     assert.equal(limiteDeVolume({ ...f, volumeLimite: "20" }).total, 29);
     assert.equal(limiteDeVolume({ atributos: { for: 0 }, habilidades: [{ id: "b", nome: "Espaço Extra" }] }).total, 18);
     assert.equal(limiteDeVolume({ atributos: { for: 0, int: 3 }, habilidades: [{ id: "c", nome: "Transporte de Mercadorias" }] }).total, 27);
+    assert.equal(limiteDeVolume({ atributos: { for: 0 }, habilidades: [{ id: "d", nome: "Grande como um Bloco" }] }).total, 21);
   });
   it("arrastar muda a ordem", () => {
     const l = [{ id: 1 }, { id: 2 }, { id: 3 }];

@@ -3,7 +3,7 @@
 // com tempo real e já visíveis no "Falar como" da Mesa. Os testes rolam no
 // chat da Mesa do DoD, falando como a ficha. Cálculos em dod/skyfall.js.
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Plus, Trash2, Dices, ArrowLeft, Heart, Flame, Moon, Sparkles, Shield, ScrollText, Feather, Swords, Wand2, Pencil, Check, Camera, BookOpen, Minus, Search, FileDown, X, GripHorizontal } from "lucide-react";
+import { Plus, Trash2, Dices, ArrowLeft, Heart, Flame, Moon, Sparkles, Shield, ScrollText, Feather, Swords, Wand2, Pencil, Check, Camera, BookOpen, Minus, Search, FileDown, X, GripHorizontal, Maximize2, ChevronDown, ChevronRight } from "lucide-react";
 import {
   ATRIBUTOS, PERICIAS, LEGADOS, MALDICOES, CLASSES, TRILHAS, NIVEL_MIN, NIVEL_MAX, ATRIBUTO_MIN, ATRIBUTO_MAX, CATARSE_MAX,
   ESCOLHAS_DE_PROFICIENCIA, bonusDeProficiencia, protecao, tipoDoDano, reducaoTotal, bonusDeReducao, deslocamentoTotal, iniciativaDaFicha, pvMaximo, peMaximo, pvAtual, peAtual, grauNaPericia, bonusDaPericia, expressaoDoTeste, atributoBase, aumentosDoAtributo, ehAumentoDeAtributo, periciasAutomaticas, idiomasAutomaticos, sincronizarAptidoes, vagasDeInteligencia, escolhasDaInteligencia, equipamentoAutomatico, ATRIBUTO_MAX_COM_AUMENTO, protecoesAutomaticas, armasAutomaticas,
@@ -1548,25 +1548,106 @@ function Combate({ f, fichas, muda, rolar, passarTurno }) {
   );
 }
 
+// 12/12: detalhe de uma habilidade em texto (índice da Face e pop-up).
+const CAMPOS_DO_DETALHE = [["alcance", "Alcance"], ["alvo", "Alvo"], ["duracao", "Duração"], ["ataqueTexto", "Ataque"], ["gatilho", "Gatilho"], ["acerto", "Acerto"], ["erro", "Erro"]];
+function DetalheDaHabilidade({ f, h }) {
+  const t = (rot, txt) => <div><strong style={{ fontFamily: fM, fontSize: 10.5, letterSpacing: 0.5, color: C.ossoSuave }}>{rot}:</strong> {txt}</div>;
+  const atk = h.ataque && dadosValidos(h.ataque.dano) ? `${sinal(bonusDeAtaque(f, h.ataque))} · dano ${expressaoDoDano(f, h.ataque) || "—"}${h.ataque.tipoDano ? ` ${String(h.ataque.tipoDano).toLowerCase()}` : ""}` : h.ataque ? sinal(bonusDeAtaque(f, h.ataque)) : "";
+  return (
+    <div data-detalhe-habilidade={h.nome} style={{ display: "grid", gap: 3, fontFamily: fX, fontSize: 13, color: C.osso, lineHeight: 1.4 }}>
+      <div style={{ display: "flex", gap: 6, flexWrap: "wrap", fontFamily: fM, fontSize: 10.5, color: C.ossoSuave }}>
+        <span style={{ color: h.tipo === "magia" ? C.espectro : C.vela }}>{h.tipo === "magia" ? `Magia${h.camada ? ` · ${h.camada}` : ""}` : "Habilidade"}</span>
+        <span>· {h.custo || 0} PE</span>
+        {h.execucao && <span>· {EXECUCOES.find((e) => e[0] === h.execucao)?.[1] || h.execucao}</span>}
+        {h.passiva && <span>· passiva</span>}
+        {h.de && <span>· de {h.de}</span>}
+      </div>
+      {h.descritores && <div style={{ fontFamily: fM, fontSize: 10.5, color: C.ossoSuave, letterSpacing: 1 }}>{String(h.descritores).toUpperCase()}</div>}
+      {CAMPOS_DO_DETALHE.filter(([k]) => h[k]).map(([k, rot]) => <React.Fragment key={k}>{t(rot.toUpperCase(), h[k])}</React.Fragment>)}
+      {atk && t("ROLAGEM", atk)}
+      {h.efeito && <div style={{ whiteSpace: "pre-wrap" }}>{t("EFEITO", h.efeito)}</div>}
+      {h.especial && t("ESPECIAL", h.especial)}
+      {(h.modificacoes || []).length > 0 && (
+        <div style={{ display: "grid", gap: 2 }}>
+          <strong style={{ fontFamily: fM, fontSize: 10.5, letterSpacing: 0.5, color: C.ossoSuave }}>MODIFICAÇÕES:</strong>
+          {h.modificacoes.map((m) => <div key={m.id || m.nome} style={{ paddingLeft: 10 }}>• <span style={{ fontFamily: fM, fontSize: 11, color: C.vela }}>{m.nome}{m.tipo && !String(m.nome || "").includes(m.tipo) ? ` [${m.tipo}]` : ""}</span> {m.efeito}</div>)}
+        </div>
+      )}
+      {!h.efeito && !h.especial && !CAMPOS_DO_DETALHE.some(([k]) => h[k]) && <div style={{ fontStyle: "italic", color: C.ossoSuave }}>Sem descrição.</div>}
+    </div>
+  );
+}
+function PopupDaHabilidade({ f, h, onFechar, irPara }) {
+  useEffect(() => {
+    const tecla = (e) => { if (e.key === "Escape") onFechar(); };
+    window.addEventListener("keydown", tecla);
+    return () => window.removeEventListener("keydown", tecla);
+  }, [onFechar]);
+  return (
+    <div data-popup-habilidade onClick={(e) => { e.stopPropagation(); onFechar(); }} style={{ position: "fixed", inset: 0, zIndex: 60, background: "#0008", display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
+      <div role="dialog" aria-modal="true" aria-label={h.nome} onClick={(e) => e.stopPropagation()}
+        style={{ width: "min(560px, 100%)", maxHeight: "85vh", overflowY: "auto", boxSizing: "border-box", background: C.painel, border: `1px solid ${h.tipo === "magia" ? C.espectro : C.vela}`, borderRadius: 12, padding: 16, display: "grid", gap: 10, boxShadow: "0 12px 40px #0008" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <strong style={{ fontFamily: fT, fontSize: 17, color: C.osso, flex: 1 }}>{h.nome}</strong>
+          {irPara && <Botao cor={C.ossoSuave} onClick={() => { onFechar(); irPara(); }} title="Abrir na folha Habilidades & Magias (para usar)">Ver na folha</Botao>}
+          <button type="button" aria-label="Fechar" onClick={onFechar} style={{ border: "none", background: "transparent", color: C.ossoSuave, cursor: "pointer" }}><X size={16} /></button>
+        </div>
+        <DetalheDaHabilidade f={f} h={h} />
+      </div>
+    </div>
+  );
+}
+
 function IndiceHabilidades({ f, irPara }) {
   const lista = f.habilidades || [];
+  // 12/12: clicar no nome abre o detalhe logo abaixo (clicar de novo fecha);
+  // o ícone ao lado abre a habilidade num pop-up.
+  const [abertas, setAbertas] = useState(() => new Set());
+  const [popup, setPopup] = useState(null);
+  const alternar = (id) => setAbertas((a) => { const n = new Set(a); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  const hPopup = popup ? lista.find((x) => x.id === popup) : null;
+  const icone = { border: "none", background: "transparent", color: C.ossoSuave, cursor: "pointer", padding: 2, display: "inline-flex" };
   return (
-    <Bloco titulo="Índice de habilidades" extra="detalhes na folha Habilidades & Magias">
+    <Bloco titulo="Índice de habilidades" extra="clique para ver; ⤢ abre em janela">
       {lista.length === 0 ? <div style={{ fontFamily: fX, fontStyle: "italic", color: C.ossoSuave, fontSize: 13 }}>Nenhuma ainda.</div> : (
         <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
           <thead><tr>{["Exec.", "Habilidade / magia", "PE"].map((t) => <th key={t} style={{ ...rotulo, display: "table-cell", textAlign: "left", padding: "0 4px 3px" }}>{t}</th>)}</tr></thead>
           <tbody>
-            {lista.map((h) => (
-              <tr key={h.id} style={{ borderTop: `1px solid ${C.linha}55` }}>
-                <td style={{ padding: 4, fontFamily: fM, color: C.vela }}>{h.execucao || "—"}</td>
-                <td style={{ padding: 4 }}><button type="button" onClick={irPara} style={{ border: "none", background: "transparent", color: C.osso, cursor: "pointer", padding: 0, fontFamily: fX, fontSize: 13.5, textAlign: "left" }}>{h.nome}</button></td>
-                <td style={{ padding: 4, fontFamily: fM, color: C.espectro }}>{h.custo || 0}</td>
-              </tr>
-            ))}
+            {lista.map((h) => {
+              const aberta = abertas.has(h.id);
+              return (
+                <React.Fragment key={h.id}>
+                  <tr style={{ borderTop: `1px solid ${C.linha}55` }}>
+                    <td style={{ padding: 4, fontFamily: fM, color: C.vela }}>{h.execucao || "—"}</td>
+                    <td style={{ padding: 4 }}>
+                      <span style={{ display: "flex", alignItems: "center", gap: 4 }}>
+                        <button type="button" aria-expanded={aberta} aria-label={`${aberta ? "Fechar" : "Abrir"} ${h.nome}`} onClick={() => alternar(h.id)}
+                          style={{ border: "none", background: "transparent", color: C.osso, cursor: "pointer", padding: 0, fontFamily: fX, fontSize: 13.5, textAlign: "left", display: "inline-flex", alignItems: "center", gap: 3, flex: 1 }}>
+                          {aberta ? <ChevronDown size={12} color={C.vela} /> : <ChevronRight size={12} color={C.ossoSuave} />}{h.nome}
+                        </button>
+                        <button type="button" data-so-na-tela aria-label={`Abrir ${h.nome} em janela`} title="Abrir em janela" onClick={() => setPopup(h.id)} style={icone}><Maximize2 size={12} /></button>
+                      </span>
+                    </td>
+                    <td style={{ padding: 4, fontFamily: fM, color: C.espectro }}>{h.custo || 0}</td>
+                  </tr>
+                  {aberta && (
+                    <tr data-habilidade-aberta={h.nome}>
+                      <td colSpan={3} style={{ padding: "2px 6px 8px 22px" }}>
+                        <div style={{ borderLeft: `2px solid ${h.tipo === "magia" ? C.espectro : C.vela}`, paddingLeft: 8 }}>
+                          <DetalheDaHabilidade f={f} h={h} />
+                          {irPara && <button type="button" onClick={irPara} style={{ ...icone, fontFamily: fM, fontSize: 10.5, marginTop: 4, textDecoration: "underline" }}>ver na folha Habilidades & Magias</button>}
+                        </div>
+                      </td>
+                    </tr>
+                  )}
+                </React.Fragment>
+              );
+            })}
           </tbody>
         </table>
       )}
       <div style={{ fontFamily: fM, fontSize: 9.5, color: C.ossoSuave, marginTop: 6 }}>A ação · B ação bônus · R reação · L livre · N mais de uma ação</div>
+      {hPopup && <PopupDaHabilidade f={f} h={hPopup} onFechar={() => setPopup(null)} irPara={irPara} />}
     </Bloco>
   );
 }

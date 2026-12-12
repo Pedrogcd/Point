@@ -278,14 +278,14 @@ const RAW = [
 
   // ===== JOTUN (p. 425) ======================================================
   melancolia("A Lei do Mais Apto", JOT, 425, "Os mais aptos devem prosperar e guiar os necessitados, mesmo que os outros não vejam assim (e mesmo que você não seja o mais apto)."),
-  passiva("Grande como um Bloco", JOT, "Legado", 425, "+5 no limite de volume; área de ameaça e alcance corpo a corpo e de magias de toque +1,5 m (1 q)."),
+  passiva("Grande como um Bloco", JOT, "Legado", 425, "+5 no limite de volume; área de ameaça e alcance corpo a corpo e de magias de toque +1,5 m (1 q).", { especial: "Volume e alcance dos ataques corpo a corpo já somados na ficha." }),
   passiva("Armas Ósseas", JOT, "Herança: Óssea", 426, "Armas naturais (protuberâncias): 1d10, ARMA, PESADA, LETAL; tipo à escolha entre CONTUNDENTE, PERFURANTE e CORTANTE."),
   passiva("Conexão com o Frio Eterno", JOT, "Herança: Óssea", 426, "Imune a GÉLIDO; ATAQUES GÉLIDOS ganham +1 PE [ADICIONA]: no acerto, PV temporários = 2× bônus de proficiência."),
   passiva("Cristal Imortal", JOT, "Herança: Cristalizada", 426, "Aprende um truque à escolha; ao falhar num teste de morte, +1 em dois atributos à escolha."),
   tr2("Transformar em Bloco", JOT, "Talento", 426, { custo: 2, execucao: "R", alcance: "pessoal", alvo: "você", duracao: "até o começo do seu próximo turno", gatilho: "você é acertado por um ataque", descritores: "JOTUN, GÉLIDA",
     efeito: "Vira um bloco de gelo: fica Marcado e vulnerável a ÍGNEO.", especial: "Talento Bloco de Gelo. Uma vez por cena." }),
   passiva("Campeão de Arremesso", JOT, "Talento", 426, "Proficiência em Preparo Físico; ATAQUES ARREMESSÁVEIS com alcance dobrado e +1d6 de dano."),
-  passiva("Muitos Músculos", JOT, "Talento", 426, "O dado de dano dos ATAQUES com arma sobe uma categoria (como Ossada de Sauro)."),
+  passiva("Muitos Músculos", JOT, "Talento", 426, "O dado de dano dos ATAQUES com arma sobe uma categoria (como Ossada de Sauro).", { especial: "Já aplicado no dano dos ataques da lista (tabela 3-17)." }),
 
   // ===== NAGA (p. 427) =======================================================
   melancolia("O Velho e o Novo", NAG, 427, "Depois de grande estresse, trauma ou mudança, troca de pele e abandona um hábito, crença ou vínculo para adotar outro."),

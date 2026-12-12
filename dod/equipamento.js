@@ -205,6 +205,7 @@ export function limiteDeVolume(f) {
     fontes.push("Transporte de Mercadorias");
   }
   if (nomes.has("Caminho do Andarilho")) { attr += 3; fontes.push("Caminho do Andarilho"); }
+  if (nomes.has("Grande como um Bloco")) { extra += 5; fontes.push("Grande como um Bloco"); }
   if (nomes.has("Espaço Extra")) { extra += prof; fontes.push("Espaço Extra"); }
   // Bolsão (engenhoca magitec): +20 no limite enquanto estiver com você (não guardado).
   const bolsoes = (Array.isArray(f?.itens) ? f.itens : []).filter((x) => /^bols[aã]o\b/i.test(String(x.nome || "").trim()) && estadoDoItem(x) !== "guardado")

@@ -60,6 +60,7 @@ describe("usar magia com modificações", () => {
     assert.match(motivoParaNaoUsar({ ...f, catarse: 0 }, raio, [c]), /Catarse insuficiente/);
     assert.deepEqual(ampliacoesAtivas(raio, 16).map((m) => m.id), [ampl]);
     assert.deepEqual(ampliacoesAtivas(raio, 12), []);
+    assert.deepEqual(ampliacoesAtivas(raio, undefined), []); // 12/12: sem d20 natural, nada amplia
   });
   it("cura e dardos rolam sem ataque", () => {
     const cura = magiaPorNome("Curar Ferimentos");

@@ -55,9 +55,10 @@ export const CRIACAO = {
 export const LEGADOS = [
   ["Anuro", 67], ["Draco", 71], ["Elfe", 75], ["Gnomo", 79], ["Humani", 83], ["Kishin", 87],
   ["Sanguir", 91], ["Tatsunoko", 95], ["Tôra", 99], ["Urodelo", 103], ["Walshie", 107],
+  ["Herculen", 417], ["Petalin", 419], ["Jotun", 425], ["Naga", 427], ["Querub", 429],
 ].map(([nome, pagina]) => ({ nome, pagina }));
 export const MALDICOES = [["Aetherídeo", 113], ["Górgon", 115], ["Retornado", 117], ["Sombrio", 119]].map(([nome, pagina]) => ({ nome, pagina }));
-export const NOTA_LEGADOS = "Cada legado tem uma Melancolia, que rende catarse quando interpretada. Truques e magias de legado ou maldição não precisam de componente material nem sofrem com armadura.";
+export const NOTA_LEGADOS = "Herculen e Petalin (universo 37:34) e Jotun, Naga e Querub (universo 12:34) são legados opcionais de universos alternativos (cap. 7). Cada legado tem uma Melancolia, que rende catarse quando interpretada. Truques e magias de legado ou maldição não precisam de componente material nem sofrem com armadura.";
 
 export const ANTECEDENTES = ANTECEDENTES_DO_LIVRO.map(({ nome, pagina }) => ({ nome, pagina }));
 export const NOTA_ANTECEDENTES = "Cada antecedente dá proficiência em perícias, idiomas (comum e mais um, em geral), equipamento inicial e um Evento Marcante, que rende catarse quando influencia as decisões da personagem.";

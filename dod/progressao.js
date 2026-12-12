@@ -150,6 +150,7 @@ export const MAGIAS_DA_HABILIDADE = {
   "tri-cavaleiro-toptero-efeito-libelula": [["Tufão", "só conjurável montado na libélula"]],
   "tri-herdeiro-ancestral-linhagem-celeste": [["Curar Ferimentos", "+0 PE [MUDA]: ataque RADIANTE (Linhagem Celeste)"]],
   "tri-pactuado-disparador-arcano": [["Disparo Arcano"]],
+  "leg-querub-canto-inspirador": [["Inspiração Heroica", "custa −1 PE (Canto Inspirador)"]],
 };
 export function magiasDeTalentos(f) {
   const out = [];
@@ -309,6 +310,8 @@ export const USOS_DA_HABILIDADE = {
   "tri-elementalista-recarga-elemental": { recarga: "descanso", base: 1, porAumento: true },
   "cls-convergencia-estelar": { recarga: "descanso", base: 1, porNivel: [[7, 2], [11, 3]] },
   "leg-sanguir-modificar-com-sangue": POR_CENA,
+  "leg-petalin-metamorfose-de-seiva": POR_CENA,
+  "leg-jotun-transformar-em-bloco": POR_CENA,
   "leg-retornado-fluxo-de-memorias-passadas": POR_CENA,
   "tri-elementalista-expandir-aura-elemental": POR_CENA,
   "tri-guerreiro-koi-invocacao-carpal": POR_CENA,

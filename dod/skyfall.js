@@ -26,6 +26,7 @@ export const ESCOLHAS_DE_MAGIA = {
     { id: "truque", tipo: "magia", camadas: ["Truque"], quantos: 1, rotulo: "Procedimento Arcano: 1 truque" },
     { id: "superficial", tipo: "magia", camadas: ["Superficial"], quantos: 1, rotulo: "Procedimento Arcano: 1 magia superficial" },
   ],
+  "leg-jotun-cristal-imortal": [{ id: "truque", tipo: "magia", camadas: ["Truque"], quantos: 1, rotulo: "Cristal Imortal: 1 truque" }],
   "leg-kishin-marca-arcana-pessoal": [{ id: "truque", tipo: "magia", camadas: ["Truque"], quantos: 1, rotulo: "Marca Arcana Pessoal: 1 truque" }],
   "leg-aetherideo-manifestacao-arcana": [
     { id: "truque", tipo: "magia", camadas: ["Truque"], quantos: 1, rotulo: "Manifestação Arcana: 1 truque" },
@@ -76,7 +77,7 @@ export const PERICIAS = [
   "Apresentação", "Aptidão", "Arcanismo", "Cultura", "Diplomacia", "Doutrinas", "Furtividade", "Intimidação",
   "Intuição", "Magitec", "Malandragem", "Manipulação", "Medicina", "Natureza", "Percepção", "Preparo Físico",
 ];
-export const LEGADOS = ["Anuro", "Draco", "Elfe", "Gnomo", "Humani", "Kishin", "Sanguir", "Tatsunoko", "Tôra", "Urodelo", "Walshie"];
+export const LEGADOS = ["Anuro", "Draco", "Elfe", "Gnomo", "Humani", "Kishin", "Sanguir", "Tatsunoko", "Tôra", "Urodelo", "Walshie", "Herculen", "Petalin", "Jotun", "Naga", "Querub"];
 export const MALDICOES = ["Aetherídeo", "Górgon", "Retornado", "Sombrio"];
 export const CLASSES = [
   { id: "combatente", nome: "Combatente", pv1: 10, pvNivel: 6, dado: "d10" },

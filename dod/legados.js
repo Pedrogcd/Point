@@ -32,7 +32,8 @@ const melancolia = (nome, legado, pagina, efeito, grupo = "Legado") => passiva(`
 export const MALDICOES_DO_CATALOGO = ["Aetherídeo", "Górgon", "Retornado", "Sombrio"];
 
 const ANU = "Anuro", DRA = "Draco", ELF = "Elfe", GNO = "Gnomo", HUM = "Humani", KIS = "Kishin", SAN = "Sanguir",
-  TAT = "Tatsunoko", TOR = "Tôra", URO = "Urodelo", WAL = "Walshie", AET = "Aetherídeo", GOR = "Górgon", RET = "Retornado", SOM = "Sombrio";
+  TAT = "Tatsunoko", TOR = "Tôra", URO = "Urodelo", WAL = "Walshie",
+  HER = "Herculen", PET = "Petalin", JOT = "Jotun", NAG = "Naga", QUE = "Querub", AET = "Aetherídeo", GOR = "Górgon", RET = "Retornado", SOM = "Sombrio";
 
 const RAW = [
   // ===== ANURO (p. 67) =======================================================
@@ -94,6 +95,10 @@ const RAW = [
   passiva("Conexão com o Ambiente", ELF, "Herança: Corte da Primavera", 77, "Resistência a dano ESPECIAL (do ambiente)."),
   passiva("Graça Titânica", ELF, "Herança: Sem-Corte", 78, "Deslocamento +1,5 m (1 q); vantagem para manter o equilíbrio."),
   passiva("Treinamento do Povo Comum", ELF, "Herança: Sem-Corte", 78, "Proficiência em duas Aptidões e numa arma regional ou em armaduras leves."),
+  // 12/12: herança nova do universo alternativo "Codinome Ampulheta (12:34)", cap. 7, p. 424.
+  tr2("Elfe do Crepúsculo", ELF, "Herança: Corte do Crepúsculo", 424, { descritores: "ELFE, CREPÚSCULO",
+    efeito: "Depois de um descanso, escolhe um aliado e rola d20 em quantidade igual ao bônus de proficiência; anote cada resultado. A até 9 m (6 q) dele, você ou ele pode gastar 1 PE para trocar o resultado de 1d20 por um dos anotados.",
+    rolagem: { dados: "{prof}d20", rotulo: "resultados a anotar (cada d20 vale sozinho)" }, especial: "Clique em Usar depois do descanso para rolar os d20 no chat." }),
   passiva("Deslocamento Titânico", ELF, "Talento", 78, "Deslocamento +3 m (2 q); sem desvantagem em ATAQUES por movimento nem testes de concentração por isso."),
   passiva("Eu Tenho ume Parente", ELF, "Talento", 78, "Em interação social, desafio ou exploração numa cidade, vantagem em testes (quantidade = bônus de proficiência) graças a ume parente famose."),
   passiva("Persistência Élfica", ELF, "Talento", 78, "Testes com vantagem ganham +1 PE [ADICIONA]: rola mais um dado de vantagem (fica com um)."),
@@ -239,6 +244,75 @@ const RAW = [
   passiva("Hábitos Alpaquenses", WAL, "Talento", 110, "Fica acordado e atento nas Cenas de Descanso; recupera PV e PE extras iguais ao bônus de proficiência depois do descanso."),
   passiva("Terrenos (des)Conhecidos", WAL, "Talento", 110, "Em lugar nunca visitado, deslocamento +3 m (2 q) até o fim da cena; em Exploração, uma função a mais na primeira rodada."),
 
+  // ===== LEGADOS DE UNIVERSOS ALTERNATIVOS (cap. 7, p. 416–430) ============
+  // Regras opcionais do livro: "Sinfonia do Sangue Macabro (37:34)" traz
+  // Herculen e Petalin; "Codinome Ampulheta (12:34)" traz Jotun, Naga e Querub.
+
+  // ===== HERCULEN (p. 417) ===================================================
+  melancolia("O Medo Daquilo que Está Ausente", HER, 417, "Teme o que não pode ser visto, tocado ou sentido: a ausência (de luz, de ar, de algo de grande valor pessoal)."),
+  passiva("Carapaça Metálica", HER, "Legado", 417, "+2 de redução; conjura magias de armadura sem penalidade."),
+  passiva("Chifres Metálicos", HER, "Herança: Polyph", 418, "Armas naturais (chifre): 1d8, ARMA, LEVE, LETAL; tipo à escolha entre CONTUNDENTE, PERFURANTE e CORTANTE."),
+  passiva("Força de Vontade Maior", HER, "Herança: Polyph", 418, "Escolha um atributo físico e um mental: a Proteção do mental fica sempre igual à do físico."),
+  passiva("Asas Metálicas", HER, "Herança: Myxo", 418, "Pode usar \"Propulsão Alada\"."),
+  tr2("Propulsão Alada", HER, "Herança: Myxo", 418, { custo: 1, execucao: "B", alcance: "pessoal", alvo: "você", duracao: "até o fim do turno", descritores: "HERCULEN, MOVIMENTO",
+    efeito: "Voo igual ao deslocamento até o fim do turno. Se parar o deslocamento para uma ação ou ação bônus, ou ao fim do turno, precisa estar no chão ou fica Caído." }),
+  passiva("Adaptado ao Limite", HER, "Herança: Myxo", 418, "Não precisa respirar, beber nem comer; resistência a dano ESPECIAL."),
+  passiva("Peso do Metal", HER, "Talento", 418, "Ignora as penalidades por passar do limite de volume (até o dobro dele) e as de conjurar empunhando escudo."),
+  passiva("Metal Elemental", HER, "Talento", 418, "Escolha ÍGNEO, GÉLIDO, ÁCIDO ou ELÉTRICO: resistência a ele e +1 de dano por dado desse tipo."),
+  tr2("Resistir até o Fim", HER, "Talento", 418, { custo: 2, execucao: "R", alcance: "pessoal", alvo: "você", duracao: "instantânea", gatilho: "você chega a 0 PV ou menos", descritores: "HERCULEN",
+    efeito: "Rola 1d20: se der igual ou menor que sua redução, fica com 1 PV.", rolagem: { dados: "1d20", rotulo: "precisa ser ≤ sua redução" }, especial: "Talento Metal Inquebrável. Uma vez por Arco de Aventura." }),
+
+  // ===== PETALIN (p. 419) ====================================================
+  melancolia("E Assim Choram as Flores", PET, 419, "Muito sensível ao clima (físico ou emocional): uma mudança brusca pode tirar sua força vital."),
+  tr2("Metamorfose de Seiva", PET, "Legado", 419, { custo: 0, execucao: "B", alcance: "pessoal", alvo: "você", duracao: "uma cena", descritores: "PETALIN, ASPECTO",
+    efeito: "Rola um ou mais dados de vida e multiplica por 10: são T$ temporários para criar armas, armaduras e/ou escudos comuns (não mágicos nem de material especial), que surgem adjacentes ou já equipados, sem volume, e somem no fim da cena.",
+    rolagem: { dados: "1{dv}", rotulo: "× 10 = T$ temporários (gaste mais dados de vida à mão)" }, especial: "Coração Verde. Uma vez por cena.",
+    modificacoes: [mod(2, "ADICIONA", "É proficiente com os equipamentos criados.")] }),
+  passiva("Modificação em Vinhas", PET, "Herança: Gemni", 420, "\"Metamorfose de Seiva\" ganha +2 PE [ADICIONA]: um dos equipamentos sai de material especial (empunhando o material e pagando metade do T$ dele)."),
+  passiva("Reposição de Energia", PET, "Herança: Gemni", 420, "Escolha dois entre ártico, deserto, montanha e subterrâneo: no fim de um descanso longo num deles, ganha dados de vida temporários (d6) iguais ao bônus de proficiência."),
+  passiva("Modificação em Frutos", PET, "Herança: Angio", 420, "\"Metamorfose de Seiva\" ganha +2 PE [ADICIONA]: também pode criar poções, em forma de frutos mágicos."),
+  passiva("Energia Verde", PET, "Herança: Angio", 420, "Escolha dois entre aquático, colina, floresta, pântano e planície: no fim de um descanso longo num deles, ganha dados de vida temporários (d6) iguais ao bônus de proficiência."),
+  passiva("Folhas que Caem no Outono", PET, "Talento", 420, "No fim de um descanso curto, ganha PV temporários = bônus de proficiência × dados de vida gastos desde o último descanso longo."),
+  passiva("Flores que Nascem na Primavera", PET, "Talento", 420, "Vestindo ou empunhando algo da \"Metamorfose de Seiva\", suas magias custam −1 PE."),
+  passiva("O Cravo que Briga", PET, "Talento", 420, "\"Metamorfose de Seiva\" ganha +2 PE [ADICIONA]: as armas criadas causam +1d4 de dano."),
+
+  // ===== JOTUN (p. 425) ======================================================
+  melancolia("A Lei do Mais Apto", JOT, 425, "Os mais aptos devem prosperar e guiar os necessitados, mesmo que os outros não vejam assim (e mesmo que você não seja o mais apto)."),
+  passiva("Grande como um Bloco", JOT, "Legado", 425, "+5 no limite de volume; área de ameaça e alcance corpo a corpo e de magias de toque +1,5 m (1 q)."),
+  passiva("Armas Ósseas", JOT, "Herança: Óssea", 426, "Armas naturais (protuberâncias): 1d10, ARMA, PESADA, LETAL; tipo à escolha entre CONTUNDENTE, PERFURANTE e CORTANTE."),
+  passiva("Conexão com o Frio Eterno", JOT, "Herança: Óssea", 426, "Imune a GÉLIDO; ATAQUES GÉLIDOS ganham +1 PE [ADICIONA]: no acerto, PV temporários = 2× bônus de proficiência."),
+  passiva("Cristal Imortal", JOT, "Herança: Cristalizada", 426, "Aprende um truque à escolha; ao falhar num teste de morte, +1 em dois atributos à escolha."),
+  tr2("Transformar em Bloco", JOT, "Talento", 426, { custo: 2, execucao: "R", alcance: "pessoal", alvo: "você", duracao: "até o começo do seu próximo turno", gatilho: "você é acertado por um ataque", descritores: "JOTUN, GÉLIDA",
+    efeito: "Vira um bloco de gelo: fica Marcado e vulnerável a ÍGNEO.", especial: "Talento Bloco de Gelo. Uma vez por cena." }),
+  passiva("Campeão de Arremesso", JOT, "Talento", 426, "Proficiência em Preparo Físico; ATAQUES ARREMESSÁVEIS com alcance dobrado e +1d6 de dano."),
+  passiva("Muitos Músculos", JOT, "Talento", 426, "O dado de dano dos ATAQUES com arma sobe uma categoria (como Ossada de Sauro)."),
+
+  // ===== NAGA (p. 427) =======================================================
+  melancolia("O Velho e o Novo", NAG, 427, "Depois de grande estresse, trauma ou mudança, troca de pele e abandona um hábito, crença ou vínculo para adotar outro."),
+  tr2("Mudar a Forma da Serpente", NAG, "Legado", 427, { custo: 0, execucao: "B", alcance: "pessoal", alvo: "você", duracao: "até usar de novo", descritores: "NAGA",
+    efeito: "Alterna entre a forma Lua (bípede: deslocamento +1,5 m e +2 na Proteção de DES) e a forma Pó (serpente: escalada e +2 na Proteção de FOR).", especial: "Filhos do Pó e da Lua. Uma vez por turno." }),
+  passiva("Filho do Pó", NAG, "Herança: Rastejadora", 428, "\"Mudar a Forma da Serpente\" ganha +1 PE [ADICIONA]: ao entrar ou sair da forma Pó, +2 de redução até o começo do seu próximo turno."),
+  passiva("Serpente Esmagadora", NAG, "Herança: Rastejadora", 428, "Vantagem em \"Ataques de Superioridade\" e em todos os testes contra criaturas Agarradas."),
+  passiva("Filho da Lua", NAG, "Herança: Altiva", 428, "\"Mudar a Forma da Serpente\" ganha +1 PE [ADICIONA]: ao entrar ou sair da forma Lua, move 3 m (2 q) sem provocar ataques de oportunidade."),
+  passiva("Guerreiro Lunar", NAG, "Herança: Altiva", 428, "Ignora a redução de criaturas Celestiais, Ínferas e Elementais."),
+  passiva("Errante", NAG, "Talento", 428, "Deslocamento +3 m (2 q); uma função a mais em Cenas de Exploração."),
+  passiva("Próximo da Terra", NAG, "Talento", 428, "+1 PV por nível; resistência a ÁCIDO.", { especial: "Já somado no PV calculado da ficha." }),
+  passiva("Próximo do Céu", NAG, "Talento", 428, "Proficiência em duas perícias à escolha; resistência a ELÉTRICO."),
+
+  // ===== QUERUB (p. 429) =====================================================
+  melancolia("A Neutralidade da Ordem Natural", QUE, 429, "Tudo precisa voltar ao equilíbrio: você busca restaurar a ordem natural das coisas e garantir que as leis sejam seguidas."),
+  tr2("Canto Angelical", QUE, "Legado", 429, { custo: 2, execucao: "B", alcance: "9 m", alvo: "uma criatura", duracao: "instantânea", descritores: "QUERUB, ATAQUE, TROVEJANTE",
+    vs: "CON", dano: "1d10", tipoDano: "TROVEJANTE", acerto: "1d10 de dano TROVEJANTE e você recupera 1 PE.", especial: "O Canto dos Anjos Caídos. Uma vez por turno." }),
+  passiva("Arcanjo Vingador", QUE, "Herança: Dominari", 430, "+1d6 de dano contra criaturas Marcadas."),
+  passiva("Marca da Vingança", QUE, "Herança: Dominari", 430, "\"Canto Angelical\" ganha +1 PE [ADICIONA]: o alvo fica Marcado (ou a condição sobe +1)."),
+  passiva("Asas Angelicais", QUE, "Herança: Virturi", 430, "Pode usar \"Manifestar Asas da Virtude\"."),
+  tr2("Manifestar Asas da Virtude", QUE, "Herança: Virturi", 430, { custo: 1, execucao: "B", alcance: "pessoal", alvo: "você", duracao: "até o fim do turno", descritores: "QUERUB, ASPECTO",
+    efeito: "Ganha velocidade de voo até o fim do turno." }),
+  passiva("Guerreiro Alado", QUE, "Herança: Virturi", 430, "Durante qualquer deslocamento especial, pode mudar o dano dos ATAQUES para RADIANTE."),
+  passiva("Apaziguador", QUE, "Talento", 430, "Proficiência em Diplomacia; o primeiro teste em Cenas de Interação Social conta como sucesso crítico."),
+  passiva("Canto Inspirador", QUE, "Talento", 430, "Aprende a magia \"Inspiração Heroica\", que custa −1 PE para você."),
+  passiva("Mente Fechada", QUE, "Talento", 430, "Proficiência numa Proteção mental à escolha; imune a Encantado."),
+
   // ===== MALDIÇÕES (p. 111) ==================================================
   passiva("Aetherídeo (Maldição)", AET, "Maldição", 114, "ATAQUES MÁGICOS contra você têm vantagem."),
   passiva("Resistir à Praga", AET, "Maldição", 114, "+3 PV e +1 PV por nível.", { especial: "Já somado no PV calculado da ficha." }),
@@ -282,6 +356,7 @@ export const HABILIDADES_DE_LEGADO = RAW.map((h) => {
 });
 
 export const PAGINA_DO_LEGADO = { [ANU]: 67, [DRA]: 71, [ELF]: 75, [GNO]: 79, [HUM]: 83, [KIS]: 87, [SAN]: 91, [TAT]: 95, [TOR]: 99, [URO]: 103, [WAL]: 107,
+  [HER]: 417, [PET]: 419, [JOT]: 425, [NAG]: 427, [QUE]: 429,
   [AET]: 113, [GOR]: 115, [RET]: 117, [SOM]: 119 };
 
 // Heranças de cada legado (para o campo Herança da ficha virar lista).
@@ -309,6 +384,8 @@ export const TRACOS_DO_LEGADO = {
   [GNO]: { desloc: 7.5, tamanho: "Pequeno" }, [HUM]: { desloc: 9, tamanho: "Médio" }, [KIS]: { desloc: 9, tamanho: "Médio" },
   [SAN]: { desloc: 9, tamanho: "Médio" }, [TAT]: { desloc: 7.5, tamanho: "Pequeno" }, [TOR]: { desloc: 7.5, tamanho: "Médio" },
   [URO]: { desloc: 9, tamanho: "Pequeno" }, [WAL]: { desloc: 7.5, tamanho: "Pequeno" },
+  [HER]: { desloc: 9, tamanho: "Médio" }, [PET]: { desloc: 9, tamanho: "Médio" }, [JOT]: { desloc: 9, tamanho: "Médio" },
+  [NAG]: { desloc: 9, tamanho: "Médio" }, [QUE]: { desloc: 9, tamanho: "Médio" },
 };
 const TAMANHO_DA_HERANCA = { Bufonin: "Médio", Ranin: "Pequeno" };
 const metros = (m) => `${String(m).replace(".", ",")} m (${String(m / 1.5).replace(".", ",")} q)`;
@@ -367,6 +444,8 @@ export const PROFICIENCIAS_DO_LEGADO = {
   "leg-tatsunoko-agir-para-nao-reagir": { pericias: { "Percepção": "prof" } },
   "leg-humani-mauna-polvo": { pericias: { Furtividade: "prof" } },
   "leg-humani-mauna-tubarao": { pericias: { "Percepção": "prof" } },
+  "leg-jotun-campeao-de-arremesso": { pericias: { "Preparo Físico": "prof" } },
+  "leg-querub-apaziguador": { pericias: { Diplomacia: "prof" } },
 };
 
 // 09/12: escolhas de proficiência "à sua escolha" do legado/herança/talento.
@@ -390,6 +469,8 @@ export const ESCOLHAS_DE_PROFICIENCIA = {
     { id: "protecao", tipo: "protecao", quantos: 1, rotulo: "Conexão com o Ânima: uma Proteção" },
   ],
   "leg-kishin-arma-d-a-ordem": [{ id: "armas", tipo: "arma", extras: ["Armaduras leves e escudos"], rotulo: "Arma d'A Ordem: 2 armas marciais, ou armaduras leves e escudos, ou 1 regional" }],
+  "leg-naga-proximo-do-ceu": [{ id: "pericias", tipo: "pericia", quantos: 2, rotulo: "Próximo do Céu: 2 perícias" }],
+  "leg-querub-mente-fechada": [{ id: "protecao", tipo: "protecao", quantos: 1, opcoes: ["int", "sab", "car"], rotulo: "Mente Fechada: Proteção mental" }],
   "leg-sanguir-forca-de-vontade": [
     { id: "mental", tipo: "protecao", quantos: 1, opcoes: ["int", "sab", "car"], rotulo: "Força de Vontade: Proteção mental" },
     { id: "fisica", tipo: "protecao", quantos: 1, opcoes: ["for", "des", "con"], rotulo: "Força de Vontade: Proteção física" },

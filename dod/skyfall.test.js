@@ -47,7 +47,7 @@ describe("Ficha Skyfall (DoD)", () => {
     assert.equal(f.catarse, 5);
     assert.equal(fichaNova("ficha:n").sombra, SOMBRA_INICIAL);
     assert.equal(PERICIAS.length, 16);
-    assert.equal(LEGADOS.length, 11);
+    assert.equal(LEGADOS.length, 16); // 11 do cap. 2 + 5 do cap. 7
     assert.equal(CLASSES.length, 3);
   });
 });

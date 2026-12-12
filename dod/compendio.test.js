@@ -5,7 +5,7 @@ import * as sky from "./skyfall.js";
 
 describe("Compêndio Skyfall (DoD)", () => {
   it("tem as contagens do Livro Básico", () => {
-    assert.equal(LEGADOS.length, 11);
+    assert.equal(LEGADOS.length, 16); // 11 do cap. 2 + 5 de universos alternativos (cap. 7)
     assert.equal(MALDICOES.length, 4);
     assert.equal(ANTECEDENTES.length, 20);
     assert.equal(CLASSES.length, 3);

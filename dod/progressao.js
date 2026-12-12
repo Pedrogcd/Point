@@ -13,7 +13,7 @@ import { HABILIDADES_DE_TRILHA, trilhaParaFicha } from "./trilhas.js";
 import { HABILIDADES_DE_LEGADO, legadoParaFicha } from "./legados.js";
 import { HABILIDADES_DE_BENCAO, bencaoParaFicha } from "./bencaos.js";
 import { magiaPorNome, paraFicha as magiaParaFicha } from "./magias.js";
-import { nivelDaFicha, grauNaPericia, pedidosDaHabilidade, bonusDeProficiencia } from "./skyfall.js";
+import { nivelDaFicha, grauNaPericia, pedidosDaHabilidade, bonusDeProficiencia, peMaximo as peMaximoDaFicha } from "./skyfall.js";
 import { MAGIAS } from "./magias.js";
 import { habilidadesDoAntecedente, antecedenteParaFicha } from "./antecedentes.js";
 
@@ -318,24 +318,35 @@ export const USOS_DA_HABILIDADE = {
   "cls-ataque-carregado": POR_CENA,
 };
 export const ROTULO_DA_RECARGA = { cena: "por cena", descanso: "por descanso", longo: "por descanso longo" };
+// Melancolias dos legados: "uma vez por cena, ganha 1 ponto de catarse".
+export function regraDeUsos(catalogo) {
+  if (!catalogo) return null;
+  if (USOS_DA_HABILIDADE[catalogo]) return USOS_DA_HABILIDADE[catalogo];
+  if (/^leg-.+-melancolia-/.test(catalogo)) return { ...POR_CENA, catarse: 1 };
+  return null;
+}
 export function usosDaHabilidade(f, h) {
-  const u = USOS_DA_HABILIDADE[h?.catalogo];
+  const u = regraDeUsos(h?.catalogo);
   if (!u) return null;
   const nivel = nivelDaFicha(f);
   let max = u.base;
   if (u.porAumento) max += Math.max(0, bonusDeProficiencia(nivel) - 2);
   for (const [n, v] of u.porNivel || []) if (nivel >= n) max = v;
   const gastos = Math.min(max, Math.max(0, Number(f?.usosGastos?.[h.id]) || 0));
-  return { max, gastos, restantes: max - gastos, recarga: u.recarga, rotulo: ROTULO_DA_RECARGA[u.recarga] };
+  return { max, gastos, restantes: max - gastos, recarga: u.recarga, rotulo: ROTULO_DA_RECARGA[u.recarga], catarse: u.catarse || 0 };
 }
 // Recargas que cada pausa devolve: o descanso longo também conta como
 // descanso e como fim de cena; a cena de descanso também fecha a cena.
 const DEVOLVE = { cena: ["cena"], descanso: ["cena", "descanso"], longo: ["cena", "descanso", "longo"] };
+// A Cena de Descanso (e o descanso longo) também enche os PE (12/12, Pedro).
+export function descansoDaFicha(f, tipo) {
+  return { usosGastos: usosAposDescanso(f, tipo), ...(tipo === "descanso" || tipo === "longo" ? { pe: peMaximoDaFicha(f) } : {}) };
+}
 export function usosAposDescanso(f, tipo) {
   const vale = new Set(DEVOLVE[tipo] || []);
   const gastos = { ...(f?.usosGastos || {}) };
   for (const h of f?.habilidades || []) {
-    const u = USOS_DA_HABILIDADE[h.catalogo];
+    const u = regraDeUsos(h.catalogo);
     if (u && vale.has(u.recarga)) delete gastos[h.id];
   }
   return gastos;

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { HABILIDADES_DE_LEGADO, MALDICOES_DO_CATALOGO, PAGINA_DO_LEGADO, herancasDoLegado, gruposDoLegado, legadoParaFicha, origemDaFicha, preencherOrigem, TRACOS_DO_LEGADO, ESCOLHAS_DE_PROFICIENCIA, podeEscolherArma, TIPOS_DE_SEGREDO, porAptidaoNaFicha, tirarAptidaoDaFicha } from "./legados.js";
 import { LEGADOS, MALDICOES, grauNaPericia, periciasAutomaticas, idiomasAutomaticos, valorDoAtributo, atributoBase, ehAumentoDeAtributo, protecao, protecoesAutomaticas, armasAutomaticas } from "./skyfall.js";
-import { sincronizarHabilidades, habilidadesAutomaticas, resumoAutomatico, escolhasDaFicha, MAGIAS_DA_HABILIDADE, sincronizarMagiasDeTalentos, quantosDaTrilha, usosDaHabilidade, usosAposDescanso } from "./progressao.js";
+import { sincronizarHabilidades, habilidadesAutomaticas, resumoAutomatico, escolhasDaFicha, MAGIAS_DA_HABILIDADE, sincronizarMagiasDeTalentos, quantosDaTrilha, usosDaHabilidade, usosAposDescanso, descansoDaFicha } from "./progressao.js";
 import { magiaPorNome, magiasPrincipais } from "./magias.js";
 import * as SKY from "./skyfall.js";
 import { HABILIDADES_DE_TRILHA } from "./trilhas.js";
@@ -272,5 +272,14 @@ t("12/12: usos por descanso — Recarga Elemental cresce com o bônus e volta no
   assert.deepEqual(usosAposDescanso(f(5, gastos), "longo"), {});
 });
 
+t("12/12: Melancolia 1/cena dá catarse; Cena de descanso enche os PE", () => {
+  const mel = { id: "m1", catalogo: "leg-anuro-melancolia-o-peso-do-coracao", nome: "Melancolia" };
+  const f = { nivel: 3, pe: 1, habilidades: [mel], usosGastos: { m1: 1 } };
+  const u = usosDaHabilidade(f, mel);
+  assert.equal(u.max, 1); assert.equal(u.recarga, "cena"); assert.equal(u.catarse, 1); assert.equal(u.restantes, 0);
+  assert.deepEqual(descansoDaFicha(f, "cena"), { usosGastos: {} });
+  assert.deepEqual(descansoDaFicha(f, "descanso"), { usosGastos: {}, pe: 9 });
+  assert.equal(descansoDaFicha(f, "longo").pe, 9);
+});
 console.log(`legados.test.js: ${n} ok`);
 

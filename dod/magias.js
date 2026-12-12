@@ -7,7 +7,7 @@
 //
 // Modificação: { custo (PE), catarse (PC), tipo, efeito, dano ("1d10" a
 // somar no dano), repetivel, camada ("Rasa"/"Profunda": vale de graça para
-// quem tem acesso), ampliar (n: efeito extra se o ataque der n ou mais) }.
+// quem tem acesso), ampliar (n: efeito extra se o d20 natural do ataque der n ou mais) }.
 
 const mod = (custo, tipo, efeito, extra = {}) => ({ custo, tipo, efeito, ...extra });
 const rasa = (efeito, extra = {}) => ({ custo: 0, tipo: "RASA", camada: "Rasa", efeito, ...extra });

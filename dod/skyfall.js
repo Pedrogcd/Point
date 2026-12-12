@@ -771,10 +771,12 @@ export function bonusDeBencao(f, hab) {
     out.push({ dados: "1d6", nome: "Suporte Clerical" });
   return out;
 }
-// Modificações "Ampliar n+" ativas para um resultado de ataque.
-export function ampliacoesAtivas(hab, total, modIds = []) {
+// Modificações "Ampliar n+" ativas para um resultado de ataque. 12/12 (Pedro):
+// todo Ampliar olha só o d20 natural (o dado mantido na vantagem), não o total.
+export function ampliacoesAtivas(hab, natural, modIds = []) {
   const escolhidas = new Set(modIds);
-  return (hab?.modificacoes || []).filter((m) => m.ampliar && total >= m.ampliar && (!m.catarse || escolhidas.has(m.id)));
+  const d20 = Number(natural) || 0;
+  return (hab?.modificacoes || []).filter((m) => m.ampliar && d20 >= m.ampliar && (!m.catarse || escolhidas.has(m.id)));
 }
 export function textoDoUso(hab, modIds = []) {
   const c = custoTotal(hab, modIds);

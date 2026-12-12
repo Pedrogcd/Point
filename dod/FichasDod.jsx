@@ -200,7 +200,7 @@ export async function rolarAtaqueCompleto({ f, atk, nome, vantagem, rolarNoChat,
   if (!r) return null;
   const nat = resultadoNatural(r.natural);
   const detAcerto = r.detalheTexto;
-  if (nat === "erro") return { acerto: r.total, nat, detAcerto };
+  if (nat === "erro") return { acerto: r.total, natural: r.natural, nat, detAcerto };
   // 10/12: Ataque Poderoso e Ataque Especializado somam dados sozinhos.
   const extras = dadosValidos(atk.dano) ? extrasDoAtaque(f, { arma, vantagem, natural: r.natural, atk }) : [];
   const tipo = tipoDoDano(f, atk);
@@ -212,7 +212,7 @@ export async function rolarAtaqueCompleto({ f, atk, nome, vantagem, rolarNoChat,
     const partes = partesDoDano(f, atk, extras, { critico: nat === "critico" });
     dano = await rolarNoChat(f, expr, rot, { gm, detalhe: partes, parcelas: (rr) => textoDasParcelas(parcelasDoDano(partes, rr)) });
   }
-  return { acerto: r.total, nat, dano: dano?.total ?? null, detAcerto, detDano: dano?.detalheTexto || null };
+  return { acerto: r.total, natural: r.natural, nat, dano: dano?.total ?? null, detAcerto, detDano: dano?.detalheTexto || null };
 }
 
 function Ataques({ f, muda, rolarNoChat, gm, vantagem, onResultado }) {
@@ -781,8 +781,8 @@ function CartaoHabilidade({ f, h, muda, rolarNoChat, falarNoChat, gm, vantagem, 
     const atk = ataqueComMods(h, mods);
     if (atk) {
       res = await rolarAtaqueCompleto({ f, atk: { ...atk, descritores: h.descritores }, nome: h.nome, vantagem, rolarNoChat, gm, metadeNoErro: !!atk.metadeNoErro });
-      const amp = res && res.nat !== "erro" ? ampliacoesAtivas(h, res.acerto, mods) : [];
-      for (const m of amp) await falarNoChat(f, `${h.nome} — Ampliar ${m.ampliar}+ (${res.acerto}): ${m.efeito}`, { gm });
+      const amp = res && res.nat !== "erro" ? ampliacoesAtivas(h, res.natural, mods) : [];
+      for (const m of amp) await falarNoChat(f, `${h.nome} — Ampliar ${m.ampliar}+ (d20 ${res.natural}): ${m.efeito}`, { gm });
     }
     const rol = rolagemComMods(f, h, mods);
     const fixo = rol ? valorFixo(rol.expressao) : null;

@@ -17,7 +17,32 @@ import { EQUIPAMENTO_DE_HABILIDADE, periciasDaClasse, protecoesDaClasse, aptidoe
 export const PROFICIENCIAS_DO_LEGADO = { ...PROF_LEG, ...PROFICIENCIAS_DO_ANTECEDENTE,
   // 11/12: talentos de classe que dão perícia.
   "cls-som-do-silencio": { pericias: { Furtividade: "prof", "Preparo Físico": "prof" } } };
-export const ESCOLHAS_DE_PROFICIENCIA = { ...ESC_LEG, ...ESCOLHAS_DO_ANTECEDENTE };
+// 12/12: magias "à sua escolha" de talentos (tipo "magia"): camadas e
+// descritores aceitos; a escolha fica em h.escolhas[id] (ids do catálogo) e a
+// ficha põe a magia sozinha (progressao.sincronizarMagiasDeTalentos).
+export const ESCOLHAS_DE_MAGIA = {
+  "leg-draco-escamas-azuis": [{ id: "truque", tipo: "magia", camadas: ["Truque"], quantos: 1, rotulo: "Arcanum de Fofuxa: 1 truque" }],
+  "leg-elfe-procedimento-arcano": [
+    { id: "truque", tipo: "magia", camadas: ["Truque"], quantos: 1, rotulo: "Procedimento Arcano: 1 truque" },
+    { id: "superficial", tipo: "magia", camadas: ["Superficial"], quantos: 1, rotulo: "Procedimento Arcano: 1 magia superficial" },
+  ],
+  "leg-kishin-marca-arcana-pessoal": [{ id: "truque", tipo: "magia", camadas: ["Truque"], quantos: 1, rotulo: "Marca Arcana Pessoal: 1 truque" }],
+  "leg-aetherideo-manifestacao-arcana": [
+    { id: "truque", tipo: "magia", camadas: ["Truque"], quantos: 1, rotulo: "Manifestação Arcana: 1 truque" },
+    { id: "superficial", tipo: "magia", camadas: ["Superficial"], quantos: 1, rotulo: "Manifestação Arcana: 1 magia superficial" },
+  ],
+  "tri-herdeiro-ancestral-linhagem-demoniaca": [{ id: "superficial", tipo: "magia", camadas: ["Superficial"], descritores: ["ÁCIDO", "ÁCIDA", "NECRÓTICO", "NECRÓTICA", "CONTROLE"], quantos: 1, rotulo: "Linhagem Demoníaca: 1 magia superficial ÁCIDA, NECRÓTICA ou de CONTROLE" }],
+  "tri-pactuado-pacto-arcano": [
+    { id: "truque", tipo: "magia", camadas: ["Truque"], quantos: 1, rotulo: "Pacto Arcano: 1 truque" },
+    { id: "rasa", tipo: "magia", camadas: ["Rasa"], descritores: ["CONTROLE"], quantos: 1, rotulo: "Pacto Arcano: 1 magia rasa de CONTROLE" },
+  ],
+};
+// Magias do catálogo que servem para um pedido de magia.
+export function magiaServeNoPedido(m, p) {
+  const desc = String(m?.descritores || "").toUpperCase();
+  return (p.camadas || []).includes(m?.camada) && (!p.descritores || p.descritores.some((d) => desc.includes(d)));
+}
+export const ESCOLHAS_DE_PROFICIENCIA = { ...ESC_LEG, ...ESCOLHAS_DO_ANTECEDENTE, ...ESCOLHAS_DE_MAGIA };
 
 export const ATRIBUTOS = [
   { id: "for", sigla: "FOR", nome: "Força" },

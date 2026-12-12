@@ -13,7 +13,8 @@ import { HABILIDADES_DE_TRILHA, trilhaParaFicha } from "./trilhas.js";
 import { HABILIDADES_DE_LEGADO, legadoParaFicha } from "./legados.js";
 import { HABILIDADES_DE_BENCAO, bencaoParaFicha } from "./bencaos.js";
 import { magiaPorNome, paraFicha as magiaParaFicha } from "./magias.js";
-import { nivelDaFicha, grauNaPericia } from "./skyfall.js";
+import { nivelDaFicha, grauNaPericia, ESCOLHAS_DE_MAGIA } from "./skyfall.js";
+import { MAGIAS } from "./magias.js";
 import { habilidadesDoAntecedente, antecedenteParaFicha } from "./antecedentes.js";
 
 // Artimanhas do Especialista: cada uma pede ser expert na sua perícia (p. 141).
@@ -160,6 +161,16 @@ export function magiasDeTalentos(f) {
       vistas.add(m.id);
       out.push({ m, talento: h.catalogo, nomeTalento: h.nome, nota });
     }
+    // 12/12: magias escolhidas no cartão do talento (ESCOLHAS_DE_MAGIA).
+    for (const p of ESCOLHAS_DE_MAGIA[h.catalogo] || []) {
+      const ids = Array.isArray(h.escolhas?.[p.id]) ? h.escolhas[p.id].slice(0, p.quantos || 99) : [];
+      for (const idM of ids) {
+        const m = MAGIAS.find((x) => x.id === idM);
+        if (!m || vistas.has(m.id)) continue;
+        vistas.add(m.id);
+        out.push({ m, talento: h.catalogo, nomeTalento: h.nome, nota: "escolhida" });
+      }
+    }
   }
   return out;
 }
@@ -170,7 +181,7 @@ export function sincronizarMagiasDeTalentos(f, novoId) {
   const quer = new Set(alvo.map((x) => x.m.id));
   const mantidas = lista.filter((x) => !x.deTalento || quer.has(x.catalogo));
   const tem = new Set(mantidas.map((x) => x.catalogo).filter(Boolean));
-  const novas = alvo.filter((x) => !tem.has(x.m.id) && !recusadas.has(x.m.id)).flatMap((x) => magiaParaFicha(x.m, novoId)
+  const novas = alvo.filter((x) => !tem.has(x.m.id) && (!recusadas.has(x.m.id) || x.nota === "escolhida")).flatMap((x) => magiaParaFicha(x.m, novoId)
     .map((y, i) => ({ ...y, automatica: true, deTalento: x.talento, ...(i === 0 ? { de: `${x.nomeTalento}${x.nota ? ` · ${x.nota}` : ""}` } : {}) })));
   if (!novas.length && mantidas.length === lista.length) return null;
   return [...mantidas, ...novas];

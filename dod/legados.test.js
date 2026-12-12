@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { HABILIDADES_DE_LEGADO, MALDICOES_DO_CATALOGO, PAGINA_DO_LEGADO, herancasDoLegado, gruposDoLegado, legadoParaFicha, origemDaFicha, preencherOrigem, TRACOS_DO_LEGADO, ESCOLHAS_DE_PROFICIENCIA, podeEscolherArma, TIPOS_DE_SEGREDO, porAptidaoNaFicha, tirarAptidaoDaFicha } from "./legados.js";
 import { LEGADOS, MALDICOES, grauNaPericia, periciasAutomaticas, idiomasAutomaticos, valorDoAtributo, atributoBase, ehAumentoDeAtributo, protecao, protecoesAutomaticas, armasAutomaticas } from "./skyfall.js";
 import { sincronizarHabilidades, habilidadesAutomaticas, resumoAutomatico, escolhasDaFicha, MAGIAS_DA_HABILIDADE, sincronizarMagiasDeTalentos } from "./progressao.js";
-import { magiaPorNome } from "./magias.js";
+import { magiaPorNome, magiasPrincipais } from "./magias.js";
+import * as SKY from "./skyfall.js";
 import { HABILIDADES_DE_TRILHA } from "./trilhas.js";
 
 let n = 0;
@@ -198,6 +199,24 @@ t("talento que ensina magias põe e tira as magias da ficha", () => {
   const g = { legado: "Humani", heranca: "Maresia", habilidades: l };
   const s2 = sincronizarHabilidades(g, id) || l;
   assert.ok(s2.some((h) => h.catalogo === "alarme"));
+});
+
+t("magia à escolha do talento: só as que servem, entra e sai com a escolha", () => {
+  const { ESCOLHAS_DE_MAGIA, magiaServeNoPedido } = SKY;
+  for (const [id, pedidos] of Object.entries(ESCOLHAS_DE_MAGIA)) {
+    assert.ok([...HABILIDADES_DE_LEGADO, ...HABILIDADES_DE_TRILHA].some((h) => h.id === id), id);
+    for (const p of pedidos) assert.ok(magiasPrincipais().some((m) => magiaServeNoPedido(m, p)), `${id}:${p.id} sem opções`);
+  }
+  const dem = ESCOLHAS_DE_MAGIA["tri-herdeiro-ancestral-linhagem-demoniaca"][0];
+  assert.ok(magiasPrincipais().filter((m) => magiaServeNoPedido(m, dem)).every((m) => m.camada === "Superficial" && /ÁCID|NECRÓTIC|CONTROLE/.test(m.descritores)));
+  assert.ok(!magiaServeNoPedido(magiaPorNome("Luz"), ESCOLHAS_DE_MAGIA["tri-pactuado-pacto-arcano"][1]));
+  let k = 0; const id = () => `y${++k}`;
+  const azuis = { id: "t1", catalogo: "leg-draco-escamas-azuis", nome: "Escamas Azuis", escolhas: { truque: ["luz"] } };
+  const l = sincronizarMagiasDeTalentos({ habilidades: [azuis], autoRemovidas: ["luz"] }, id);
+  const luz = l.find((h) => h.catalogo === "luz");
+  assert.ok(luz && luz.deTalento === "leg-draco-escamas-azuis" && /Escamas Azuis · escolhida/.test(luz.de));
+  const sem = sincronizarMagiasDeTalentos({ habilidades: l.map((h) => (h.id === "t1" ? { ...h, escolhas: { truque: [] } } : h)) }, id);
+  assert.ok(!sem.some((h) => h.catalogo === "luz"));
 });
 
 console.log(`legados.test.js: ${n} ok`);

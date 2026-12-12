@@ -23,7 +23,7 @@ import { NOMES_DOS_ANTECEDENTES, antecedentePorNome, habilidadesDoAntecedente, N
 import { pacoteInicial, porPacoteNaFicha, nomesDoPacote, escolhaDoItem, rotuloDaOpcao } from "./equipamento.js";
 import { HABILIDADES_DE_BENCAO, NOMES_DAS_DEUSAS, bencaosDaDeusa, bencaoParaFicha } from "./bencaos.js";
 import { efeitosDaFicha, alternarSituacao, expirarEfeitos, EFEITOS_RECEBIDOS, quemDa, especializacoesDaFicha } from "./efeitos.js";
-import { ganhoDoNivel, recursosDaClasse, resumoAutomatico, sincronizarHabilidades, escolhasDaFicha, travaDaOpcao } from "./progressao.js";
+import { ganhoDoNivel, recursosDaClasse, resumoAutomatico, sincronizarHabilidades, sincronizarMagiasDeTalentos, escolhasDaFicha, travaDaOpcao } from "./progressao.js";
 import { magiasPrincipais, paraFicha, CAMADAS_DE_MAGIA } from "./magias.js";
 import { uploadPortrait } from "../imageUpload.js";
 import AjustarRetrato from "./AjustarRetrato.jsx";
@@ -2278,6 +2278,11 @@ export function Ficha({ f, salvar, rolarNoChat, falarNoChat, onVoltar, gm, rotul
       const habilidades = sincronizarHabilidades(nova, novoId);
       if (habilidades) nova.habilidades = habilidades;
     }
+    // 12/12: magias que os talentos/habilidades da ficha ensinam.
+    if (nova.habilidades !== f.habilidades) {
+      const comMagias = sincronizarMagiasDeTalentos(nova, novoId);
+      if (comMagias) nova.habilidades = comMagias;
+    }
     // 09/12: idiomas que o legado dá entram sozinhos no campo Idiomas.
     if ("habilidades" in p || nova.habilidades !== f.habilidades) {
       const atual = String(nova.idiomas || "");
@@ -2289,6 +2294,11 @@ export function Ficha({ f, salvar, rolarNoChat, falarNoChat, onVoltar, gm, rotul
     if (apt) nova.aptidoesLista = apt;
     salvar(nova);
   };
+  // 12/12: ficha que já tinha o talento antes desta versão ganha as magias ao abrir.
+  useEffect(() => {
+    const l = sincronizarMagiasDeTalentos(f, novoId);
+    if (l) muda({ habilidades: l });
+  }, [f.id]); // eslint-disable-line react-hooks/exhaustive-deps
   // "Próximo turno" (09/12): o seu turno acabou e o próximo começa — desliga
   // os efeitos curtos desta ficha e os Comandos Táticos que ela deu a outras.
   const passarTurno = () => {

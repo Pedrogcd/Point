@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { HABILIDADES_DE_LEGADO, MALDICOES_DO_CATALOGO, PAGINA_DO_LEGADO, herancasDoLegado, gruposDoLegado, legadoParaFicha, origemDaFicha, preencherOrigem, TRACOS_DO_LEGADO, ESCOLHAS_DE_PROFICIENCIA, podeEscolherArma, TIPOS_DE_SEGREDO, porAptidaoNaFicha, tirarAptidaoDaFicha } from "./legados.js";
 import { LEGADOS, MALDICOES, grauNaPericia, periciasAutomaticas, idiomasAutomaticos, valorDoAtributo, atributoBase, ehAumentoDeAtributo, protecao, protecoesAutomaticas, armasAutomaticas } from "./skyfall.js";
-import { sincronizarHabilidades, habilidadesAutomaticas, resumoAutomatico, escolhasDaFicha } from "./progressao.js";
+import { sincronizarHabilidades, habilidadesAutomaticas, resumoAutomatico, escolhasDaFicha, MAGIAS_DA_HABILIDADE, sincronizarMagiasDeTalentos } from "./progressao.js";
+import { magiaPorNome } from "./magias.js";
+import { HABILIDADES_DE_TRILHA } from "./trilhas.js";
 
 let n = 0;
 const t = (nome, fn) => { fn(); n++; };
@@ -169,6 +171,33 @@ t("Treinamento do Povo Comum, Segredos Guardados e Estilo Marcial viram escolhas
   const vagas = escolhasDaFicha({ classe: "Especialista", nivel: 1, habilidades: [{ catalogo: "leg-elfe-estilo-marcial" }] });
   const v = vagas.find((x) => x.id === "estilo-marcial");
   assert.ok(v && v.de === "leg-elfe-estilo-marcial" && v.opcoes.length >= 5);
+});
+
+// 12/12: magias que talentos ensinam entram sozinhas e saem com o talento.
+t("talento que ensina magias põe e tira as magias da ficha", () => {
+  for (const [id, lista] of Object.entries(MAGIAS_DA_HABILIDADE)) {
+    assert.ok([...HABILIDADES_DE_LEGADO, ...HABILIDADES_DE_TRILHA].some((h) => h.id === id), id);
+    for (const [nome] of lista) assert.ok(magiaPorNome(nome), `${id}: ${nome}`);
+  }
+  let k = 0; const id = () => `x${++k}`;
+  const iguana = { id: "t1", catalogo: "leg-humani-mauna-iguana", nome: "Maúna Iguana" };
+  const f = { habilidades: [iguana] };
+  const l = sincronizarMagiasDeTalentos(f, id);
+  assert.deepEqual(l.filter((h) => h.deTalento).map((h) => h.catalogo), ["raio-elemental", "alarme"]);
+  assert.match(l.find((h) => h.catalogo === "raio-elemental").de, /Maúna Iguana · elemento terra/);
+  assert.equal(sincronizarMagiasDeTalentos({ habilidades: l }, id), null); // estável
+  // Alarme de dois talentos entra uma vez só
+  const dois = sincronizarMagiasDeTalentos({ habilidades: [iguana, { id: "t2", catalogo: "leg-urodelo-em-guarda-constante", nome: "Em Guarda Constante" }] }, id);
+  assert.equal(dois.filter((h) => h.catalogo === "alarme").length, 1);
+  // tirar o talento tira as magias; recusada não volta
+  assert.deepEqual(sincronizarMagiasDeTalentos({ habilidades: l.filter((h) => h.id !== "t1") }, id), []);
+  assert.equal(sincronizarMagiasDeTalentos({ habilidades: [iguana], autoRemovidas: ["alarme", "raio-elemental"] }, id), null);
+  // magia posta à mão não duplica
+  assert.equal(sincronizarMagiasDeTalentos({ habilidades: [iguana, { id: "m1", catalogo: "alarme" }, { id: "m2", catalogo: "raio-elemental" }] }, id), null);
+  // a sincronização de classe/legado não tira as magias de talento
+  const g = { legado: "Humani", heranca: "Maresia", habilidades: l };
+  const s2 = sincronizarHabilidades(g, id) || l;
+  assert.ok(s2.some((h) => h.catalogo === "alarme"));
 });
 
 console.log(`legados.test.js: ${n} ok`);

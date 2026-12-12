@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { HABILIDADES_DE_LEGADO, MALDICOES_DO_CATALOGO, PAGINA_DO_LEGADO, herancasDoLegado, gruposDoLegado, legadoParaFicha, origemDaFicha, preencherOrigem, TRACOS_DO_LEGADO, ESCOLHAS_DE_PROFICIENCIA, podeEscolherArma, TIPOS_DE_SEGREDO, porAptidaoNaFicha, tirarAptidaoDaFicha } from "./legados.js";
 import { LEGADOS, MALDICOES, grauNaPericia, periciasAutomaticas, idiomasAutomaticos, valorDoAtributo, atributoBase, ehAumentoDeAtributo, protecao, protecoesAutomaticas, armasAutomaticas } from "./skyfall.js";
-import { sincronizarHabilidades, habilidadesAutomaticas, resumoAutomatico, escolhasDaFicha, MAGIAS_DA_HABILIDADE, sincronizarMagiasDeTalentos } from "./progressao.js";
+import { sincronizarHabilidades, habilidadesAutomaticas, resumoAutomatico, escolhasDaFicha, MAGIAS_DA_HABILIDADE, sincronizarMagiasDeTalentos, quantosDaTrilha } from "./progressao.js";
 import { magiaPorNome, magiasPrincipais } from "./magias.js";
 import * as SKY from "./skyfall.js";
 import { HABILIDADES_DE_TRILHA } from "./trilhas.js";
@@ -231,6 +231,25 @@ t("Manifestação Arcana: 2ª superficial só com outro talento de aetherídeo",
   assert.deepEqual(so1.filter((h) => h.deTalento).map((h) => h.catalogo), ["alarme"]);
   const com2 = sincronizarMagiasDeTalentos({ habilidades: [man, outro] }, id);
   assert.deepEqual(com2.filter((h) => h.deTalento).map((h) => h.catalogo), ["alarme", "presas"]);
+});
+
+t("vagas que crescem com o nível e com talentos", () => {
+  const q = (trilha, g, nivel, cats = []) => quantosDaTrilha({ trilha, nivel, habilidades: cats.map((c) => ({ catalogo: c })) }, g);
+  assert.deepEqual([2, 5, 9].map((n) => q("Alquimista", "Fórmula", n)), [2, 3, 4]);
+  assert.deepEqual([2, 5, 9].map((n) => q("Alquimista", "Catalisador", n)), [1, 2, 3]);
+  assert.equal(q("Cavaleiro Tóptero", "Comando tóptero", 2, ["cls-combate-montado"]), 3);
+  assert.equal(q("Guerreiro Koi", "Técnica secreta", 5, ["tri-guerreiro-koi-tecnica-refinada", "tri-guerreiro-koi-tecnica-refinada"]), 5);
+  assert.equal(q("Mestre das Armas", "Ativação especial", 2, ["tri-mestre-das-armas-descritivo-ativado"]), 4);
+  assert.equal(q("Mestre das Armas", "Ativação especial", 9, ["tri-mestre-das-armas-manobras-adicionais", "tri-mestre-das-armas-descritivo-ativado", "tri-mestre-das-armas-descritivo-ativado"]), 9);
+  assert.equal(q("Pactuado", "Invocação de pacto", 7, ["tri-pactuado-pacto-reforcado", "tri-pactuado-invocacao-adicional"]), 5);
+  assert.equal(q("Magitécnico", "Protótipo", 2, ["tri-magitecnico-prototipo-adicional"]), 2);
+  assert.equal(q("Magitécnico", "Protótipo avançado", 7), 0);
+  assert.equal(q("Vendedor Ambulante", "Treco", 2), null);
+  const vagas = escolhasDaFicha({ classe: "ocultista", trilha: "Alquimista", nivel: 5, habilidades: [] });
+  assert.equal(vagas.find((v) => v.id === "trilha-Fórmula").quantos, 3);
+  const art = { id: "a", catalogo: "cls-artimanhas", nome: "Artimanhas", escolhas: { expert: ["Furtividade"] } };
+  assert.deepEqual([1, 5, 9].map((n) => SKY.pedidosDaHabilidade({ nivel: n, habilidades: [art] }, art)[0].quantos), [2, 3, 4]);
+  assert.equal(SKY.periciasAutomaticas({ nivel: 1, habilidades: [art] }).Furtividade.grau, "expert");
 });
 
 console.log(`legados.test.js: ${n} ok`);

@@ -13,7 +13,7 @@ import { HABILIDADES_DE_TRILHA, trilhaParaFicha } from "./trilhas.js";
 import { HABILIDADES_DE_LEGADO, legadoParaFicha } from "./legados.js";
 import { HABILIDADES_DE_BENCAO, bencaoParaFicha } from "./bencaos.js";
 import { magiaPorNome, paraFicha as magiaParaFicha } from "./magias.js";
-import { nivelDaFicha, grauNaPericia, pedidosDaHabilidade } from "./skyfall.js";
+import { nivelDaFicha, grauNaPericia, pedidosDaHabilidade, bonusDeProficiencia } from "./skyfall.js";
 import { MAGIAS } from "./magias.js";
 import { habilidadesDoAntecedente, antecedenteParaFicha } from "./antecedentes.js";
 
@@ -199,6 +199,29 @@ export function resumoAutomatico(f) {
   };
 }
 
+// 12/12: quantas escolhas cada lista da trilha dá nesta ficha. "A cada aumento
+// do bônus de proficiência" = +1 no 5º e +1 no 9º nível (bônus 2 → 3 → 4).
+// Talentos que dão "mais um(a)" somam (repetíveis contam cada cópia). null =
+// sem conta fixa (trecos, habilidades de reanimado).
+export function quantosDaTrilha(f, grupo) {
+  const aumentos = Math.max(0, bonusDeProficiencia(nivelDaFicha(f)) - 2);
+  const qtos = (id) => (f?.habilidades || []).filter((h) => h.catalogo === id).length;
+  const tem = (id) => qtos(id) > 0;
+  switch (grupo) {
+    case "Linhagem": return 1;
+    case "Fórmula": return 2 + aumentos;
+    case "Catalisador": return 1 + aumentos;
+    case "Comando tóptero": return 2 + (tem("cls-combate-montado") ? 1 : 0) + aumentos;
+    case "Técnica secreta": return 2 + aumentos + qtos("tri-guerreiro-koi-tecnica-refinada");
+    case "Ativação especial": { const d = qtos("tri-mestre-das-armas-descritivo-ativado"); return 2 + aumentos + (tem("tri-mestre-das-armas-manobras-adicionais") ? 2 : 0) + (d ? d + 1 : 0); }
+    case "Invocação de pacto": return 2 + aumentos + (tem("tri-pactuado-pacto-reforcado") ? 1 : 0) + qtos("tri-pactuado-invocacao-adicional");
+    case "Protótipo": return 1 + (tem("tri-magitecnico-magitec-senior") ? 1 : 0) + qtos("tri-magitecnico-prototipo-adicional");
+    case "Protótipo avançado": return tem("tri-magitecnico-magitec-senior") ? 1 : 0;
+    case "Treco diferenciado": return tem("tri-vendedor-ambulante-estoque-ampliado") ? 1 : 0;
+    default: return null;
+  }
+}
+
 // 09/12: escolhas do livro. Cada "vaga" diz o que a ficha pode escolher
 // (estilo, façanhas, especialidade, tradição, talentos, listas da trilha e
 // do legado), de onde vêm as opções, quantas são e em que nível(is) da
@@ -249,7 +272,9 @@ export function escolhasDaFicha(f) {
       const de = { "Linhagem": "tri-herdeiro-ancestral-sangue-ancestral", "Protótipo": "tri-magitecnico-prototipista" }[g];
       const avancado = /avançad/i.test(g);
       if (avancado && n < NIVEL_DA_TRILHA_AVANCADA) return;
-      vagas.push({ id: `trilha-${g}`, rotulo: `${g[0].toUpperCase()}${g.slice(1)} (${f.trilha})`, quantos: g === "Linhagem" ? 1 : null, niveis: [avancado ? NIVEL_DA_TRILHA_AVANCADA : NIVEL_DA_TRILHA], ...(de ? { de } : {}), origem: "trilha", opcoes: daTrilha((x) => x === g) });
+      const q = quantosDaTrilha(f, g);
+      if (q === 0) return; // lista que só um talento abre (Protótipo avançado, Treco diferenciado)
+      vagas.push({ id: `trilha-${g}`, rotulo: `${g[0].toUpperCase()}${g.slice(1)} (${f.trilha})`, quantos: q, niveis: [avancado ? NIVEL_DA_TRILHA_AVANCADA : NIVEL_DA_TRILHA], ...(de ? { de } : {}), origem: "trilha", opcoes: daTrilha((x) => x === g) });
     });
   }
   const adq = ate(niveisCom(/Talento Adquirido/));

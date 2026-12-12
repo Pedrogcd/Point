@@ -44,16 +44,24 @@ export function magiaServeNoPedido(m, p) {
   const desc = String(m?.descritores || "").toUpperCase();
   return (p.camadas || []).includes(m?.camada) && (!p.descritores || p.descritores.some((d) => desc.includes(d)));
 }
-export const ESCOLHAS_DE_PROFICIENCIA = { ...ESC_LEG, ...ESCOLHAS_DO_ANTECEDENTE, ...ESCOLHAS_DE_MAGIA };
+// 12/12: Artimanhas (Especialista): expert em duas perícias, mais uma no 5º e no 9º nível.
+const ESCOLHAS_DE_CLASSE = {
+  "cls-artimanhas": [{ id: "expert", tipo: "pericia", grau: "expert", quantos: 2, rotulo: "Artimanhas: expert em 2 perícias", extraSe: "artimanhasPorNivel", rotuloExtra: "Artimanhas: expert em perícias (2, +1 no 5º e no 9º nível)" }],
+};
+export const ESCOLHAS_DE_PROFICIENCIA = { ...ESC_LEG, ...ESCOLHAS_DO_ANTECEDENTE, ...ESCOLHAS_DE_MAGIA, ...ESCOLHAS_DE_CLASSE };
 // Condições que abrem uma vaga a mais num pedido (extraSe).
 const TALENTOS_AETHERIDEO = new Set(HABILIDADES_DE_LEGADO.filter((h) => h.legado === "Aetherídeo" && h.grupo === "Talento" && h.id !== "leg-aetherideo-manifestacao-arcana").map((h) => h.id));
+// Cada condição devolve quantas vagas a mais (0 = nenhuma).
 const CONDICOES_DE_EXTRA = {
-  outroTalentoAetherideo: (f) => (f?.habilidades || []).some((h) => TALENTOS_AETHERIDEO.has(h.catalogo)),
+  outroTalentoAetherideo: (f) => ((f?.habilidades || []).some((h) => TALENTOS_AETHERIDEO.has(h.catalogo)) ? 1 : 0),
+  artimanhasPorNivel: (f) => { const n = nivelDaFicha(f); return (n >= 5 ? 1 : 0) + (n >= 9 ? 1 : 0); },
 };
 // Pedidos de escolha de uma habilidade nesta ficha (com as vagas extras resolvidas).
 export function pedidosDaHabilidade(f, h) {
-  return (ESCOLHAS_DE_PROFICIENCIA[h?.catalogo] || []).map((p) => (p.extraSe && CONDICOES_DE_EXTRA[p.extraSe]?.(f)
-    ? { ...p, quantos: (p.quantos || 1) + 1, rotulo: p.rotuloExtra || p.rotulo } : p));
+  return (ESCOLHAS_DE_PROFICIENCIA[h?.catalogo] || []).map((p) => {
+    const extra = p.extraSe ? Number(CONDICOES_DE_EXTRA[p.extraSe]?.(f)) || 0 : 0;
+    return extra ? { ...p, quantos: (p.quantos || 1) + extra, rotulo: p.rotuloExtra || p.rotulo } : p;
+  });
 }
 
 export const ATRIBUTOS = [

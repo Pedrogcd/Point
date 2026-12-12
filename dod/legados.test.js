@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { HABILIDADES_DE_LEGADO, MALDICOES_DO_CATALOGO, PAGINA_DO_LEGADO, herancasDoLegado, gruposDoLegado, legadoParaFicha, origemDaFicha, preencherOrigem, TRACOS_DO_LEGADO, ESCOLHAS_DE_PROFICIENCIA, podeEscolherArma, TIPOS_DE_SEGREDO, porAptidaoNaFicha, tirarAptidaoDaFicha } from "./legados.js";
 import { LEGADOS, MALDICOES, grauNaPericia, periciasAutomaticas, idiomasAutomaticos, valorDoAtributo, atributoBase, ehAumentoDeAtributo, protecao, protecoesAutomaticas, armasAutomaticas } from "./skyfall.js";
-import { sincronizarHabilidades, habilidadesAutomaticas, resumoAutomatico, escolhasDaFicha, MAGIAS_DA_HABILIDADE, sincronizarMagiasDeTalentos, quantosDaTrilha } from "./progressao.js";
+import { sincronizarHabilidades, habilidadesAutomaticas, resumoAutomatico, escolhasDaFicha, MAGIAS_DA_HABILIDADE, sincronizarMagiasDeTalentos, quantosDaTrilha, usosDaHabilidade, usosAposDescanso } from "./progressao.js";
 import { magiaPorNome, magiasPrincipais } from "./magias.js";
 import * as SKY from "./skyfall.js";
 import { HABILIDADES_DE_TRILHA } from "./trilhas.js";
@@ -252,4 +252,25 @@ t("vagas que crescem com o nível e com talentos", () => {
   assert.equal(SKY.periciasAutomaticas({ nivel: 1, habilidades: [art] }).Furtividade.grau, "expert");
 });
 
+t("12/12: usos por descanso — Recarga Elemental cresce com o bônus e volta no descanso", () => {
+  const rec = { id: "h1", catalogo: "tri-elementalista-recarga-elemental", nome: "Recarga Elemental" };
+  const conv = { id: "h2", catalogo: "cls-convergencia-estelar", nome: "Convergência Estelar" };
+  const olhar = { id: "h3", catalogo: "leg-gorgon-olhar-petrificante", nome: "Olhar Petrificante" };
+  const koi = { id: "h4", catalogo: "tri-guerreiro-koi-invocacao-carpal", nome: "Invocação Carpal" };
+  const f = (nivel, usosGastos = {}) => ({ nivel, habilidades: [rec, conv, olhar, koi], usosGastos });
+  assert.equal(usosDaHabilidade(f(1), rec).max, 1);
+  assert.equal(usosDaHabilidade(f(5), rec).max, 2);
+  assert.equal(usosDaHabilidade(f(9), rec).max, 3);
+  assert.equal(usosDaHabilidade(f(6), conv).max, 1);
+  assert.equal(usosDaHabilidade(f(7), conv).max, 2);
+  assert.equal(usosDaHabilidade(f(11), conv).max, 3);
+  assert.equal(usosDaHabilidade(f(5, { h1: 2 }), rec).restantes, 0);
+  assert.equal(usosDaHabilidade(f(1), { id: "x", catalogo: "cls-ataque-especializado" }), null);
+  const gastos = { h1: 1, h2: 1, h3: 1, h4: 1 };
+  assert.deepEqual(usosAposDescanso(f(5, gastos), "cena"), { h1: 1, h2: 1, h3: 1 });
+  assert.deepEqual(usosAposDescanso(f(5, gastos), "descanso"), { h3: 1 });
+  assert.deepEqual(usosAposDescanso(f(5, gastos), "longo"), {});
+});
+
 console.log(`legados.test.js: ${n} ok`);
+

@@ -23,7 +23,7 @@ import { NOMES_DOS_ANTECEDENTES, antecedentePorNome, habilidadesDoAntecedente, N
 import { pacoteInicial, porPacoteNaFicha, nomesDoPacote, escolhaDoItem, rotuloDaOpcao } from "./equipamento.js";
 import { HABILIDADES_DE_BENCAO, NOMES_DAS_DEUSAS, bencaosDaDeusa, bencaoParaFicha } from "./bencaos.js";
 import { efeitosDaFicha, alternarSituacao, expirarEfeitos, EFEITOS_RECEBIDOS, quemDa, especializacoesDaFicha } from "./efeitos.js";
-import { ganhoDoNivel, recursosDaClasse, resumoAutomatico, sincronizarHabilidades, sincronizarMagiasDeTalentos, escolhasDaFicha, travaDaOpcao } from "./progressao.js";
+import { ganhoDoNivel, recursosDaClasse, resumoAutomatico, sincronizarHabilidades, sincronizarMagiasDeTalentos, escolhasDaFicha, travaDaOpcao, usosDaHabilidade, usosAposDescanso } from "./progressao.js";
 import { magiasPrincipais, paraFicha, CAMADAS_DE_MAGIA } from "./magias.js";
 import { uploadPortrait } from "../imageUpload.js";
 import AjustarRetrato from "./AjustarRetrato.jsx";
@@ -779,6 +779,31 @@ function EscolhasDeProficiencia({ f, muda, h }) {
   );
 }
 
+// 12/12: habilidades com usos limitados e os botões que os devolvem.
+function UsosEDescanso({ f, muda }) {
+  const comUsos = (f.habilidades || []).map((h) => [h, usosDaHabilidade(f, h)]).filter(([, u]) => u);
+  if (!comUsos.length) return null;
+  const descansar = (tipo) => muda({ usosGastos: usosAposDescanso(f, tipo) });
+  return (
+    <Bloco titulo="Usos e descanso" cor={C.vela} extra="habilidades com usos limitados">
+      <div data-usos-da-ficha style={{ display: "grid", gap: 3, fontFamily: fM, fontSize: 11.5, color: C.osso }}>
+        {comUsos.map(([h, u]) => (
+          <div key={h.id} style={{ display: "flex", gap: 6, alignItems: "center" }}>
+            <span style={{ flex: 1 }}>{h.nome}</span>
+            <span style={{ color: u.restantes ? C.osso : C.vermelho }}>{u.restantes}/{u.max}</span>
+            <span style={{ color: C.ossoSuave, fontSize: 10, minWidth: 110, textAlign: "right" }}>{u.rotulo}</span>
+          </div>
+        ))}
+      </div>
+      <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 8 }}>
+        <Botao onClick={() => descansar("cena")} title="Devolve os usos “por cena”">Fim da cena</Botao>
+        <Botao onClick={() => descansar("descanso")} title="Devolve os usos “por cena” e “por descanso”">Cena de descanso</Botao>
+        <Botao onClick={() => descansar("longo")} title="Devolve todos os usos, inclusive “por descanso longo”">Descanso longo</Botao>
+      </div>
+    </Bloco>
+  );
+}
+
 function CartaoHabilidade({ f, h, muda, rolarNoChat, falarNoChat, gm, vantagem, onResultado }) {
   const [editando, setEditando] = useState(!h.nome || h._nova);
   const auto = modsAutomaticas(f, h);
@@ -787,11 +812,13 @@ function CartaoHabilidade({ f, h, muda, rolarNoChat, falarNoChat, gm, vantagem, 
   const lista = f.habilidades || [];
   const salvarH = (nova) => { const { _nova, ...limpa } = nova; muda({ habilidades: lista.map((x) => (x.id === h.id ? limpa : x)) }); setEditando(false); };
   const c = custoTotal(h, mods);
-  const motivo = motivoParaNaoUsar(f, h, mods);
+  const usos = usosDaHabilidade(f, h);
+  const marcarUsos = (n) => muda({ usosGastos: { ...(f.usosGastos || {}), [h.id]: n } });
+  const motivo = usos && usos.restantes <= 0 ? `Sem usos (0 de ${usos.max} ${usos.rotulo}).` : motivoParaNaoUsar(f, h, mods);
   const cor = h.tipo === "magia" ? C.espectro : C.vela;
   async function usar() {
     if (motivo) return;
-    muda({ pe: peAtual(f) - c.total, ...(c.catarse ? { catarse: Math.max(0, (f.catarse || 0) - c.catarse) } : {}) });
+    muda({ pe: peAtual(f) - c.total, ...(c.catarse ? { catarse: Math.max(0, (f.catarse || 0) - c.catarse) } : {}), ...(usos ? { usosGastos: { ...(f.usosGastos || {}), [h.id]: usos.gastos + 1 } } : {}) });
     await falarNoChat(f, textoDoUso(h, mods), { gm });
     let res = null;
     const atk = ataqueComMods(h, mods);
@@ -843,6 +870,18 @@ function CartaoHabilidade({ f, h, muda, rolarNoChat, falarNoChat, gm, vantagem, 
           )}
           {h.efeito && <div style={{ fontFamily: fX, fontSize: 13.5, color: C.ossoSuave, marginTop: 4, whiteSpace: "pre-wrap" }}><strong style={{ fontFamily: fM, fontSize: 10.5, letterSpacing: 0.5 }}>EFEITO:</strong> {h.efeito}</div>}
           {h.especial && <div style={{ fontFamily: fX, fontSize: 13, color: C.ossoSuave, marginTop: 2 }}><strong style={{ fontFamily: fM, fontSize: 10.5, letterSpacing: 0.5 }}>ESPECIAL:</strong> {h.especial}</div>}
+          {usos && (
+            <div data-usos={`${usos.restantes}/${usos.max}`} role="group" aria-label={`Usos de ${h.nome}`} style={{ display: "flex", gap: 4, alignItems: "center", flexWrap: "wrap", marginTop: 5, fontFamily: fM, fontSize: 11 }}>
+              <span style={{ color: usos.restantes ? C.ossoSuave : C.vermelho }}>Usos {usos.restantes}/{usos.max} {usos.rotulo}:</span>
+              {Array.from({ length: usos.max }, (_, i) => {
+                const disponivel = i < usos.restantes;
+                return <button key={i} type="button" aria-pressed={disponivel} aria-label={`${h.nome}: uso ${i + 1}${disponivel ? " disponível" : " gasto"}`} title={disponivel ? "Clique para gastar" : "Clique para devolver"}
+                  onClick={() => marcarUsos(disponivel ? usos.max - i : usos.max - i - 1)}
+                  style={{ width: 14, height: 14, padding: 0, borderRadius: "50%", cursor: "pointer", border: `1px solid ${cor}`, background: disponivel ? cor : "transparent" }} />;
+              })}
+              <span style={{ color: C.ossoSuave, fontSize: 10 }}>{usos.recarga === "cena" ? "volta no fim da cena" : usos.recarga === "longo" ? "volta no descanso longo" : "volta no descanso"}</span>
+            </div>
+          )}
           {h.catalogo && <div style={{ marginTop: 4 }}><EscolhasDoLivro f={f} muda={muda} filtro={(v) => v.de === h.catalogo} /></div>}
           {especializacoesDaFicha({ habilidades: [h] }).length > 0 && <ArmaDaEspecializacao f={f} h={h} muda={muda} />}
           <EscolhasDeProficiencia f={f} muda={muda} h={h} />
@@ -1522,6 +1561,8 @@ function Combate({ f, fichas, muda, rolar, passarTurno }) {
         </div>
         <div style={{ fontFamily: fM, fontSize: 10, color: C.ossoSuave, marginTop: 6 }}>Recupera em Cena de Descanso.</div>
       </Bloco>
+
+      <UsosEDescanso f={f} muda={muda} />
 
       <Bloco titulo="Catarse" cor={C.vela} extra="1d6 · soma ou subtrai">
         <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>

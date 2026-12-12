@@ -23,7 +23,7 @@ import { NOMES_DOS_ANTECEDENTES, antecedentePorNome, habilidadesDoAntecedente, N
 import { pacoteInicial, porPacoteNaFicha, nomesDoPacote, escolhaDoItem, rotuloDaOpcao } from "./equipamento.js";
 import { HABILIDADES_DE_BENCAO, NOMES_DAS_DEUSAS, bencaosDaDeusa, bencaoParaFicha } from "./bencaos.js";
 import { efeitosDaFicha, alternarSituacao, expirarEfeitos, EFEITOS_RECEBIDOS, quemDa, especializacoesDaFicha } from "./efeitos.js";
-import { ganhoDoNivel, recursosDaClasse, resumoAutomatico, sincronizarHabilidades, sincronizarMagiasDeTalentos, escolhasDaFicha, travaDaOpcao, usosDaHabilidade, usosAposDescanso } from "./progressao.js";
+import { ganhoDoNivel, recursosDaClasse, resumoAutomatico, sincronizarHabilidades, sincronizarMagiasDeTalentos, escolhasDaFicha, travaDaOpcao, usosDaHabilidade, descansoDaFicha } from "./progressao.js";
 import { magiasPrincipais, paraFicha, CAMADAS_DE_MAGIA } from "./magias.js";
 import { uploadPortrait } from "../imageUpload.js";
 import AjustarRetrato from "./AjustarRetrato.jsx";
@@ -782,11 +782,10 @@ function EscolhasDeProficiencia({ f, muda, h }) {
 // 12/12: habilidades com usos limitados e os botões que os devolvem.
 function UsosEDescanso({ f, muda }) {
   const comUsos = (f.habilidades || []).map((h) => [h, usosDaHabilidade(f, h)]).filter(([, u]) => u);
-  if (!comUsos.length) return null;
-  const descansar = (tipo) => muda({ usosGastos: usosAposDescanso(f, tipo) });
+  const descansar = (tipo) => muda(descansoDaFicha(f, tipo));
   return (
-    <Bloco titulo="Usos e descanso" cor={C.vela} extra="habilidades com usos limitados">
-      <div data-usos-da-ficha style={{ display: "grid", gap: 3, fontFamily: fM, fontSize: 11.5, color: C.osso }}>
+    <Bloco titulo="Usos e descanso" cor={C.vela} extra="cena de descanso enche os PE">
+      {comUsos.length > 0 && <div data-usos-da-ficha style={{ display: "grid", gap: 3, fontFamily: fM, fontSize: 11.5, color: C.osso }}>
         {comUsos.map(([h, u]) => (
           <div key={h.id} style={{ display: "flex", gap: 6, alignItems: "center" }}>
             <span style={{ flex: 1 }}>{h.nome}</span>
@@ -794,11 +793,11 @@ function UsosEDescanso({ f, muda }) {
             <span style={{ color: C.ossoSuave, fontSize: 10, minWidth: 110, textAlign: "right" }}>{u.rotulo}</span>
           </div>
         ))}
-      </div>
-      <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 8 }}>
+      </div>}
+      <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: comUsos.length ? 8 : 0 }}>
         <Botao onClick={() => descansar("cena")} title="Devolve os usos “por cena”">Fim da cena</Botao>
-        <Botao onClick={() => descansar("descanso")} title="Devolve os usos “por cena” e “por descanso”">Cena de descanso</Botao>
-        <Botao onClick={() => descansar("longo")} title="Devolve todos os usos, inclusive “por descanso longo”">Descanso longo</Botao>
+        <Botao onClick={() => descansar("descanso")} title="Enche os PE e devolve os usos “por cena” e “por descanso”">Cena de descanso</Botao>
+        <Botao onClick={() => descansar("longo")} title="Enche os PE e devolve todos os usos, inclusive “por descanso longo”">Descanso longo</Botao>
       </div>
     </Bloco>
   );
@@ -879,6 +878,9 @@ function CartaoHabilidade({ f, h, muda, rolarNoChat, falarNoChat, gm, vantagem, 
                   onClick={() => marcarUsos(disponivel ? usos.max - i : usos.max - i - 1)}
                   style={{ width: 14, height: 14, padding: 0, borderRadius: "50%", cursor: "pointer", border: `1px solid ${cor}`, background: disponivel ? cor : "transparent" }} />;
               })}
+              {usos.catarse > 0 && <button type="button" disabled={!usos.restantes || (f.catarse || 0) >= CATARSE_MAX} title={!usos.restantes ? "Já usou nesta cena" : (f.catarse || 0) >= CATARSE_MAX ? "Catarse no máximo" : "Gasta o uso da cena e ganha 1 catarse"}
+                onClick={() => muda({ catarse: Math.min(CATARSE_MAX, (f.catarse || 0) + usos.catarse), usosGastos: { ...(f.usosGastos || {}), [h.id]: usos.gastos + 1 } })}
+                style={{ padding: "1px 7px", borderRadius: 6, fontFamily: fM, fontSize: 10.5, cursor: "pointer", border: `1px solid ${cor}`, background: "transparent", color: C.osso }}>Ganhar {usos.catarse} catarse</button>}
               <span style={{ color: C.ossoSuave, fontSize: 10 }}>{usos.recarga === "cena" ? "volta no fim da cena" : usos.recarga === "longo" ? "volta no descanso longo" : "volta no descanso"}</span>
             </div>
           )}

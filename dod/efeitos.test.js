@@ -276,4 +276,8 @@ t("detalhe da rolagem: acerto, dano e teste fecham com o total", () => {
   assert.equal(detalheDaRolagem([{ rotulo: "d20", expr: "1d20" }], rt), null); // não fecha → null
 });
 
+t("13/12: Escudo Arcano (expira \"turno\") desliga em qualquer troca de turno", () => {
+  const f = { id: "a", situacoes: ["magia:escudo-arcano", "magia:pele-casca"] };
+  assert.deepEqual(expirarEfeitos(f, { sai: "b", entra: "c" }), ["magia:pele-casca"]);
+});
 console.log(`efeitos.test.js: ${n} ok`);

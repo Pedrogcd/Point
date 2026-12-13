@@ -21,6 +21,8 @@
 //   atributoTestes  "chave": atributo de todos os testes de atributo
 //   protMentaisAtributo "chave": Proteções mentais usam o atributo-chave
 //   pvTemp        PV temporários dados ao ligar
+//   protMinFisicas Proteções físicas não ficam abaixo deste valor (Pele-casca)
+//   deslocDobra   dobra o deslocamento total (Velocidade de Enoch)
 //
 // Ligações entre efeitos (10/12):
 //   nomeDe    nome do item do catálogo, quando o efeito tem outro nome
@@ -133,6 +135,15 @@ export const EFEITOS = [
   { id: "magia:velocidade-de-enoch", magia: true, recebido: "velocidade-de-enoch", expira: "cena", nome: "Velocidade de Enoch",
     situacao: "sob a magia (uma cena, concentração); ação bônus extra por turno, não para conjurar; ao acabar, letargia: não se move nem age até o fim do próximo turno",
     deslocDobra: true, protFisicas: 2 },
+  { id: "magia:elo-do-destino-de-taliyesin", magia: true, recebido: "elo-do-destino-de-taliyesin", expira: "cena", nome: "Elo do Destino de Taliyesin",
+    situacao: "a até 18 m de quem conjurou (uma cena); resistência a todo dano, e quem conjurou sofre o mesmo dano", protFisicas: 1, protMentais: 1 },
+  { id: "magia:escudo-arcano", magia: true, recebido: "escudo-arcano", expira: "turno", nome: "Escudo Arcano", situacao: "reação, até o fim do turno (desliga na troca de turno)", protFisicas: 2, protMentais: 2 },
+  { id: "magia:pele-casca", magia: true, recebido: "pele-casca", expira: "cena", nome: "Pele-casca", situacao: "uma cena (concentração)", protMinFisicas: 16 },
+  { id: "magia:arma-elemental", magia: true, recebido: "arma-elemental", expira: "cena", nome: "Arma Elemental", situacao: "arma encantada (uma cena, concentração); ganha MÁGICO e ELEMENTAL", danoArma: "1d4", rotulo: "do elemento escolhido" },
+  { id: "magia:atoleiro-magico-de-dom-guilherme", magia: true, recebido: "atoleiro-magico-de-dom-guilherme", expira: "cena", nome: "Atoleiro Mágico (poupado)", nomeDe: "Atoleiro Mágico de Dom Guilherme",
+    situacao: "dentro da poça e poupado por quem conjurou", danoAtaque: "2d6", rotulo: "venenoso" },
+  { id: "magia:po-ruidoso-catalisado", magia: true, recebido: "po-ruidoso-catalisado", expira: "cena", nome: "Pó Ruidoso Catalisado",
+    situacao: "arma DISPARÁVEL ou ARREMESSÁVEL catalisada (uma cena); a Detonação Ruidosa encerra a magia", danoSe: { descritores: ["ARREMESSAV", "DISPARAV"], valor: "2d6" }, rotulo: "trovejante" },
 
   // ---- recebidos de outra ficha (Comando Tático, Comandante p. 169–170) ----
   { id: "comando-recebido:protecao", expira: "comandante", nome: "Comando recebido: Proteção Avançada", situacao: "até o próximo turno do comandante", recebido: "tri-comandante-aliados-protegidos", reducao: ({ comando }) => comando },
@@ -224,14 +235,16 @@ export function acertosDoAtaque(f, atk, ctx) {
 export function quemDa(efeito, fichas = []) {
   return fichas.filter((x) => (x?.habilidades || []).some((h) => h.catalogo === efeito.recebido || sem(h.nome) === sem(nomeDoCatalogo(efeito.recebido))));
 }
-const nomeDoCatalogo = (id) => ({ "tri-comandante-aliados-protegidos": "Aliados Protegidos", "tri-comandante-aliados-combativos": "Aliados Combativos", "velocidade-de-enoch": "Velocidade de Enoch" })[id] || id;
+const nomeDoCatalogo = (id) => ({ "tri-comandante-aliados-protegidos": "Aliados Protegidos", "tri-comandante-aliados-combativos": "Aliados Combativos", "velocidade-de-enoch": "Velocidade de Enoch",
+  "elo-do-destino-de-taliyesin": "Elo do Destino de Taliyesin", "escudo-arcano": "Escudo Arcano", "pele-casca": "Pele-casca", "arma-elemental": "Arma Elemental",
+  "atoleiro-magico-de-dom-guilherme": "Atoleiro Mágico de Dom Guilherme", "po-ruidoso-catalisado": "Pó Ruidoso Catalisado" })[id] || id;
 
 // Troca de turno: devolve as situações que sobram (ou null se nada muda).
 // sai = id da ficha cujo turno acabou; entra = id da ficha cujo turno começa.
 export function expirarEfeitos(f, { sai = null, entra = null } = {}) {
   const atual = Array.isArray(f?.situacoes) ? f.situacoes : [];
   if (!atual.length) return null;
-  const acaba = (e) => (e.expira === "fim" && sai === f.id) || (e.expira === "inicio" && entra === f.id)
+  const acaba = (e) => (e.expira === "fim" && sai === f.id) || (e.expira === "inicio" && entra === f.id) || (e.expira === "turno" && (sai != null || entra != null))
     || (e.expira === "comandante" && entra != null && entra === (f.comandoDe || f.id));
   const fora = new Set(EFEITOS.filter((e) => atual.includes(e.id) && acaba(e)).map((e) => e.id));
   // opções de um efeito que acabou também acabam

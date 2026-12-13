@@ -346,5 +346,21 @@ t("12/12: Imparável sobe o dado só do ataque desarmado", () => {
   assert.equal(SKY.expressaoDoDano({ habilidades: [imp] }, { ...soco, nome: "Soco", descritores: "ARMA, DESARMADO" }), "1d8");
   assert.equal(SKY.expressaoDoDano({ habilidades: [imp, { id: "c", catalogo: "cls-combate-hiperdanoso", nome: "Combate Hiperdanoso" }] }, soco), "1d10");
 });
+t("13/12: Combate Desarmado e Punhos de Ferro criam o Ataque desarmado (1d6; 1d8 com os dois)", () => {
+  const cd = { id: "a", catalogo: "cls-combate-desarmado", nome: "Combate Desarmado" };
+  const pf = { id: "b", catalogo: "tri-pugilista-punhos-de-ferro", nome: "Punhos de Ferro" };
+  const l1 = sincronizarArmasNaturais({ habilidades: [cd], ataques: [] }, novoId);
+  assert.equal(l1.length, 1);
+  assert.deepEqual([l1[0].nome, l1[0].dano, l1[0].tipoDano, l1[0].proficiente, l1[0].descritores], ["Ataque desarmado", "1d6", "Contundente", true, "ARMA, CONTUNDENTE, LEVE"]);
+  assert.equal(sincronizarArmasNaturais({ habilidades: [cd], ataques: l1 }, novoId), null);
+  const l2 = sincronizarArmasNaturais({ habilidades: [cd, pf], ataques: l1 }, novoId);
+  assert.equal(l2.length, 1); assert.equal(l2[0].dano, "1d8"); assert.equal(l2[0].id, l1[0].id);
+  assert.deepEqual(sincronizarArmasNaturais({ habilidades: [], ataques: l2 }, novoId), []);
+  // Adota o desarmado do compêndio (1d3) em vez de duplicar.
+  const l3 = sincronizarArmasNaturais({ habilidades: [pf], ataques: [{ id: "z", nome: "Ataque desarmado", dano: "1d3", atributo: "des" }] }, novoId);
+  assert.deepEqual(l3.map((a) => [a.id, a.dano, a.atributo, a.natural]), [["z", "1d6", "des", "desarmado"]]);
+  const l4 = sincronizarArmasNaturais({ habilidades: [], ataques: l3 }, novoId);
+  assert.deepEqual(l4.map((a) => [a.id, a.dano, a.natural, a.original]), [["z", "1d3", undefined, undefined]]);
+});
 console.log(`legados.test.js: ${n} ok`);
 

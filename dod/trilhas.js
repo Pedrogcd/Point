@@ -431,7 +431,7 @@ const RAW = [
   passiva("Conjurador Natural", ERM, "Talento", 202, "Nos seus terrenos, magias custam −1 PE (−2 se forem de CONTROLE).", { prereq: "ocultista" }),
 
   // ===== PUGILISTA (p. 203, guerra) ==========================================
-  passiva("Punhos de Ferro", PUG, "Inicial", 203, "Recebe os benefícios de Combate Desarmado (ataque desarmado 1d6, ARMA, CONTUNDENTE, LEVE); se já tinha, o dano vira 1d8. Recebe \"Rápido como um Raio\"."),
+  passiva("Punhos de Ferro", PUG, "Inicial", 203, "Recebe os benefícios de Combate Desarmado (ataque desarmado 1d6, ARMA, CONTUNDENTE, LEVE); se já tinha, o dano vira 1d8. Recebe \"Rápido como um Raio\".", { especial: "Cria sozinho o \"Ataque desarmado\" na lista de Ataques (1d8 com Combate Desarmado)." }),
   tr("Rápido como um Raio", PUG, "Inicial", 203, { custo: 1, execucao: "L", alcance: "pessoal", alvo: "você", gatilho: "você faz um ATAQUE desarmado",
     efeito: "\"Ataque Corpo a Corpo\" desarmado extra como ação livre contra criatura na sua área de ameaça.", especial: "Até o bônus de proficiência por rodada; custa +1 PE a cada uso na mesma rodada." }),
   heroi(PUG, 204),

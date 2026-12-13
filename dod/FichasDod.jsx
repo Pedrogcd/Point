@@ -23,7 +23,7 @@ import { NOMES_DOS_ANTECEDENTES, antecedentePorNome, habilidadesDoAntecedente, N
 import { maosOcupadas, pacoteInicial, porPacoteNaFicha, nomesDoPacote, escolhaDoItem, rotuloDaOpcao } from "./equipamento.js";
 import { HABILIDADES_DE_BENCAO, NOMES_DAS_DEUSAS, bencaosDaDeusa, bencaoParaFicha } from "./bencaos.js";
 import { efeitosDaFicha, alternarSituacao, expirarEfeitos, EFEITOS_RECEBIDOS, quemDa, especializacoesDaFicha } from "./efeitos.js";
-import { ganhoDoNivel, recursosDaClasse, resumoAutomatico, sincronizarHabilidades, sincronizarMagiasDeTalentos, escolhasDaFicha, travaDaOpcao, usosDaHabilidade, descansoDaFicha, sincronizarArmasNaturais, ARMAS_NATURAIS, tipoDaArmaNatural } from "./progressao.js";
+import { ganhoDoNivel, recursosDaClasse, resumoAutomatico, sincronizarHabilidades, sincronizarMagiasDeTalentos, escolhasDaFicha, travaDaOpcao, usosDaHabilidade, descansoDaFicha, usosAposTurno, sincronizarArmasNaturais, ARMAS_NATURAIS, tipoDaArmaNatural } from "./progressao.js";
 import { magiasPrincipais, paraFicha, CAMADAS_DE_MAGIA } from "./magias.js";
 import { uploadPortrait } from "../imageUpload.js";
 import AjustarRetrato from "./AjustarRetrato.jsx";
@@ -805,7 +805,7 @@ function EscolhasDeProficiencia({ f, muda, h }) {
 }
 
 // 12/12: habilidades com usos limitados e os botões que os devolvem.
-function UsosEDescanso({ f, muda }) {
+function UsosEDescanso({ f, muda, passarTurno }) {
   const comUsos = (f.habilidades || []).map((h) => [h, usosDaHabilidade(f, h)]).filter(([, u]) => u);
   const descansar = (tipo) => muda(descansoDaFicha(f, tipo));
   return (
@@ -820,6 +820,7 @@ function UsosEDescanso({ f, muda }) {
         ))}
       </div>}
       <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: comUsos.length ? 8 : 0 }}>
+        {passarTurno && comUsos.some(([, u]) => u.recarga === "rodada") && <Botao onClick={passarTurno} title="Fim do seu turno: zera os usos “por rodada” e desliga os efeitos de turno">Próximo turno</Botao>}
         <Botao onClick={() => descansar("cena")} title="Devolve os usos “por cena”">Fim da cena</Botao>
         <Botao onClick={() => descansar("descanso")} title="Enche os PE e devolve os usos “por cena” e “por descanso”">Cena de descanso</Botao>
         <Botao onClick={() => descansar("longo")} title="Enche os PE e devolve todos os usos, inclusive “por descanso longo”">Descanso longo</Botao>
@@ -835,10 +836,12 @@ function CartaoHabilidade({ f, h, muda, rolarNoChat, falarNoChat, gm, vantagem, 
   const mods = [...auto, ...escolhidas.filter((x) => !auto.includes(x))];
   const lista = f.habilidades || [];
   const salvarH = (nova) => { const { _nova, ...limpa } = nova; muda({ habilidades: lista.map((x) => (x.id === h.id ? limpa : x)) }); setEditando(false); };
-  const c = custoTotal(h, mods);
   const usos = usosDaHabilidade(f, h);
+  // Custo que cresce a cada uso na mesma rodada (Rápido como um Raio).
+  const hCusto = usos?.custoExtra ? { ...h, custo: (Number(h.custo) || 0) + usos.custoExtra } : h;
+  const c = custoTotal(hCusto, mods);
   const marcarUsos = (n) => muda({ usosGastos: { ...(f.usosGastos || {}), [h.id]: n } });
-  const motivo = usos && usos.restantes <= 0 ? `Sem usos (0 de ${usos.max} ${usos.rotulo}).` : motivoParaNaoUsar(f, h, mods);
+  const motivo = usos && usos.restantes <= 0 ? `Sem usos (0 de ${usos.max} ${usos.rotulo}).` : motivoParaNaoUsar(f, hCusto, mods);
   const cor = h.tipo === "magia" ? C.espectro : C.vela;
   async function usar() {
     if (motivo) return;
@@ -906,7 +909,8 @@ function CartaoHabilidade({ f, h, muda, rolarNoChat, falarNoChat, gm, vantagem, 
               {usos.catarse > 0 && <button type="button" disabled={!usos.restantes || (f.catarse || 0) >= CATARSE_MAX} title={!usos.restantes ? "Já usou nesta cena" : (f.catarse || 0) >= CATARSE_MAX ? "Catarse no máximo" : "Gasta o uso da cena e ganha 1 catarse"}
                 onClick={() => muda({ catarse: Math.min(CATARSE_MAX, (f.catarse || 0) + usos.catarse), usosGastos: { ...(f.usosGastos || {}), [h.id]: usos.gastos + 1 } })}
                 style={{ padding: "1px 7px", borderRadius: 6, fontFamily: fM, fontSize: 10.5, cursor: "pointer", border: `1px solid ${cor}`, background: "transparent", color: C.osso }}>Ganhar {usos.catarse} catarse</button>}
-              <span style={{ color: C.ossoSuave, fontSize: 10 }}>{usos.recarga === "cena" ? "volta no fim da cena" : usos.recarga === "longo" ? "volta no descanso longo" : "volta no descanso"}</span>
+              {usos.custoExtra > 0 && <span data-custo-extra style={{ color: C.vela, fontSize: 10 }}>+{usos.custoExtra} PE neste uso</span>}
+              <span style={{ color: C.ossoSuave, fontSize: 10 }}>{usos.recarga === "rodada" ? "volta no próximo turno" : usos.recarga === "cena" ? "volta no fim da cena" : usos.recarga === "longo" ? "volta no descanso longo" : "volta no descanso"}</span>
             </div>
           )}
           {ARMAS_NATURAIS[h.catalogo] && (
@@ -1599,7 +1603,7 @@ function Combate({ f, fichas, muda, rolar, passarTurno }) {
         <div style={{ fontFamily: fM, fontSize: 10, color: C.ossoSuave, marginTop: 6 }}>Recupera em Cena de Descanso.</div>
       </Bloco>
 
-      <UsosEDescanso f={f} muda={muda} />
+      <UsosEDescanso f={f} muda={muda} passarTurno={passarTurno} />
 
       <Bloco titulo="Catarse" cor={C.vela} extra="1d6 · soma ou subtrai">
         <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
@@ -2400,7 +2404,8 @@ export function Ficha({ f, salvar, rolarNoChat, falarNoChat, onVoltar, gm, rotul
   // os efeitos curtos desta ficha e os Comandos Táticos que ela deu a outras.
   const passarTurno = () => {
     const minhas = expirarEfeitos(f, { sai: f.id, entra: f.id });
-    if (minhas) muda({ situacoes: minhas });
+    const usosG = usosAposTurno(f);
+    if (minhas || usosG) muda({ ...(minhas ? { situacoes: minhas } : {}), ...(usosG ? { usosGastos: usosG } : {}) });
     for (const o of fichas) {
       if (o.id === f.id) continue;
       const situacoes = expirarEfeitos(o, { entra: f.id });

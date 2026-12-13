@@ -309,6 +309,8 @@ export const USOS_DA_HABILIDADE = {
   "leg-gorgon-olhar-petrificante": { recarga: "longo", base: 1 },
   "tri-elementalista-recarga-elemental": { recarga: "descanso", base: 1, porAumento: true },
   "cls-convergencia-estelar": { recarga: "descanso", base: 1, porNivel: [[7, 2], [11, 3]] },
+  // 13/12: até o bônus de proficiência por rodada, +1 PE a cada uso na mesma rodada.
+  "tri-pugilista-rapido-como-um-raio": { recarga: "rodada", base: 0, porProf: true, custoPorUso: 1 },
   "leg-sanguir-modificar-com-sangue": POR_CENA,
   "leg-petalin-metamorfose-de-seiva": POR_CENA,
   "leg-jotun-transformar-em-bloco": POR_CENA,
@@ -320,7 +322,7 @@ export const USOS_DA_HABILIDADE = {
   "cls-surto-de-adrenalina": POR_CENA,
   "cls-ataque-carregado": POR_CENA,
 };
-export const ROTULO_DA_RECARGA = { cena: "por cena", descanso: "por descanso", longo: "por descanso longo" };
+export const ROTULO_DA_RECARGA = { rodada: "por rodada", cena: "por cena", descanso: "por descanso", longo: "por descanso longo" };
 // Melancolias dos legados: "uma vez por cena, ganha 1 ponto de catarse".
 export function regraDeUsos(catalogo) {
   if (!catalogo) return null;
@@ -334,13 +336,20 @@ export function usosDaHabilidade(f, h) {
   const nivel = nivelDaFicha(f);
   let max = u.base;
   if (u.porAumento) max += Math.max(0, bonusDeProficiencia(nivel) - 2);
+  if (u.porProf) max += bonusDeProficiencia(nivel);
   for (const [n, v] of u.porNivel || []) if (nivel >= n) max = v;
   const gastos = Math.min(max, Math.max(0, Number(f?.usosGastos?.[h.id]) || 0));
-  return { max, gastos, restantes: max - gastos, recarga: u.recarga, rotulo: ROTULO_DA_RECARGA[u.recarga], catarse: u.catarse || 0 };
+  return { max, gastos, restantes: max - gastos, recarga: u.recarga, rotulo: ROTULO_DA_RECARGA[u.recarga], catarse: u.catarse || 0, custoExtra: (u.custoPorUso || 0) * gastos };
 }
 // Recargas que cada pausa devolve: o descanso longo também conta como
 // descanso e como fim de cena; a cena de descanso também fecha a cena.
-const DEVOLVE = { cena: ["cena"], descanso: ["cena", "descanso"], longo: ["cena", "descanso", "longo"] };
+const DEVOLVE = { rodada: ["rodada"], cena: ["rodada", "cena"], descanso: ["rodada", "cena", "descanso"], longo: ["rodada", "cena", "descanso", "longo"] };
+// Fim do seu turno ("Próximo turno" da ficha ou da Mesa): zera os usos por rodada. null se nada muda.
+export function usosAposTurno(f) {
+  const antes = f?.usosGastos || {};
+  const depois = usosAposDescanso(f, "rodada");
+  return Object.keys(depois).length === Object.keys(antes).length ? null : depois;
+}
 // A Cena de Descanso (e o descanso longo) também enche os PE (12/12, Pedro).
 export function descansoDaFicha(f, tipo) {
   return { usosGastos: usosAposDescanso(f, tipo), ...(tipo === "descanso" || tipo === "longo" ? { pe: peMaximoDaFicha(f) } : {}) };

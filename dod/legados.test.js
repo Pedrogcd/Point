@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { HABILIDADES_DE_LEGADO, MALDICOES_DO_CATALOGO, PAGINA_DO_LEGADO, herancasDoLegado, gruposDoLegado, legadoParaFicha, origemDaFicha, preencherOrigem, TRACOS_DO_LEGADO, ESCOLHAS_DE_PROFICIENCIA, podeEscolherArma, TIPOS_DE_SEGREDO, porAptidaoNaFicha, tirarAptidaoDaFicha } from "./legados.js";
 import { LEGADOS, MALDICOES, grauNaPericia, periciasAutomaticas, idiomasAutomaticos, valorDoAtributo, atributoBase, ehAumentoDeAtributo, protecao, protecoesAutomaticas, armasAutomaticas } from "./skyfall.js";
-import { sincronizarHabilidades, habilidadesAutomaticas, resumoAutomatico, escolhasDaFicha, MAGIAS_DA_HABILIDADE, sincronizarMagiasDeTalentos, quantosDaTrilha, usosDaHabilidade, usosAposDescanso, descansoDaFicha, sincronizarArmasNaturais } from "./progressao.js";
+import { sincronizarHabilidades, habilidadesAutomaticas, resumoAutomatico, escolhasDaFicha, MAGIAS_DA_HABILIDADE, sincronizarMagiasDeTalentos, quantosDaTrilha, usosDaHabilidade, usosAposDescanso, descansoDaFicha, sincronizarArmasNaturais, usosAposTurno } from "./progressao.js";
 import { magiaPorNome, magiasPrincipais } from "./magias.js";
 import * as SKY from "./skyfall.js";
 import { HABILIDADES_DE_TRILHA } from "./trilhas.js";
@@ -361,6 +361,19 @@ t("13/12: Combate Desarmado e Punhos de Ferro criam o Ataque desarmado (1d6; 1d8
   assert.deepEqual(l3.map((a) => [a.id, a.dano, a.atributo, a.natural]), [["z", "1d6", "des", "desarmado"]]);
   const l4 = sincronizarArmasNaturais({ habilidades: [], ataques: l3 }, novoId);
   assert.deepEqual(l4.map((a) => [a.id, a.dano, a.natural, a.original]), [["z", "1d3", undefined, undefined]]);
+});
+t("13/12: Rápido como um Raio — usos por rodada = bônus de prof., +1 PE por uso, zera no fim do turno", () => {
+  const r = { id: "r", catalogo: "tri-pugilista-rapido-como-um-raio", nome: "Rápido como um Raio" };
+  const outro = { id: "o", catalogo: "leg-tora-teimosia", nome: "Teimosia" };
+  const f = (nivel, usosGastos = {}) => ({ nivel, habilidades: [r, outro], usosGastos });
+  assert.equal(usosDaHabilidade(f(1), r).max, 2);
+  assert.equal(usosDaHabilidade(f(9), r).max, 4);
+  assert.equal(usosDaHabilidade(f(1), r).custoExtra, 0);
+  assert.equal(usosDaHabilidade(f(1, { r: 1 }), r).custoExtra, 1);
+  assert.equal(usosDaHabilidade(f(1, { r: 1 }), r).rotulo, "por rodada");
+  assert.deepEqual(usosAposTurno(f(1, { r: 2, o: 1 })), { o: 1 });
+  assert.equal(usosAposTurno(f(1, { o: 1 })), null);
+  assert.deepEqual(usosAposDescanso(f(1, { r: 1, o: 1 }), "cena"), { o: 1 });
 });
 console.log(`legados.test.js: ${n} ok`);
 

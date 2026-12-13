@@ -1473,7 +1473,7 @@ function EfeitosDeHabilidades({ f, fichas = [], muda, passarTurno }) {
     muda({ situacoes, ...(ligando ? { comandoBonus: bonus, comandoDe: cmd?.id || null } : {}) });
   };
   const sig = (x) => (x === "chave" ? "atributo-chave" : ATRIBUTOS.find((a) => a.id === x)?.sigla || x);
-  const resumo = (e) => [e.pv && "PV", e.pvTemp && `+${e.pvTemp} PV temporários`, e.reducao && "redução", (e.protFisicas || e.protMentais || e.prot) && "Proteções", e.desloc && "deslocamento", e.deslocDobra && "deslocamento ×2",
+  const resumo = (e) => [e.pv && "PV", e.pvTemp && `+${e.pvTemp} PV temporários`, e.reducao && "redução", (e.protFisicas || e.protMentais || e.prot) && (e.protFisicas && e.protFisicas === e.protMentais ? `+${e.protFisicas} em todas as Proteções` : "Proteções"), e.desloc && "deslocamento", e.deslocDobra && "deslocamento ×2", e.protMinFisicas && `Proteções físicas ≥ ${e.protMinFisicas}`,
     (e.iniciativaDados || e.iniciativaAtributo) && "iniciativa", (e.acerto || e.acertoSe) && "acerto", (e.danoArma || e.danoAtaque) && "dano", e.danoSe && (e.danoSe.descritores?.includes("ÁCIDO") ? "dano em ataques ácidos, necróticos ou de controle" : "dano"), e.tipoDano && `dano vira ${e.tipoDano.toUpperCase()}`,
     e.atributoArma && `ataques com arma usam ${sig(e.atributoArma)}`, e.atributoAtaques && `ataques e testes com ${sig(e.atributoAtaques)}`].filter(Boolean).join(", ");
   // Botões: cada efeito-pai seguido das opções dele.

@@ -390,5 +390,19 @@ t("13/12: habilidades uma vez por rodada/turno têm contador por rodada", () => 
   }
   assert.deepEqual(usosAposTurno({ habilidades: [{ id: "h", catalogo: "cls-tente-de-novo" }], usosGastos: { h: 1 } }), {});
 });
+t("13/12: outras magias em você (Elo, Escudo Arcano, Pele-casca, Arma Elemental, Atoleiro, Pó Ruidoso)", () => {
+  const base = { atributos: { des: 0, sab: 0 }, habilidades: [], situacoes: [] };
+  const com = (id) => ({ ...base, situacoes: [`magia:${id}`] });
+  assert.equal(SKY.protecao(com("elo-do-destino-de-taliyesin"), "sab") - SKY.protecao(base, "sab"), 1);
+  assert.equal(SKY.protecao(com("escudo-arcano"), "des") - SKY.protecao(base, "des"), 2);
+  assert.equal(SKY.protecao(com("pele-casca"), "des"), 16);
+  assert.equal(SKY.protecao(com("pele-casca"), "sab"), 10);
+  const espada = { nome: "Espada", dano: "1d8", arma: true, atributo: "for" };
+  assert.ok(SKY.extrasDoAtaque(com("arma-elemental"), { arma: true, atk: espada }).some((x) => x.dados === "1d4"));
+  assert.ok(SKY.extrasDoAtaque(com("atoleiro-magico-de-dom-guilherme"), { arma: false, atk: { ...espada, arma: false } }).some((x) => x.dados === "2d6"));
+  const adaga = { ...espada, nome: "Adaga", descritores: "Perfurante, Arremessável, Leve" };
+  assert.ok(SKY.extrasDoAtaque(com("po-ruidoso-catalisado"), { arma: true, atk: adaga }).some((x) => x.dados === "2d6"));
+  assert.ok(!SKY.extrasDoAtaque(com("po-ruidoso-catalisado"), { arma: true, atk: espada }).some((x) => x.dados === "2d6"));
+});
 console.log(`legados.test.js: ${n} ok`);
 

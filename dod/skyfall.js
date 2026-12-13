@@ -252,7 +252,10 @@ export function protecao(f, id) {
   const prof = (f?.protecoes || []).includes(id) || protecoesAutomaticas(f)[id] ? bonusDeProficiencia(nivelDaFicha(f)) : 0;
   // Empoderamento Ancestral: Proteções mentais vão contra o atributo-chave.
   const attr = MENTAIS.includes(id) ? atributoDeEfeito(f, "protMentaisAtributo") || id : id;
-  return 10 + valorDoAtributo(f, attr) + prof + bonusDeProtecao(f, id);
+  const v = 10 + valorDoAtributo(f, attr) + prof + bonusDeProtecao(f, id);
+  // Pele-casca: Proteções físicas não ficam abaixo de 16.
+  const min = FISICAS.includes(id) ? Math.max(0, ...efeitosDaFicha(f).filter((e) => e.ativo && e.protMinFisicas).map((e) => e.protMinFisicas)) : 0;
+  return Math.max(v, min);
 }
 // Tipo de dano da rolagem: Linhagem Celeste empoderada muda tudo para RADIANTE.
 export function tipoDoDano(f, atk) {

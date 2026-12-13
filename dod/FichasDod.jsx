@@ -266,12 +266,13 @@ function Ataques({ f, muda, rolarNoChat, gm, vantagem, onResultado }) {
               const bon = fontesDeAcerto(f, a);
               const cat = fontesDeCategoria(f, a);
               const alc = alcanceDoAtaque(f, a);
-              // 13/12: desarmado do Combate Desarmado precisa de uma mão livre.
-              const maoLivre = a.natural === "desarmado" && (f.habilidades || []).some((h) => h.catalogo === "cls-combate-desarmado");
+              // 13/12: desarmado do Combate Desarmado (ou do Punhos de Ferro) precisa de uma mão livre.
+              const fontesMao = (f.habilidades || []).filter((h) => h.catalogo === "cls-combate-desarmado" || h.catalogo === "tri-pugilista-punhos-de-ferro").map((h) => h.nome);
+              const maoLivre = a.natural === "desarmado" && fontesMao.length > 0;
               const maos = maoLivre ? maosOcupadas(f) : null;
               const aviso = maoLivre && (
                 <div data-mao-livre={maos.total >= 2 ? "ocupadas" : "ok"} style={{ fontFamily: fM, fontSize: 10.5, color: maos.total >= 2 ? C.vermelho : C.ossoSuave }}>
-                  precisa de uma mão livre (Combate Desarmado){maos.total >= 2 ? ` — as duas mãos estão ocupadas: ${maos.itens.join(", ")}` : ""}
+                  precisa de uma mão livre ({[...new Set(fontesMao)].join(", ")}){maos.total >= 2 ? ` — as duas mãos estão ocupadas: ${maos.itens.join(", ")}` : ""}
                 </div>
               );
               const extra0 = (cat.length || alc) && (

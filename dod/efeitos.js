@@ -145,6 +145,16 @@ export const EFEITOS = [
   { id: "magia:po-ruidoso-catalisado", magia: true, recebido: "po-ruidoso-catalisado", expira: "cena", nome: "Pó Ruidoso Catalisado",
     situacao: "arma DISPARÁVEL ou ARREMESSÁVEL catalisada (uma cena); a Detonação Ruidosa encerra a magia", danoSe: { descritores: ["ARREMESSAV", "DISPARAV"], valor: "2d6" }, rotulo: "trovejante" },
 
+  // só lembrete (não somam nada sozinhas): o botão marca que a magia está em você
+  { id: "magia:inspiracao-heroica", magia: true, recebido: "inspiracao-heroica", expira: "cena", nome: "Inspiração Heroica", lembrete: true,
+    situacao: "Inspirado (uma cena, concentração): some 1d4 num teste de atributo ou de morte, ou 1d4 à Proteção atacada; ao usar, desligue" },
+  { id: "magia:raio-do-enfraquecimento", magia: true, recebido: "raio-do-enfraquecimento", expira: "cena", nome: "Raio do Enfraquecimento", lembrete: true,
+    situacao: "metade do dano em ATAQUES não mágicos; no fim de cada turno seu, quem conjurou repete o ataque (se falhar, acaba)" },
+  { id: "magia:aspecto-aracnoide", magia: true, recebido: "aspecto-aracnoide", expira: "cena", nome: "Aspecto Aracnoide", lembrete: true,
+    situacao: "uma cena: escala com o deslocamento terrestre e pode usar Bola de Teia e Tecer Teia" },
+  { id: "magia:mapeamento-de-brunmul", magia: true, recebido: "mapeamento-de-brunmul", expira: "cena", nome: "Mapeamento de Brunmul", lembrete: true,
+    situacao: "segurando o mapa, na região mapeada: +10 em testes de Cenas de Exploração (não funciona em lugar fechado)" },
+
   // ---- recebidos de outra ficha (Comando Tático, Comandante p. 169–170) ----
   { id: "comando-recebido:protecao", expira: "comandante", nome: "Comando recebido: Proteção Avançada", situacao: "até o próximo turno do comandante", recebido: "tri-comandante-aliados-protegidos", reducao: ({ comando }) => comando },
   { id: "comando-recebido:acerto", expira: "comandante", nome: "Comando recebido: Acerto Avançado", situacao: "até o próximo turno do comandante", recebido: "tri-comandante-aliados-combativos", acerto: ({ comando }) => comando },
@@ -236,7 +246,7 @@ export function quemDa(efeito, fichas = []) {
   return fichas.filter((x) => (x?.habilidades || []).some((h) => h.catalogo === efeito.recebido || sem(h.nome) === sem(nomeDoCatalogo(efeito.recebido))));
 }
 const nomeDoCatalogo = (id) => ({ "tri-comandante-aliados-protegidos": "Aliados Protegidos", "tri-comandante-aliados-combativos": "Aliados Combativos", "velocidade-de-enoch": "Velocidade de Enoch",
-  "elo-do-destino-de-taliyesin": "Elo do Destino de Taliyesin", "escudo-arcano": "Escudo Arcano", "pele-casca": "Pele-casca", "arma-elemental": "Arma Elemental",
+  "elo-do-destino-de-taliyesin": "Elo do Destino de Taliyesin", "inspiracao-heroica": "Inspiração Heroica", "raio-do-enfraquecimento": "Raio do Enfraquecimento", "aspecto-aracnoide": "Aspecto Aracnoide", "mapeamento-de-brunmul": "Mapeamento de Brunmul", "escudo-arcano": "Escudo Arcano", "pele-casca": "Pele-casca", "arma-elemental": "Arma Elemental",
   "atoleiro-magico-de-dom-guilherme": "Atoleiro Mágico de Dom Guilherme", "po-ruidoso-catalisado": "Pó Ruidoso Catalisado" })[id] || id;
 
 // Troca de turno: devolve as situações que sobram (ou null se nada muda).

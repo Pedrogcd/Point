@@ -41,7 +41,7 @@ const RAW = [
   passiva("Combate com Arma a Distância", C, "Estilo de combate", 133, "Sem desvantagem em ataques à distância contra adjacentes; +2 em ATAQUES ARREMESSÁVEIS e DISPARÁVEIS."),
   passiva("Combate com Arma Pesada", C, "Estilo de combate", 133, "Em ATAQUES com arma PESADA, rerrola dados de dano que derem 1 ou 2 (fica com o segundo)."),
   passiva("Combate com uma Arma", C, "Estilo de combate", 133, "+1 nas Proteções físicas e no dano empunhando uma arma numa mão com a outra livre."),
-  passiva("Combate Desarmado", C, "Estilo de combate", 133, "Ataques desarmados (com uma mão livre) viram ARMA, CONTUNDENTE e LEVE, com 1d6 de dano e proficiência."),
+  passiva("Combate Desarmado", C, "Estilo de combate", 133, "Ataques desarmados (com uma mão livre) viram ARMA, CONTUNDENTE e LEVE, com 1d6 de dano e proficiência.", { especial: "Cria sozinho o \"Ataque desarmado\" na lista de Ataques (1d8 com Punhos de Ferro)." }),
   passiva("Combate Montado", C, "Estilo de combate", 133, "Monta e desmonta com ação livre, sem testes para se manter montado; reação para deixar a montaria imune ao dano de um ataque; todos os benefícios de combate montado."),
   // Façanhas
   hab("Derrubar e Avançar", C, "Façanha de combate", 133, { custo: 1, efeito: "Junto de um \"Ataque de Superioridade\": se acertar, também causa o dano normal da sua ARMA.", especial: "Use logo depois do ataque de superioridade (gasta o PE e avisa no chat)." }),

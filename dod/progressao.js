@@ -368,20 +368,44 @@ export function tipoDaArmaNatural(h) {
   if (!d) return null;
   return d.tipos.includes(h.tipoNatural) ? h.tipoNatural : d.tipos[0];
 }
+// 13/12: Combate Desarmado (Combatente) e Punhos de Ferro (Pugilista) dão o
+// "Ataque desarmado" ARMA, CONTUNDENTE, LEVE, proficiente: 1d6, ou 1d8 com os dois.
+const DA_DESARMADO = ["cls-combate-desarmado", "tri-pugilista-punhos-de-ferro"];
+export function ataqueDesarmadoDaFicha(f) {
+  const n = DA_DESARMADO.filter((id) => (f?.habilidades || []).some((h) => h.catalogo === id)).length;
+  return n ? { dano: n >= 2 ? "1d8" : "1d6" } : null;
+}
 export function sincronizarArmasNaturais(f, novoId) {
   const ataques = Array.isArray(f?.ataques) ? f.ataques : [];
   const habs = (f?.habilidades || []).filter((h) => ARMAS_NATURAIS[h.catalogo]);
   const ids = new Set(habs.map((h) => h.id));
+  const desarmado = ataqueDesarmadoDaFicha(f);
+  if (desarmado) ids.add("desarmado");
   let mudou = false;
-  const out = ataques.filter((a) => {
-    if (a.natural && !ids.has(a.natural)) { mudou = true; return false; }
-    return true;
+  const out = ataques.flatMap((a) => {
+    if (!a.natural || ids.has(a.natural)) return [a];
+    mudou = true;
+    // Desarmado que já existia à mão volta como era; o criado sozinho sai.
+    if (a.original) { const { natural, original, ...resto } = a; return [{ ...resto, ...original }]; }
+    return [];
   }).map((a) => {
     const h = a.natural && habs.find((x) => x.id === a.natural);
     const tipo = h && tipoDaArmaNatural(h);
     if (h && a.tipoDano !== tipo) { mudou = true; return { ...a, tipoDano: tipo }; }
+    if (a.natural === "desarmado" && a.dano !== desarmado.dano) { mudou = true; return { ...a, dano: desarmado.dano }; }
     return a;
   });
+  // Desarmado: adota o "Ataque desarmado" feito à mão (ou do compêndio) em vez de duplicar.
+  if (desarmado && !out.some((a) => a.natural === "desarmado")) {
+    const i = out.findIndex((a) => !a.natural && /^ataque desarmado$/i.test(String(a.nome || "").trim()));
+    const novo = { nome: "Ataque desarmado", natural: "desarmado", atributo: "for", proficiente: true, dano: desarmado.dano, tipoDano: "Contundente", alcance: "1,5 m", descritores: "ARMA, CONTUNDENTE, LEVE" };
+    if (i >= 0) {
+      const o = out[i];
+      out[i] = { ...o, ...novo, atributo: o.atributo || "for", original: { dano: o.dano ?? "", tipoDano: o.tipoDano ?? "", proficiente: !!o.proficiente, descritores: o.descritores ?? "" } };
+    }
+    else out.push({ id: novoId("atk"), ...novo });
+    mudou = true;
+  }
   for (const h of habs) {
     if (out.some((a) => a.natural === h.id)) continue;
     const d = ARMAS_NATURAIS[h.catalogo];

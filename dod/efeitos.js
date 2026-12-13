@@ -127,11 +127,19 @@ export const EFEITOS = [
   { id: "cls-audacioso", expira: "fim", nome: "Audacioso", situacao: "usou deslocamento especial neste turno", danoAtaque: "1d6" },
   { id: "tri-mestre-das-armas-saque-aprimorado", expira: "fim", nome: "Saque Aprimorado", situacao: "sacou a arma neste turno", danoArma: "1d6" },
 
+  // ---- 13/12: magias que alguém conjura em você (botão na Face do alvo) ----
+  //   magia: id da magia no catálogo; o botão aparece quando alguma ficha da
+  //   mesa (ou esta) sabe a magia. deslocDobra: dobra o deslocamento total.
+  { id: "magia:velocidade-de-enoch", magia: true, recebido: "velocidade-de-enoch", expira: "cena", nome: "Velocidade de Enoch",
+    situacao: "sob a magia (uma cena, concentração); ação bônus extra por turno, não para conjurar; ao acabar, letargia: não se move nem age até o fim do próximo turno",
+    deslocDobra: true, protFisicas: 2 },
+
   // ---- recebidos de outra ficha (Comando Tático, Comandante p. 169–170) ----
   { id: "comando-recebido:protecao", expira: "comandante", nome: "Comando recebido: Proteção Avançada", situacao: "até o próximo turno do comandante", recebido: "tri-comandante-aliados-protegidos", reducao: ({ comando }) => comando },
   { id: "comando-recebido:acerto", expira: "comandante", nome: "Comando recebido: Acerto Avançado", situacao: "até o próximo turno do comandante", recebido: "tri-comandante-aliados-combativos", acerto: ({ comando }) => comando },
 ];
-export const EFEITOS_RECEBIDOS = EFEITOS.filter((e) => e.recebido);
+export const EFEITOS_RECEBIDOS = EFEITOS.filter((e) => e.recebido && !e.magia);
+export const EFEITOS_DE_MAGIA = EFEITOS.filter((e) => e.magia);
 
 const sem = (t) => String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").trim().toLowerCase();
 
@@ -216,7 +224,7 @@ export function acertosDoAtaque(f, atk, ctx) {
 export function quemDa(efeito, fichas = []) {
   return fichas.filter((x) => (x?.habilidades || []).some((h) => h.catalogo === efeito.recebido || sem(h.nome) === sem(nomeDoCatalogo(efeito.recebido))));
 }
-const nomeDoCatalogo = (id) => ({ "tri-comandante-aliados-protegidos": "Aliados Protegidos", "tri-comandante-aliados-combativos": "Aliados Combativos" })[id] || id;
+const nomeDoCatalogo = (id) => ({ "tri-comandante-aliados-protegidos": "Aliados Protegidos", "tri-comandante-aliados-combativos": "Aliados Combativos", "velocidade-de-enoch": "Velocidade de Enoch" })[id] || id;
 
 // Troca de turno: devolve as situações que sobram (ou null se nada muda).
 // sai = id da ficha cujo turno acabou; entra = id da ficha cujo turno começa.

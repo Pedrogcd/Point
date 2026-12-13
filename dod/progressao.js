@@ -298,6 +298,7 @@ export function escolhasDaFicha(f) {
 // Contador na ficha: f.usosGastos[h.id] = quantos já gastou. Volta no
 // descanso (ou no fim da cena, para os "por cena"). Quantos: base,
 // +1 por aumento do bônus de proficiência (porAumento) ou por nível.
+const POR_RODADA = { recarga: "rodada", base: 1 };
 const POR_CENA = { recarga: "cena", base: 1 };
 const POR_DESCANSO = { recarga: "descanso", base: 1 };
 export const USOS_DA_HABILIDADE = {
@@ -311,6 +312,20 @@ export const USOS_DA_HABILIDADE = {
   "cls-convergencia-estelar": { recarga: "descanso", base: 1, porNivel: [[7, 2], [11, 3]] },
   // 13/12: até o bônus de proficiência por rodada, +1 PE a cada uso na mesma rodada.
   "tri-pugilista-rapido-como-um-raio": { recarga: "rodada", base: 0, porProf: true, custoPorUso: 1 },
+  // 13/12: "uma vez por rodada" / "uma vez por turno" (zera no fim do seu turno).
+  "cls-tente-de-novo": POR_RODADA,
+  "cls-ataque-especializado": POR_RODADA,
+  "cls-inspirar-atraves-das-palavras": POR_RODADA,
+  "cls-resistir-com-unhas-e-dentes": POR_RODADA,
+  "cls-magia-ligeira": POR_RODADA,
+  "tri-assassino-encarada-mortifera": POR_RODADA,
+  "tri-malandro-bater-e-correr": POR_RODADA,
+  "tri-necromante-invocador-especializado": POR_RODADA,
+  "leg-anuro-linguada-mortal": POR_RODADA,
+  "leg-tatsunoko-mini-guardiao-draconico": POR_RODADA,
+  "leg-naga-mudar-a-forma-da-serpente": POR_RODADA,
+  "leg-querub-canto-angelical": POR_RODADA,
+  "detonacao-ruidosa": POR_RODADA,
   "leg-sanguir-modificar-com-sangue": POR_CENA,
   "leg-petalin-metamorfose-de-seiva": POR_CENA,
   "leg-jotun-transformar-em-bloco": POR_CENA,

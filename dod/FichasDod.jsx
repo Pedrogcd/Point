@@ -20,7 +20,7 @@ import { chaveIdioma, profDaClasse, escolhidosDaClasse, gravarEscolhaDaClasse, n
 import { HABILIDADES_DE_LEGADO, MALDICOES_DO_CATALOGO, PAGINA_DO_LEGADO, gruposDoLegado, herancasDoLegado, legadoParaFicha, preencherOrigem, podeEscolherArma, TIPOS_DE_SEGREDO, porAptidaoNaFicha, tirarAptidaoDaFicha } from "./legados.js";
 import { ARMAS as ARMAS_DO_LIVRO } from "./compendio.js";
 import { NOMES_DOS_ANTECEDENTES, antecedentePorNome, habilidadesDoAntecedente, NOTA_DO_DINHEIRO, eventoAoTrocarAntecedente } from "./antecedentes.js";
-import { pacoteInicial, porPacoteNaFicha, nomesDoPacote, escolhaDoItem, rotuloDaOpcao } from "./equipamento.js";
+import { maosOcupadas, pacoteInicial, porPacoteNaFicha, nomesDoPacote, escolhaDoItem, rotuloDaOpcao } from "./equipamento.js";
 import { HABILIDADES_DE_BENCAO, NOMES_DAS_DEUSAS, bencaosDaDeusa, bencaoParaFicha } from "./bencaos.js";
 import { efeitosDaFicha, alternarSituacao, expirarEfeitos, EFEITOS_RECEBIDOS, quemDa, especializacoesDaFicha } from "./efeitos.js";
 import { ganhoDoNivel, recursosDaClasse, resumoAutomatico, sincronizarHabilidades, sincronizarMagiasDeTalentos, escolhasDaFicha, travaDaOpcao, usosDaHabilidade, descansoDaFicha, sincronizarArmasNaturais, ARMAS_NATURAIS, tipoDaArmaNatural } from "./progressao.js";
@@ -266,13 +266,22 @@ function Ataques({ f, muda, rolarNoChat, gm, vantagem, onResultado }) {
               const bon = fontesDeAcerto(f, a);
               const cat = fontesDeCategoria(f, a);
               const alc = alcanceDoAtaque(f, a);
-              const extra = (cat.length || alc) && (
+              // 13/12: desarmado do Combate Desarmado precisa de uma mão livre.
+              const maoLivre = a.natural === "desarmado" && (f.habilidades || []).some((h) => h.catalogo === "cls-combate-desarmado");
+              const maos = maoLivre ? maosOcupadas(f) : null;
+              const aviso = maoLivre && (
+                <div data-mao-livre={maos.total >= 2 ? "ocupadas" : "ok"} style={{ fontFamily: fM, fontSize: 10.5, color: maos.total >= 2 ? C.vermelho : C.ossoSuave }}>
+                  precisa de uma mão livre (Combate Desarmado){maos.total >= 2 ? ` — as duas mãos estão ocupadas: ${maos.itens.join(", ")}` : ""}
+                </div>
+              );
+              const extra0 = (cat.length || alc) && (
                 <div data-ajuste-do-ataque={a.nome} style={{ fontFamily: fM, fontSize: 10.5, color: C.vela }}>
                   {cat.length > 0 && <span data-dano-subido>dano {danoDaArma(f, a)} ({cat.join(", ")})</span>}
                   {cat.length > 0 && alc && " · "}
                   {alc && <span data-alcance-efetivo>alcance {alc.texto} ({alc.fontes.join(", ")})</span>}
                 </div>
               );
+              const extra = (extra0 || aviso) ? <>{aviso}{extra0}</> : null;
               if (extra && bon.length) return <>{extra}<div data-acerto-de={a.nome} style={{ fontFamily: fM, fontSize: 10.5, color: C.vela }}>acerto: {bon.map((x) => `${sinal(x.valor)} ${x.nome}`).join(" · ")}</div></>;
               if (extra) return extra;
               return bon.length ? <div data-acerto-de={a.nome} style={{ fontFamily: fM, fontSize: 10.5, color: C.vela }}>acerto: {bon.map((x) => `${sinal(x.valor)} ${x.nome}`).join(" · ")}</div> : null;

@@ -227,3 +227,23 @@ export function moverNaLista(lista, de, para) {
   nova.splice(j, 0, x);
   return nova;
 }
+
+// 13/12: mãos ocupadas pelo que está equipado no Inventário: armas do
+// compêndio (coluna "mãos") e escudos contam 1 ou 2 cada (× quantidade).
+// Itens que não são arma nem escudo (armaduras, ferramentas) não contam.
+export function maosOcupadas(f) {
+  const itens = [];
+  let total = 0;
+  for (const x of equipados(f)) {
+    const n = String(x.nome || "").trim().toLowerCase();
+    if (!n || n === "ataque desarmado") continue;
+    const arma = ARMA_DO_COMPENDIO.get(n) || [...ARMA_DO_COMPENDIO.values()].find((a) => n.startsWith(`${a.nome.toLowerCase()} `));
+    const escudo = !arma && ARMADURAS.itens.find((a) => a.tipo === "Escudo" && n.startsWith(a.nome.toLowerCase()));
+    const maos = arma ? Number(arma.maos) || 1 : escudo ? 1 : 0;
+    if (!maos) continue;
+    const q = Math.max(1, Math.round(qtdDe(x)));
+    total += maos * q;
+    itens.push(`${x.nome}${q > 1 ? ` ×${q}` : ""}`);
+  }
+  return { total, itens };
+}

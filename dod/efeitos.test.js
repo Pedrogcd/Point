@@ -280,4 +280,11 @@ t("13/12: Escudo Arcano (expira \"turno\") desliga em qualquer troca de turno", 
   const f = { id: "a", situacoes: ["magia:escudo-arcano", "magia:pele-casca"] };
   assert.deepEqual(expirarEfeitos(f, { sai: "b", entra: "c" }), ["magia:pele-casca"]);
 });
+t("13/12: magias só lembrete em \"Magias em você\" não somam nada", () => {
+  for (const id of ["inspiracao-heroica", "raio-do-enfraquecimento", "aspecto-aracnoide", "mapeamento-de-brunmul"]) {
+    const e = EFEITOS.find((x) => x.id === `magia:${id}`);
+    assert.ok(e && e.magia && e.lembrete, id);
+    assert.deepEqual(Object.keys(e).filter((k) => !["id", "magia", "recebido", "expira", "nome", "lembrete", "situacao"].includes(k)), [], id);
+  }
+});
 console.log(`efeitos.test.js: ${n} ok`);

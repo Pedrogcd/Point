@@ -4,13 +4,14 @@ import { HABILIDADES_DE_LEGADO } from "./legados.js";
 import { HABILIDADES_DE_TRILHA } from "./trilhas.js";
 import { HABILIDADES_DE_CLASSE } from "./habilidades.js";
 import { HABILIDADES_DE_BENCAO } from "./bencaos.js";
+import { MAGIAS } from "./magias.js";
 import { rolarExpressao } from "../mesa.js";
 import { detalheDaRolagem, textoDoDetalhe, partesDoAcerto, partesDoTeste } from "./skyfall.js";
 import { protecao, pvCalculado, reducaoTotal, deslocamentoTotal, iniciativaDaFicha, extrasDoAtaque, bonusDeAtaque, fontesDeAcerto, partesDoDano, rolagemComMods, periciasAutomaticas, expressaoDoTeste, expressaoDoDano, tipoDoDano } from "./skyfall.js";
 
 let n = 0;
 const t = (nome, fn) => { fn(); n++; };
-const CATALOGO = [...HABILIDADES_DE_LEGADO, ...HABILIDADES_DE_TRILHA, ...HABILIDADES_DE_CLASSE, ...HABILIDADES_DE_BENCAO];
+const CATALOGO = [...HABILIDADES_DE_LEGADO, ...HABILIDADES_DE_TRILHA, ...HABILIDADES_DE_CLASSE, ...HABILIDADES_DE_BENCAO, ...MAGIAS];
 const com = (...ids) => ids.map((id) => ({ id: `h-${id}`, catalogo: id, nome: CATALOGO.find((h) => h.id === id).nome }));
 
 t("todo efeito aponta para um item do catálogo com o mesmo nome", () => {

@@ -265,7 +265,7 @@ t("12/12: usos por descanso — Recarga Elemental cresce com o bônus e volta no
   assert.equal(usosDaHabilidade(f(7), conv).max, 2);
   assert.equal(usosDaHabilidade(f(11), conv).max, 3);
   assert.equal(usosDaHabilidade(f(5, { h1: 2 }), rec).restantes, 0);
-  assert.equal(usosDaHabilidade(f(1), { id: "x", catalogo: "cls-ataque-especializado" }), null);
+  assert.equal(usosDaHabilidade(f(1), { id: "x", catalogo: "cls-pinaculo-defensivo" }), null);
   const gastos = { h1: 1, h2: 1, h3: 1, h4: 1 };
   assert.deepEqual(usosAposDescanso(f(5, gastos), "cena"), { h1: 1, h2: 1, h3: 1 });
   assert.deepEqual(usosAposDescanso(f(5, gastos), "descanso"), { h3: 1 });
@@ -374,6 +374,21 @@ t("13/12: Rápido como um Raio — usos por rodada = bônus de prof., +1 PE por 
   assert.deepEqual(usosAposTurno(f(1, { r: 2, o: 1 })), { o: 1 });
   assert.equal(usosAposTurno(f(1, { o: 1 })), null);
   assert.deepEqual(usosAposDescanso(f(1, { r: 1, o: 1 }), "cena"), { o: 1 });
+});
+t("13/12: Velocidade de Enoch dobra o deslocamento e dá +2 nas Proteções físicas quando ligada", () => {
+  const f = { deslocamento: "9 m", habilidades: [{ id: "x", catalogo: "leg-elfe-graca-titanica", nome: "Graça Titânica" }], situacoes: [] };
+  assert.equal(SKY.deslocamentoTotal(f).total, 10.5);
+  const on = { ...f, situacoes: ["magia:velocidade-de-enoch"] };
+  assert.equal(SKY.deslocamentoTotal(on).total, 21);
+  assert.equal(SKY.bonusDeProtecao(on, "des") - SKY.bonusDeProtecao(f, "des"), 2);
+  assert.equal(SKY.bonusDeProtecao(on, "int"), SKY.bonusDeProtecao(f, "int"));
+});
+t("13/12: habilidades uma vez por rodada/turno têm contador por rodada", () => {
+  for (const id of ["cls-tente-de-novo", "cls-magia-ligeira", "cls-ataque-especializado", "leg-querub-canto-angelical", "detonacao-ruidosa"]) {
+    const u = usosDaHabilidade({ habilidades: [] }, { id: "h", catalogo: id });
+    assert.deepEqual([u.max, u.recarga], [1, "rodada"], id);
+  }
+  assert.deepEqual(usosAposTurno({ habilidades: [{ id: "h", catalogo: "cls-tente-de-novo" }], usosGastos: { h: 1 } }), {});
 });
 console.log(`legados.test.js: ${n} ok`);
 

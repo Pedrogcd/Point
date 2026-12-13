@@ -285,9 +285,12 @@ export function reducaoTotal(f) { return (Math.round(Number(f?.reducaoDano)) || 
 // Deslocamento: o texto da ficha ("9 m") é a base; habilidades somam metros.
 export function bonusDeDeslocamento(f) { return somaDeEfeitos(f, "desloc", ctxDosEfeitos(f)); }
 export function deslocamentoTotal(f) {
-  const bonus = bonusDeDeslocamento(f);
+  let bonus = bonusDeDeslocamento(f);
   const m = /(\d+(?:[.,]\d+)?)/.exec(String(f?.deslocamento ?? ""));
   const base = m ? Number(m[1].replace(",", ".")) : null;
+  // Velocidade de Enoch: dobra o deslocamento (base + bônus).
+  const dobra = efeitosDaFicha(f).some((e) => e.ativo && e.deslocDobra);
+  if (dobra && base != null) bonus = (base + bonus) * 2 - base;
   const total = base != null ? base + bonus : null;
   const fmt = (x) => String(Math.round(x * 10) / 10).replace(".", ",");
   return { base, bonus, total, texto: total != null ? `${fmt(total)} m (${fmt(total / 1.5)} q)` : bonus ? `+${fmt(bonus)} m` : "" };

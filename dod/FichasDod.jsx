@@ -22,7 +22,7 @@ import { ARMAS as ARMAS_DO_LIVRO } from "./compendio.js";
 import { NOMES_DOS_ANTECEDENTES, antecedentePorNome, habilidadesDoAntecedente, NOTA_DO_DINHEIRO, eventoAoTrocarAntecedente } from "./antecedentes.js";
 import { maosOcupadas, pacoteInicial, porPacoteNaFicha, nomesDoPacote, escolhaDoItem, rotuloDaOpcao } from "./equipamento.js";
 import { HABILIDADES_DE_BENCAO, NOMES_DAS_DEUSAS, bencaosDaDeusa, bencaoParaFicha } from "./bencaos.js";
-import { efeitosDaFicha, alternarSituacao, expirarEfeitos, EFEITOS_RECEBIDOS, quemDa, especializacoesDaFicha } from "./efeitos.js";
+import { efeitosDaFicha, alternarSituacao, expirarEfeitos, EFEITOS_RECEBIDOS, EFEITOS_DE_MAGIA, quemDa, especializacoesDaFicha } from "./efeitos.js";
 import { ganhoDoNivel, recursosDaClasse, resumoAutomatico, sincronizarHabilidades, sincronizarMagiasDeTalentos, escolhasDaFicha, travaDaOpcao, usosDaHabilidade, descansoDaFicha, usosAposTurno, sincronizarArmasNaturais, ARMAS_NATURAIS, tipoDaArmaNatural } from "./progressao.js";
 import { magiasPrincipais, paraFicha, CAMADAS_DE_MAGIA } from "./magias.js";
 import { uploadPortrait } from "../imageUpload.js";
@@ -1460,7 +1460,8 @@ function EfeitosDeHabilidades({ f, fichas = [], muda, passarTurno }) {
   const recebidos = EFEITOS_RECEBIDOS.map((e) => ({ ...e, quem: quemDa(e, todas), ativo: (f.situacoes || []).includes(e.id) })).filter((e) => e.quem.length || e.ativo);
   // Comandos Táticos que esta ficha deu e ainda estão ligados em outras.
   const deiComando = fichas.some((x) => x.id !== f.id && x.comandoDe === f.id && (x.situacoes || []).some((id) => id.startsWith("comando-recebido:")));
-  if (!efeitos.length && !recebidos.length) return null;
+  const magiasEmMim = EFEITOS_DE_MAGIA.map((e) => ({ ...e, quem: quemDa(e, todas), ativo: (f.situacoes || []).includes(e.id) })).filter((e) => e.quem.length || e.ativo);
+  if (!efeitos.length && !recebidos.length && !magiasEmMim.length) return null;
   const fixos = efeitos.filter((e) => !e.situacao);
   const sit = efeitos.filter((e) => e.situacao && !e.recebido);
   const profDe = (x) => bonusDeProficiencia(nivelDaFicha(x));
@@ -1472,7 +1473,7 @@ function EfeitosDeHabilidades({ f, fichas = [], muda, passarTurno }) {
     muda({ situacoes, ...(ligando ? { comandoBonus: bonus, comandoDe: cmd?.id || null } : {}) });
   };
   const sig = (x) => (x === "chave" ? "atributo-chave" : ATRIBUTOS.find((a) => a.id === x)?.sigla || x);
-  const resumo = (e) => [e.pv && "PV", e.pvTemp && `+${e.pvTemp} PV temporários`, e.reducao && "redução", (e.protFisicas || e.protMentais || e.prot) && "Proteções", e.desloc && "deslocamento",
+  const resumo = (e) => [e.pv && "PV", e.pvTemp && `+${e.pvTemp} PV temporários`, e.reducao && "redução", (e.protFisicas || e.protMentais || e.prot) && "Proteções", e.desloc && "deslocamento", e.deslocDobra && "deslocamento ×2",
     (e.iniciativaDados || e.iniciativaAtributo) && "iniciativa", (e.acerto || e.acertoSe) && "acerto", (e.danoArma || e.danoAtaque) && "dano", e.danoSe && (e.danoSe.descritores?.includes("ÁCIDO") ? "dano em ataques ácidos, necróticos ou de controle" : "dano"), e.tipoDano && `dano vira ${e.tipoDano.toUpperCase()}`,
     e.atributoArma && `ataques com arma usam ${sig(e.atributoArma)}`, e.atributoAtaques && `ataques e testes com ${sig(e.atributoAtaques)}`].filter(Boolean).join(", ");
   // Botões: cada efeito-pai seguido das opções dele.
@@ -1524,6 +1525,20 @@ function EfeitosDeHabilidades({ f, fichas = [], muda, passarTurno }) {
                 <input aria-label="Bônus do comandante" type="number" min={2} max={4} value={f.comandoBonus ?? ""} onChange={(e) => muda({ comandoBonus: e.target.value })} style={{ ...pequeno, width: 48, padding: "2px 4px", textAlign: "center" }} />
               </label>
             )}
+          </div>
+        </div>
+      )}
+      {magiasEmMim.length > 0 && (
+        <div data-magias-em-voce style={{ marginTop: 8 }}>
+          <div style={{ fontFamily: fM, fontSize: 10.5, color: C.ossoSuave, marginBottom: 4 }}>MAGIAS EM VOCÊ · ligue quando conjurarem em você</div>
+          <div role="group" aria-label="Magias em você" style={{ display: "flex", flexWrap: "wrap", gap: 5 }}>
+            {magiasEmMim.map((e) => (
+              <button key={e.id} type="button" data-efeito={e.id} aria-pressed={e.ativo} onClick={() => muda({ situacoes: alternarSituacao(f, e.id) })}
+                title={e.quem.length ? `Sabem conjurar: ${e.quem.map((x) => x.nome || "esta ficha").join(", ")}` : e.situacao}
+                style={{ padding: "4px 8px", borderRadius: 6, cursor: "pointer", fontFamily: fM, fontSize: 11, textAlign: "left", border: `1px solid ${e.ativo ? C.espectro : C.linha}`, background: e.ativo ? `${C.espectro}33` : "transparent", color: e.ativo ? C.espectro : C.osso }}>
+                {e.ativo ? "✓ " : ""}{e.nome} <span style={{ opacity: 0.8 }}>· {resumo(e)} · {e.situacao}</span>
+              </button>
+            ))}
           </div>
         </div>
       )}

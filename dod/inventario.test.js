@@ -81,3 +81,15 @@ describe("Bolsão e idiomas (11/12)", async () => {
     assert.equal(s.filter((x) => x.toLowerCase() === "élfico").length, 1);
   });
 });
+
+describe("Mãos ocupadas (13/12)", async () => {
+  const { maosOcupadas } = await import("./equipamento.js");
+  it("conta armas e escudos equipados pelas mãos do compêndio", () => {
+    const f = (itens) => ({ itens });
+    assert.deepEqual(maosOcupadas(f([{ nome: "Espada longa", estado: "equipado" }])), { total: 1, itens: ["Espada longa"] });
+    assert.equal(maosOcupadas(f([{ nome: "Espada longa", estado: "equipado" }, { nome: "Escudo leve", estado: "equipado" }])).total, 2);
+    assert.equal(maosOcupadas(f([{ nome: "Montante", estado: "equipado" }])).total, 2);
+    assert.equal(maosOcupadas(f([{ nome: "Machadinha", qtd: 2, estado: "equipado" }])).total, 2);
+    assert.equal(maosOcupadas(f([{ nome: "Montante", estado: "carregado" }, { nome: "Cota de malha", estado: "equipado" }, { nome: "Corda", estado: "equipado" }])).total, 0);
+  });
+});

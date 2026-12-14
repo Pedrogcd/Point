@@ -1,13 +1,20 @@
 // 14/12: companheiro animal do Mestre das Feras — ficha resumida da fera
 // (usada no pop-up da ficha e no pop-up do token na Mesa).
-import React from "react";
+import React, { useState } from "react";
+import { expressaoDoDanoDaFera } from "./companheiros.js";
 import { ATRIBUTOS } from "./skyfall.js";
 
 const sinal = (v) => (v > 0 ? `+${v}` : `${v}`);
 
 // cor = { texto, suave, linha, destaque }
-export function FichaDaFera({ fera, cor, mestre = true }) {
+// compacto: passivas, benefício e aviso ficam atrás de "ver mais".
+// rolar(expressao, rotulo): ações viram botões de ataque e dano.
+export function FichaDaFera({ fera, cor, mestre = true, compacto = false, rolar = null, nome = null }) {
+  const [mais, setMais] = useState(false);
   if (!fera) return null;
+  const detalhes = !compacto || mais;
+  const bt = { padding: "1px 7px", borderRadius: 6, border: `1px solid ${cor.destaque}`, background: "transparent", color: cor.destaque, cursor: "pointer", fontSize: 11.5, fontFamily: "'IBM Plex Mono', monospace" };
+  const quem = nome || fera.nome;
   const titulo = { fontSize: 10.5, fontWeight: 700, letterSpacing: 0.8, color: cor.destaque, margin: "10px 0 4px", textTransform: "uppercase" };
   const item = { fontSize: 12.5, lineHeight: 1.45, color: cor.texto, margin: "2px 0" };
   return (
@@ -25,20 +32,30 @@ export function FichaDaFera({ fera, cor, mestre = true }) {
           </div>
         ))}
       </div>
-      {fera.passivas.length > 0 && <><div style={titulo}>Passivas</div>{fera.passivas.map((p) => <p key={p} style={item}>{p}</p>)}</>}
+      {detalhes && fera.passivas.length > 0 && <><div style={titulo}>Passivas</div>{fera.passivas.map((p) => <p key={p} style={item}>{p}</p>)}</>}
       <div style={titulo}>Ações</div>
-      {fera.acoes.map((a) => (
-        <p key={a.nome} style={item}><strong>{a.nome}</strong> ({a.tipo}) · {sinal(a.bonus)} vs {a.vs} · {a.alcance}{a.dano !== "—" ? ` · ${a.dano}` : ""}{a.extra ? ` · ${a.extra}` : ""}</p>
-      ))}
-      {fera.bonus.length > 0 && <><div style={titulo}>Ação bônus</div>{fera.bonus.map((p) => <p key={p} style={item}>{p}</p>)}</>}
-      {mestre && (
+      {fera.acoes.map((a) => {
+        const dano = expressaoDoDanoDaFera(a.dano);
+        return (
+          <div key={a.nome} data-acao-da-fera={a.nome} style={{ ...item, display: "flex", gap: 6, alignItems: "baseline", flexWrap: "wrap" }}>
+            <span style={{ flex: "1 1 180px" }}><strong>{a.nome}</strong> ({a.tipo}) · {sinal(a.bonus)} vs {a.vs} · {a.alcance}{a.dano !== "—" ? ` · ${a.dano}` : ""}{a.extra ? ` · ${a.extra}` : ""}</span>
+            {rolar && <span style={{ display: "flex", gap: 4 }}>
+              <button type="button" aria-label={`Rolar ataque: ${a.nome}`} onClick={() => rolar(`1d20+${a.bonus}`, `${quem}: ${a.nome} (ataque vs ${a.vs})`)} style={bt}>ataque</button>
+              {dano && <button type="button" aria-label={`Rolar dano: ${a.nome}`} onClick={() => rolar(dano, `${quem}: ${a.nome} (dano: ${a.dano})`)} style={bt}>dano</button>}
+            </span>}
+          </div>
+        );
+      })}
+      {detalhes && fera.bonus.length > 0 && <><div style={titulo}>Ação bônus</div>{fera.bonus.map((p) => <p key={p} style={item}>{p}</p>)}</>}
+      {compacto && <button type="button" onClick={() => setMais(!mais)} aria-expanded={mais} style={{ ...bt, border: "none", padding: "4px 0", marginTop: 4 }}>{mais ? "− ver menos" : "+ ver mais (passivas, benefício, Atacar e Machucar)"}</button>}
+      {detalhes && mestre && (
         <>
           <div style={titulo}>Para o Mestre das Feras</div>
           <p style={item}><strong>Companheiro:</strong> {fera.companheiro}</p>
           <p style={item}><strong>Atacar e Machucar:</strong> {fera.comando}</p>
         </>
       )}
-      <p style={{ ...item, fontSize: 11, color: cor.suave, marginTop: 8 }}>É CRIAÇÃO: não age sozinho em combate (só com “Comandar Companheiro”) e se desloca junto com você. Cargas de vida em 0 ou menos: foge; volta no descanso.</p>
+      {detalhes && <p style={{ ...item, fontSize: 11, color: cor.suave, marginTop: 8 }}>É CRIAÇÃO: não age sozinho em combate (só com “Comandar Companheiro”) e se desloca junto com você. Cargas de vida em 0 ou menos: foge; volta no descanso.</p>}
     </div>
   );
 }

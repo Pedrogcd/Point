@@ -890,9 +890,9 @@ function CompanheiroAnimal({ f, muda }) {
                 </select>
               </div>
               <CargasDoCompanheiro atual={cargasAtuais(f, c)} max={max} cor={COR_FERA()} onMudar={(n) => mudaC(c.id, { cargasPerdidas: max - n })} />
-              {fera && <div style={{ fontFamily: fM, fontSize: 10.5, color: C.ossoSuave, lineHeight: 1.45 }}>{fera.companheiro} · Atacar e Machucar: {fera.comando}</div>}
+              {fera && <FichaDaFera fera={fera} cor={COR_FERA()} />}
               <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                <Botao onClick={() => setAberto(c.id)} title="Ficha da fera, cargas e imagem">Ver companheiro</Botao>
+                <Botao onClick={() => setAberto(c.id)} title="Abrir num pop-up (com o link da imagem do token)">Ampliar</Botao>
                 <Botao onClick={() => porCompanheiroNaMesa(f, c.id)} title="Abre a Mesa e põe o token ao lado do seu">Pôr na Mesa</Botao>
                 <Botao cor={C.ossoSuave} onClick={() => { if (window.confirm(`Desfazer o vínculo com ${c.nome}?`)) muda({ companheiros: (f.companheiros || []).filter((x) => x.id !== c.id) }); }} title="Desfazer o vínculo" style={{ marginLeft: "auto" }}><Trash2 size={13} /></Botao>
               </div>
@@ -1702,7 +1702,6 @@ function Combate({ f, fichas, muda, rolar, passarTurno }) {
       </Bloco>
 
       <UsosEDescanso f={f} muda={muda} passarTurno={passarTurno} />
-      <CompanheiroAnimal f={f} muda={muda} />
 
       <Bloco titulo="Catarse" cor={C.vela} extra="1d6 · soma ou subtrai">
         <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
@@ -1885,6 +1884,7 @@ function FolhaFace({ f, fichas, muda, rolar, passarTurno, ataques, irPara, atrib
         {ataques}
         <IndiceHabilidades f={f} irPara={irPara} />
         <Bloco titulo="Anotações de cena"><Texto f={f} muda={muda} k="notasCena" rot="Anotações de cena" linhas={6} /></Bloco>
+        <CompanheiroAnimal f={f} muda={muda} />
       </div>
     </div>
   );

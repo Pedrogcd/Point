@@ -20,6 +20,8 @@ t("vagas: Companheiro Animal dá 1, Feras no Plural dá 2", () => {
   assert.equal(vagasDeCompanheiro({ habilidades: [] }), 0);
   assert.equal(vagasDeCompanheiro({ habilidades: hab("Companheiro Animal") }), 1);
   assert.equal(vagasDeCompanheiro({ habilidades: hab("Companheiro Animal", "Feras, no Plural") }), 2);
+  assert.equal(vagasDeCompanheiro({ habilidades: hab("Comandar Companheiro") }), 1);
+  assert.equal(vagasDeCompanheiro({ trilha: "Mestre das Feras", habilidades: [] }), 1);
 });
 
 t("ND até o bônus de proficiência; o segundo é diferente do primeiro", () => {

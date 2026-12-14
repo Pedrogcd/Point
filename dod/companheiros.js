@@ -91,7 +91,12 @@ const tem = (f, nome) => (f?.habilidades || []).some((h) => sem(h.nome) === sem(
 
 // Quantos companheiros a ficha pode ter (0, 1 ou 2 com "Feras, no Plural").
 export function vagasDeCompanheiro(f) {
-  if (!tem(f, "Companheiro Animal")) return 0;
+  // 14/12: vale também quem tem "Comandar Companheiro" ou a trilha marcada
+  // (fichas antigas sem a passiva "Companheiro Animal" na lista).
+  const doCatalogo = (id) => (f?.habilidades || []).some((h) => h.catalogo === id);
+  const temVinculo = tem(f, "Companheiro Animal") || tem(f, "Comandar Companheiro") || doCatalogo("tri-mestre-das-feras-companheiro-animal")
+    || sem(f?.trilha) === sem("Mestre das Feras");
+  if (!temVinculo) return 0;
   return tem(f, "Feras, no Plural") ? 2 : 1;
 }
 

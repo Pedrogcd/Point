@@ -901,7 +901,7 @@ function CompanheiroAnimal({ f, muda, rolar = null }) {
   const [recolhido, setRecolhido] = useState(lerRecolhido);
   if (!vagas) return null;
   const recolher = () => { const v = !recolhido; setRecolhido(v); try { localStorage.setItem(CHAVE_COMPANHEIRO_RECOLHIDO, v ? "1" : "0"); } catch (e) { /* ok */ } };
-  const rolarFera = rolar ? (expressao, rotuloExtra) => rolar({ expressao, rotuloExtra }) : null;
+  const rolarFera = rolar ? (expressao, rotuloExtra, comVantagem = false) => rolar({ expressao, rotuloExtra, comVantagem }) : null;
   const lista = (f.companheiros || []).slice(0, vagas);
   const max = cargasDoCompanheiro(f);
   const mudaC = (id, patch) => muda({ companheiros: (f.companheiros || []).map((x) => (x.id === id ? { ...x, ...patch } : x)) });
@@ -2547,7 +2547,11 @@ export function Ficha({ f, salvar, rolarNoChat, falarNoChat, onVoltar, gm, rotul
     }
   };
   // Rola no chat da Mesa: teste (atributo + perícia), iniciativa ou expressão pronta.
-  async function rolar({ atributo, pericia = null, bonus = null, expressao = null, rotuloExtra = null, depois = null, dadosExtras = [] }) {
+  async function rolar({ atributo, pericia = null, bonus = null, expressao: exprPedida = null, rotuloExtra: rotPedido = null, depois = null, dadosExtras = [], comVantagem = false }) {
+    // 14/12: ataque do companheiro (1d20+N) segue a vantagem/desvantagem marcada.
+    const vant = comVantagem && /^1d20/.test(exprPedida || "") ? teste.vantagem : "";
+    const expressao = vant ? exprPedida.replace(/^1d20/, vant === "vantagem" ? "2d20kh1" : "2d20kl1") : exprPedida;
+    const rotuloExtra = vant && rotPedido ? `${rotPedido} · com ${vant}` : rotPedido;
     const expr = expressao || [expressaoDoTeste(f, { atributo, pericia, vantagem: teste.vantagem, bonus }), ...dadosExtras].join("+");
     const rot = rotuloExtra && !atributo ? rotuloExtra : `${rotuloExtra ? `${rotuloExtra}: ` : ""}${rotuloDoTeste({ atributo, pericia, vantagem: teste.vantagem })}`;
     const r = await rolarNoChat(f, expr, rot, { gm, detalhe: expressao ? null : partesDoTeste(f, { atributo, pericia, vantagem: teste.vantagem, bonus, dadosExtras }) });

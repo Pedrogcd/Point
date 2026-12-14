@@ -40,7 +40,7 @@ export function FichaDaFera({ fera, cor, mestre = true, compacto = false, rolar 
           <div key={a.nome} data-acao-da-fera={a.nome} style={{ ...item, display: "flex", gap: 6, alignItems: "baseline", flexWrap: "wrap" }}>
             <span style={{ flex: "1 1 180px" }}><strong>{a.nome}</strong> ({a.tipo}) · {sinal(a.bonus)} vs {a.vs} · {a.alcance}{a.dano !== "—" ? ` · ${a.dano}` : ""}{a.extra ? ` · ${a.extra}` : ""}</span>
             {rolar && <span style={{ display: "flex", gap: 4 }}>
-              <button type="button" aria-label={`Rolar ataque: ${a.nome}`} onClick={() => rolar(`1d20+${a.bonus}`, `${quem}: ${a.nome} (ataque vs ${a.vs})`)} style={bt}>ataque</button>
+              <button type="button" aria-label={`Rolar ataque: ${a.nome}`} onClick={() => rolar(`1d20+${a.bonus}`, `${quem}: ${a.nome} (ataque vs ${a.vs})`, true)} style={bt}>ataque</button>
               {dano && <button type="button" aria-label={`Rolar dano: ${a.nome}`} onClick={() => rolar(dano, `${quem}: ${a.nome} (dano: ${a.dano})`)} style={bt}>dano</button>}
             </span>}
           </div>

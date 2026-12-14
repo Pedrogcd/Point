@@ -15,6 +15,7 @@ import { HABILIDADES_DE_BENCAO, bencaoParaFicha } from "./bencaos.js";
 import { magiaPorNome, paraFicha as magiaParaFicha } from "./magias.js";
 import { nivelDaFicha, grauNaPericia, pedidosDaHabilidade, bonusDeProficiencia, peMaximo as peMaximoDaFicha } from "./skyfall.js";
 import { MAGIAS } from "./magias.js";
+import { companheirosAposDescanso } from "./companheiros.js";
 import { habilidadesDoAntecedente, antecedenteParaFicha } from "./antecedentes.js";
 
 // Artimanhas do Especialista: cada uma pede ser expert na sua perícia (p. 141).
@@ -367,7 +368,10 @@ export function usosAposTurno(f) {
 }
 // A Cena de Descanso (e o descanso longo) também enche os PE (12/12, Pedro).
 export function descansoDaFicha(f, tipo) {
-  return { usosGastos: usosAposDescanso(f, tipo), ...(tipo === "descanso" || tipo === "longo" ? { pe: peMaximoDaFicha(f) } : {}) };
+  const descanso = tipo === "descanso" || tipo === "longo";
+  // 14/12: no descanso o companheiro animal volta e recupera as cargas.
+  const companheiros = descanso ? companheirosAposDescanso(f) : null;
+  return { usosGastos: usosAposDescanso(f, tipo), ...(descanso ? { pe: peMaximoDaFicha(f) } : {}), ...(companheiros ? { companheiros } : {}) };
 }
 export function usosAposDescanso(f, tipo) {
   const vale = new Set(DEVOLVE[tipo] || []);

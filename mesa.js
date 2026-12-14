@@ -479,7 +479,24 @@ export function podeMoverImagem(o, { gm, camadaAtiva, eu, minhas = [] }) {
   if (gm) return camadaDaImagem(o) === camadaAtiva;
   if (camadaDaImagem(o) !== "token") return false;
   if (eu && o.dono && slugJogador(o.dono) === slugJogador(eu)) return true;
-  return !!o.fichaId && (minhas || []).includes(o.fichaId);
+  // 14/12: companheiro animal anda com quem tem a ficha do dono.
+  return (!!o.fichaId && (minhas || []).includes(o.fichaId)) || (!!o.companheiroDe && (minhas || []).includes(o.companheiroDe));
+}
+
+// 14/12: token de um companheiro (Mestre das Feras) ao lado do token do
+// dono neste plano (à direita), ou no centro da tela se o dono não estiver
+// no mapa. Se o companheiro já tem token aqui, ele é trazido para o lado.
+// comp = { id, fichaId, nome, url, lado } (lado em quadrados).
+export function tokenDeCompanheiro(comp, { objetosCena = [], tamanhoGrade = GRADE_PADRAO, centro = [0, 0], id, ordem = 0, dono = null } = {}) {
+  const t = tamanhoGrade;
+  const lado = t * (Number(comp.lado) || 1);
+  const doDono = objetosCena.find((o) => o.tipo === "imagem" && o.fichaId === comp.fichaId);
+  const ja = objetosCena.find((o) => o.tipo === "imagem" && o.companheiroId === comp.id);
+  const x = doDono ? (Number(doDono.x) || 0) + (Number(doDono.w) || t) : encaixarNaGrade(centro[0] - lado / 2, t);
+  const y = doDono ? (Number(doDono.y) || 0) + (Number(doDono.h) || t) - lado : encaixarNaGrade(centro[1] - lado / 2, t);
+  if (ja) return { ...ja, x, y };
+  return { id, tipo: "imagem", camada: doDono?.camada || "token", ordem, x, y, w: lado, h: lado, redondo: true, dono: dono || null,
+    nome: comp.nome, url: comp.url || null, companheiroId: comp.id, companheiroDe: comp.fichaId };
 }
 
 // Rolar da ficha (08/11): dados = grau do Atributo + grau da Proficiência

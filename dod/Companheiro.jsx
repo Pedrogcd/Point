@@ -2,6 +2,7 @@
 // (usada no pop-up da ficha e no pop-up do token na Mesa).
 import React, { useState } from "react";
 import { expressaoDoDanoDaFera } from "./companheiros.js";
+import { invocacaoPorId, bonusDoAtaqueMagico } from "./invocacoes.js";
 import { ATRIBUTOS } from "./skyfall.js";
 
 const sinal = (v) => (v > 0 ? `+${v}` : `${v}`);
@@ -77,6 +78,42 @@ export function CargasDoCompanheiro({ atual, max, onMudar, cor }) {
         <button type="button" aria-label="Devolver 1 carga ao companheiro" onClick={() => onMudar(Math.min(max, atual + 1))} style={b}>+</button>
       </>}
       {atual <= 0 && <span style={{ fontSize: 11.5, color: "#A83A2E", fontWeight: 700 }}>fugiu do combate</span>}
+    </div>
+  );
+}
+
+// 14/12: mini ficha de uma invocação (magia/habilidade com CRIAÇÃO).
+// rolar(expressao, rotulo, comVantagem) opcional.
+export function FichaDaInvocacao({ f, inv, cor, rolar = null }) {
+  const x = invocacaoPorId(inv?.tipo);
+  if (!x) return null;
+  const item = { fontSize: 12.5, lineHeight: 1.45, color: cor.texto, margin: "2px 0" };
+  const titulo = { fontSize: 10.5, fontWeight: 700, letterSpacing: 0.8, color: cor.destaque, margin: "8px 0 3px", textTransform: "uppercase" };
+  const bt = { padding: "1px 7px", borderRadius: 6, border: `1px solid ${cor.destaque}`, background: "transparent", color: cor.destaque, cursor: "pointer", fontSize: 11.5, fontFamily: "'IBM Plex Mono', monospace" };
+  const acoes = x.acoes(f, inv);
+  const bonus = bonusDoAtaqueMagico(f);
+  const quem = inv.nome || x.nome;
+  return (
+    <div data-ficha-da-invocacao={x.id} style={{ color: cor.texto, fontFamily: "'Spectral', serif" }}>
+      <div style={{ fontSize: 12, color: cor.suave }}>{x.fonte} · p. {x.pagina} · {x.duracao}</div>
+      <div style={{ fontSize: 12.5, margin: "4px 0" }}>Deslocamento <strong>{x.desloc}</strong> · Proteções: as de quem criou{x.lado === 2 ? " · Grande (2×2)" : ""}</div>
+      {acoes.length > 0 && <div style={titulo}>Ações</div>}
+      {acoes.map((a) => {
+        const cura = a.tipoDano === "cura";
+        return (
+          <div key={a.nome} data-acao-da-invocacao={a.nome} style={{ ...item, display: "flex", gap: 6, alignItems: "baseline", flexWrap: "wrap" }}>
+            <span style={{ flex: "1 1 180px" }}><strong>{a.nome}</strong> ({a.exec}){a.vs ? ` · ${sinal(bonus)} vs ${a.vs}` : ""}{a.alcance ? ` · ${a.alcance}` : ""} · {a.dano} {cura ? "PV" : a.tipoDano}{a.extra ? ` · ${a.extra}` : ""}</span>
+            {rolar && <span style={{ display: "flex", gap: 4 }}>
+              {a.vs && <button type="button" aria-label={`Rolar ataque: ${a.nome}`} onClick={() => rolar(`1d20+${bonus}`, `${quem}: ${a.nome} (Ataque Mágico vs ${a.vs})`, true)} style={bt}>ataque</button>}
+              <button type="button" aria-label={`Rolar ${cura ? "cura" : "dano"}: ${a.nome}`} onClick={() => rolar(a.dano, `${quem}: ${a.nome} (${cura ? "cura" : `dano ${a.tipoDano}`})`)} style={bt}>{cura ? "cura" : "dano"}</button>
+            </span>}
+          </div>
+        );
+      })}
+      {x.cargas && rolar && (
+        <div style={item}><button type="button" onClick={() => rolar(x.cargas(f).dados, `${quem}: ${x.cargas(f).rotulo}`)} style={bt}>rolar {x.cargas(f).dados}</button> <span style={{ color: cor.suave, fontSize: 11.5 }}>{x.cargas(f).rotulo}</span></div>
+      )}
+      <p style={{ ...item, fontSize: 11.5, color: cor.suave, marginTop: 6 }}>{x.notas}</p>
     </div>
   );
 }

@@ -27,7 +27,8 @@ import { ganhoDoNivel, recursosDaClasse, resumoAutomatico, sincronizarHabilidade
 import { magiasPrincipais, paraFicha, CAMADAS_DE_MAGIA } from "./magias.js";
 import { uploadPortrait } from "../imageUpload.js";
 import { feraPorId, ferasDisponiveis, vagasDeCompanheiro, cargasDoCompanheiro, cargasAtuais, novoCompanheiro, companheirosParaMesa } from "./companheiros.js";
-import { FichaDaFera, CargasDoCompanheiro } from "./Companheiro.jsx";
+import { FichaDaFera, CargasDoCompanheiro, FichaDaInvocacao } from "./Companheiro.jsx";
+import { invocacaoPorId, invocacoesDisponiveis, podeInvocar, novaInvocacao, cargasDaInvocacao, cargasMaxDaInvocacao, invocacoesParaMesa } from "./invocacoes.js";
 import AjustarRetrato from "./AjustarRetrato.jsx";
 import { RolagemNaMesa } from "../MesaView.jsx";
 import { CONDICOES_SKYFALL, criarConexaoMesa, ESPACO_DOD, novoId, juntarObjeto, tirarObjeto, rolarExpressao, mensagemDeRolagem, mensagemDeFala, lerCorDoDado } from "../mesa.js";
@@ -869,13 +870,13 @@ function PopupDoCompanheiro({ f, c, muda, onFechar, rolarFera = null }) {
   );
 }
 function porCompanheiroNaMesa(f, id) {
-  const comp = companheirosParaMesa(f).find((x) => x.id === id);
+  const comp = [...companheirosParaMesa(f), ...invocacoesParaMesa(f)].find((x) => x.id === id);
   if (comp) window.dispatchEvent(new CustomEvent(EVENTO_POR_COMPANHEIRO, { detail: comp }));
 }
 const CHAVE_COMPANHEIRO_RECOLHIDO = "dod-companheiro-recolhido";
 function lerRecolhido() { try { return localStorage.getItem(CHAVE_COMPANHEIRO_RECOLHIDO) === "1"; } catch (e) { return false; } }
 // 14/12: retrato do companheiro (clique para enviar do computador).
-function RetratoDoCompanheiro({ f, c, mudaC }) {
+function RetratoDoCompanheiro({ f, c, mudaC, icone = "🐾" }) {
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState("");
   const input = useRef(null);
@@ -891,7 +892,7 @@ function RetratoDoCompanheiro({ f, c, mudaC }) {
     <>
       <button type="button" data-retrato-companheiro onClick={() => input.current?.click()} title={erro || (c.retrato ? "Trocar a imagem do companheiro" : "Enviar uma imagem do companheiro (vira o token na Mesa)")} aria-label={`Imagem de ${c.nome}`}
         style={{ width: 52, height: 52, flex: "0 0 52px", borderRadius: "50%", padding: 0, overflow: "hidden", cursor: "pointer", border: `2px solid ${erro ? C.vermelho : C.vela}`, background: C.noite2, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 24, position: "relative" }}>
-        {c.retrato ? <img src={c.retrato} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : "🐾"}
+        {c.retrato ? <img src={c.retrato} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : icone}
         {!c.retrato && !enviando && <Camera size={12} color={C.vela} style={{ position: "absolute", right: 4, bottom: 4 }} />}
         {enviando && <span style={{ position: "absolute", inset: 0, background: "#0008", color: C.osso, fontFamily: fM, fontSize: 9, display: "flex", alignItems: "center", justifyContent: "center" }}>enviando…</span>}
       </button>
@@ -899,6 +900,62 @@ function RetratoDoCompanheiro({ f, c, mudaC }) {
     </>
   );
 }
+// 14/12: invocações de magias e habilidades (CRIAÇÃO): mini ficha, cargas,
+// rolagens e token na Mesa ao lado do dono.
+const CHAVE_INVOCACOES_RECOLHIDO = "dod-invocacoes-recolhido";
+function Invocacoes({ f, muda, rolar = null }) {
+  const fontes = invocacoesDisponiveis(f);
+  const [recolhido, setRecolhido] = useState(() => { try { return localStorage.getItem(CHAVE_INVOCACOES_RECOLHIDO) === "1"; } catch (e) { return false; } });
+  const lista = (f.invocacoes || []).filter((i) => invocacaoPorId(i.tipo));
+  if (!fontes.length && !lista.length) return null;
+  const recolher = () => { const v = !recolhido; setRecolhido(v); try { localStorage.setItem(CHAVE_INVOCACOES_RECOLHIDO, v ? "1" : "0"); } catch (e) { /* ok */ } };
+  const mudaI = (id, patch) => muda({ invocacoes: (f.invocacoes || []).map((x) => (x.id === id ? { ...x, ...patch } : x)) });
+  const rolarI = rolar ? (expressao, rotuloExtra, comVantagem = false) => rolar({ expressao, rotuloExtra, comVantagem }) : null;
+  const pequenoNum = { ...campo, width: 52, padding: "2px 4px", textAlign: "center", fontSize: 12 };
+  return (
+    <Bloco titulo="Invocações" cor={C.espectro} extra={
+      <button type="button" onClick={recolher} aria-expanded={!recolhido} aria-label={recolhido ? "Abrir as invocações" : "Recolher as invocações"}
+        style={{ border: "none", background: "transparent", color: C.ossoSuave, cursor: "pointer", fontFamily: fM, fontSize: 10.5, display: "inline-flex", alignItems: "center", gap: 4 }}>
+        {recolhido ? <>{lista.map((i) => `${i.nome} ${cargasDaInvocacao(f, i)}/${cargasMaxDaInvocacao(f, i)}`).join(" · ") || "abrir"} <ChevronRight size={13} /></> : <>magias e habilidades com CRIAÇÃO <ChevronDown size={13} /></>}
+      </button>}>
+      {!recolhido && <div data-invocacoes style={{ display: "grid", gap: 10 }}>
+        {fontes.length > 0 && <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+          {fontes.map((x) => (
+            <Botao key={x.id} cor={C.espectro} disabled={!podeInvocar(f, x.id)} title={podeInvocar(f, x.id) ? `${x.fonte}: cria ${x.nome} na ficha` : `Já tem o máximo (${x.max(f)})`}
+              onClick={() => muda({ invocacoes: [...(f.invocacoes || []), novaInvocacao(f, x.id)] })}>{x.icone} Invocar {x.nome}</Botao>
+          ))}
+        </div>}
+        {lista.map((i) => {
+          const x = invocacaoPorId(i.tipo);
+          const max = cargasMaxDaInvocacao(f, i);
+          return (
+            <div key={i.id} data-invocacao={i.tipo} style={{ display: "grid", gap: 6, paddingTop: 8, borderTop: `1px dashed ${C.linha}` }}>
+              <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
+                <RetratoDoCompanheiro f={f} c={{ ...i, retrato: i.retrato || "" }} mudaC={mudaI} icone={x.icone} />
+                <input aria-label="Nome da invocação" value={i.nome || ""} onChange={(e) => mudaI(i.id, { nome: e.target.value })} style={{ ...campo, flex: "1 1 120px", width: "auto" }} />
+                {x.escolhas && <select aria-label="Tipo da invocação" value={i.escolha || x.escolhas[0]} onChange={(e) => mudaI(i.id, { escolha: e.target.value })} style={{ ...campo, flex: "0 1 130px", width: "auto" }}>
+                  {x.escolhas.map((e) => <option key={e} value={e}>{e}</option>)}
+                </select>}
+              </div>
+              <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+                <CargasDoCompanheiro atual={cargasDaInvocacao(f, i)} max={max} cor={COR_FERA()} onMudar={(n) => mudaI(i.id, { cargasPerdidas: max - n })} />
+                <label style={{ fontFamily: fM, fontSize: 10, color: C.ossoSuave, display: "flex", alignItems: "center", gap: 4 }}>máx
+                  <input type="number" min={0} aria-label="Máximo de cargas da invocação" value={i.cargasMax ?? ""} placeholder={String(max)} onChange={(e) => mudaI(i.id, { cargasMax: e.target.value === "" ? null : e.target.value })} style={pequenoNum} /></label>
+              </div>
+              <FichaDaInvocacao f={f} inv={i} cor={COR_FERA()} rolar={rolarI} />
+              <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                <Botao onClick={() => porCompanheiroNaMesa(f, i.id)} title="Abre a Mesa e põe o token ao lado do seu">Pôr na Mesa</Botao>
+                <Botao cor={C.ossoSuave} onClick={() => muda({ invocacoes: (f.invocacoes || []).filter((x2) => x2.id !== i.id) })} title="Dispensar / destruída" style={{ marginLeft: "auto" }}><Trash2 size={13} /> Dispensar</Botao>
+              </div>
+            </div>
+          );
+        })}
+        <div style={{ fontFamily: fM, fontSize: 10, color: C.ossoSuave }}>CRIAÇÃO (p. 501): cargas = seu bônus de proficiência; perde 1 por dano; usa suas Proteções; ataca com o seu Ataque Mágico. As de uma cena somem no “Fim da cena”.</div>
+      </div>}
+    </Bloco>
+  );
+}
+
 function CompanheiroAnimal({ f, muda, rolar = null }) {
   const vagas = vagasDeCompanheiro(f);
   const [aberto, setAberto] = useState(null);
@@ -1924,6 +1981,7 @@ function FolhaFace({ f, fichas, muda, rolar, passarTurno, ataques, irPara, atrib
         <IndiceHabilidades f={f} irPara={irPara} />
         <Bloco titulo="Anotações de cena"><Texto f={f} muda={muda} k="notasCena" rot="Anotações de cena" linhas={6} /></Bloco>
         <CompanheiroAnimal f={f} muda={muda} rolar={rolar} />
+        <Invocacoes f={f} muda={muda} rolar={rolar} />
       </div>
     </div>
   );

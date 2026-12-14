@@ -12,7 +12,8 @@ import { supabase } from "./supabaseClient.js";
 import { senhaGmConfere, gmLiberadoNoNavegador, liberarGmComSenha, bloquearGmNoNavegador } from "./gmSenha.js";
 import FichasDod, { useFichasDod, Ficha as FichaDod, EVENTO_POR_COMPANHEIRO } from "./dod/FichasDod.jsx";
 import { companheirosParaMesa, feraPorId, cargasAtuais, cargasDoCompanheiro } from "./dod/companheiros.js";
-import { FichaDaFera, CargasDoCompanheiro } from "./dod/Companheiro.jsx";
+import { invocacoesParaMesa, cargasDaInvocacao, cargasMaxDaInvocacao } from "./dod/invocacoes.js";
+import { FichaDaFera, CargasDoCompanheiro, FichaDaInvocacao } from "./dod/Companheiro.jsx";
 import { RolagemDod, RolagensNaMiniFicha } from "./dod/MiniFichaRolagens.jsx";
 import CompendioDod from "./dod/CompendioDod.jsx";
 import { C, aplicarTema, lerTemaDod, salvarTemaDod } from "./dod/tema.js";
@@ -284,6 +285,19 @@ function detalheDoCompanheiro(fichas, salvar) {
     if (!token.companheiroId) return null;
     const f = fichas.find((x) => x.id === token.companheiroDe);
     const c = f && (f.companheiros || []).find((x) => x.id === token.companheiroId);
+    const inv = f && !c && (f.invocacoes || []).find((x) => x.id === token.companheiroId);
+    if (inv) {
+      const podeI = gm || (minhas || []).includes(f.id);
+      const maxI = cargasMaxDaInvocacao(f, inv);
+      return (
+        <div data-invocacao-na-mesa style={{ marginTop: 10, display: "grid", gap: 8 }}>
+          <div style={{ fontSize: 12.5, color: "#6B5D45" }}>invocação de {f.nome || "—"}</div>
+          <CargasDoCompanheiro atual={cargasDaInvocacao(f, inv)} max={maxI} cor={COR_FERA_MESA}
+            onMudar={podeI ? (n) => salvar({ ...f, invocacoes: f.invocacoes.map((x) => (x.id === inv.id ? { ...x, cargasPerdidas: maxI - n } : x)) }) : null} />
+          <FichaDaInvocacao f={f} inv={inv} cor={COR_FERA_MESA} />
+        </div>
+      );
+    }
     if (!c) return <p style={{ fontSize: 12, color: "#6B5D45", fontStyle: "italic", marginTop: 12 }}>Companheiro sem vínculo (a ficha do dono não o tem mais).</p>;
     const pode = gm || (minhas || []).includes(f.id);
     const max = cargasDoCompanheiro(f);
@@ -377,7 +391,7 @@ export default function DodApp({ onTrocarSite }) {
           <RolagemDod.Provider value={{ rolarNoChat: dadosFichas.rolarNoChat, gm: modo === "gm" }}>
           <MesaView cartaoPublico={cartaoPublicoDod} gm={modo === "gm"} personagens={personagensMesa} npcs={npcsDaMesa} supabase={supabase} resolverImagem={(u) => u} sistema={SISTEMA_DOD}
             ResumoFicha={ResumoFichaDod} onAbrirFicha={(id) => setFichaPopupId(id)}
-            companheirosDe={(id) => { const f = dadosFichas.fichas.find((x) => x.id === id); return f ? companheirosParaMesa(f) : []; }}
+            companheirosDe={(id) => { const f = dadosFichas.fichas.find((x) => x.id === id); return f ? [...companheirosParaMesa(f), ...invocacoesParaMesa(f)] : []; }}
             DetalheDoToken={DetalheDoToken} pedidoDeToken={pedidoCompanheiro} aoAtenderPedido={() => setPedidoCompanheiro(null)}
             onAtualizarFicha={(id, patch) => { const f = dadosFichas.fichas.find((x) => x.id === id); if (f) dadosFichas.salvar({ ...f, ...patch }); }}
             aoPassarTurno={({ sai, entra }) => dadosFichas.fichas.forEach((f) => { const situacoes = expirarEfeitos(f, { sai, entra }); const usosGastos = sai === f.id ? usosAposTurno(f) : null; if (situacoes || usosGastos) dadosFichas.salvar({ ...f, ...(situacoes ? { situacoes } : {}), ...(usosGastos ? { usosGastos } : {}) }); })}

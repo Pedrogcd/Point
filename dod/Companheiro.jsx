@@ -15,7 +15,7 @@ export function FichaDaFera({ fera, cor, mestre = true }) {
       <div style={{ fontSize: 12, color: cor.suave }}>Fera, {fera.tamanho} · {fera.papel} · ND {fera.nd} · p. {fera.pagina}</div>
       <div style={{ display: "flex", gap: 10, flexWrap: "wrap", fontSize: 12.5, margin: "8px 0" }}>
         <span>PV <strong>{fera.pv}</strong></span>
-        <span>Redução <strong>{fera.reducao}</strong></span>
+        <span data-valor-f title="Número marcado com o ícone “F” na ficha do livro; significado ainda a confirmar">F <strong>{fera.reducao}</strong></span>
         <span>Deslocamento <strong>{fera.desloc}</strong></span>
       </div>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "3px 12px", fontSize: 12.5 }}>

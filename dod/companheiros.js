@@ -2,7 +2,8 @@
 // do capítulo 8 (Animais Diversos, p. 487–494). Cada fera traz a ficha
 // resumida (números do livro, texto nosso), o benefício de "Companheiro"
 // para o Mestre das Feras e a modificação do Comando Feral "Atacar e
-// Machucar". A ficha guarda f.companheiros = [{ id, fera, nome, cargasPerdidas, retrato }].
+// Machucar". "reducao" guarda o número do ícone "F" da ficha do livro
+// (significado a confirmar; o app só mostra, não usa em conta). A ficha guarda f.companheiros = [{ id, fera, nome, cargasPerdidas, retrato }].
 import { bonusDeProficiencia, nivelDaFicha, valorDoAtributo } from "./skyfall.js";
 
 const ataque = (nome, tipo, bonus, vs, alcance, dano, extra = "") => ({ nome, tipo, bonus, vs, alcance, dano, extra });

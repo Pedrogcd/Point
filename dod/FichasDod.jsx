@@ -836,7 +836,7 @@ function UsosEDescanso({ f, muda, passarTurno }) {
 // pop-up e botão para pôr o token na Mesa ao lado do dono.
 export const EVENTO_POR_COMPANHEIRO = "dod-por-companheiro";
 const COR_FERA = () => ({ texto: C.osso, suave: C.ossoSuave, linha: C.linha, destaque: C.vela });
-function PopupDoCompanheiro({ f, c, muda, onFechar }) {
+function PopupDoCompanheiro({ f, c, muda, onFechar, rolarFera = null }) {
   const fera = feraPorId(c.fera);
   useEffect(() => {
     const tecla = (e) => { if (e.key === "Escape") onFechar(); };
@@ -857,7 +857,7 @@ function PopupDoCompanheiro({ f, c, muda, onFechar }) {
           <button type="button" aria-label="Fechar" onClick={onFechar} style={{ border: "none", background: "transparent", color: C.ossoSuave, cursor: "pointer" }}><X size={16} /></button>
         </div>
         <CargasDoCompanheiro atual={cargasAtuais(f, c)} max={cargasDoCompanheiro(f)} cor={COR_FERA()} onMudar={(n) => mudaC({ cargasPerdidas: cargasDoCompanheiro(f) - n })} />
-        <FichaDaFera fera={fera} cor={COR_FERA()} />
+        <FichaDaFera fera={fera} cor={COR_FERA()} rolar={rolarFera} nome={c.nome} />
         <Campo rot="Imagem do token (link)"><input aria-label="Imagem do companheiro" value={c.retrato || ""} placeholder="https://…" onChange={(e) => mudaC({ retrato: e.target.value })} style={campo} /></Campo>
         <Botao cheio onClick={() => { onFechar(); porCompanheiroNaMesa(f, c.id); }} title="Abre a Mesa e põe o token ao lado do seu">Pôr na Mesa</Botao>
       </div>
@@ -868,29 +868,64 @@ function porCompanheiroNaMesa(f, id) {
   const comp = companheirosParaMesa(f).find((x) => x.id === id);
   if (comp) window.dispatchEvent(new CustomEvent(EVENTO_POR_COMPANHEIRO, { detail: comp }));
 }
-function CompanheiroAnimal({ f, muda }) {
+const CHAVE_COMPANHEIRO_RECOLHIDO = "dod-companheiro-recolhido";
+function lerRecolhido() { try { return localStorage.getItem(CHAVE_COMPANHEIRO_RECOLHIDO) === "1"; } catch (e) { return false; } }
+// 14/12: retrato do companheiro (clique para enviar do computador).
+function RetratoDoCompanheiro({ f, c, mudaC }) {
+  const [enviando, setEnviando] = useState(false);
+  const [erro, setErro] = useState("");
+  const input = useRef(null);
+  async function enviar(ev) {
+    const arq = ev.target.files?.[0];
+    ev.target.value = "";
+    if (!arq) return;
+    setEnviando(true); setErro("");
+    try { mudaC(c.id, { retrato: await uploadPortrait(arq, `companheiro-${f.id}-${c.id}`) }); } catch (e) { setErro(e.message || "Falhou ao enviar a imagem."); }
+    setEnviando(false);
+  }
+  return (
+    <>
+      <button type="button" data-retrato-companheiro onClick={() => input.current?.click()} title={erro || (c.retrato ? "Trocar a imagem do companheiro" : "Enviar uma imagem do companheiro (vira o token na Mesa)")} aria-label={`Imagem de ${c.nome}`}
+        style={{ width: 52, height: 52, flex: "0 0 52px", borderRadius: "50%", padding: 0, overflow: "hidden", cursor: "pointer", border: `2px solid ${erro ? C.vermelho : C.vela}`, background: C.noite2, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 24, position: "relative" }}>
+        {c.retrato ? <img src={c.retrato} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : "🐾"}
+        {!c.retrato && !enviando && <Camera size={12} color={C.vela} style={{ position: "absolute", right: 4, bottom: 4 }} />}
+        {enviando && <span style={{ position: "absolute", inset: 0, background: "#0008", color: C.osso, fontFamily: fM, fontSize: 9, display: "flex", alignItems: "center", justifyContent: "center" }}>enviando…</span>}
+      </button>
+      <input ref={input} type="file" accept="image/*" onChange={enviar} style={{ display: "none" }} aria-hidden="true" tabIndex={-1} />
+    </>
+  );
+}
+function CompanheiroAnimal({ f, muda, rolar = null }) {
   const vagas = vagasDeCompanheiro(f);
   const [aberto, setAberto] = useState(null);
+  const [recolhido, setRecolhido] = useState(lerRecolhido);
   if (!vagas) return null;
+  const recolher = () => { const v = !recolhido; setRecolhido(v); try { localStorage.setItem(CHAVE_COMPANHEIRO_RECOLHIDO, v ? "1" : "0"); } catch (e) { /* ok */ } };
+  const rolarFera = rolar ? (expressao, rotuloExtra) => rolar({ expressao, rotuloExtra }) : null;
   const lista = (f.companheiros || []).slice(0, vagas);
   const max = cargasDoCompanheiro(f);
   const mudaC = (id, patch) => muda({ companheiros: (f.companheiros || []).map((x) => (x.id === id ? { ...x, ...patch } : x)) });
   const abertoC = lista.find((c) => c.id === aberto) || null;
   return (
-    <Bloco titulo="Companheiro animal" cor={C.vela} extra={`Fera de ND até ${Math.max(0, ...ferasDisponiveis(f).map((x) => x.nd))} · ${max} cargas`}>
-      <div data-companheiros style={{ display: "grid", gap: 10 }}>
+    <Bloco titulo="Companheiro animal" cor={C.vela} extra={
+      <button type="button" onClick={recolher} aria-expanded={!recolhido} aria-label={recolhido ? "Abrir o companheiro animal" : "Recolher o companheiro animal"}
+        style={{ border: "none", background: "transparent", color: C.ossoSuave, cursor: "pointer", fontFamily: fM, fontSize: 10.5, display: "inline-flex", alignItems: "center", gap: 4 }}>
+        {recolhido ? <>{lista.map((c) => `${c.nome} ${cargasAtuais(f, c)}/${max}`).join(" · ") || "abrir"} <ChevronRight size={13} /></> : <>{`ND até ${Math.max(0, ...ferasDisponiveis(f).map((x) => x.nd))} · ${max} cargas`} <ChevronDown size={13} /></>}
+      </button>}>
+      {!recolhido && <div data-companheiros style={{ display: "grid", gap: 10 }}>
         {lista.map((c) => {
           const fera = feraPorId(c.fera);
           return (
             <div key={c.id} data-companheiro={c.fera} style={{ display: "grid", gap: 6, paddingBottom: 8, borderBottom: `1px dashed ${C.linha}` }}>
               <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
+                <RetratoDoCompanheiro f={f} c={c} mudaC={mudaC} />
                 <input aria-label="Nome do companheiro" value={c.nome || ""} onChange={(e) => mudaC(c.id, { nome: e.target.value })} style={{ ...campo, flex: "1 1 120px", width: "auto" }} />
                 <select aria-label="Fera do companheiro" value={c.fera} onChange={(e) => { const n = feraPorId(e.target.value); mudaC(c.id, { fera: e.target.value, ...(c.nome === fera?.nome ? { nome: n?.nome } : {}) }); }} style={{ ...campo, flex: "1 1 140px", width: "auto" }}>
                   {[fera, ...ferasDisponiveis(f, c.id).filter((x) => x.id !== c.fera)].filter(Boolean).map((x) => <option key={x.id} value={x.id}>{x.nome} (ND {x.nd})</option>)}
                 </select>
               </div>
               <CargasDoCompanheiro atual={cargasAtuais(f, c)} max={max} cor={COR_FERA()} onMudar={(n) => mudaC(c.id, { cargasPerdidas: max - n })} />
-              {fera && <FichaDaFera fera={fera} cor={COR_FERA()} />}
+              {fera && <FichaDaFera fera={fera} cor={COR_FERA()} compacto rolar={rolarFera} nome={c.nome} />}
               <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
                 <Botao onClick={() => setAberto(c.id)} title="Abrir num pop-up (com o link da imagem do token)">Ampliar</Botao>
                 <Botao onClick={() => porCompanheiroNaMesa(f, c.id)} title="Abre a Mesa e põe o token ao lado do seu">Pôr na Mesa</Botao>
@@ -906,8 +941,8 @@ function CompanheiroAnimal({ f, muda }) {
           </select>
         )}
         <div style={{ fontFamily: fM, fontSize: 10, color: C.ossoSuave }}>Na Mesa: abra o seu token e use “Pôr … ao lado”. O companheiro volta e recupera as cargas na Cena de descanso.</div>
-      </div>
-      {abertoC && <PopupDoCompanheiro f={f} c={abertoC} muda={muda} onFechar={() => setAberto(null)} />}
+      </div>}
+      {abertoC && <PopupDoCompanheiro f={f} c={abertoC} muda={muda} rolarFera={rolarFera} onFechar={() => setAberto(null)} />}
     </Bloco>
   );
 }
@@ -1884,7 +1919,7 @@ function FolhaFace({ f, fichas, muda, rolar, passarTurno, ataques, irPara, atrib
         {ataques}
         <IndiceHabilidades f={f} irPara={irPara} />
         <Bloco titulo="Anotações de cena"><Texto f={f} muda={muda} k="notasCena" rot="Anotações de cena" linhas={6} /></Bloco>
-        <CompanheiroAnimal f={f} muda={muda} />
+        <CompanheiroAnimal f={f} muda={muda} rolar={rolar} />
       </div>
     </div>
   );

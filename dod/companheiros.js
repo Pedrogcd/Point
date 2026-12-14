@@ -55,7 +55,7 @@ export const FERAS = [
   { id: "lhabrito", nome: "Lhabrito", nd: 3, pagina: 492, tamanho: "Grande", papel: "Complexo (Bruto)", pv: 60, reducao: 2, desloc: "10,5 m (7 q), escalada",
     atributos: { for: 3, des: 2, con: 1, int: -2, sab: 0, car: 1 }, protecoes: { for: 13, des: 14, con: 11, int: 8, sab: 10, car: 11 },
     passivas: ["Bruto: dado extra de dano (já na ficha); crítico com 19–20."],
-    acoes: [ataque("Cabeçada", "corpo a corpo", 5, "DES", "1,5 m (1 q)", "3d8+3 CONTUNDENTE"), ataque("Investida", "corpo a corpo", 5, "DES", "move até 10,5 m (7 q)", "Cabeçada +1d8")], bonus: [],
+    acoes: [ataque("Cabeçada", "corpo a corpo", 5, "DES", "1,5 m (1 q)", "3d8+3 CONTUNDENTE"), ataque("Investida", "corpo a corpo", 5, "DES", "move até 10,5 m (7 q) e dá a Cabeçada", "3d8+3+1d8 CONTUNDENTE")], bonus: [],
     companheiro: "Machucado, você tem +2 nos testes de ataque.",
     comando: "[ADICIONA] +1d8 PERFURANTE; crítico com 19–20." },
   { id: "lobo", nome: "Lobo", nd: 3, pagina: 493, tamanho: "Médio", papel: "Complexo (Bruto, Flanqueador)", pv: 60, reducao: 2, desloc: "10,5 m (7 q), escalada",
@@ -83,6 +83,12 @@ export const FERAS = [
     companheiro: "Telepatia a até 9 m (6 q) com criaturas de INT 3 ou mais.",
     comando: "[ADICIONA] +2d8 PSÍQUICO; crítico com 19–20; +1d6 se atacar com vantagem." },
 ];
+
+// 14/12: expressão de dano de uma ação ("3d8+4 PERFURANTE + 2d6 PSÍQUICO" → "3d8+4+2d6").
+export function expressaoDoDanoDaFera(dano) {
+  const partes = String(dano || "").match(/\d+d\d+(?:[+-]\d+(?!d))?/g);
+  return partes ? partes.join("+") : null;
+}
 
 export const feraPorId = (id) => FERAS.find((x) => x.id === id) || null;
 

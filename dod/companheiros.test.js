@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { FERAS, feraPorId, vagasDeCompanheiro, ferasDisponiveis, cargasDoCompanheiro, cargasAtuais, novoCompanheiro, companheirosAposDescanso, companheirosParaMesa, ladoDoToken } from "./companheiros.js";
+import { FERAS, feraPorId, expressaoDoDanoDaFera, vagasDeCompanheiro, ferasDisponiveis, cargasDoCompanheiro, cargasAtuais, novoCompanheiro, companheirosAposDescanso, companheirosParaMesa, ladoDoToken } from "./companheiros.js";
 import { descansoDaFicha } from "./progressao.js";
 import { tokenDeCompanheiro, podeMoverImagem } from "../mesa.js";
 
@@ -59,6 +59,14 @@ t("Mesa: token ao lado do dono (Grande = 2×2) ou trazido se já existe", () => 
   assert.deepEqual([centro.x, centro.y], [630, 630]);
   assert.ok(podeMoverImagem(o, { gm: false, camadaAtiva: "token", eu: "Ana", minhas: ["F"] }));
   assert.ok(!podeMoverImagem(o, { gm: false, camadaAtiva: "token", eu: "Bia", minhas: [] }));
+});
+
+t("expressão de dano das ações da fera", () => {
+  assert.equal(expressaoDoDanoDaFera("2d8+3 PERFURANTE"), "2d8+3");
+  assert.equal(expressaoDoDanoDaFera("3d8+4 PERFURANTE + 2d6 PSÍQUICO"), "3d8+4+2d6");
+  assert.equal(expressaoDoDanoDaFera("3d8+3+1d8 CONTUNDENTE"), "3d8+3+1d8");
+  assert.equal(expressaoDoDanoDaFera("—"), null);
+  for (const x of FERAS) for (const a of x.acoes) assert.ok(a.dano === "—" || expressaoDoDanoDaFera(a.dano), `${x.id} ${a.nome}`);
 });
 
 console.log(`companheiros.test.js: ${n} ok`);

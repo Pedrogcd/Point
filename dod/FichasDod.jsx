@@ -50,6 +50,7 @@ export function useFichasDod(supabase) {
   const [fichas, setFichas] = useState([]);
   const [erro, setErro] = useState(null);
   const timers = useRef({});
+  const apagadas = useRef(new Set()); // eco atrasado de um salvamento não ressuscita ficha apagada
   useEffect(() => {
     let vivo = true;
     async function carregar() {
@@ -63,7 +64,7 @@ export function useFichasDod(supabase) {
       // O eco de um salvamento mais antigo (o banco devolve cada gravação) não
       // pode desfazer o que foi editado depois: vale a versão mais nova.
       aoObjeto: (o) => {
-        if (o.tipo !== "ficha") return;
+        if (o.tipo !== "ficha" || apagadas.current.has(o.id)) return;
         setFichas((l) => {
           const atual = l.find((x) => x.id === o.id);
           if (atual && (Number(atual.editadoEm) || 0) > (Number(o.editadoEm) || 0)) return l;
@@ -84,6 +85,9 @@ export function useFichasDod(supabase) {
     }, 400);
   }
   async function apagar(id) {
+    // 14/12: um salvamento pendente (400 ms) não pode recriar a ficha apagada.
+    clearTimeout(timers.current[id]);
+    apagadas.current.add(id);
     setFichas((l) => tirarObjeto(l, id));
     try { await conexao.apagarObjeto(id); } catch (e) { setErro("Falhou ao apagar."); }
   }
@@ -164,7 +168,7 @@ function Lista({ fichas, gm, onAbrir, onNova, onApagar }) {
           const classe = CLASSES.find((c) => c.id === f.classe);
           return (
             <div key={f.id} data-ficha-dod={f.nome} style={{ position: "relative", background: C.painel, border: `1px solid ${C.linha}`, borderRadius: 12, overflow: "hidden" }}>
-              <button type="button" onClick={() => onAbrir(f.id)} style={{ display: "flex", gap: 12, width: "100%", textAlign: "left", padding: 14, border: "none", background: "transparent", color: C.osso, cursor: "pointer" }}>
+              <button type="button" onClick={() => onAbrir(f.id)} style={{ display: "flex", gap: 12, width: "100%", textAlign: "left", padding: gm ? "14px 14px 38px" : 14, border: "none", background: "transparent", color: C.osso, cursor: "pointer" }}>
                 <div style={{ width: 56, height: 56, borderRadius: "50%", flexShrink: 0, background: f.retrato ? `center/cover url("${f.retrato}")` : C.noite2, border: `2px solid ${C.vela}`, display: "flex", alignItems: "center", justifyContent: "center", fontFamily: fT, color: C.vela }}>
                   {!f.retrato && (f.nome || "?").slice(0, 1)}
                 </div>
@@ -180,8 +184,8 @@ function Lista({ fichas, gm, onAbrir, onNova, onApagar }) {
                 </div>
               </button>
               {gm && (
-                <button type="button" aria-label={`Apagar ${f.nome}`} title="Apagar ficha" onClick={() => { if (window.confirm(`Apagar a ficha de ${f.nome}?`)) onApagar(f.id); }}
-                  style={{ position: "absolute", top: 8, right: 8, border: "none", background: "transparent", color: C.ossoSuave, cursor: "pointer" }}><Trash2 size={14} /></button>
+                <button type="button" aria-label={`Apagar ${f.nome}`} title="Apagar ficha" onClick={() => { if (window.confirm(`Apagar a ficha de ${f.nome || "Sem nome"}? Não dá para desfazer.`)) onApagar(f.id); }}
+                  style={{ position: "absolute", bottom: 8, right: 8, display: "flex", alignItems: "center", gap: 4, padding: "3px 8px", borderRadius: 7, border: `1px solid ${C.vermelho}`, background: "transparent", color: C.vermelho, cursor: "pointer", fontFamily: fM, fontSize: 10.5 }}><Trash2 size={12} /> Apagar</button>
               )}
             </div>
           );
@@ -2464,7 +2468,7 @@ function FolhaInventario({ f, muda, rolarNoChat, gm }) {
   );
 }
 
-export function Ficha({ f, salvar, rolarNoChat, falarNoChat, onVoltar, gm, rotuloVoltar = "Todas as fichas", fichas = [] }) {
+export function Ficha({ f, salvar, rolarNoChat, falarNoChat, onVoltar, gm, rotuloVoltar = "Todas as fichas", fichas = [], onApagar = null }) {
   const [folha, setFolha] = useState("face");
   const [teste, setTeste] = useState({ atributo: "des", vantagem: "" });
   // 09/12: PDF contínuo — todas as folhas, uma embaixo da outra, numa página só.
@@ -2578,6 +2582,7 @@ export function Ficha({ f, salvar, rolarNoChat, falarNoChat, onVoltar, gm, rotul
         <span style={{ fontFamily: fM, fontSize: 11, color: C.ossoSuave }}>{[classe?.nome, `nível ${nivelDaFicha(f)}`, f.jogador].filter(Boolean).join(" · ")}</span>
         {erroPdf && <span role="alert" style={{ fontFamily: fM, fontSize: 11, color: C.vermelho }}>{erroPdf}</span>}
         {<span style={{ marginLeft: "auto", display: "flex", gap: 6 }}>
+              {gm && onApagar && <Botao cor={C.vermelho} onClick={() => { if (window.confirm(`Apagar a ficha de ${f.nome || "Sem nome"}? Não dá para desfazer.`)) onApagar(f.id); }} title="Apagar esta ficha (só o Mestre)"><Trash2 size={14} /> Apagar ficha</Botao>}
               <Botao onClick={() => setPdf("escuro")} cor={C.vela} title="Baixar a ficha inteira em PDF, numa página contínua, nas cores do app"><FileDown size={14} /> PDF</Botao>
               <Botao onClick={() => setPdf("claro")} cor={C.ossoSuave} title="PDF em versão clara: fundo branco e texto escuro, para imprimir em papel sem gastar tinta"><FileDown size={14} /> PDF claro</Botao>
               <label title="PDF resumido: talentos, façanhas e características ficam fechados, só com o nome (sem marcar, saem com a descrição completa)" style={{ display: "flex", alignItems: "center", gap: 4, fontFamily: fM, fontSize: 11, color: C.ossoSuave, cursor: "pointer" }}>
@@ -2658,7 +2663,7 @@ export default function FichasDod({ dados, gm }) {
     <div>
       {erro && <div role="alert" style={{ marginBottom: 10, color: C.vermelho, fontFamily: fX }}>{erro}</div>}
       {aberta
-        ? <Ficha f={aberta} fichas={fichas} gm={gm} salvar={salvar} rolarNoChat={rolarNoChat} falarNoChat={falarNoChat} onVoltar={() => setAbertaId(null)} />
+        ? <Ficha f={aberta} fichas={fichas} gm={gm} salvar={salvar} rolarNoChat={rolarNoChat} falarNoChat={falarNoChat} onVoltar={() => setAbertaId(null)} onApagar={(id) => { setAbertaId(null); apagar(id); }} />
         : <Lista fichas={fichas} gm={gm} onAbrir={setAbertaId} onApagar={apagar}
             onNova={() => { const f = fichaNova(`ficha:${novoId("f")}`); salvar(f); setAbertaId(f.id); }} />}
     </div>

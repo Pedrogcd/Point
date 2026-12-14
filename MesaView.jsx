@@ -23,7 +23,7 @@ import {
   caminhoDoTraco, cortarTracoNoRetangulo, criarConexaoMesa, gruposDeIdentidades, retanguloDeArraste, camadasDeNevoa,
   formaDaNevoa, encaixarPonto, circuloDeArraste, pontosPerto, fecharPoligono,
   CAMADAS_IMAGEM, camadaDaImagem, imagensDaCamada, tracoTocaRetangulo,
-  idDoJogador, jogadoresDaMesa, fichasDoJogador, tokenDePersonagem, podeMoverImagem,
+  idDoJogador, jogadoresDaMesa, fichasDoJogador, tokenDePersonagem, podeMoverImagem, tokenDeCompanheiro,
   mensagemVisivel, destinosDeSussurro, parseSussurro, rotuloDoDestino, dadosDaFicha, escolhaDaFicha, guardarEscolhaDaFicha,
   CENA_PRINCIPAL, cenasDaMesa, objetosDaCena, idDaCena, idDaConfig, comCena, estadoDaMesa, normalizarGiro, tokenNoPonto, moverPorSeta, moverPelaRegua, barrasDoToken, avaliarValor,
   cenaDoJogador, jogadoresNaCena, moverJogadorDeCena, levarTodosParaCena, apagarCena,
@@ -796,7 +796,7 @@ function ImagemMostrada({ m, onFechar }) {
   );
 }
 
-function PopupToken({ token, personagens, npcs, gm, minhas, resolverImagem, onAbrirFicha, onFechar, PainelAtaque, onPublicarAtaque, ResumoFicha = null, controles = null, onAtualizarFicha = null, onMostrar = null }) {
+function PopupToken({ token, personagens, npcs, gm, minhas, resolverImagem, onAbrirFicha, onFechar, PainelAtaque, onPublicarAtaque, ResumoFicha = null, controles = null, onAtualizarFicha = null, onMostrar = null, DetalheDoToken = null, acoesExtras = null }) {
   const ficha = token.fichaId ? (personagens || []).find((p) => p.id === token.fichaId) : null;
   const npc = token.npcId ? (npcs || []).find((n) => n.id === token.npcId) : null;
   const podeVerFicha = !!ficha && (gm || ficha.visivelJogador || (minhas || []).includes(ficha.id));
@@ -872,6 +872,10 @@ function PopupToken({ token, personagens, npcs, gm, minhas, resolverImagem, onAb
         )}
         {npc && !ficha && npc.texto && <p style={{ fontSize: 13, color: PARCHMENT, lineHeight: 1.5, marginTop: 12 }}>{npc.texto}</p>}
         {ficha && !podeVerFicha && <p style={{ fontSize: 12, color: MUTED, fontStyle: "italic", marginTop: 12 }}>Ficha guardada pelo Mestre.</p>}
+        {/* 14/12: detalhe vindo do sistema (ex.: companheiro animal no DoD) e
+            ações extras (pôr o companheiro ao lado do token do dono). */}
+        {DetalheDoToken && <DetalheDoToken token={token} gm={gm} minhas={minhas} />}
+        {acoesExtras}
         {/* 08/12: os controles do token (vida, condições, tamanho, camada,
             turno, excluir) moraram aqui: o clique simples não abre mais nada. */}
         {controles && (
@@ -1119,7 +1123,7 @@ function BarraDePlanos({ gm, cenas, cenaAtual, cenaJogadores, objetos, jogadores
   );
 }
 
-export default function MesaView({ gm, personagens, npcs, resolverImagem, supabase, onAbrirFicha, onAtualizarFicha, aoPassarTurno = null, aoFimDoCombate = null, iniciativaDe = null, Descritor = null, TextoComDescritores = null, PainelAtaque = null, sistema = SISTEMA_POINT, ResumoFicha = null, cartaoPublico = cartaoPublicoPoint }) {
+export default function MesaView({ gm, personagens, npcs, resolverImagem, supabase, onAbrirFicha, onAtualizarFicha, aoPassarTurno = null, aoFimDoCombate = null, iniciativaDe = null, Descritor = null, TextoComDescritores = null, PainelAtaque = null, sistema = SISTEMA_POINT, ResumoFicha = null, cartaoPublico = cartaoPublicoPoint, companheirosDe = null, DetalheDoToken = null, pedidoDeToken = null, aoAtenderPedido = null }) {
   // 07/12: a mesma Mesa serve ao Point (3d10 por sucessos) e ao Dance of the
   // Dead (Skyfall, d20) — `sistema` (mesa.js) escolhe o banco, os dados, as
   // condições e se há descritores do Point.
@@ -1800,6 +1804,23 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
     setPainel(null);
     setTimeout(() => setSelecionadoId(obj.id), 0);
   }
+  // 14/12: companheiro animal (Mestre das Feras) ao lado do token do dono.
+  function porCompanheiro(c) {
+    const obj = tokenDeCompanheiro(c, { objetosCena, tamanhoGrade: config.tamanhoGrade, centro: centroDaTela(), id: novoId("i"), ordem: proximaOrdem(), dono: gm ? null : eu });
+    salvar(obj);
+    if (gm) setCamadaAtiva(obj.camada);
+    setFerramenta("mover");
+    setTimeout(() => setSelecionadoId(obj.id), 0);
+  }
+  // Pedido vindo de fora (botão "Pôr na Mesa" da ficha): espera a mesa carregar.
+  // (e a tela ter tamanho e câmera, senão o centro cai no canto).
+  const porCompanheiroRef = useRef(porCompanheiro);
+  porCompanheiroRef.current = porCompanheiro;
+  useEffect(() => {
+    if (!pedidoDeToken || !carregado || !tamanho.w) return undefined;
+    const id = setTimeout(() => { porCompanheiroRef.current(pedidoDeToken); aoAtenderPedido?.(); }, 300);
+    return () => clearTimeout(id);
+  }, [pedidoDeToken, carregado, tamanho.w]); // eslint-disable-line react-hooks/exhaustive-deps
   // 10/12: imagem ou NPC arrastado da biblioteca (painel Imagens ou aba
   // "NPCs e imagens" em outra janela) cai no ponto onde foi solto. NPC vira
   // token redondo; imagem entra na camada aberta com 2 quadrados de largura.
@@ -3199,7 +3220,25 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
             token={tokenAbertoObj} personagens={personagens} npcs={npcs} gm={gm} minhas={minhas} resolverImagem={resolverImagem}
             onAbrirFicha={onAbrirFicha} onFechar={() => setTokenAberto(null)}
             PainelAtaque={PainelAtaque} onPublicarAtaque={publicarAtaque} ResumoFicha={ResumoFicha} onAtualizarFicha={onAtualizarFicha}
-            onMostrar={mostrarParaTodos}
+            onMostrar={mostrarParaTodos} DetalheDoToken={DetalheDoToken}
+            acoesExtras={(() => {
+              const fid = tokenAbertoObj.fichaId;
+              const lista = fid && companheirosDe && (gm || minhas.includes(fid)) ? companheirosDe(fid) : [];
+              if (!lista.length) return null;
+              return (
+                <div data-companheiros-do-token style={{ marginTop: 12, display: "flex", gap: 6, flexWrap: "wrap" }}>
+                  {lista.map((c) => {
+                    const ja = objetosCena.some((o) => o.tipo === "imagem" && o.companheiroId === c.id);
+                    return (
+                      <button key={c.id} type="button" onClick={() => { porCompanheiro(c); setTokenAberto(null); }} title={`${c.nome} (${c.fera}) ao lado deste token`}
+                        style={{ padding: "6px 10px", borderRadius: 8, border: `1px solid ${LINE}`, background: PANEL_2, cursor: "pointer", fontSize: 12.5, color: PARCHMENT }}>
+                        🐾 {ja ? `Trazer ${c.nome} para o lado` : `Pôr ${c.nome} ao lado`}
+                      </button>
+                    );
+                  })}
+                </div>
+              );
+            })()}
             controles={podeMexer(tokenAbertoObj) ? (
               <>
                 {gm && painelVidaDoToken(tokenAbertoObj)}

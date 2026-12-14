@@ -10,7 +10,9 @@ import MesaView, { CampoConta } from "./MesaView.jsx";
 import { SISTEMA_DOD, resumirDescricao } from "./mesa.js";
 import { supabase } from "./supabaseClient.js";
 import { senhaGmConfere, gmLiberadoNoNavegador, liberarGmComSenha, bloquearGmNoNavegador } from "./gmSenha.js";
-import FichasDod, { useFichasDod, Ficha as FichaDod } from "./dod/FichasDod.jsx";
+import FichasDod, { useFichasDod, Ficha as FichaDod, EVENTO_POR_COMPANHEIRO } from "./dod/FichasDod.jsx";
+import { companheirosParaMesa, feraPorId, cargasAtuais, cargasDoCompanheiro } from "./dod/companheiros.js";
+import { FichaDaFera, CargasDoCompanheiro } from "./dod/Companheiro.jsx";
 import { RolagemDod, RolagensNaMiniFicha } from "./dod/MiniFichaRolagens.jsx";
 import CompendioDod from "./dod/CompendioDod.jsx";
 import { C, aplicarTema, lerTemaDod, salvarTemaDod } from "./dod/tema.js";
@@ -274,6 +276,28 @@ function expressaoDaIniciativa(f) {
   return { expressao, rotulo: `Iniciativa${ini.dados.length ? ` (+${ini.dados.join("+")})` : ""}` };
 }
 
+// 14/12: pop-up do token de um companheiro animal na Mesa: cargas (editam
+// a ficha do dono) e a ficha da fera.
+const COR_FERA_MESA = { texto: "#2B2116", suave: "#6B5D45", linha: "#C9B78E", destaque: "#8A5A1F" };
+function detalheDoCompanheiro(fichas, salvar) {
+  return function DetalheDoToken({ token, gm, minhas }) {
+    if (!token.companheiroId) return null;
+    const f = fichas.find((x) => x.id === token.companheiroDe);
+    const c = f && (f.companheiros || []).find((x) => x.id === token.companheiroId);
+    if (!c) return <p style={{ fontSize: 12, color: "#6B5D45", fontStyle: "italic", marginTop: 12 }}>Companheiro sem vínculo (a ficha do dono não o tem mais).</p>;
+    const pode = gm || (minhas || []).includes(f.id);
+    const max = cargasDoCompanheiro(f);
+    return (
+      <div data-companheiro-na-mesa style={{ marginTop: 10, display: "grid", gap: 8 }}>
+        <div style={{ fontSize: 12.5, color: "#6B5D45" }}>{feraPorId(c.fera)?.nome} · companheiro de {f.nome || "—"}</div>
+        <CargasDoCompanheiro atual={cargasAtuais(f, c)} max={max} cor={COR_FERA_MESA}
+          onMudar={pode ? (n) => salvar({ ...f, companheiros: f.companheiros.map((x) => (x.id === c.id ? { ...x, cargasPerdidas: max - n } : x)) }) : null} />
+        <FichaDaFera fera={feraPorId(c.fera)} cor={COR_FERA_MESA} mestre={pode} />
+      </div>
+    );
+  };
+}
+
 export default function DodApp({ onTrocarSite }) {
   const [aba, setAba] = useState("inicio");
   const dadosFichas = useFichasDod(supabase);
@@ -289,6 +313,14 @@ export default function DodApp({ onTrocarSite }) {
     ],
   }));
   const [modo, setModoState] = useState(lerModoDod);
+  // 14/12: "Pôr na Mesa" do companheiro animal (vem da ficha).
+  const [pedidoCompanheiro, setPedidoCompanheiro] = useState(null);
+  useEffect(() => {
+    const pedir = (e) => { if (e.detail) { setPedidoCompanheiro(e.detail); setAba("mesa"); window.scrollTo(0, 0); } };
+    window.addEventListener(EVENTO_POR_COMPANHEIRO, pedir);
+    return () => window.removeEventListener(EVENTO_POR_COMPANHEIRO, pedir);
+  }, []);
+  const DetalheDoToken = useMemo(() => detalheDoCompanheiro(dadosFichas.fichas, dadosFichas.salvar), [dadosFichas.fichas, dadosFichas.salvar]);
   const [fichaPopupId, setFichaPopupId] = useState(null);
   const fichaPopup = fichaPopupId ? dadosFichas.fichas.find((f) => f.id === fichaPopupId) || null : null;
   const [tema, setTemaState] = useState(lerTemaDod);
@@ -345,6 +377,8 @@ export default function DodApp({ onTrocarSite }) {
           <RolagemDod.Provider value={{ rolarNoChat: dadosFichas.rolarNoChat, gm: modo === "gm" }}>
           <MesaView cartaoPublico={cartaoPublicoDod} gm={modo === "gm"} personagens={personagensMesa} npcs={npcsDaMesa} supabase={supabase} resolverImagem={(u) => u} sistema={SISTEMA_DOD}
             ResumoFicha={ResumoFichaDod} onAbrirFicha={(id) => setFichaPopupId(id)}
+            companheirosDe={(id) => { const f = dadosFichas.fichas.find((x) => x.id === id); return f ? companheirosParaMesa(f) : []; }}
+            DetalheDoToken={DetalheDoToken} pedidoDeToken={pedidoCompanheiro} aoAtenderPedido={() => setPedidoCompanheiro(null)}
             onAtualizarFicha={(id, patch) => { const f = dadosFichas.fichas.find((x) => x.id === id); if (f) dadosFichas.salvar({ ...f, ...patch }); }}
             aoPassarTurno={({ sai, entra }) => dadosFichas.fichas.forEach((f) => { const situacoes = expirarEfeitos(f, { sai, entra }); const usosGastos = sai === f.id ? usosAposTurno(f) : null; if (situacoes || usosGastos) dadosFichas.salvar({ ...f, ...(situacoes ? { situacoes } : {}), ...(usosGastos ? { usosGastos } : {}) }); })}
             aoFimDoCombate={() => dadosFichas.fichas.map((f) => { const r = fimDaCena(f); if (!r) return null; dadosFichas.salvar({ ...f, situacoes: r.situacoes }); return { nome: f.nome || "Ficha", efeitos: r.nomes }; }).filter(Boolean)}

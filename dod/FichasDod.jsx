@@ -26,6 +26,8 @@ import { efeitosDaFicha, alternarSituacao, expirarEfeitos, EFEITOS_RECEBIDOS, EF
 import { ganhoDoNivel, recursosDaClasse, resumoAutomatico, sincronizarHabilidades, sincronizarMagiasDeTalentos, escolhasDaFicha, travaDaOpcao, usosDaHabilidade, descansoDaFicha, usosAposTurno, sincronizarArmasNaturais, ARMAS_NATURAIS, tipoDaArmaNatural } from "./progressao.js";
 import { magiasPrincipais, paraFicha, CAMADAS_DE_MAGIA } from "./magias.js";
 import { uploadPortrait } from "../imageUpload.js";
+import { feraPorId, ferasDisponiveis, vagasDeCompanheiro, cargasDoCompanheiro, cargasAtuais, novoCompanheiro, companheirosParaMesa } from "./companheiros.js";
+import { FichaDaFera, CargasDoCompanheiro } from "./Companheiro.jsx";
 import AjustarRetrato from "./AjustarRetrato.jsx";
 import { RolagemNaMesa } from "../MesaView.jsx";
 import { CONDICOES_SKYFALL, criarConexaoMesa, ESPACO_DOD, novoId, juntarObjeto, tirarObjeto, rolarExpressao, mensagemDeRolagem, mensagemDeFala, lerCorDoDado } from "../mesa.js";
@@ -829,6 +831,87 @@ function UsosEDescanso({ f, muda, passarTurno }) {
   );
 }
 
+// 14/12: Companheiro Animal (Mestre das Feras, p. 191): escolha da fera
+// (ND até o bônus de proficiência), cargas de vida, ficha da fera num
+// pop-up e botão para pôr o token na Mesa ao lado do dono.
+export const EVENTO_POR_COMPANHEIRO = "dod-por-companheiro";
+const COR_FERA = () => ({ texto: C.osso, suave: C.ossoSuave, linha: C.linha, destaque: C.vela });
+function PopupDoCompanheiro({ f, c, muda, onFechar }) {
+  const fera = feraPorId(c.fera);
+  useEffect(() => {
+    const tecla = (e) => { if (e.key === "Escape") onFechar(); };
+    window.addEventListener("keydown", tecla);
+    return () => window.removeEventListener("keydown", tecla);
+  }, [onFechar]);
+  const mudaC = (patch) => muda({ companheiros: (f.companheiros || []).map((x) => (x.id === c.id ? { ...x, ...patch } : x)) });
+  return (
+    <div data-popup-companheiro onClick={(e) => { e.stopPropagation(); onFechar(); }} style={{ position: "fixed", inset: 0, zIndex: 60, background: "#0008", display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
+      <div role="dialog" aria-modal="true" aria-label={`Companheiro: ${c.nome}`} onClick={(e) => e.stopPropagation()}
+        style={{ width: "min(560px, 100%)", maxHeight: "85vh", overflowY: "auto", boxSizing: "border-box", background: C.painel, border: `1px solid ${C.vela}`, borderRadius: 12, padding: 16, display: "grid", gap: 10, boxShadow: "0 12px 40px #0008" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+          {c.retrato ? <img src={c.retrato} alt="" style={{ width: 46, height: 46, borderRadius: "50%", objectFit: "cover", border: `2px solid ${C.vela}` }} /> : <span style={{ fontSize: 30 }}>🐾</span>}
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <strong style={{ fontFamily: fT, fontSize: 17, color: C.osso }}>{c.nome}</strong>
+            <div style={{ fontFamily: fM, fontSize: 11, color: C.ossoSuave }}>{fera?.nome} · companheiro de {f.nome || "—"}</div>
+          </div>
+          <button type="button" aria-label="Fechar" onClick={onFechar} style={{ border: "none", background: "transparent", color: C.ossoSuave, cursor: "pointer" }}><X size={16} /></button>
+        </div>
+        <CargasDoCompanheiro atual={cargasAtuais(f, c)} max={cargasDoCompanheiro(f)} cor={COR_FERA()} onMudar={(n) => mudaC({ cargasPerdidas: cargasDoCompanheiro(f) - n })} />
+        <FichaDaFera fera={fera} cor={COR_FERA()} />
+        <Campo rot="Imagem do token (link)"><input aria-label="Imagem do companheiro" value={c.retrato || ""} placeholder="https://…" onChange={(e) => mudaC({ retrato: e.target.value })} style={campo} /></Campo>
+        <Botao cheio onClick={() => { onFechar(); porCompanheiroNaMesa(f, c.id); }} title="Abre a Mesa e põe o token ao lado do seu">Pôr na Mesa</Botao>
+      </div>
+    </div>
+  );
+}
+function porCompanheiroNaMesa(f, id) {
+  const comp = companheirosParaMesa(f).find((x) => x.id === id);
+  if (comp) window.dispatchEvent(new CustomEvent(EVENTO_POR_COMPANHEIRO, { detail: comp }));
+}
+function CompanheiroAnimal({ f, muda }) {
+  const vagas = vagasDeCompanheiro(f);
+  const [aberto, setAberto] = useState(null);
+  if (!vagas) return null;
+  const lista = (f.companheiros || []).slice(0, vagas);
+  const max = cargasDoCompanheiro(f);
+  const mudaC = (id, patch) => muda({ companheiros: (f.companheiros || []).map((x) => (x.id === id ? { ...x, ...patch } : x)) });
+  const abertoC = lista.find((c) => c.id === aberto) || null;
+  return (
+    <Bloco titulo="Companheiro animal" cor={C.vela} extra={`Fera de ND até ${Math.max(0, ...ferasDisponiveis(f).map((x) => x.nd))} · ${max} cargas`}>
+      <div data-companheiros style={{ display: "grid", gap: 10 }}>
+        {lista.map((c) => {
+          const fera = feraPorId(c.fera);
+          return (
+            <div key={c.id} data-companheiro={c.fera} style={{ display: "grid", gap: 6, paddingBottom: 8, borderBottom: `1px dashed ${C.linha}` }}>
+              <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
+                <input aria-label="Nome do companheiro" value={c.nome || ""} onChange={(e) => mudaC(c.id, { nome: e.target.value })} style={{ ...campo, flex: "1 1 120px", width: "auto" }} />
+                <select aria-label="Fera do companheiro" value={c.fera} onChange={(e) => { const n = feraPorId(e.target.value); mudaC(c.id, { fera: e.target.value, ...(c.nome === fera?.nome ? { nome: n?.nome } : {}) }); }} style={{ ...campo, flex: "1 1 140px", width: "auto" }}>
+                  {[fera, ...ferasDisponiveis(f, c.id).filter((x) => x.id !== c.fera)].filter(Boolean).map((x) => <option key={x.id} value={x.id}>{x.nome} (ND {x.nd})</option>)}
+                </select>
+              </div>
+              <CargasDoCompanheiro atual={cargasAtuais(f, c)} max={max} cor={COR_FERA()} onMudar={(n) => mudaC(c.id, { cargasPerdidas: max - n })} />
+              {fera && <div style={{ fontFamily: fM, fontSize: 10.5, color: C.ossoSuave, lineHeight: 1.45 }}>{fera.companheiro} · Atacar e Machucar: {fera.comando}</div>}
+              <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                <Botao onClick={() => setAberto(c.id)} title="Ficha da fera, cargas e imagem">Ver companheiro</Botao>
+                <Botao onClick={() => porCompanheiroNaMesa(f, c.id)} title="Abre a Mesa e põe o token ao lado do seu">Pôr na Mesa</Botao>
+                <Botao cor={C.ossoSuave} onClick={() => { if (window.confirm(`Desfazer o vínculo com ${c.nome}?`)) muda({ companheiros: (f.companheiros || []).filter((x) => x.id !== c.id) }); }} title="Desfazer o vínculo" style={{ marginLeft: "auto" }}><Trash2 size={13} /></Botao>
+              </div>
+            </div>
+          );
+        })}
+        {lista.length < vagas && (
+          <select aria-label="Escolher a fera do companheiro" value="" onChange={(e) => e.target.value && muda({ companheiros: [...lista, novoCompanheiro(f, e.target.value)] })} style={campo}>
+            <option value="">{lista.length ? "Escolher o segundo companheiro (Feras, no Plural)…" : "Escolher a fera (num descanso longo)…"}</option>
+            {ferasDisponiveis(f).map((x) => <option key={x.id} value={x.id}>{x.nome} — ND {x.nd} · {x.tamanho} · {x.companheiro}</option>)}
+          </select>
+        )}
+        <div style={{ fontFamily: fM, fontSize: 10, color: C.ossoSuave }}>Na Mesa: abra o seu token e use “Pôr … ao lado”. O companheiro volta e recupera as cargas na Cena de descanso.</div>
+      </div>
+      {abertoC && <PopupDoCompanheiro f={f} c={abertoC} muda={muda} onFechar={() => setAberto(null)} />}
+    </Bloco>
+  );
+}
+
 function CartaoHabilidade({ f, h, muda, rolarNoChat, falarNoChat, gm, vantagem, onResultado }) {
   const [editando, setEditando] = useState(!h.nome || h._nova);
   const auto = modsAutomaticas(f, h);
@@ -1619,6 +1702,7 @@ function Combate({ f, fichas, muda, rolar, passarTurno }) {
       </Bloco>
 
       <UsosEDescanso f={f} muda={muda} passarTurno={passarTurno} />
+      <CompanheiroAnimal f={f} muda={muda} />
 
       <Bloco titulo="Catarse" cor={C.vela} extra="1d6 · soma ou subtrai">
         <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>

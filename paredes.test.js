@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { paredesDaCena, segmentosQueBloqueiam, segmentosSeCruzam, caminhoBloqueado, movimentoBloqueado, encaixarNoCanto, paredeNoPonto, novaParede, poligonoDeVisao, pontoNoPoligono } from "./paredes.js";
+import { paredesDaCena, segmentosQueBloqueiam, segmentosSeCruzam, caminhoBloqueado, movimentoBloqueado, encaixarNoCanto, paredeNoPonto, novaParede, poligonoDeVisao, pontoNoPoligono, celulasNaVisao, codificarCelulas, decodificarCelulas, caminhoDasCelulas } from "./paredes.js";
 
 const parede = novaParede({ id: "w1", pontos: [[140, 0], [140, 140], [140, 140]] });
 const porta = novaParede({ id: "w2", pontos: [[140, 140], [140, 210]], porta: true });
@@ -50,5 +50,21 @@ describe("visão dinâmica", () => {
     const aberta = poligonoDeVisao([20, 50], [...sala, ...segmentosQueBloqueiam([{ ...porta, aberta: true }])], mesa);
     assert.equal(pontoNoPoligono([80, 50], aberta), true);
     assert.equal(pontoNoPoligono([80, 5], aberta), false);
+  });
+});
+
+describe("memória do explorado", () => {
+  const cfg = { largura: 700, altura: 700, tamanhoGrade: 70 };
+  it("só marca os quadrados do lado de cá da parede", () => {
+    const segs = [[350, 0, 350, 700]];
+    const vistas = celulasNaVisao([poligonoDeVisao([100, 100], segs, cfg)], cfg);
+    assert.equal(vistas.size, 50);
+    assert.ok(vistas.has(0) && vistas.has(4) && !vistas.has(5));
+  });
+  it("codifica e decodifica", () => {
+    const s = new Set([0, 7, 8, 99]);
+    assert.deepEqual([...decodificarCelulas(codificarCelulas(s, 100), 100)].sort((a, b) => a - b), [0, 7, 8, 99]);
+    assert.equal(decodificarCelulas("", 100).size, 0);
+    assert.equal(caminhoDasCelulas(new Set([0, 1]), cfg), "M0 0h140v70h-140z");
   });
 });

@@ -146,3 +146,64 @@ export function pontoNoPoligono([x, y], pol) {
   }
   return dentro;
 }
+
+// ---- 15/12/2026: memória do explorado ------------------------------------
+// Quadrados da grade cujo centro já esteve na visão de um token. Guardados
+// como um mapa de bits em base64 (1 bit por quadrado).
+export function gradeDaMesa({ largura, altura, tamanhoGrade }) {
+  const g = tamanhoGrade > 0 ? tamanhoGrade : 70;
+  return { g, cols: Math.ceil(largura / g), rows: Math.ceil(altura / g) };
+}
+export function celulasNaVisao(poligonos, config) {
+  const { g, cols, rows } = gradeDaMesa(config);
+  const vistas = new Set();
+  for (const pol of poligonos || []) {
+    if (!pol || pol.length < 3) continue;
+    const xs = pol.map((p) => p[0]);
+    const ys = pol.map((p) => p[1]);
+    const x0 = Math.max(0, Math.floor(Math.min(...xs) / g));
+    const x1 = Math.min(cols - 1, Math.floor(Math.max(...xs) / g));
+    const y0 = Math.max(0, Math.floor(Math.min(...ys) / g));
+    const y1 = Math.min(rows - 1, Math.floor(Math.max(...ys) / g));
+    for (let cy = y0; cy <= y1; cy++) {
+      for (let cx = x0; cx <= x1; cx++) {
+        const i = cy * cols + cx;
+        if (!vistas.has(i) && pontoNoPoligono([(cx + 0.5) * g, (cy + 0.5) * g], pol)) vistas.add(i);
+      }
+    }
+  }
+  return vistas;
+}
+export function codificarCelulas(celulas, total) {
+  const bytes = new Uint8Array(Math.ceil(total / 8));
+  for (const i of celulas) if (i >= 0 && i < total) bytes[i >> 3] |= 1 << (i & 7);
+  let s = "";
+  for (const b of bytes) s += String.fromCharCode(b);
+  return btoa(s);
+}
+export function decodificarCelulas(texto, total) {
+  const set = new Set();
+  if (!texto) return set;
+  let s = "";
+  try { s = atob(texto); } catch (e) { return set; }
+  for (let k = 0; k < s.length; k++) {
+    const b = s.charCodeAt(k);
+    for (let bit = 0; bit < 8; bit++) if (b & (1 << bit)) { const i = k * 8 + bit; if (i < total) set.add(i); }
+  }
+  return set;
+}
+// Caminho SVG dos quadrados (faixas horizontais juntas).
+export function caminhoDasCelulas(celulas, config) {
+  const { g, cols, rows } = gradeDaMesa(config);
+  const partes = [];
+  for (let cy = 0; cy < rows; cy++) {
+    let ini = -1;
+    for (let cx = 0; cx <= cols; cx++) {
+      const tem = cx < cols && celulas.has(cy * cols + cx);
+      if (tem && ini < 0) ini = cx;
+      if (!tem && ini >= 0) { partes.push(`M${ini * g} ${cy * g}h${(cx - ini) * g}v${g}h${-(cx - ini) * g}z`); ini = -1; }
+    }
+  }
+  return partes.join("");
+}
+export const idDoExplorado = (cena, jogadorId) => `explorado:${cena}:${jogadorId}`;

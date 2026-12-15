@@ -1038,7 +1038,7 @@ function PainelTurnos({ ini, gm, aoSalvar, aoFechar, aoLimpar = null, aoComecar 
 // Planos (09/11): abas acima do tabuleiro. O Mestre troca de plano, cria,
 // renomeia, apaga e diz onde cada jogador está; o jogador só vê o nome do
 // plano em que está (quando há mais de um).
-function BarraDePlanos({ gm, cenas, cenaAtual, cenaJogadores, objetos, jogadores, aoVer, aoNova, aoRenomear, aoExcluir, aoMoverJogador, aoLevarTodos, aoReordenar, aoDuplicar, aoOcultar, aoPuxarCamera }) {
+function BarraDePlanos({ gm, cenas, cenaAtual, cenaJogadores, objetos, jogadores, aoVer, aoNova, aoMontarMansao, aoRenomear, aoExcluir, aoMoverJogador, aoLevarTodos, aoReordenar, aoDuplicar, aoOcultar, aoPuxarCamera }) {
   const [aberto, setAberto] = useState(false);
   const [arrastando, setArrastando] = useState(null);
   const [sobre, setSobre] = useState(null);
@@ -1086,6 +1086,9 @@ function BarraDePlanos({ gm, cenas, cenaAtual, cenaJogadores, objetos, jogadores
           );
         })}
         <button type="button" onClick={aoNova} title="Novo plano" aria-label="Novo plano" style={mini}><Plus size={14} /></button>
+        {gm && aoMontarMansao && !cenas.some((c) => String(c.id).startsWith("mansao-")) && (
+          <button type="button" onClick={aoMontarMansao} title="Montar campanha: Mansão (10 planos com mapas, paredes e portas)" data-montar-mansao style={mini}><Castle size={14} /> Mansão</button>
+        )}
         <span style={{ flex: 1 }} />
         <button type="button" onClick={() => setAberto((v) => !v)} aria-expanded={aberto} title="Onde estão os jogadores" style={mini}>
           <Users size={14} /> Neste plano: {aqui.length}
@@ -2846,7 +2849,7 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
       <div style={{ display: "flex", flexDirection: "column", gap: 6, minHeight: 0, minWidth: 0 }}>
       <BarraDePlanos
         gm={gm} cenas={cenas} cenaAtual={cenaAtual} cenaJogadores={cenaJogadores} objetos={objetos} jogadores={jogadores}
-        aoVer={verCena} aoNova={novaCena} aoRenomear={renomearCena} aoExcluir={excluirCena}
+        aoVer={verCena} aoNova={novaCena} aoMontarMansao={montarMansao} aoRenomear={renomearCena} aoExcluir={excluirCena}
         aoMoverJogador={moverJogador} aoLevarTodos={levarTodos}
         aoReordenar={reordenarCena} aoDuplicar={duplicarPlano} aoOcultar={alternarOculto} aoPuxarCamera={puxarCamera}
       />

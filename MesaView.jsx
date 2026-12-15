@@ -16,7 +16,7 @@ import {
   Copy, EyeOff, Focus, ChevronLeft, ChevronRight, Ruler, Swords, SkipForward, SkipBack, Tag,
   Type, Triangle, BookOpen, ListOrdered, MapPin, Images, History, BrickWall, Castle, DoorOpen, DoorClosed,
 } from "lucide-react";
-import { paredesDaCena, segmentosQueBloqueiam, movimentoBloqueado, encaixarNoCanto, paredeNoPonto, meioDaPorta, novaParede, TIPO_PAREDE } from "./paredes.js";
+import { paredesDaCena, segmentosQueBloqueiam, movimentoBloqueado, encaixarNoCanto, paredeNoPonto, meioDaPorta, novaParede, TIPO_PAREDE, poligonoDeVisao, centroDoToken } from "./paredes.js";
 import { objetosDaMansao, PREFIXO_MANSAO } from "./mapasMansao.js";
 import {
   tamanhoEmQuadrados, CORES_DESENHO, ALVO_PADRAO, MAX_DADOS, AUTOR_MESTRE, ALVOS_DE_ROLAGEM,
@@ -1689,6 +1689,19 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
   const nevoas = camadasDeNevoa(objetosCena);
   const paredes = paredesDaCena(objetosCena);
   const segsParede = segmentosQueBloqueiam(paredes);
+  // 15/12 (Pedro): visão dinâmica. Em plano com paredes, o jogador só vê o
+  // que os tokens dele enxergam (paredes e portas fechadas cortam a visão).
+  // Sem token no plano, não vê nada. O Mestre vê tudo; com um token de
+  // jogador selecionado, vê o contorno do que ele enxerga.
+  const olhosDoJogador = !gm && paredes.length > 0
+    ? imagens.filter((o) => camadaDaImagem(o) === "token" && podeMoverImagem(o, { gm: false, camadaAtiva: "token", eu, minhas }))
+    : [];
+  const chaveVisao = `${olhosDoJogador.map((o) => `${o.id}:${o.x},${o.y},${o.w},${o.h}`).join("|")}#${segsParede.map((g) => g.join(",")).join(";")}#${config.largura}x${config.altura}`;
+  const poligonosVisao = useMemo(
+    () => olhosDoJogador.map((o) => ({ id: o.id, pontos: poligonoDeVisao(centroDoToken(o), segsParede, config) })),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [chaveVisao],
+  );
   // Jogador não atravessa parede nem porta fechada; o Mestre passa por tudo.
   const barra = (antes, depois) => !gm && camadaDaImagem(antes) === "token" && movimentoBloqueado(antes, depois, segsParede);
   // 09/11: ordem de turno (iniciativa) do plano atual — o Mestre monta e
@@ -1782,6 +1795,11 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
     publicar(mensagemDeFala(AUTOR_MESTRE, textoDaIniciativa(resumo, rotulo), opcoesMsg("")));
   }
   const selecionado = imagens.find((o) => o.id === selecionadoId) || null;
+  const visaoDoSelecionado = useMemo(() => {
+    if (!gm || !paredes.length || !selecionado || camadaDaImagem(selecionado) !== "token" || !(selecionado.dono || selecionado.fichaId)) return null;
+    return poligonoDeVisao(centroDoToken(selecionado), segsParede, config);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [gm, selecionado?.id, selecionado?.x, selecionado?.y, selecionado?.w, selecionado?.h, chaveVisao]);
   const proximaOrdem = () => (objetos.reduce((m, o) => Math.max(m, o.ordem ?? 0), 0) + 1);
   const podeMexer = (o) => podeMoverImagem(o, { gm, camadaAtiva, eu, minhas });
   // Tokens de personagem (07/11): painel pra colocar, pop-up no duplo
@@ -2982,6 +3000,20 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
                 areaRef.current.setPointerCapture?.(ev.pointerId);
               }}>{t.texto}</text>
           ))}
+          {/* 15/12: visão dinâmica do jogador (plano com paredes) */}
+          {!gm && paredes.length > 0 && (
+            <>
+              <mask id="mesa-visao" maskUnits="userSpaceOnUse" x={-30} y={-30} width={config.largura + 60} height={config.altura + 60}>
+                <rect x={-30} y={-30} width={config.largura + 60} height={config.altura + 60} fill="white" />
+                {poligonosVisao.map((v) => <polygon key={v.id} points={v.pontos.map((p) => p.join(",")).join(" ")} fill="black" />)}
+              </mask>
+              <rect x={-30} y={-30} width={config.largura + 60} height={config.altura + 60} mask="url(#mesa-visao)" pointerEvents="none" fill="#0E0C0A" data-visao={poligonosVisao.length} />
+            </>
+          )}
+          {gm && paredes.length > 0 && visaoDoSelecionado && (
+            <polygon points={visaoDoSelecionado.map((p) => p.join(",")).join(" ")} fill="#F3E9D214" stroke={BRASS} strokeWidth={2 / cam.zoom}
+              strokeDasharray={`${8 / cam.zoom} ${6 / cam.zoom}`} pointerEvents="none" data-visao-gm="1" />
+          )}
           {/* 07/12: pings */}
           {pings.filter((p) => (p.cena || CENA_PRINCIPAL) === cenaAtual).map((p, i) => {
             const idade = Math.min(1, (Date.now() - (p.t || 0)) / DURACAO_PING);

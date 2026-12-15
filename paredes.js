@@ -96,3 +96,53 @@ export function novaParede({ id, pontos, porta = false, ordem = 0 }) {
     ? { id, tipo: TIPO_PAREDE, porta: true, aberta: false, ordem, pontos: [limpos[0], limpos[limpos.length - 1]] }
     : { id, tipo: TIPO_PAREDE, ordem, pontos: limpos };
 }
+
+// ---- 15/12/2026: visão dinâmica (etapa 2) -------------------------------
+// Polígono do que se vê a partir de `origem`: raios lançados para cada ponta
+// de parede (e um pouco antes e depois dela), parando na parede ou porta
+// fechada mais perto. A borda da mesa também fecha a visão.
+function bateNoRaio(ox, oy, dx, dy, [ax, ay, bx, by]) {
+  const sx = bx - ax;
+  const sy = by - ay;
+  const den = dx * sy - dy * sx;
+  if (Math.abs(den) < 1e-12) return Infinity;
+  const t = ((ax - ox) * sy - (ay - oy) * sx) / den;
+  const u = ((ax - ox) * dy - (ay - oy) * dx) / den;
+  return t > 1e-9 && u >= -1e-9 && u <= 1 + 1e-9 ? t : Infinity;
+}
+
+export function poligonoDeVisao(origem, segs, { largura, altura }) {
+  const [ox, oy] = origem;
+  const todos = [...(segs || []), [0, 0, largura, 0], [largura, 0, largura, altura], [largura, altura, 0, altura], [0, altura, 0, 0]];
+  const pontas = new Map();
+  for (const [ax, ay, bx, by] of todos) { pontas.set(`${ax},${ay}`, [ax, ay]); pontas.set(`${bx},${by}`, [bx, by]); }
+  const angulos = [];
+  for (const [px, py] of pontas.values()) {
+    const a = Math.atan2(py - oy, px - ox);
+    angulos.push(a - 1e-4, a, a + 1e-4);
+  }
+  angulos.sort((a, b) => a - b);
+  const pontos = [];
+  for (const a of angulos) {
+    const dx = Math.cos(a);
+    const dy = Math.sin(a);
+    let t = Infinity;
+    for (const s of todos) { const tt = bateNoRaio(ox, oy, dx, dy, s); if (tt < t) t = tt; }
+    if (t === Infinity) continue;
+    const p = [Math.round((ox + dx * t) * 10) / 10, Math.round((oy + dy * t) * 10) / 10];
+    const ult = pontos[pontos.length - 1];
+    if (!ult || ult[0] !== p[0] || ult[1] !== p[1]) pontos.push(p);
+  }
+  return pontos;
+}
+
+// Ponto dentro do polígono (par-ímpar).
+export function pontoNoPoligono([x, y], pol) {
+  let dentro = false;
+  for (let i = 0, j = pol.length - 1; i < pol.length; j = i++) {
+    const [xi, yi] = pol[i];
+    const [xj, yj] = pol[j];
+    if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) dentro = !dentro;
+  }
+  return dentro;
+}

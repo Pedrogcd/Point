@@ -18,7 +18,7 @@ import {
 } from "lucide-react";
 import {
   tamanhoEmQuadrados, CORES_DESENHO, ALVO_PADRAO, MAX_DADOS, AUTOR_MESTRE, ALVOS_DE_ROLAGEM,
-  novoId, parseComandoRolagem, rolarDados, identidadesDaMesa, mensagemDeFala, mensagemDeRolagem,
+  novoId, parseComandoRolagem, rolarComModificadores, modificadoresDoTexto, planoDaRolagem, identidadesDaMesa, mensagemDeFala, mensagemDeRolagem,
   juntarMensagem, juntarObjeto, tirarObjeto, configDaMesa, encaixarNaGrade, simplificarPontos,
   caminhoDoTraco, cortarTracoNoRetangulo, criarConexaoMesa, gruposDeIdentidades, retanguloDeArraste, camadasDeNevoa,
   formaDaNevoa, encaixarPonto, circuloDeArraste, pontosPerto, fecharPoligono,
@@ -174,7 +174,8 @@ function CartaoRolagem({ r, animar = false, onRerrolar }) {
           const sucesso = d === 10 || d >= r.alvo;
           // 09/11: o dado que acabou de ser re-rolado ganha contorno
           // tracejado; com permissão, cada dado é um botão de re-rolar.
-          const rerrolado = r.rerrolagem?.indice === i;
+          const troca = (r.trocas || []).find((t) => t.indice === i);
+          const rerrolado = r.rerrolagem?.indice === i || !!troca;
           const estilo = {
             width: 26, height: 26, borderRadius: 5, display: "inline-flex", alignItems: "center", justifyContent: "center",
             fontFamily: "'IBM Plex Mono', monospace", fontSize: 12.5, fontWeight: 700, padding: 0,
@@ -183,7 +184,7 @@ function CartaoRolagem({ r, animar = false, onRerrolar }) {
             outline: rerrolado ? `2px dashed ${PURPLE}` : r.cor && d === 10 ? `2px solid ${PURPLE}` : "none", outlineOffset: rerrolado ? 2 : 1,
             animation: animar ? "mesaDadoPouso 0.3s ease-out" : undefined,
           };
-          const dica = rerrolado ? `Re-rolado (era ${r.rerrolagem.de})` : undefined;
+          const dica = r.rerrolagem?.indice === i ? `Re-rolado (era ${r.rerrolagem.de})` : troca ? `${troca.por}: era ${troca.de}` : undefined;
           if (onRerrolar) {
             return (
               <button key={i} type="button" className="mesa-dado" onClick={() => onRerrolar(i)} aria-label={`Re-rolar o dado ${i + 1} (${d})`}
@@ -198,8 +199,14 @@ function CartaoRolagem({ r, animar = false, onRerrolar }) {
         <span style={{ fontFamily: "'Cinzel', serif", fontSize: 17, fontWeight: 700, color: rolando ? MUTED : r.sucessos ? BRASS : MUTED }}>
           {rolando ? "rolando…" : `${r.sucessos} ${r.sucessos === 1 ? "sucesso" : "sucessos"}`}
         </span>
-        <span style={{ fontSize: 10.5, color: MUTED, fontFamily: "'IBM Plex Mono', monospace" }}>{(r.faces || []).length}d10 · {r.alvo}+</span>
+        <span style={{ fontSize: 10.5, color: MUTED, fontFamily: "'IBM Plex Mono', monospace" }}>{(r.faces || []).length}d10 · {r.alvo}+{r.garantidos ? ` · +${r.garantidos} garantido${r.garantidos > 1 ? "s" : ""}` : ""}{r.bonus ? ` · +${r.bonus}` : ""}</span>
       </div>
+      {!rolando && (r.mods?.length > 0 || r.trocas?.length > 0) && (
+        <div data-mods-cartao style={{ marginTop: 4, fontSize: 10.5, color: PURPLE, fontFamily: "'IBM Plex Mono', monospace" }}>
+          {r.mods?.length > 0 && <span>{r.mods.join(" · ")}{r.dadosBase != null && r.dadosBase !== (r.faces || []).length ? ` (${r.dadosBase}→${(r.faces || []).length} dados)` : ""}</span>}
+          {(r.trocas || []).map((t, k) => <span key={k}> · {t.por}: {t.de}→{t.para}</span>)}
+        </div>
+      )}
     </div>
   );
 }
@@ -1327,7 +1334,7 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
       return;
     }
     const cmd = !chat && !d20 ? parseComandoRolagem(t) : null;
-    if (cmd) publicar(mensagemDeRolagem(autor, rolarDados(cmd.dados, cmd.alvo), { rotulo: cmd.rotulo, ...opcoesMsg(para) }));
+    if (cmd) publicar(mensagemDeRolagem(autor, rolarComModificadores(cmd.dados, cmd.alvo, modificadoresDoTexto(cmd.rotulo)), { rotulo: cmd.rotulo, ...opcoesMsg(para) }));
     else if (!chat && /^\/(?:r|roll|rolar|gr)\b/i.test(t)) { setErro(d20 ? "Rolagem: use /r 1d20+5 (ou 2d20kh1, 4d6dl1, 1d6!)." : "Rolagem: use /r 5 (5d10) ou /r 2d6+1."); return; }
     else {
       const inl = rolagensNoTexto(chat ? chat.texto : t);
@@ -1363,10 +1370,17 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
   const setExtraFicha = (v) => mudarEscolhaFicha({ extra: v });
   const contaFicha = fichaEfetiva ? dadosDaFicha(fichaEfetiva, atribFicha, profFicha, extraFicha) : null;
   const rotuloDaConta = (a, p, extra) => `${ATRIBUTOS_GERAIS_LIST.find((x) => x.key === a)?.label} + ${PROFICIENCIAS_LIST.find((x) => x.key === p)?.label}${extra ? ` + ${extra} extra` : ""}`;
+  // 15/12 (Pedro): descritores escritos na caixa de mensagem ([Sortudo],
+  // [Lento 1]...) modificam a rolagem de d10 e vão no rótulo; a caixa limpa.
+  const modsDoTexto = d20 ? [] : modificadoresDoTexto(texto);
+  const comMods = (rotulo) => [rotulo, modsDoTexto.length ? texto.trim() : ""].filter(Boolean).join(" · ");
+  const rolarComTexto = (dados, rotulo) => {
+    publicar(mensagemDeRolagem(autor, rolarComModificadores(dados, alvo, modsDoTexto), { rotulo: comMods(rotulo), ...opcoesMsg(paraAtual) }));
+    if (modsDoTexto.length) setTexto("");
+  };
   function rolarDaFicha() {
     if (!contaFicha) return;
-    const rotulo = rotuloDaConta(atribFicha, profFicha, extraFicha);
-    publicar(mensagemDeRolagem(autor, rolarDados(contaFicha.total, alvo), { rotulo, ...opcoesMsg(paraAtual) }));
+    rolarComTexto(contaFicha.total, rotuloDaConta(atribFicha, profFicha, extraFicha));
   }
   // Macros por ficha (09/11): combinações salvas (compartilhadas entre
   // aparelhos) que rolam com um clique.
@@ -1375,8 +1389,7 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
   function rolarMacro(mac) {
     if (!fichaEfetiva) return;
     const conta = dadosDaFicha(fichaEfetiva, mac.atributo, mac.proficiencia, mac.extra);
-    const rotulo = `${mac.nome} (${rotuloDaConta(mac.atributo, mac.proficiencia, mac.extra)})`;
-    publicar(mensagemDeRolagem(autor, rolarDados(conta.total, alvo), { rotulo, ...opcoesMsg(paraAtual) }));
+    rolarComTexto(conta.total, `${mac.nome} (${rotuloDaConta(mac.atributo, mac.proficiencia, mac.extra)})`);
   }
   function salvarMacro() {
     if (!macrosObj || !podeMacros) return;
@@ -1389,7 +1402,7 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
     if (window.confirm(`Apagar a macro "${mac.nome}"?`)) salvar(tirarMacro(macrosObj, mac.id));
   }
   function rolar() {
-    publicar(mensagemDeRolagem(autor, rolarDados(qtdDados, alvo), opcoesMsg(paraAtual)));
+    rolarComTexto(qtdDados, "");
   }
   function responderA(m) {
     if (gm) setParaId(m.autor?.jogador ? idDoJogador(m.autor.jogador) : "");
@@ -3484,6 +3497,18 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
             </button>
           </div>
           )}
+          {!d20 && modsDoTexto.length > 0 && (() => {
+            const pl = planoDaRolagem(qtdDados, alvo, modsDoTexto);
+            return (
+              <div data-mods-rolagem style={{ fontSize: 11.5, color: PURPLE, display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap", padding: "4px 8px", borderRadius: 6, background: `${PURPLE}0D`, border: `1px dashed ${PURPLE}55` }}>
+                <Tag size={12} />
+                <span>Na rolagem: <b>{pl.notas.join(" · ")}</b></span>
+                <span style={{ fontFamily: "'IBM Plex Mono', monospace", color: MUTED }}>
+                  → {pl.dados}d10{pl.dados !== qtdDados ? ` (de ${qtdDados})` : ""} · {pl.alvo}+{pl.garantidos ? ` · +${pl.garantidos} garantido${pl.garantidos > 1 ? "s" : ""}` : ""}{pl.bonus ? " · +1 no resultado" : ""}
+                </span>
+              </div>
+            );
+          })()}
           {contaFicha && (
             <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 11.5, color: MUTED, flexWrap: "wrap", paddingTop: 6, borderTop: `1px dashed ${LINE}` }}>
               <ScrollText size={15} color={PURPLE} />

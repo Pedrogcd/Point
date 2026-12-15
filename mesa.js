@@ -15,7 +15,7 @@
 // 1. Funções puras
 // ---------------------------------------------------------------------
 
-import { grauNumero, aplicarFerimentos } from "./engine.js";
+import { grauNumero, aplicarFerimentos, limiarAtaque } from "./engine.js";
 import { DESCRITORES } from "./data/descritores.js";
 
 export const MESA_LARGURA = 3000;
@@ -56,6 +56,70 @@ export function rolarDados(dados, alvo = ALVO_PADRAO, aleatorio = Math.random) {
   const faces = Array.from({ length: n }, () => Math.floor(aleatorio() * 10) + 1);
   const sucessos = faces.filter((d) => d === 10 || d >= alvo).length;
   return { faces, alvo, sucessos, criticos: faces.filter((d) => d === 10).length };
+}
+
+// ---- Modificadores da rolagem (15/12, Pedro) -------------------------
+// Os descritores escritos na mensagem (ex.: "[Sortudo]", "[Lento 1]") mudam
+// a rolagem de d10 do chat, como no motor da ficha:
+// - Sortudo: re-rola o primeiro 1 ou 2. Azarado: re-rola o primeiro
+//   sucesso e fica com o novo (Sortudo primeiro, como em resolveAtaque).
+// - Lento N, Preciso N, Esmagador N: N dados a menos.
+// - Firme N / Ágil N: N dados a menos e N sucessos garantidos.
+// - Reabastecer: 1 dado a mais. Veloz: +1 no resultado.
+// - Pesado, Arma de fogo, Blindado: 7+; Leve: 1 a menos; Perfurante ignora
+//   Blindado/Pesado (limiarAtaque do motor). Somam ao alvo escolhido.
+// Quem rola escolhe os que valem naquela rolagem (o app não sabe se é
+// ataque, esquiva ou bloqueio).
+export const DESCRITORES_DA_ROLAGEM = ["sortudo", "azarado", "lento", "preciso", "esmagador", "firme", "agil", "reabastecer", "veloz", "pesado", "leve", "arma-de-fogo", "blindado", "perfurante"];
+export function modificadoresDoTexto(texto) {
+  const porId = new Map();
+  for (const p of partesDaMensagem(String(texto || ""))) {
+    if (!p || typeof p !== "object" || !DESCRITORES_DA_ROLAGEM.includes(p.descritorId)) continue;
+    const n = Math.max(1, Number(p.n) || 1);
+    porId.set(p.descritorId, Math.max(porId.get(p.descritorId) || 0, n));
+  }
+  return [...porId].map(([id, n]) => ({ id, n }));
+}
+const NOME_DO_MOD = { sortudo: "Sortudo", azarado: "Azarado", lento: "Lento", preciso: "Preciso", esmagador: "Esmagador", firme: "Firme", agil: "Ágil", reabastecer: "Reabastecer", veloz: "Veloz", pesado: "Pesado", leve: "Leve", "arma-de-fogo": "Arma de fogo", blindado: "Blindado", perfurante: "Perfurante" };
+export function planoDaRolagem(dados, alvo = ALVO_PADRAO, mods = []) {
+  const tem = (id) => mods.find((m) => m.id === id)?.n || 0;
+  const menos = tem("lento") + tem("preciso") + tem("esmagador") + tem("firme") + tem("agil");
+  const garantidos = tem("firme") + tem("agil");
+  const mais = tem("reabastecer") ? 1 : 0;
+  const base = Math.max(0, Math.floor(dados) || 0);
+  const final = Math.min(MAX_DADOS, Math.max(0, base - menos + mais));
+  let alvoFinal = alvo;
+  const doLimiar = ["pesado", "leve", "arma-de-fogo", "blindado", "perfurante"].filter((id) => tem(id));
+  if (doLimiar.length) {
+    const descritoresAtaque = doLimiar.filter((id) => id !== "blindado").map((id) => id.replace(/-/g, "_"));
+    const limiar = limiarAtaque({ atacante: {}, defensor: { descritores: tem("blindado") ? ["blindado"] : [] }, descritoresAtaque });
+    alvoFinal = Math.min(10, Math.max(2, limiar + 1 + (alvo - ALVO_PADRAO)));
+  }
+  const notas = mods.map((m) => {
+    const nome = `${NOME_DO_MOD[m.id] || m.id}${["lento", "preciso", "esmagador", "firme", "agil"].includes(m.id) ? ` ${m.n}` : ""}`;
+    return nome;
+  });
+  return { dados: final, dadosBase: base, alvo: alvoFinal, garantidos, bonus: tem("veloz") ? 1 : 0, sortudo: !!tem("sortudo"), azarado: !!tem("azarado"), notas };
+}
+const contaSucessos = (faces, alvo) => faces.filter((d) => d === 10 || d >= alvo).length;
+export function rolarComModificadores(dados, alvo = ALVO_PADRAO, mods = [], aleatorio = Math.random) {
+  if (!mods.length) return rolarDados(dados, alvo, aleatorio);
+  const p = planoDaRolagem(dados, alvo, mods);
+  const d10 = () => Math.floor(aleatorio() * 10) + 1;
+  const faces = Array.from({ length: p.dados }, d10);
+  const trocas = [];
+  if (p.sortudo) {
+    const i = faces.findIndex((d) => d === 1 || d === 2);
+    if (i >= 0) { const de = faces[i]; faces[i] = d10(); trocas.push({ indice: i, de, para: faces[i], por: "Sortudo" }); }
+  }
+  if (p.azarado) {
+    const i = faces.findIndex((d) => d === 10 || d >= p.alvo);
+    if (i >= 0) { const de = faces[i]; faces[i] = d10(); trocas.push({ indice: i, de, para: faces[i], por: "Azarado" }); }
+  }
+  return {
+    faces, alvo: p.alvo, sucessos: contaSucessos(faces, p.alvo) + p.garantidos + p.bonus, criticos: faces.filter((d) => d === 10).length,
+    garantidos: p.garantidos, bonus: p.bonus, trocas, mods: p.notas, dadosBase: p.dadosBase,
+  };
 }
 
 // ---- Dados por expressão, estilo Roll20 (07/12, Mesa do DoD) ---------
@@ -1291,7 +1355,7 @@ export function rerrolarDado(rolagem, indice, aleatorio = Math.random) {
   const alvo = rolagem.alvo ?? ALVO_PADRAO;
   return {
     ...rolagem, faces, alvo,
-    sucessos: faces.filter((d) => d === 10 || d >= alvo).length,
+    sucessos: faces.filter((d) => d === 10 || d >= alvo).length + (Number(rolagem.garantidos) || 0) + (Number(rolagem.bonus) || 0),
     criticos: faces.filter((d) => d === 10).length,
     rerrolagem: { indice, de, para },
   };

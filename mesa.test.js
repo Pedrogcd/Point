@@ -758,3 +758,37 @@ describe("derrotados (10/12)", () => {
     assert.equal(tirarDerrotadosDaIniciativa({ entradas: [], vez: null }, objetos).entradas.length, 0);
   });
 });
+
+describe("modificadores da rolagem pelos descritores da mensagem (15/12)", async () => {
+  const { modificadoresDoTexto, planoDaRolagem, rolarComModificadores, rerrolarDado } = await import("./mesa.js");
+  const seq = (valores) => { let i = 0; return () => valores[i++ % valores.length]; };
+  it("lê só os descritores que mexem na rolagem, com N", () => {
+    assert.deepEqual(modificadoresDoTexto("[Sortudo] ataque [Lento 2] [Queimadura 1]"), [{ id: "sortudo", n: 1 }, { id: "lento", n: 2 }]);
+    assert.deepEqual(modificadoresDoTexto("sem nada"), []);
+  });
+  it("dados a menos/mais, garantidos, limiar", () => {
+    const p = planoDaRolagem(10, 6, modificadoresDoTexto("[Lento 1] [Firme 2] [Reabastecer] [Pesado]"));
+    assert.equal(p.dados, 8); assert.equal(p.garantidos, 2); assert.equal(p.alvo, 7);
+    assert.equal(planoDaRolagem(5, 6, modificadoresDoTexto("[Leve]")).alvo, 5);
+    assert.equal(planoDaRolagem(5, 6, modificadoresDoTexto("[Leve] [Blindado]")).alvo, 6);
+    assert.equal(planoDaRolagem(5, 6, modificadoresDoTexto("[Blindado] [Perfurante]")).alvo, 6);
+    assert.equal(planoDaRolagem(5, 6, modificadoresDoTexto("[Pesado] [Blindado]")).alvo, 7);
+  });
+  it("Sortudo re-rola o primeiro 1 ou 2; Azarado o primeiro sucesso", () => {
+    // d10 = floor(x*10)+1: 0.0→1, 0.75→8, 0.35→4, 0.95→10
+    const r = rolarComModificadores(3, 6, [{ id: "sortudo", n: 1 }], seq([0.0, 0.75, 0.35, 0.95]));
+    assert.deepEqual(r.faces, [10, 8, 4]);
+    assert.deepEqual(r.trocas, [{ indice: 0, de: 1, para: 10, por: "Sortudo" }]);
+    assert.equal(r.sucessos, 2);
+    const a = rolarComModificadores(3, 6, [{ id: "azarado", n: 1 }], seq([0.35, 0.75, 0.0, 0.1]));
+    assert.deepEqual(a.faces, [4, 2, 1]); assert.equal(a.sucessos, 0); assert.equal(a.trocas[0].por, "Azarado");
+  });
+  it("garantidos e Veloz somam no resultado e continuam após re-rolar um dado", () => {
+    const r = rolarComModificadores(4, 6, [{ id: "firme", n: 1 }, { id: "veloz", n: 1 }], seq([0.0]));
+    assert.equal(r.faces.length, 3); assert.equal(r.sucessos, 2);
+    assert.equal(rerrolarDado(r, 0, () => 0.95).sucessos, 3);
+  });
+  it("sem modificadores é a rolagem de sempre", () => {
+    assert.deepEqual(Object.keys(rolarComModificadores(3, 6, [], seq([0.5]))).sort(), ["alvo", "criticos", "faces", "sucessos"]);
+  });
+});

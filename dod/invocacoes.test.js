@@ -54,8 +54,8 @@ t("Mesa: Gosma é Grande (2×2) e leva as cargas", () => {
 t("Montaria Arcana: fera de ND até 2 (+ND com a modificação), some no descanso longo", () => {
   const f = { id: "F", nivel: 5, habilidades: hab("Montaria Arcana"), invocacoes: [] };
   const m = novaInvocacao(f, "montaria-arcana");
-  assert.ok(ferasDaInvocacao(f, m).every((x) => x.nd <= 2));
-  assert.ok(ferasDaInvocacao(f, { ...m, ndExtra: 2 }).some((x) => x.nd === 4));
+  assert.deepEqual(ferasDaInvocacao(f, m).map((x) => x.id), ["cavalo", "libelula-gigante"]);
+  assert.deepEqual(ferasDaInvocacao(f, { ...m, ndExtra: 2 }).map((x) => x.id), ["cavalo", "libelula-gigante"]);
   const g = { ...f, invocacoes: [{ ...m, escolha: "cavalo" }] };
   const a = invocacaoPorId("montaria-arcana").acoes(g, g.invocacoes[0]);
   assert.deepEqual([a[0].nome, a[0].bonus, a[0].dano, a[0].tipoDano], ["Cascos", 4, "3d8+2", "CONTUNDENTE"]);

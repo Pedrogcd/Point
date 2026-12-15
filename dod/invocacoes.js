@@ -62,10 +62,11 @@ export const INVOCACOES = [
   // máximo; a escolha guarda o id da fera. Os ataques são os da fera (ela
   // retém as estatísticas), com o bônus do livro.
   { id: "montaria-arcana", nome: "Montaria Arcana", icone: "🐎", fonte: "Montaria Arcana", pagina: 295, max: () => 1, ate: "longo",
-    fera: { ndMax: (f, inv) => 2 + Math.max(0, Number(inv?.ndExtra) || 0), ndExtra: true },
+    // 15/12 (Pedro): só feras de montaria: Cavalo e Libélula gigante.
+    fera: { ndMax: (f, inv) => 2 + Math.max(0, Number(inv?.ndExtra) || 0), ndExtra: true, so: ["cavalo", "libelula-gigante"] },
     desloc: "o da fera", duracao: "até o próximo descanso longo",
     acoes: (f, inv) => acoesDaFera(inv?.escolha),
-    notas: "Montaria de ND até 2 (+1 no ND por +1 PE, quantas vezes quiser: campo “+ND”). Montado, você tem os benefícios de montaria dela e não testa para conjurar; pode conduzi-la com o atributo de conjuração. O mestre confirma se a fera serve de montaria." },
+    notas: "Montaria (Cavalo ou Libélula gigante) de ND até 2 (+1 no ND por +1 PE, quantas vezes quiser: campo “+ND”). Montado, você tem os benefícios de montaria dela e não testa para conjurar; pode conduzi-la com o atributo de conjuração." },
   { id: "familiar-maior", nome: "Familiar Maior", icone: "🐺", fonte: "Familiar Maior de Telaril", pagina: 300, max: () => 1, ate: "descanso", permanente: true,
     fera: { ndMax: (f) => prof(f) }, cargasMax: (f) => 2 * prof(f),
     desloc: "o da fera", duracao: "até o próximo descanso (permanente com +4 PE)",
@@ -91,7 +92,7 @@ export function ferasDaInvocacao(f, inv) {
   const x = invocacaoPorId(inv?.tipo);
   if (!x?.fera) return [];
   const max = x.fera.ndMax(f, inv);
-  return FERAS.filter((y) => y.nd <= max);
+  return FERAS.filter((y) => y.nd <= max && (!x.fera.so || x.fera.so.includes(y.id)));
 }
 export const feraDaInvocacao = (inv) => (invocacaoPorId(inv?.tipo)?.fera ? feraPorId(inv?.escolha) : null);
 export function ladoDaInvocacao(inv) {

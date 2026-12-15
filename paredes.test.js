@@ -1,0 +1,36 @@
+import { describe, it } from "node:test";
+import assert from "node:assert/strict";
+import { paredesDaCena, segmentosQueBloqueiam, segmentosSeCruzam, caminhoBloqueado, movimentoBloqueado, encaixarNoCanto, paredeNoPonto, novaParede } from "./paredes.js";
+
+const parede = novaParede({ id: "w1", pontos: [[140, 0], [140, 140], [140, 140]] });
+const porta = novaParede({ id: "w2", pontos: [[140, 140], [140, 210]], porta: true });
+const tok = { x: 70, y: 70, w: 70, h: 70 }; // centro (105, 105)
+
+describe("paredes (15/12)", () => {
+  it("nova parede tira pontos repetidos; porta fica com 2 pontos e fechada", () => {
+    assert.deepEqual(parede.pontos, [[140, 0], [140, 140]]);
+    assert.equal(porta.porta, true); assert.equal(porta.aberta, false);
+    assert.equal(novaParede({ id: "x", pontos: [[1, 1]] }), null);
+  });
+  it("cruzamento de segmentos, inclusive encostando", () => {
+    assert.ok(segmentosSeCruzam([0, 0], [10, 10], [0, 10], [10, 0]));
+    assert.ok(!segmentosSeCruzam([0, 0], [10, 0], [0, 5], [10, 5]));
+    assert.ok(segmentosSeCruzam([0, 0], [5, 0], [5, -5], [5, 5]));
+  });
+  it("token não atravessa parede nem porta fechada; porta aberta deixa passar", () => {
+    const segs = segmentosQueBloqueiam(paredesDaCena([parede, porta, { tipo: "traco" }]));
+    assert.ok(movimentoBloqueado(tok, { x: 140, y: 70 }, segs));
+    assert.ok(movimentoBloqueado(tok, { x: 140, y: 140 }, segs));
+    assert.ok(!movimentoBloqueado(tok, { x: 70, y: 140 }, segs));
+    const aberta = segmentosQueBloqueiam([parede, { ...porta, aberta: true }]);
+    assert.ok(!caminhoBloqueado([105, 175], [175, 175], aberta));
+    assert.ok(caminhoBloqueado([105, 175], [175, 175], segs));
+  });
+  it("encaixa nos cantos da grade e acha a parede clicada", () => {
+    assert.deepEqual(encaixarNoCanto([150, 30], 70), [140, 0]);
+    assert.deepEqual(encaixarNoCanto([150, 30], 70, false), [150, 30]);
+    assert.equal(paredeNoPonto([parede, porta], [145, 60], 10)?.id, "w1");
+    assert.equal(paredeNoPonto([parede, porta], [145, 180], 10)?.id, "w2");
+    assert.equal(paredeNoPonto([parede, porta], [100, 60], 10), null);
+  });
+});

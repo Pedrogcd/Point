@@ -14,8 +14,10 @@ import {
   CloudFog, Cloud, CloudOff, Eye, Square, Circle, Pentagon, Magnet, Undo2, Check, X as XIcon, Users, Layers,
   UserPlus, UserRound, ExternalLink, Lock, Reply, ScrollText, Flag, PencilLine,
   Copy, EyeOff, Focus, ChevronLeft, ChevronRight, Ruler, Swords, SkipForward, SkipBack, Tag,
-  Type, Triangle, BookOpen, ListOrdered, MapPin, Images, History,
+  Type, Triangle, BookOpen, ListOrdered, MapPin, Images, History, BrickWall, Castle, DoorOpen, DoorClosed,
 } from "lucide-react";
+import { paredesDaCena, segmentosQueBloqueiam, movimentoBloqueado, encaixarNoCanto, paredeNoPonto, meioDaPorta, novaParede, TIPO_PAREDE } from "./paredes.js";
+import { objetosDaMansao, PREFIXO_MANSAO } from "./mapasMansao.js";
 import {
   tamanhoEmQuadrados, CORES_DESENHO, ALVO_PADRAO, MAX_DADOS, AUTOR_MESTRE, ALVOS_DE_ROLAGEM,
   novoId, parseComandoRolagem, rolarComModificadores, modificadoresDoTexto, planoDaRolagem, identidadesDaMesa, mensagemDeFala, mensagemDeRolagem,
@@ -1229,6 +1231,27 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
     salvar({ id: idDaCena(chave), tipo: "cena", nome, ordem: Math.max(0, ...cenas.map((c) => c.ordem ?? 0)) + 1 });
     verCena(chave);
   }
+  // 15/12 (Pedro): monta os 10 planos da mansão (pátio, arredores e andares)
+  // com mapa, paredes e portas. Ids fixos: montar de novo refaz o desenho.
+  function montarMansao() {
+    if (!gm) return;
+    const ja = objetos.some((o) => typeof o.id === "string" && o.id.startsWith(`cena:${PREFIXO_MANSAO}`));
+    const pergunta = ja
+      ? "Os planos da mansão já existem. Refazer mapas, paredes e portas? (Tokens e desenhos ficam; portas voltam a ficar fechadas.)"
+      : "Criar os 10 planos da mansão (pátio, labirinto, praça, floresta, térreo, 3 andares e 2 subsolos) com mapas, paredes e portas?";
+    if (!window.confirm(pergunta)) return;
+    const maior = Math.max(0, ...cenas.map((c) => c.ordem ?? 0));
+    const novos = objetosDaMansao({ g: 70, ordemInicial: maior + 1 }).map((o) => {
+      const salvo = o.tipo === "cena" ? objetos.find((x) => x.id === o.id) : null;
+      return salvo ? { ...o, ordem: salvo.ordem, oculto: salvo.oculto } : o;
+    });
+    const ids = new Set(novos.map((o) => o.id));
+    const velhos = objetos.filter((o) => o.tipo === TIPO_PAREDE && typeof o.id === "string" && o.id.startsWith(PREFIXO_MANSAO) && !ids.has(o.id));
+    velhos.forEach((o) => apagar(o.id));
+    setObjetos((l) => novos.reduce((acc, o) => juntarObjeto(acc, o), l));
+    tentar(conexao.salvarObjetos ? conexao.salvarObjetos(novos) : Promise.all(novos.map((o) => conexao.salvarObjeto(o))));
+    verCena(novos[0].id.slice(5));
+  }
   function renomearCena(c) {
     const nome = (window.prompt("Novo nome do plano:", c.nome) || "").trim().slice(0, 40);
     if (!nome || nome === c.nome) return;
@@ -1510,6 +1533,14 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
   }, [mensagensVisiveis.length, ultimaMsgId]); // eslint-disable-line react-hooks/exhaustive-deps
   const montadaEmRef = useRef(Date.now());
   const [avisoCamera, setAvisoCamera] = useState(false);
+  // 15/12: aviso curto quando uma parede barra o token do jogador.
+  const [avisoParede, setAvisoParede] = useState(false);
+  const avisoParedeRef = useRef(null);
+  function barradoPelaParede() {
+    setAvisoParede(true);
+    clearTimeout(avisoParedeRef.current);
+    avisoParedeRef.current = setTimeout(() => setAvisoParede(false), 1800);
+  }
   useEffect(() => {
     if (gm || !cameraMestre || tamanho.w < 100) return undefined;
     const chave = `${cenaAtual}:${cameraMestre.t}`;
@@ -1632,6 +1663,9 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
   const [imaNevoa, setImaNevoa] = useState(true);
   const [poligonoAtual, setPoligonoAtual] = useState(null); // { modo, pontos }
   const [cursorMundo, setCursorMundo] = useState(null);
+  // 15/12: paredes e portas (ver paredes.js). modoParede: parede | porta | apagar.
+  const [modoParede, setModoParede] = useState("parede");
+  const [paredeAtual, setParedeAtual] = useState(null); // [[x,y], ...]
   // 09/11: régua — arraste mostra a distância (só na sua tela).
   const [regua, setRegua] = useState(null); // { inicio, fim, tokenId?, pronta? }
   const [areaSelId, setAreaSelId] = useState(null);
@@ -1653,6 +1687,10 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
   const textosDoPlano = objetosCena.filter((o) => o.tipo === "texto");
   const areasDoPlano = objetosCena.filter((o) => o.tipo === "area");
   const nevoas = camadasDeNevoa(objetosCena);
+  const paredes = paredesDaCena(objetosCena);
+  const segsParede = segmentosQueBloqueiam(paredes);
+  // Jogador não atravessa parede nem porta fechada; o Mestre passa por tudo.
+  const barra = (antes, depois) => !gm && camadaDaImagem(antes) === "token" && movimentoBloqueado(antes, depois, segsParede);
   // 09/11: ordem de turno (iniciativa) do plano atual — o Mestre monta e
   // passa a vez; todos veem.
   const iniciativa = iniciativaDaCena(objetos, cenaAtual);
@@ -2060,6 +2098,25 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
       ev.currentTarget.setPointerCapture(ev.pointerId);
       return;
     }
+    if (gm && ferramenta === "parede") {
+      if (ev.button !== 0) return;
+      const cru = paraMundo(ev);
+      if (modoParede === "apagar") {
+        const alvo = paredeNoPonto(paredes, cru, 12 / cam.zoom);
+        if (alvo) apagar(alvo.id);
+        return;
+      }
+      const p = encaixarNoCanto(cru, config.tamanhoGrade, config.grade);
+      if (modoParede === "porta") {
+        if (paredeAtual?.length) { const nova = novaParede({ id: novoId("w"), pontos: [paredeAtual[0], p], porta: true, ordem: proximaOrdem() }); if (nova) salvar(nova); setParedeAtual(null); setCursorMundo(null); }
+        else setParedeAtual([p]);
+        return;
+      }
+      const ult = paredeAtual?.[paredeAtual.length - 1];
+      if (ult && ult[0] === p[0] && ult[1] === p[1]) { concluirParede(); return; }
+      setParedeAtual([...(paredeAtual || []), p]);
+      return;
+    }
     if (gm && (ferramenta === "nevoa" || ferramenta === "revelar")) {
       if (ev.button !== 0) return;
       const p = pontoDaNevoa(ev);
@@ -2159,6 +2216,7 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
   function aoMover(ev) {
     const g = gestoRef.current;
     if (poligonoAtual) setCursorMundo(pontoDaNevoa(ev));
+    if (paredeAtual) setCursorMundo(encaixarNoCanto(paraMundo(ev), config.tamanhoGrade, config.grade));
     if (!g) return;
     if (g.tipo === "area") {
       const [x2, y2] = paraMundo(ev);
@@ -2259,6 +2317,11 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
       if (camadaDaImagem(o) !== "mapa" && config.grade && g.tipo === "arrastar") {
         final = { ...o, x: encaixarNaGrade(o.x, config.tamanhoGrade), y: encaixarNaGrade(o.y, config.tamanhoGrade) };
       }
+      if (g.tipo === "arrastar" && barra(g.original, final)) {
+        setObjetos((l) => l.map((x) => (x.id === g.original.id ? g.original : x)));
+        barradoPelaParede();
+        return;
+      }
       if (final.x !== g.original.x || final.y !== g.original.y || final.w !== g.original.w) salvar(final);
     }
   }
@@ -2351,6 +2414,33 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
     setCursorMundo(null);
     if (pontos) salvar({ id: novoId("n"), tipo: atual.modo === "revelar" ? "revelado" : "nevoa", forma: "poligono", ordem: proximaOrdem(), pontos });
   }
+  function concluirParede(pontos = paredeAtual) {
+    setParedeAtual(null);
+    setCursorMundo(null);
+    const nova = novaParede({ id: novoId("w"), pontos: pontos || [], ordem: proximaOrdem() });
+    if (nova) salvar(nova);
+  }
+  function alternarPorta(p) {
+    if (!gm) return;
+    salvar({ ...p, aberta: !p.aberta });
+  }
+  function desfazerUltimaParede() {
+    const ultima = [...paredes].sort((a, b) => (a.ordem ?? 0) - (b.ordem ?? 0)).pop();
+    if (ultima) apagar(ultima.id);
+  }
+  useEffect(() => { setParedeAtual(null); }, [ferramenta, modoParede, cenaAtual]);
+  useEffect(() => {
+    if (!paredeAtual) return undefined;
+    function tecla(ev) {
+      const alvoTag = ev.target?.tagName;
+      if (alvoTag === "INPUT" || alvoTag === "TEXTAREA" || alvoTag === "SELECT") return;
+      if (ev.key === "Enter") { ev.preventDefault(); concluirParede(); }
+      else if (ev.key === "Escape") { setParedeAtual(null); setCursorMundo(null); }
+      else if (ev.key === "Backspace") { ev.preventDefault(); setParedeAtual((pa) => (pa && pa.length > 1 ? pa.slice(0, -1) : null)); }
+    }
+    window.addEventListener("keydown", tecla);
+    return () => window.removeEventListener("keydown", tecla);
+  }); // eslint-disable-line react-hooks/exhaustive-deps
   function desfazerUltimaNevoa() {
     const ultima = nevoas[nevoas.length - 1];
     if (ultima) apagar(ultima.id);
@@ -2406,6 +2496,7 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
       if (!selecionado || !podeMexer(selecionado)) return;
       if (ev.key === "Delete" || ev.key === "Backspace") { ev.preventDefault(); apagar(selecionado.id); return; }
       const p = moverPorSeta(selecionado, ev.key, config.grade ? config.tamanhoGrade : 10);
+      if (p && barra(selecionado, p)) { ev.preventDefault(); barradoPelaParede(); return; }
       if (p) { ev.preventDefault(); salvarDepois({ ...selecionado, ...p }); }
     }
     window.addEventListener("keydown", tecla);
@@ -2427,7 +2518,9 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
     const o = r?.tokenId ? objetos.find((x) => x.id === r.tokenId) : null;
     setRegua(null);
     if (!o || !podeMexer(o)) return;
-    salvar(moverPelaRegua(o, r.inicio, r.fim));
+    const destino = moverPelaRegua(o, r.inicio, r.fim);
+    if (barra(o, destino)) { barradoPelaParede(); return; }
+    salvar(destino);
   }
 
   // 08/12: rodinha do mouse em cima do token selecionado gira o token
@@ -2545,7 +2638,7 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
   }
 
   const viewBox = `${cam.x} ${cam.y} ${Math.max(1, tamanho.w) / cam.zoom} ${Math.max(1, tamanho.h) / cam.zoom}`;
-  const cursor = ferramenta === "texto" ? "text" : ferramenta === "area" || ferramenta === "ping" ? "crosshair" : ferramenta === "regua" || ferramenta === "lapis" || ferramenta === "nevoa" || ferramenta === "revelar" ? "crosshair" : ferramenta === "mao" ? (gestoRef.current ? "grabbing" : "grab") : ferramenta === "borracha" ? "crosshair" : "default";
+  const cursor = ferramenta === "texto" ? "text" : ferramenta === "area" || ferramenta === "ping" ? "crosshair" : ferramenta === "regua" || ferramenta === "lapis" || ferramenta === "nevoa" || ferramenta === "revelar" || ferramenta === "parede" ? "crosshair" : ferramenta === "mao" ? (gestoRef.current ? "grabbing" : "grab") : ferramenta === "borracha" ? "crosshair" : "default";
   const online = status === "SUBSCRIBED";
 
   function desenharImagem(o) {
@@ -2719,7 +2812,7 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
       <div
         ref={areaRef} className="mesa-tabuleiro"
         onPointerDown={aoApertar} onPointerMove={aoMover} onPointerUp={aoSoltar} onPointerCancel={aoSoltar}
-        onDoubleClick={() => { if (poligonoAtual) concluirPoligono(); }}
+        onDoubleClick={() => { if (poligonoAtual) concluirPoligono(); if (paredeAtual) concluirParede(); }}
         onDragOver={(ev) => { if (gm && [...(ev.dataTransfer?.types || [])].includes(TIPO_ARRASTO_BIBLIOTECA)) { ev.preventDefault(); ev.dataTransfer.dropEffect = "copy"; } }}
         onDrop={soltarDaBiblioteca}
         style={{ position: "relative", flex: 1, minHeight: 0, borderRadius: 10, overflow: "hidden", border: `1px solid ${LINE}`, background: "#CDBF9C", cursor, touchAction: "none", userSelect: "none" }}
@@ -2763,6 +2856,43 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
               onPointerDown={(ev) => aoClicarTraco(ev, t)}
             />
           ))}
+          {/* 15/12: paredes (só o Mestre vê) e portas (todos veem; o Mestre abre e fecha). */}
+          {(() => {
+            const g = config.tamanhoGrade;
+            const fina = Math.max(3 / cam.zoom, g * 0.05);
+            const pts = (l) => l.map((q) => q.join(",")).join(" ");
+            const clicavel = gm && (ferramenta === "mover" || (ferramenta === "parede" && modoParede !== "apagar"));
+            return (
+              <g data-paredes>
+                {gm && paredes.filter((p) => !p.porta).map((p) => (
+                  <polyline key={p.id} data-parede={p.id} points={pts(p.pontos)} fill="none" stroke="#C0392B" strokeOpacity={0.85} strokeWidth={fina * 1.4} strokeLinecap="round" strokeLinejoin="round" pointerEvents="none" />
+                ))}
+                {paredes.filter((p) => p.porta).map((p) => {
+                  const [mx, my] = meioDaPorta(p);
+                  const [[ax, ay], [bx, by]] = p.pontos;
+                  return (
+                    <g key={p.id} data-porta={p.aberta ? "aberta" : "fechada"}>
+                      <line x1={ax} y1={ay} x2={bx} y2={by} stroke={p.aberta ? "#8B5E34" : "#5A3A1A"} strokeOpacity={p.aberta ? 0.55 : 1}
+                        strokeWidth={p.aberta ? fina * 0.8 : g * 0.16} strokeDasharray={p.aberta ? `${g * 0.12} ${g * 0.1}` : undefined} strokeLinecap="butt" pointerEvents="none" />
+                      {gm && (
+                        <circle cx={mx} cy={my} r={g * 0.17} fill={p.aberta ? "#F3E7CC" : "#8B5E34"} stroke="#3A2410" strokeWidth={fina * 0.6}
+                          style={{ cursor: clicavel ? "pointer" : "inherit" }} pointerEvents={clicavel ? "all" : "none"}
+                          onPointerDown={(ev) => { if (!clicavel || ev.button !== 0) return; ev.stopPropagation(); alternarPorta(p); }}>
+                          <title>{p.aberta ? "Porta aberta — clique para fechar" : "Porta fechada — clique para abrir"}</title>
+                        </circle>
+                      )}
+                    </g>
+                  );
+                })}
+                {gm && paredeAtual && (
+                  <g pointerEvents="none">
+                    <polyline points={pts(cursorMundo ? [...paredeAtual, cursorMundo] : paredeAtual)} fill="none" stroke={modoParede === "porta" ? "#8B5E34" : "#C0392B"} strokeWidth={fina * 1.4} strokeDasharray={`${8 / cam.zoom} ${5 / cam.zoom}`} />
+                    {paredeAtual.map((q, i) => <circle key={i} cx={q[0]} cy={q[1]} r={5 / cam.zoom} fill="#C0392B" />)}
+                  </g>
+                )}
+              </g>
+            );
+          })()}
           {regua && (() => {
             const { inicio: a, fim: b } = regua;
             const d = medirDistancia(a, b, config);
@@ -2933,6 +3063,7 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
               <div style={{ height: 1, flexShrink: 0, background: LINE, margin: "3px 4px" }} />
               <BotaoFerramenta titulo={`Adicionar imagem na camada ${CAMADAS_IMAGEM.find((c) => c.id === camadaAtiva)?.nome}`} onClick={() => pedirImagem(camadaAtiva === "mapa" ? "mapa-peca" : camadaAtiva)}><ImagePlus size={18} /></BotaoFerramenta>
               <BotaoFerramenta titulo="Adicionar mapa de fundo" onClick={() => pedirImagem("mapa")}><MapIcon size={18} /></BotaoFerramenta>
+              <BotaoFerramenta titulo="Paredes e portas: os tokens dos jogadores não passam (só você vê as paredes)" ativo={ferramenta === "parede"} onClick={() => setFerramenta("parede")}><BrickWall size={18} /></BotaoFerramenta>
               <BotaoFerramenta titulo="Névoa: cobrir uma área" ativo={ferramenta === "nevoa"} onClick={() => setFerramenta("nevoa")}><CloudFog size={18} /></BotaoFerramenta>
               <BotaoFerramenta titulo="Névoa: revelar uma área (o que os personagens veem)" ativo={ferramenta === "revelar"} onClick={() => setFerramenta("revelar")}><Eye size={18} /></BotaoFerramenta>
               <BotaoFerramenta titulo={config.grade ? "Esconder grade" : "Mostrar grade"} ativo={config.grade} onClick={() => mudarConfig({ grade: !config.grade })}><Grid3x3 size={18} /></BotaoFerramenta>
@@ -2974,6 +3105,26 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
         )}
 
         {/* Ações de névoa (Mestre) */}
+        {gm && ferramenta === "parede" && (
+          <div data-barra-paredes style={{ ...barraFlutuante, top: 64, left: "calc(var(--mesa-barra-larg, 58px) + 18px)", alignItems: "center", padding: "4px 6px", gap: 4, maxWidth: "calc(100% - 120px)", flexWrap: "wrap" }} onPointerDown={(e) => e.stopPropagation()}>
+            <BotaoFerramenta titulo="Parede: clique ponto a ponto nos cantos da grade; duplo clique, Enter ou clicar de novo no último ponto termina" ativo={modoParede === "parede"} onClick={() => setModoParede("parede")}><BrickWall size={17} /></BotaoFerramenta>
+            <BotaoFerramenta titulo="Porta: clique nas duas pontas; depois clique no círculo do meio para abrir e fechar" ativo={modoParede === "porta"} onClick={() => setModoParede("porta")}><DoorClosed size={17} /></BotaoFerramenta>
+            <BotaoFerramenta titulo="Apagar: clique numa parede ou porta" ativo={modoParede === "apagar"} onClick={() => setModoParede("apagar")}><Eraser size={17} /></BotaoFerramenta>
+            <span style={{ fontSize: 11.5, color: MUTED, padding: "0 6px", maxWidth: 300 }}>
+              {modoParede === "apagar" ? "Clique numa parede ou porta para apagar" : modoParede === "porta" ? (paredeAtual ? "Clique na outra ponta da porta" : "Clique na primeira ponta da porta") : paredeAtual ? "Continue clicando · duplo clique ou Enter termina · Esc cancela" : "Clique nos cantos da grade para traçar a parede"}
+              {` · ${paredes.filter((p) => !p.porta).length} paredes, ${paredes.filter((p) => p.porta).length} portas`}
+            </span>
+            {paredeAtual && modoParede === "parede" && (
+              <>
+                <BotaoFerramenta titulo="Terminar a parede (Enter)" onClick={() => concluirParede()}><Check size={17} /></BotaoFerramenta>
+                <BotaoFerramenta titulo="Cancelar (Esc)" onClick={() => { setParedeAtual(null); setCursorMundo(null); }}><XIcon size={17} /></BotaoFerramenta>
+              </>
+            )}
+            <BotaoFerramenta titulo="Desfazer a última parede/porta" onClick={desfazerUltimaParede}><Undo2 size={17} /></BotaoFerramenta>
+            <BotaoFerramenta titulo="Abrir todas as portas deste plano" onClick={() => paredes.filter((p) => p.porta && !p.aberta).forEach((p) => salvar({ ...p, aberta: true }))}><DoorOpen size={17} /></BotaoFerramenta>
+            <BotaoFerramenta titulo="Montar campanha: Mansão (10 planos com mapas, paredes e portas)" onClick={montarMansao}><Castle size={17} /></BotaoFerramenta>
+          </div>
+        )}
         {gm && (ferramenta === "nevoa" || ferramenta === "revelar") && (
           <div style={{ ...barraFlutuante, top: 10, left: "calc(var(--mesa-barra-larg, 58px) + 18px)", alignItems: "center", padding: "4px 6px", gap: 4 }} onPointerDown={(e) => e.stopPropagation()}>
             <BotaoFerramenta titulo="Forma: retângulo (arraste)" ativo={formaNevoa === "retangulo"} onClick={() => setFormaNevoa("retangulo")}><Square size={17} /></BotaoFerramenta>
@@ -3346,6 +3497,11 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
           {online ? "Ao vivo — todos veem" : status === "LOCAL" ? "Modo local (só este navegador)" : "Conectando…"}
           {enviando && <span style={{ color: BRASS }}>· enviando imagem…</span>}
         </div>
+        {avisoParede && (
+          <div role="status" data-aviso-parede style={{ ...barraFlutuante, top: 10, left: "50%", transform: "translateX(-50%)", padding: "6px 12px", fontSize: 12, color: EMBER }}>
+            <BrickWall size={13} style={{ verticalAlign: -2, marginRight: 4 }} />Tem uma parede ou porta fechada no caminho
+          </div>
+        )}
         {avisoCamera && (
           <div role="status" style={{ ...barraFlutuante, top: 10, left: "50%", transform: "translateX(-50%)", padding: "6px 12px", fontSize: 12, color: PURPLE }}>
             <Focus size={13} style={{ verticalAlign: -2, marginRight: 4 }} />O Mestre trouxe sua visão pra cá

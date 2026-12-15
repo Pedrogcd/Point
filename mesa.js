@@ -878,6 +878,14 @@ function conexaoSupabase(supabase, espaco) {
       const { error } = await supabase.from(TABELA_OBJETOS).upsert({ id, tipo, ordem: ordem ?? 0, data: { ...resto, tipo } });
       if (error) throw error;
     },
+    // 15/12: vários objetos de uma vez (ex.: montar os mapas da mansão).
+    async salvarObjetos(lista) {
+      for (let i = 0; i < lista.length; i += 100) {
+        const linhas = lista.slice(i, i + 100).map(({ id, tipo, ordem, ...resto }) => ({ id, tipo, ordem: ordem ?? 0, data: { ...resto, tipo } }));
+        const { error } = await supabase.from(TABELA_OBJETOS).upsert(linhas);
+        if (error) throw error;
+      }
+    },
     async apagarObjeto(id) {
       const { error } = await supabase.from(TABELA_OBJETOS).delete().eq("id", id);
       if (error) throw error;
@@ -973,6 +981,10 @@ function conexaoLocal(espaco) {
       gravarLocal(CHAVE_LOCAL_OBJETOS, juntarObjeto(lerLocal(CHAVE_LOCAL_OBJETOS), obj));
       avisar({ tipo: "objeto", obj });
     },
+    async salvarObjetos(lista) {
+      gravarLocal(CHAVE_LOCAL_OBJETOS, lista.reduce((l, o) => juntarObjeto(l, o), lerLocal(CHAVE_LOCAL_OBJETOS)));
+      lista.forEach((obj) => avisar({ tipo: "objeto", obj }));
+    },
     async apagarObjeto(id) {
       gravarLocal(CHAVE_LOCAL_OBJETOS, tirarObjeto(lerLocal(CHAVE_LOCAL_OBJETOS), id));
       avisar({ tipo: "apagarObjeto", id });
@@ -1007,7 +1019,7 @@ function conexaoLocal(espaco) {
 export const CENA_PRINCIPAL = "principal";
 // 07/12: "texto" (ferramenta de texto) e "area" (área de efeito) também
 // são do plano.
-export const TIPOS_DO_TABULEIRO = ["imagem", "traco", "nevoa", "revelado", "config", "descritor", "texto", "area"];
+export const TIPOS_DO_TABULEIRO = ["imagem", "traco", "nevoa", "revelado", "config", "descritor", "texto", "area", "parede"];
 export function cenaDoObjeto(o) {
   return o?.cena || CENA_PRINCIPAL;
 }

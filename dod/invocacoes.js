@@ -5,6 +5,7 @@
 // usa as Proteções de quem criou; se ataca, é um Ataque Mágico de quem criou.
 // A ficha guarda f.invocacoes = [{ id, tipo, nome, cargasPerdidas, cargasMax, escolha, retrato }].
 import { bonusDeProficiencia, nivelDaFicha, valorDoAtributo } from "./skyfall.js";
+import { FERAS, feraPorId, ladoDoToken, expressaoDoDanoDaFera } from "./companheiros.js";
 
 const sem = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
 const temHab = (f, nome) => (f?.habilidades || []).some((h) => sem(h.nome) === sem(nome));
@@ -57,7 +58,47 @@ export const INVOCACOES = [
   { id: "protossinapse", nome: "Gema da Protossinapse", icone: "💎", fonte: "Protossinapse Distribuidora", pagina: 186, max: () => 1,
     desloc: "6 m (4 q) com ação bônus, até 9 m de você", duracao: "até o próximo descanso", acoes: () => [],
     notas: "Com +1 PE, uma magia de alvo único mirada nela vai para dois alvos no alcance dela." },
+  // 15/12: invocações que viram uma fera do bestiário (cap. 8). "fera" diz o ND
+  // máximo; a escolha guarda o id da fera. Os ataques são os da fera (ela
+  // retém as estatísticas), com o bônus do livro.
+  { id: "montaria-arcana", nome: "Montaria Arcana", icone: "🐎", fonte: "Montaria Arcana", pagina: 295, max: () => 1, ate: "longo",
+    fera: { ndMax: (f, inv) => 2 + Math.max(0, Number(inv?.ndExtra) || 0), ndExtra: true },
+    desloc: "o da fera", duracao: "até o próximo descanso longo",
+    acoes: (f, inv) => acoesDaFera(inv?.escolha),
+    notas: "Montaria de ND até 2 (+1 no ND por +1 PE, quantas vezes quiser: campo “+ND”). Montado, você tem os benefícios de montaria dela e não testa para conjurar; pode conduzi-la com o atributo de conjuração. O mestre confirma se a fera serve de montaria." },
+  { id: "familiar-maior", nome: "Familiar Maior", icone: "🐺", fonte: "Familiar Maior de Telaril", pagina: 300, max: () => 1, ate: "descanso", permanente: true,
+    fera: { ndMax: (f) => prof(f) }, cargasMax: (f) => 2 * prof(f),
+    desloc: "o da fera", duracao: "até o próximo descanso (permanente com +4 PE)",
+    acoes: (f, inv) => [
+      ...acoesDaFera(inv?.escolha, `+${prof(f)}d6`),
+      { nome: "Comando: Bruto", exec: "ação bônus", vs: "DES", alcance: "adjacente ao familiar", dano: `1d6${mais(prof(f))}`, tipoDano: "ENERGÉTICO" }],
+    notas: "Fera (ou objeto transformado em Fera de ND até sua proficiência) desperta como familiar: mantém as estatísticas, +1d6 de dano por bônus de proficiência nos ataques, dobro de cargas de vida e todos os tipos de familiar (Bruto, Defensor: 5 PV temporários a você e aliados adjacentes; Viajante: trocam de lugar). Com +4 PE fica permanente (só um por vez): marque “permanente”." },
 ];
+
+// Ataques da fera escolhida (bônus do livro; "extraDano" soma dados).
+function acoesDaFera(id, extraDano = "") {
+  const x = feraPorId(id);
+  if (!x) return [];
+  return x.acoes.map((a) => {
+    const base = expressaoDoDanoDaFera(a.dano);
+    const tipo = (String(a.dano).match(/[A-ZÁÉÍÓÚÂÊÔÃÕÇ]{4,}(?:\s+[A-ZÁÉÍÓÚÂÊÔÃÕÇ]{4,})*/) || [""])[0];
+    return { nome: a.nome, exec: a.tipo, vs: a.vs, bonus: a.bonus, alcance: a.alcance, dano: base ? base + extraDano : "", tipoDano: tipo, extra: a.extra || "" };
+  });
+}
+
+// Feras que a invocação pode escolher (pelo ND máximo).
+export function ferasDaInvocacao(f, inv) {
+  const x = invocacaoPorId(inv?.tipo);
+  if (!x?.fera) return [];
+  const max = x.fera.ndMax(f, inv);
+  return FERAS.filter((y) => y.nd <= max);
+}
+export const feraDaInvocacao = (inv) => (invocacaoPorId(inv?.tipo)?.fera ? feraPorId(inv?.escolha) : null);
+export function ladoDaInvocacao(inv) {
+  const x = invocacaoPorId(inv?.tipo);
+  if (x?.fera && feraPorId(inv?.escolha)) return ladoDoToken(inv.escolha);
+  return x?.lado || 1;
+}
 
 export const invocacaoPorId = (id) => INVOCACOES.find((x) => x.id === id) || null;
 
@@ -68,7 +109,7 @@ export function invocacoesDisponiveis(f) {
 
 export function cargasMaxDaInvocacao(f, inv) {
   const n = Number(inv?.cargasMax);
-  return Number.isFinite(n) && inv?.cargasMax !== "" && inv?.cargasMax != null ? Math.max(0, Math.round(n)) : prof(f);
+  return Number.isFinite(n) && inv?.cargasMax !== "" && inv?.cargasMax != null ? Math.max(0, Math.round(n)) : (invocacaoPorId(inv?.tipo)?.cargasMax?.(f) ?? prof(f));
 }
 export const cargasDaInvocacao = (f, inv) => Math.max(0, cargasMaxDaInvocacao(f, inv) - (Number(inv?.cargasPerdidas) || 0));
 
@@ -76,7 +117,7 @@ export function novaInvocacao(f, tipo) {
   const x = invocacaoPorId(tipo);
   const quantas = (f?.invocacoes || []).filter((i) => i.tipo === tipo).length;
   return { id: `inv-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, tipo, nome: quantas ? `${x?.nome} ${quantas + 1}` : x?.nome || "Invocação",
-    cargasPerdidas: 0, cargasMax: null, ...(x?.escolhas ? { escolha: x.escolhas[0] } : {}), retrato: "" };
+    cargasPerdidas: 0, cargasMax: null, ...(x?.escolhas ? { escolha: x.escolhas[0] } : {}), ...(x?.fera ? { escolha: ferasDaInvocacao(f, { tipo }).at(-1)?.id || "" } : {}), retrato: "" };
 }
 export function podeInvocar(f, tipo) {
   const x = invocacaoPorId(tipo);
@@ -86,10 +127,20 @@ export function podeInvocar(f, tipo) {
 // Ataque Mágico de quem criou: atributo de conjuração + proficiência.
 export const bonusDoAtaqueMagico = (f) => conjuracao(f) + prof(f);
 
-// "Fim da cena": somem as invocações que duram uma cena.
-export function invocacoesAposCena(f) {
+// "Fim da cena": somem as invocações que duram uma cena. No descanso somem
+// também as que duram "até o próximo descanso" (menos as permanentes) e,
+// no descanso longo, as que duram até ele.
+export function invocacoesAposCena(f, tipo = "cena") {
   const lista = f?.invocacoes || [];
-  const ficam = lista.filter((i) => !invocacaoPorId(i.tipo)?.cena);
+  const vai = (i) => {
+    const x = invocacaoPorId(i.tipo);
+    if (!x) return false;
+    if (x.cena) return true;
+    if (x.ate === "descanso" && (tipo === "descanso" || tipo === "longo")) return !i.permanente;
+    if (x.ate === "longo" && tipo === "longo") return true;
+    return false;
+  };
+  const ficam = lista.filter((i) => !vai(i));
   return ficam.length === lista.length ? null : ficam;
 }
 
@@ -97,7 +148,7 @@ export function invocacoesAposCena(f) {
 export function invocacoesParaMesa(f) {
   return (f?.invocacoes || []).filter((i) => invocacaoPorId(i.tipo)).map((i) => {
     const x = invocacaoPorId(i.tipo);
-    return { id: i.id, fichaId: f.id, nome: i.nome || x.nome, fera: x.nome, url: i.retrato || null, lado: x.lado || 1,
+    return { id: i.id, fichaId: f.id, nome: i.nome || x.nome, fera: feraDaInvocacao(i)?.nome || x.nome, url: i.retrato || null, lado: ladoDaInvocacao(i),
       cargas: { atual: cargasDaInvocacao(f, i), max: cargasMaxDaInvocacao(f, i) } };
   });
 }

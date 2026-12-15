@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
-import { INVOCACOES, invocacoesDisponiveis, podeInvocar, novaInvocacao, cargasDaInvocacao, cargasMaxDaInvocacao, invocacoesAposCena, invocacoesParaMesa, bonusDoAtaqueMagico, invocacaoPorId } from "./invocacoes.js";
+import { INVOCACOES, invocacoesDisponiveis, podeInvocar, novaInvocacao, cargasDaInvocacao, cargasMaxDaInvocacao, invocacoesAposCena, invocacoesParaMesa, bonusDoAtaqueMagico, invocacaoPorId, ferasDaInvocacao } from "./invocacoes.js";
 import { descansoDaFicha } from "./progressao.js";
+import { bonusDeProficiencia, nivelDaFicha } from "./skyfall.js";
 import { MAGIAS } from "./magias.js";
 import { HABILIDADES_DE_TRILHA } from "./trilhas.js";
 import { expressaoDoDanoDaFera } from "./companheiros.js";
@@ -48,6 +49,33 @@ t("Mesa: Gosma é Grande (2×2) e leva as cargas", () => {
   const f = { id: "F", nivel: 1, invocacoes: [{ id: "g", tipo: "gosma-acida", nome: "Gosminha" }] };
   const [m] = invocacoesParaMesa(f);
   assert.deepEqual([m.id, m.fichaId, m.nome, m.lado, m.cargas.max], ["g", "F", "Gosminha", 2, 2]);
+});
+
+t("Montaria Arcana: fera de ND até 2 (+ND com a modificação), some no descanso longo", () => {
+  const f = { id: "F", nivel: 5, habilidades: hab("Montaria Arcana"), invocacoes: [] };
+  const m = novaInvocacao(f, "montaria-arcana");
+  assert.ok(ferasDaInvocacao(f, m).every((x) => x.nd <= 2));
+  assert.ok(ferasDaInvocacao(f, { ...m, ndExtra: 2 }).some((x) => x.nd === 4));
+  const g = { ...f, invocacoes: [{ ...m, escolha: "cavalo" }] };
+  const a = invocacaoPorId("montaria-arcana").acoes(g, g.invocacoes[0]);
+  assert.deepEqual([a[0].nome, a[0].bonus, a[0].dano, a[0].tipoDano], ["Cascos", 4, "3d8+2", "CONTUNDENTE"]);
+  assert.equal(invocacoesAposCena(g, "descanso"), null);
+  assert.deepEqual(invocacoesAposCena(g, "longo"), []);
+  assert.equal(invocacoesParaMesa(g)[0].lado, 2);
+});
+
+t("Familiar Maior: dobro de cargas, +1d6 por proficiência, some no descanso se não for permanente", () => {
+  const f = { id: "F", nivel: 5, habilidades: hab("Familiar Maior de Telaril"), invocacoes: [] };
+  const fm = { ...novaInvocacao(f, "familiar-maior"), escolha: "lobo" };
+  const p = bonusDeProficiencia(nivelDaFicha(f));
+  assert.equal(cargasMaxDaInvocacao(f, fm), 2 * p);
+  assert.ok(ferasDaInvocacao(f, fm).every((x) => x.nd <= p));
+  const a = invocacaoPorId("familiar-maior").acoes(f, fm);
+  assert.ok(a[0].dano.endsWith(`+${p}d6`));
+  const g = { ...f, invocacoes: [fm] };
+  assert.equal(invocacoesAposCena(g, "cena"), null);
+  assert.deepEqual(invocacoesAposCena(g, "descanso"), []);
+  assert.equal(invocacoesAposCena({ ...f, invocacoes: [{ ...fm, permanente: true }] }, "longo"), null);
 });
 
 console.log(`invocacoes.test.js: ${n} ok`);

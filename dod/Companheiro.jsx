@@ -2,7 +2,7 @@
 // (usada no pop-up da ficha e no pop-up do token na Mesa).
 import React, { useState } from "react";
 import { expressaoDoDanoDaFera } from "./companheiros.js";
-import { invocacaoPorId, bonusDoAtaqueMagico } from "./invocacoes.js";
+import { invocacaoPorId, bonusDoAtaqueMagico , feraDaInvocacao } from "./invocacoes.js";
 import { ATRIBUTOS } from "./skyfall.js";
 
 const sinal = (v) => (v > 0 ? `+${v}` : `${v}`);
@@ -93,19 +93,25 @@ export function FichaDaInvocacao({ f, inv, cor, rolar = null }) {
   const acoes = x.acoes(f, inv);
   const bonus = bonusDoAtaqueMagico(f);
   const quem = inv.nome || x.nome;
+  const fera = feraDaInvocacao(inv);
   return (
     <div data-ficha-da-invocacao={x.id} style={{ color: cor.texto, fontFamily: "'Spectral', serif" }}>
       <div style={{ fontSize: 12, color: cor.suave }}>{x.fonte} · p. {x.pagina} · {x.duracao}</div>
-      <div style={{ fontSize: 12.5, margin: "4px 0" }}>Deslocamento <strong>{x.desloc}</strong> · Proteções: as de quem criou{x.lado === 2 ? " · Grande (2×2)" : ""}</div>
+      {fera ? <div data-fera-da-invocacao={fera.id} style={{ fontSize: 12.5, margin: "4px 0" }}>
+        <strong>{fera.nome}</strong> · ND {fera.nd} · {fera.tamanho} · Deslocamento <strong>{fera.desloc}</strong>
+        <div style={{ fontSize: 11.5, color: cor.suave }}>Proteções: {Object.entries(fera.protecoes).map(([k, v]) => `${k.toUpperCase()} ${v}`).join(" · ")}</div>
+        {[...fera.passivas, ...fera.bonus].map((t) => <div key={t} style={{ fontSize: 11.5 }}>• {t}</div>)}
+      </div>
+        : <div style={{ fontSize: 12.5, margin: "4px 0" }}>Deslocamento <strong>{x.desloc}</strong> · Proteções: {x.fera ? "escolha a fera" : "as de quem criou"}{x.lado === 2 ? " · Grande (2×2)" : ""}</div>}
       {acoes.length > 0 && <div style={titulo}>Ações</div>}
       {acoes.map((a) => {
         const cura = a.tipoDano === "cura";
         return (
           <div key={a.nome} data-acao-da-invocacao={a.nome} style={{ ...item, display: "flex", gap: 6, alignItems: "baseline", flexWrap: "wrap" }}>
-            <span style={{ flex: "1 1 180px" }}><strong>{a.nome}</strong> ({a.exec}){a.vs ? ` · ${sinal(bonus)} vs ${a.vs}` : ""}{a.alcance ? ` · ${a.alcance}` : ""} · {a.dano} {cura ? "PV" : a.tipoDano}{a.extra ? ` · ${a.extra}` : ""}</span>
+            <span style={{ flex: "1 1 180px" }}><strong>{a.nome}</strong> ({a.exec}){a.vs ? ` · ${sinal(a.bonus ?? bonus)} vs ${a.vs}` : ""}{a.alcance ? ` · ${a.alcance}` : ""} · {a.dano || "—"} {cura ? "PV" : a.tipoDano}{a.extra ? ` · ${a.extra}` : ""}</span>
             {rolar && <span style={{ display: "flex", gap: 4 }}>
-              {a.vs && <button type="button" aria-label={`Rolar ataque: ${a.nome}`} onClick={() => rolar(`1d20+${bonus}`, `${quem}: ${a.nome} (Ataque Mágico vs ${a.vs})`, true)} style={bt}>ataque</button>}
-              <button type="button" aria-label={`Rolar ${cura ? "cura" : "dano"}: ${a.nome}`} onClick={() => rolar(a.dano, `${quem}: ${a.nome} (${cura ? "cura" : `dano ${a.tipoDano}`})`)} style={bt}>{cura ? "cura" : "dano"}</button>
+              {a.vs && <button type="button" aria-label={`Rolar ataque: ${a.nome}`} onClick={() => rolar(`1d20+${a.bonus ?? bonus}`, `${quem}: ${a.nome} (${a.bonus != null ? "ataque" : "Ataque Mágico"} vs ${a.vs})`, true)} style={bt}>ataque</button>}
+              {a.dano && <button type="button" aria-label={`Rolar ${cura ? "cura" : "dano"}: ${a.nome}`} onClick={() => rolar(a.dano, `${quem}: ${a.nome} (${cura ? "cura" : `dano ${a.tipoDano}`})`)} style={bt}>{cura ? "cura" : "dano"}</button>}
             </span>}
           </div>
         );

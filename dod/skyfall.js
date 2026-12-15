@@ -11,6 +11,7 @@ import { efeitosDaFicha, somaDeEfeitos, atributoDeEfeito, danoCondicional, acert
 import { ARMADURAS } from "./compendio.js";
 import { PROFICIENCIAS_DO_LEGADO as PROF_LEG, ESCOLHAS_DE_PROFICIENCIA as ESC_LEG, HABILIDADES_DE_LEGADO } from "./legados.js";
 import { PROFICIENCIAS_DO_ANTECEDENTE, ESCOLHAS_DO_ANTECEDENTE, eventoInicial } from "./antecedentes.js";
+import { bonusDeAtributoDosItens } from "./itensMagicos.js";
 import { EQUIPAMENTO_DE_HABILIDADE, periciasDaClasse, protecoesDaClasse, aptidoesDaClasse, nomeDaClasse, escolhidosDaClasse, profDaClasse } from "./classesProf.js";
 
 // Proficiências fixas e "à sua escolha" do legado, herança, talento e antecedente.
@@ -113,7 +114,8 @@ export function aumentosDoAtributo(f, id) { return (f?.habilidades || []).filter
 export function valorDoAtributo(f, id) {
   const b = atributoBase(f, id);
   const n = aumentosDoAtributo(f, id).length;
-  return n ? Math.min(ATRIBUTO_MAX_COM_AUMENTO, b + n) : b;
+  // 15/12: itens mágicos equipados somam por cima (fora do teto do aumento).
+  return (n ? Math.min(ATRIBUTO_MAX_COM_AUMENTO, b + n) : b) + bonusDeAtributoDosItens(f, id);
 }
 // 09/12: perícias e idiomas que vêm do legado/herança (habilidades na ficha).
 export function periciasAutomaticas(f) {
@@ -304,7 +306,8 @@ export function iniciativaDaFicha(f) {
   const atributo = ativos.find((e) => e.iniciativaAtributo)?.iniciativaAtributo || "des";
   const outro = Number(f?.iniciativaOutro) || 0;
   const dados = ativos.filter((e) => e.iniciativaDados).map((e) => e.iniciativaDados);
-  return { atributo, bonus: outro, valor: valorDoAtributo(f, atributo) + outro, dados, fontes: ativos.filter((e) => e.iniciativaDados || e.iniciativaAtributo).map((e) => e.nome) };
+  const doItem = ativos.reduce((t, e) => t + (Number(e.iniciativa) || 0), 0); // 15/12: itens mágicos
+  return { atributo, bonus: outro + doItem, valor: valorDoAtributo(f, atributo) + outro + doItem, dados, fontes: ativos.filter((e) => e.iniciativaDados || e.iniciativaAtributo).map((e) => e.nome) };
 }
 export function classeDaFicha(f) { return CLASSES.find((c) => c.id === f?.classe) || null; }
 // PV máximo: o valor anotado na ficha (pvMaximoManual) vale sobre o

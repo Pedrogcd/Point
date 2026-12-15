@@ -50,6 +50,8 @@
 //             na ficha do alvo, com o bônus do comandante em f.comandoBonus;
 //             o valor é o id do talento do Comandante que permite a opção
 
+import { efeitosDosItens } from "./itensMagicos.js";
+
 export const FISICAS = ["for", "des", "con"];
 export const MENTAIS = ["int", "sab", "car"];
 
@@ -167,6 +169,9 @@ const sem = (t) => String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").trim
 // Efeitos que a ficha tem (pela lista de habilidades), com "ativo" dizendo se
 // valem agora e "botao" dizendo se aparecem como botão na folha Face.
 export function efeitosDaFicha(f) {
+  return [...efeitosDeHabilidades(f), ...efeitosDosItens(f).map((e) => ({ ...e, ativo: true, botao: false }))];
+}
+function efeitosDeHabilidades(f) {
   const habs = Array.isArray(f?.habilidades) ? f.habilidades : [];
   const ids = new Set(habs.map((h) => h.catalogo).filter(Boolean));
   const nomes = new Set(habs.map((h) => sem(h.nome)));

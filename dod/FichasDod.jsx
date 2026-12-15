@@ -26,6 +26,7 @@ import { efeitosDaFicha, alternarSituacao, expirarEfeitos, EFEITOS_RECEBIDOS, EF
 import { ganhoDoNivel, recursosDaClasse, resumoAutomatico, sincronizarHabilidades, sincronizarMagiasDeTalentos, escolhasDaFicha, travaDaOpcao, usosDaHabilidade, descansoDaFicha, usosAposTurno, sincronizarArmasNaturais, ARMAS_NATURAIS, tipoDaArmaNatural } from "./progressao.js";
 import { magiasPrincipais, paraFicha, CAMADAS_DE_MAGIA } from "./magias.js";
 import { uploadPortrait } from "../imageUpload.js";
+import { ATRIBUTOS_DO_ITEM, CAMPOS_DO_ITEM, novoItemMagico, itensMagicosDaFicha, resumoDoItem } from "./itensMagicos.js";
 import { ID_CAMPANHAS, normalizarCampanhas, objetoDasCampanhas, novaCampanha, renomearCampanha, excluirCampanha, fichasDaCampanha, gruposDeFichas, moverCampanha } from "./campanhas.js";
 import { feraPorId, ferasDisponiveis, vagasDeCompanheiro, cargasDoCompanheiro, cargasAtuais, novoCompanheiro, companheirosParaMesa } from "./companheiros.js";
 import { FichaDaFera, CargasDoCompanheiro, FichaDaInvocacao } from "./Companheiro.jsx";
@@ -1504,6 +1505,82 @@ function TabelaEditavel({ linhas, colunas, onMudar, novo, rot }) {
     </div>
   );
 }
+// 15/12 (Pedro): itens mágicos que mudam números da ficha (dod/itensMagicos.js).
+// Equipado: os efeitos já entram nas Proteções, atributos, PV, redução,
+// deslocamento, acerto, dano e iniciativa.
+function ItensMagicos({ f, muda }) {
+  const itens = itensMagicosDaFicha(f);
+  const [aberto, setAberto] = useState(null);
+  const gravar = (lista) => muda({ itensMagicos: lista });
+  const mudaItem = (id, p) => gravar(itens.map((x) => (x.id === id ? { ...x, ...p } : x)));
+  const mudaEfeito = (x, p) => mudaItem(x.id, { efeitos: { ...(x.efeitos || {}), ...p } });
+  const numero = (v) => (String(v).trim() === "" || String(v).trim() === "-" ? v : Number(String(v).replace(",", ".")) || 0);
+  const caixa = { ...pequeno, padding: "4px 6px", width: 64 };
+  const campoNum = (x, rot, valor, aoMudar, suf) => (
+    <label style={{ display: "grid", gap: 2, fontFamily: fM, fontSize: 10, color: C.ossoSuave }}>
+      <span>{rot}{suf ? ` (${suf})` : ""}</span>
+      <input aria-label={`${x.nome || "Item"}: ${rot}`} inputMode="numeric" value={valor ?? ""} placeholder="0" onChange={(e) => aoMudar(numero(e.target.value))} style={caixa} />
+    </label>
+  );
+  return (
+    <Bloco titulo="Itens mágicos" extra="equipados, os efeitos já somam na ficha">
+      {itens.length === 0 && <div style={{ fontFamily: fX, fontSize: 13, color: C.ossoSuave, fontStyle: "italic", marginBottom: 6 }}>Nenhum item mágico. Ex.: um anel que dá +1 nas Proteções físicas.</div>}
+      <div style={{ display: "grid", gap: 6 }}>
+        {itens.map((x) => {
+          const resumo = resumoDoItem(x);
+          const ab = aberto === x.id;
+          return (
+            <div key={x.id} data-item-magico={x.nome || "sem nome"} style={{ border: `1px solid ${x.equipado !== false ? C.espectro : C.linha}`, borderRadius: 10, padding: 8, display: "grid", gap: 6 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                <label style={{ display: "flex", alignItems: "center", gap: 4, fontFamily: fM, fontSize: 11, color: x.equipado !== false ? C.espectro : C.ossoSuave }}>
+                  <input type="checkbox" checked={x.equipado !== false} onChange={(e) => mudaItem(x.id, { equipado: e.target.checked })} aria-label={`${x.nome || "Item"} equipado`} /> equipado
+                </label>
+                <input aria-label="Nome do item mágico" value={x.nome || ""} placeholder="Nome (ex.: Anel de Proteção)" onChange={(e) => mudaItem(x.id, { nome: e.target.value })} style={{ ...pequeno, padding: "4px 6px", flex: "1 1 160px", fontWeight: 600 }} />
+                <Botao cor={C.ossoSuave} onClick={() => setAberto(ab ? null : x.id)}>{ab ? <ChevronDown size={12} /> : <ChevronRight size={12} />} Efeitos</Botao>
+                <button type="button" aria-label={`Remover ${x.nome || "item mágico"}`} onClick={() => { if (window.confirm(`Remover ${x.nome || "este item mágico"}?`)) gravar(itens.filter((y) => y.id !== x.id)); }} style={{ border: "none", background: "transparent", color: C.ossoSuave, cursor: "pointer" }}><Trash2 size={13} /></button>
+              </div>
+              {resumo && <div data-resumo-item style={{ fontFamily: fM, fontSize: 11, color: x.equipado !== false ? C.espectro : C.ossoSuave }}>{resumo}{x.equipado === false ? " (não equipado: não soma)" : ""}</div>}
+              {ab && (
+                <div style={{ display: "grid", gap: 8 }}>
+                  <div>
+                    <span style={rotulo}>Atributos</span>
+                    <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                      {ATRIBUTOS_DO_ITEM.map(([a, sig]) => <React.Fragment key={a}>{campoNum(x, sig, x.efeitos?.atributos?.[a], (v) => mudaEfeito(x, { atributos: { ...(x.efeitos?.atributos || {}), [a]: v } }))}</React.Fragment>)}
+                    </div>
+                  </div>
+                  <div>
+                    <span style={rotulo}>Proteções</span>
+                    <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                      {campoNum(x, "Físicas", x.efeitos?.protFisicas, (v) => mudaEfeito(x, { protFisicas: v }))}
+                      {campoNum(x, "Mentais", x.efeitos?.protMentais, (v) => mudaEfeito(x, { protMentais: v }))}
+                      {ATRIBUTOS_DO_ITEM.map(([a, sig]) => <React.Fragment key={a}>{campoNum(x, `Só ${sig}`, x.efeitos?.prot?.[a], (v) => mudaEfeito(x, { prot: { ...(x.efeitos?.prot || {}), [a]: v } }))}</React.Fragment>)}
+                    </div>
+                  </div>
+                  <div>
+                    <span style={rotulo}>Combate e outros</span>
+                    <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "end" }}>
+                      {CAMPOS_DO_ITEM.filter(([k]) => k !== "protFisicas" && k !== "protMentais").map(([k, rot, suf]) => <React.Fragment key={k}>{campoNum(x, rot, x.efeitos?.[k], (v) => mudaEfeito(x, { [k]: v }), suf)}</React.Fragment>)}
+                      <label style={{ display: "grid", gap: 2, fontFamily: fM, fontSize: 10, color: C.ossoSuave }}>
+                        <span>Dano extra nos ataques</span>
+                        <input aria-label={`${x.nome || "Item"}: dano extra`} value={x.efeitos?.danoAtaque || ""} placeholder="ex.: 1d6" onChange={(e) => mudaEfeito(x, { danoAtaque: e.target.value })} style={{ ...caixa, width: 90 }} />
+                      </label>
+                    </div>
+                  </div>
+                  <label style={{ display: "grid", gap: 2 }}>
+                    <span style={rotulo}>Descrição e outros efeitos (texto)</span>
+                    <textarea aria-label={`${x.nome || "Item"}: descrição`} value={x.descricao || ""} rows={2} onChange={(e) => mudaItem(x.id, { descricao: e.target.value })} style={{ ...pequeno, padding: "5px 7px", resize: "vertical" }} />
+                  </label>
+                </div>
+              )}
+              {!ab && x.descricao && <div style={{ fontFamily: fX, fontSize: 12.5, color: C.ossoSuave }}>{x.descricao}</div>}
+            </div>
+          );
+        })}
+      </div>
+      <div style={{ marginTop: 6 }}><Botao cor={C.ossoSuave} onClick={() => { const n = novoItemMagico(novoId("im")); gravar([...itens, n]); setAberto(n.id); }}><Plus size={12} /> Item mágico</Botao></div>
+    </Bloco>
+  );
+}
 const grade = (min) => ({ display: "grid", gap: 10, gridTemplateColumns: `repeat(auto-fit, minmax(min(${min}px, 100%), 1fr))`, alignItems: "start" });
 
 // 08/12: clicar no retrato abre o seletor de arquivo; a imagem é reduzida
@@ -1707,7 +1784,7 @@ function Pericias({ f, muda, rolar, atributoTeste }) {
 // Efeitos numéricos de habilidades (dod/efeitos.js): os fixos já estão nas
 // contas; os situacionais valem enquanto o botão estiver ligado.
 function EfeitosDeHabilidades({ f, fichas = [], muda, passarTurno }) {
-  const efeitos = efeitosDaFicha(f);
+  const efeitos = efeitosDaFicha(f).filter((e) => !e.item); // itens mágicos têm o bloco deles
   // Comando Tático recebido: aparece quando alguma ficha (esta ou outra) tem o talento.
   const todas = [f, ...fichas.filter((x) => x.id !== f.id)];
   const recebidos = EFEITOS_RECEBIDOS.map((e) => ({ ...e, quem: quemDa(e, todas), ativo: (f.situacoes || []).includes(e.id) })).filter((e) => e.quem.length || e.ativo);
@@ -2577,6 +2654,7 @@ function FolhaInventario({ f, muda, rolarNoChat, gm }) {
           colunas={[{ k: "estado", rotulo: "Estado", largura: 104, opcoes: ESTADOS_DO_ITEM, valor: estadoDoItem, estilo: corEstado, aoMudar: (x, v) => muda(mudarEstadoDoItem(f, x.id, v, novoId)) }, { k: "nome", rotulo: "Item" }, { k: "qtd", rotulo: "Qtd", largura: 50 }, { k: "vol", rotulo: "Vol", largura: 50 }, { k: "frag", rotulo: "Frag", largura: 50 }, { k: "descritores", rotulo: "Descritores" }]} />
         {f.equipamento ? <div style={{ marginTop: 8 }}><span style={rotulo}>Notas de equipamento</span><Texto f={f} muda={muda} k="equipamento" rot="Notas de equipamento" linhas={3} /></div> : null}
       </Bloco>
+      <ItensMagicos f={f} muda={muda} />
       <Bloco titulo="Sigilos & itens encantados" extra="até 2 prefixos + 2 sufixos por item">
         <TabelaEditavel rot="Sigilos" linhas={f.sigilos} onMudar={(l) => muda({ sigilos: l })} novo={{ item: "", efeito: "", cargas: "", frag: "" }}
           colunas={[{ k: "item", rotulo: "Item" }, { k: "efeito", rotulo: "Sigilo(s) e efeito" }, { k: "cargas", rotulo: "Cargas", largura: 60 }, { k: "frag", rotulo: "Frag", largura: 50 }]} />

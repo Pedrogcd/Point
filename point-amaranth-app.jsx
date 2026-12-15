@@ -8836,7 +8836,7 @@ const PT_DICE_VARS = {
 // objeto novo) — não cada vez que o componente re-renderiza por outro
 // motivo. `onRevealed` avisa o pai quando o ÚLTIMO dado deste grupo pousa,
 // pra ele poder esconder o resumo (sucessos/ferimento) até lá.
-function AnimatedDiceRow({ dice, limiar, sortudoAplicado, reduced, onRevealed }) {
+function AnimatedDiceRow({ dice, limiar, sortudoAplicado, sortudoAplicados, azaradoAplicados, reduced, onRevealed }) {
   const [rolling, setRolling] = useState(false);
   const prevDiceRef = useRef(null);
   const timeoutRef = useRef(null);
@@ -8864,13 +8864,21 @@ function AnimatedDiceRow({ dice, limiar, sortudoAplicado, reduced, onRevealed })
   return (
     <div className="pt-dice-stage" style={{ ...PT_DICE_VARS, padding: "18px 8px", gap: 10 }}>
       {dice.map((d, i) => {
-        const foiSortudo = sortudoAplicado && sortudoAplicado.indice === i;
+        // 15/12/2026: Sortudo/Azarado acumulam — marca cada dado trocado.
+        const sortudos = sortudoAplicados?.length ? sortudoAplicados : sortudoAplicado ? [sortudoAplicado] : [];
+        const foiSortudo = sortudos.find((a) => a.indice === i);
+        const foiAzarado = (azaradoAplicados || []).find((a) => a.indice === i);
         return (
           <div key={i} style={{ textAlign: "center" }}>
             <Die value={d} indice={i} rolling={rolling} reduced={reduced} limiar={limiar} revealed={!rolling} />
             {foiSortudo && !rolling && (
               <div style={{ fontSize: 7.5, color: "#E0A800", fontWeight: 700, marginTop: 2 }} title="Sortudo: dado original re-rolado">
-                ★ {sortudoAplicado.original}→{d}
+                ★ {foiSortudo.original}→{foiAzarado ? foiSortudo.novo : d}
+              </div>
+            )}
+            {foiAzarado && !rolling && (
+              <div style={{ fontSize: 7.5, color: "#B5524A", fontWeight: 700, marginTop: 2 }} title="Azarado: sucesso re-rolado (fica o novo)">
+                ✕ {foiAzarado.original}→{d}
               </div>
             )}
           </div>
@@ -9004,7 +9012,7 @@ function AttackResultPanel({ result, emptyMessage = "Escolha um ataque à esquer
         <div style={{ fontSize: 9.5, color: MUTED, fontFamily: "'IBM Plex Mono', monospace", marginBottom: 4 }}>
           ATAQUE ({rolagemAtaque.dice.length}d10, sucesso {limiar + 1}+{limiar === LIMIAR_BLINDADO ? " — Blindado" : ""})
         </div>
-        <AnimatedDiceRow dice={rolagemAtaque.dice} limiar={limiar} sortudoAplicado={rolagemAtaque.sortudoAplicado} reduced={reduced} onRevealed={() => setAtaqueRevelado(true)} />
+        <AnimatedDiceRow dice={rolagemAtaque.dice} limiar={limiar} sortudoAplicado={rolagemAtaque.sortudoAplicado} sortudoAplicados={rolagemAtaque.sortudoAplicados} azaradoAplicados={rolagemAtaque.azaradoAplicados} reduced={reduced} onRevealed={() => setAtaqueRevelado(true)} />
         {tudoRevelado && (
           <div style={{ fontSize: 11.5, color: BRASS, fontFamily: "'IBM Plex Mono', monospace", marginTop: 4 }}>
             {rolagemAtaque.successes} sucesso{rolagemAtaque.successes === 1 ? "" : "s"}{rolagemAtaque.criticos > 0 ? ` · ${rolagemAtaque.criticos} crítico${rolagemAtaque.criticos > 1 ? "s" : ""}` : ""}{letal ? " · Letal" : ""}
@@ -9016,7 +9024,7 @@ function AttackResultPanel({ result, emptyMessage = "Escolha um ataque à esquer
         <div style={{ fontSize: 9.5, color: MUTED, fontFamily: "'IBM Plex Mono', monospace", marginBottom: 4 }}>
           DEFESA ({rolagemDefesa.totalDice}d10, {PROFICIENCIAS_LIST.find((p) => p.key === rolagemDefesa.profKey)?.label || "outra defesa"})
         </div>
-        <AnimatedDiceRow dice={rolagemDefesa.dice} limiar={LIMIAR_SUCESSO} sortudoAplicado={rolagemDefesa.sortudoAplicado} reduced={reduced} onRevealed={() => setDefesaRevelado(true)} />
+        <AnimatedDiceRow dice={rolagemDefesa.dice} limiar={LIMIAR_SUCESSO} sortudoAplicado={rolagemDefesa.sortudoAplicado} sortudoAplicados={rolagemDefesa.sortudoAplicados} reduced={reduced} onRevealed={() => setDefesaRevelado(true)} />
         {tudoRevelado && (
           <div style={{ fontSize: 11.5, color: MP_COLOR, fontFamily: "'IBM Plex Mono', monospace", marginTop: 4 }}>
             {rolagemDefesa.successes} sucesso{rolagemDefesa.successes === 1 ? "" : "s"}

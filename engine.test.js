@@ -22,7 +22,7 @@ import {
   grauDescritorNumerico, grauPreciso, grauEsmagador, grauEnvenenamento, grauCarga,
   LIMIAR_ENVENENAMENTO, resolveEnvenenamento, resolveSangramento, resolveCarga, resolveDrenante,
   grauFirme, grauAgil, grauSelado, grauLento, quebrarSP, repararSP,
-  aplicarAzarado, diceRecuperacaoMana,
+  aplicarAzarado, fontesDoDescritor, sortudoDoAtacante, diceRecuperacaoMana,
 } from "./engine.js";
 
 const SOCO = BASE_ATTACK_TYPES.find((a) => a.id === "soco");
@@ -1797,5 +1797,35 @@ describe("Magia Inata como disciplina no slot (02/12)", () => {
     const sem = { atributosGerais: { inteligencia: 2 }, proficiencias: { magiaOfensiva: 1 }, disciplinas: [] };
     const com = { ...sem, disciplinas: [{ disciplinaId: "magia-inata" }] };
     assert.equal(diceAtaqueMagico(com, 0, 0) - diceAtaqueMagico(sem, 0, 0), 1);
+  });
+});
+
+// 15/12/2026 (Pedro): Sortudo e Azarado acumulam na ficha.
+describe("Sortudo/Azarado acumulados", () => {
+  const comRandom = (seq, fn) => { const orig = Math.random; let i = 0; Math.random = () => seq[i++ % seq.length]; try { return fn(); } finally { Math.random = orig; } };
+  it("Sortudo 2 re-rola os dois primeiros 1 ou 2", () => {
+    // dados 1, 2, 1 (0.0, 0.1, 0.0) e depois 10, 8
+    const r = comRandom([0.0, 0.1, 0.0, 0.95, 0.75], () => rolarComSortudo(3, 5, 2));
+    assert.deepEqual(r.dice, [10, 8, 1]);
+    assert.equal(r.sortudoAplicados.length, 2);
+    assert.equal(r.sortudoAplicado.indice, 0);
+  });
+  it("true continua valendo 1", () => {
+    const r = comRandom([0.0, 0.1, 0.95], () => rolarComSortudo(2, 5, true));
+    assert.deepEqual(r.dice, [10, 2]);
+  });
+  it("Azarado 2 re-rola os dois primeiros sucessos", () => {
+    const base = { dice: [8, 9, 10], successes: 3, criticos: 1, superSucesso: true };
+    const r = comRandom([0.0, 0.35], () => aplicarAzarado(base, 5, 2));
+    assert.deepEqual(r.dice, [1, 4, 10]);
+    assert.equal(r.successes, 1);
+    assert.equal(r.azaradoAplicados.length, 2);
+  });
+  it("conta as fontes: personagem + arma, sem contar a cópia duas vezes", () => {
+    const atk = { descritores: ["sortudo"], fontesDescritores: { sortudo: 2 } };
+    assert.equal(fontesDoDescritor(atk, "sortudo"), 2);
+    assert.equal(sortudoDoAtacante(atk, ["sortudo", "sortudo"]), 3); // arma + cópia do personagem
+    assert.equal(sortudoDoAtacante({ descritores: [] }, ["sortudo"]), 1);
+    assert.equal(sortudoDoAtacante({ descritores: ["sortudo_fisico"] }, ["magia"], true), 0);
   });
 });

@@ -28,7 +28,7 @@ import { magiasPrincipais, paraFicha, CAMADAS_DE_MAGIA } from "./magias.js";
 import { uploadPortrait } from "../imageUpload.js";
 import { feraPorId, ferasDisponiveis, vagasDeCompanheiro, cargasDoCompanheiro, cargasAtuais, novoCompanheiro, companheirosParaMesa } from "./companheiros.js";
 import { FichaDaFera, CargasDoCompanheiro, FichaDaInvocacao } from "./Companheiro.jsx";
-import { invocacaoPorId, invocacoesDisponiveis, podeInvocar, novaInvocacao, cargasDaInvocacao, cargasMaxDaInvocacao, invocacoesParaMesa } from "./invocacoes.js";
+import { invocacaoPorId, invocacoesDisponiveis, podeInvocar, novaInvocacao, cargasDaInvocacao, cargasMaxDaInvocacao, invocacoesParaMesa , ferasDaInvocacao, feraDaInvocacao } from "./invocacoes.js";
 import AjustarRetrato from "./AjustarRetrato.jsx";
 import { RolagemNaMesa } from "../MesaView.jsx";
 import { CONDICOES_SKYFALL, criarConexaoMesa, ESPACO_DOD, novoId, juntarObjeto, tirarObjeto, rolarExpressao, mensagemDeRolagem, mensagemDeFala, lerCorDoDado } from "../mesa.js";
@@ -936,6 +936,14 @@ function Invocacoes({ f, muda, rolar = null }) {
                 {x.escolhas && <select aria-label="Tipo da invocação" value={i.escolha || x.escolhas[0]} onChange={(e) => mudaI(i.id, { escolha: e.target.value })} style={{ ...campo, flex: "0 1 130px", width: "auto" }}>
                   {x.escolhas.map((e) => <option key={e} value={e}>{e}</option>)}
                 </select>}
+                {x.fera && <select aria-label="Fera da invocação" value={i.escolha || ""} onChange={(e) => mudaI(i.id, { escolha: e.target.value })} style={{ ...campo, flex: "0 1 170px", width: "auto" }}>
+                  {!feraDaInvocacao(i) && <option value="">— fera —</option>}
+                  {ferasDaInvocacao(f, i).map((y) => <option key={y.id} value={y.id}>{y.nome} (ND {y.nd})</option>)}
+                </select>}
+                {x.fera?.ndExtra && <label style={{ fontFamily: fM, fontSize: 10, color: C.ossoSuave, display: "flex", alignItems: "center", gap: 4 }} title="Modificação +1 PE: +1 no ND (repetível)">+ND
+                  <input type="number" min={0} aria-label="ND extra da montaria" value={i.ndExtra ?? ""} placeholder="0" onChange={(e) => mudaI(i.id, { ndExtra: e.target.value === "" ? null : Math.max(0, Number(e.target.value) || 0) })} style={pequenoNum} /></label>}
+                {x.permanente && <label style={{ fontFamily: fM, fontSize: 10, color: C.ossoSuave, display: "flex", alignItems: "center", gap: 4 }} title="Modificação +4 PE: não some no descanso">
+                  <input type="checkbox" aria-label="Familiar permanente" checked={!!i.permanente} onChange={(e) => mudaI(i.id, { permanente: e.target.checked })} /> permanente</label>}
               </div>
               <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
                 <CargasDoCompanheiro atual={cargasDaInvocacao(f, i)} max={max} cor={COR_FERA()} onMudar={(n) => mudaI(i.id, { cargasPerdidas: max - n })} />
@@ -950,7 +958,7 @@ function Invocacoes({ f, muda, rolar = null }) {
             </div>
           );
         })}
-        <div style={{ fontFamily: fM, fontSize: 10, color: C.ossoSuave }}>CRIAÇÃO (p. 501): cargas = seu bônus de proficiência; perde 1 por dano; usa suas Proteções; ataca com o seu Ataque Mágico. As de uma cena somem no “Fim da cena”.</div>
+        <div style={{ fontFamily: fM, fontSize: 10, color: C.ossoSuave }}>CRIAÇÃO (p. 501): cargas = seu bônus de proficiência; perde 1 por dano; usa suas Proteções; ataca com o seu Ataque Mágico. As de uma cena somem no “Fim da cena”; as “até o descanso” somem no descanso.</div>
       </div>}
     </Bloco>
   );

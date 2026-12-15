@@ -373,7 +373,7 @@ export function descansoDaFicha(f, tipo) {
   // 14/12: no descanso o companheiro animal volta e recupera as cargas.
   const companheiros = descanso ? companheirosAposDescanso(f) : null;
   // 14/12: invocações de uma cena somem no fim da cena (e no descanso).
-  const invocacoes = invocacoesAposCena(f);
+  const invocacoes = invocacoesAposCena(f, tipo);
   return { usosGastos: usosAposDescanso(f, tipo), ...(descanso ? { pe: peMaximoDaFicha(f) } : {}), ...(companheiros ? { companheiros } : {}), ...(invocacoes ? { invocacoes } : {}) };
 }
 export function usosAposDescanso(f, tipo) {

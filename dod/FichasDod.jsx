@@ -26,6 +26,7 @@ import { efeitosDaFicha, alternarSituacao, expirarEfeitos, EFEITOS_RECEBIDOS, EF
 import { ganhoDoNivel, recursosDaClasse, resumoAutomatico, sincronizarHabilidades, sincronizarMagiasDeTalentos, escolhasDaFicha, travaDaOpcao, usosDaHabilidade, descansoDaFicha, usosAposTurno, sincronizarArmasNaturais, ARMAS_NATURAIS, tipoDaArmaNatural } from "./progressao.js";
 import { magiasPrincipais, paraFicha, CAMADAS_DE_MAGIA } from "./magias.js";
 import { uploadPortrait } from "../imageUpload.js";
+import { ID_CAMPANHAS, normalizarCampanhas, objetoDasCampanhas, novaCampanha, renomearCampanha, excluirCampanha, fichasDaCampanha, gruposDeFichas, moverCampanha } from "./campanhas.js";
 import { feraPorId, ferasDisponiveis, vagasDeCompanheiro, cargasDoCompanheiro, cargasAtuais, novoCompanheiro, companheirosParaMesa } from "./companheiros.js";
 import { FichaDaFera, CargasDoCompanheiro, FichaDaInvocacao } from "./Companheiro.jsx";
 import { invocacaoPorId, invocacoesDisponiveis, podeInvocar, novaInvocacao, cargasDaInvocacao, cargasMaxDaInvocacao, invocacoesParaMesa , ferasDaInvocacao, feraDaInvocacao } from "./invocacoes.js";
@@ -49,6 +50,7 @@ const ESPACO_FICHAS = { ...ESPACO_DOD, canal: "dod-fichas" };
 export function useFichasDod(supabase) {
   const conexao = useMemo(() => criarConexaoMesa(supabase, ESPACO_FICHAS), [supabase]);
   const [fichas, setFichas] = useState([]);
+  const [campanhas, setCampanhas] = useState([]); // 15/12: seções da aba Fichas
   const [erro, setErro] = useState(null);
   const timers = useRef({});
   const apagadas = useRef(new Set()); // eco atrasado de um salvamento não ressuscita ficha apagada
@@ -58,6 +60,7 @@ export function useFichasDod(supabase) {
       try {
         const s = await conexao.carregar();
         if (vivo) setFichas(s.objetos.filter((o) => o.tipo === "ficha").map(normalizarFicha));
+        if (vivo) setCampanhas(normalizarCampanhas(s.objetos.find((o) => o.id === ID_CAMPANHAS)));
       } catch (e) { if (vivo) setErro("Não deu pra carregar as fichas."); }
     }
     carregar();
@@ -65,6 +68,7 @@ export function useFichasDod(supabase) {
       // O eco de um salvamento mais antigo (o banco devolve cada gravação) não
       // pode desfazer o que foi editado depois: vale a versão mais nova.
       aoObjeto: (o) => {
+        if (o.id === ID_CAMPANHAS) { setCampanhas(normalizarCampanhas(o)); return; }
         if (o.tipo !== "ficha" || apagadas.current.has(o.id)) return;
         setFichas((l) => {
           const atual = l.find((x) => x.id === o.id);
@@ -84,6 +88,10 @@ export function useFichasDod(supabase) {
     timers.current[ficha.id] = setTimeout(() => {
       conexao.salvarObjeto(ficha).then(() => setErro(null)).catch(() => setErro("Falhou ao salvar a ficha — tente de novo."));
     }, 400);
+  }
+  function salvarCampanhas(lista) {
+    setCampanhas(lista);
+    conexao.salvarObjeto(objetoDasCampanhas(lista)).then(() => setErro(null)).catch(() => setErro("Falhou ao salvar as campanhas — tente de novo."));
   }
   async function apagar(id) {
     // 14/12: um salvamento pendente (400 ms) não pode recriar a ficha apagada.
@@ -112,7 +120,7 @@ export function useFichasDod(supabase) {
     const autor = { id: `ficha:${f.id}`, nome: f.nome || "Ficha", img: f.retrato || null, tipo: "ficha" };
     try { await conexao.enviarMensagem(mensagemDeFala(autor, texto, { gm, tipo })); } catch (e) { setErro("A mensagem não chegou ao chat da Mesa."); }
   }
-  return { fichas, salvar, apagar, rolarNoChat, falarNoChat, erro };
+  return { fichas, campanhas, salvarCampanhas, salvar, apagar, rolarNoChat, falarNoChat, erro };
 }
 
 // 11/12: a rolagem feita na ficha aparece animada por cima dela, igual à
@@ -151,24 +159,37 @@ function Botao({ children, onClick, cor = C.vela, cheio = false, title, disabled
   );
 }
 
-function Lista({ fichas, gm, onAbrir, onNova, onApagar }) {
-  return (
-    <div style={{ display: "grid", gap: 14 }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-        <h2 style={{ margin: 0, fontFamily: fT, letterSpacing: 2, color: C.osso, fontSize: 20 }}>Fichas</h2>
-        <span style={{ fontFamily: fM, fontSize: 11, color: C.ossoSuave }}>{fichas.length} personagem(ns)</span>
-        <Botao onClick={onNova} cheio style={{ marginLeft: "auto" }}><Plus size={14} /> Nova ficha</Botao>
-      </div>
-      {fichas.length === 0 && (
-        <div style={{ padding: 24, border: `1px dashed ${C.linha}`, borderRadius: 12, color: C.ossoSuave, fontFamily: fX, fontStyle: "italic", textAlign: "center" }}>
-          Nenhuma ficha ainda. Crie a primeira com “Nova ficha”.
-        </div>
-      )}
-      <div style={{ display: "grid", gap: 12, gridTemplateColumns: "repeat(auto-fill, minmax(240px, 1fr))" }}>
-        {fichas.map((f) => {
+function Lista({ fichas, gm, onAbrir, onNova, onApagar, campanhas = [], onCampanhas, onMover }) {
+  // 15/12 (Pedro): fichas em seções de campanha. O Mestre cria, renomeia,
+  // reordena e apaga campanhas e arrasta as fichas entre elas.
+  const [sobre, setSobre] = useState(undefined); // id da seção sob o arraste ("" = sem campanha)
+  const grupos = gruposDeFichas(fichas, campanhas);
+  const criar = () => {
+    const nome = window.prompt("Nome da campanha:", "");
+    if (nome && nome.trim()) onCampanhas(novaCampanha(campanhas, nome, `camp-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`));
+  };
+  const renomear = (c) => {
+    const nome = window.prompt("Novo nome da campanha:", c.nome);
+    if (nome && nome.trim() && nome.trim() !== c.nome) onCampanhas(renomearCampanha(campanhas, c.id, nome));
+  };
+  const excluir = (c) => {
+    const n = fichasDaCampanha(fichas, c.id).length;
+    if (!window.confirm(`Apagar a campanha "${c.nome}"?${n ? ` As ${n} ficha(s) dela vão para "Sem campanha" (nenhuma ficha é apagada).` : ""}`)) return;
+    fichasDaCampanha(fichas, c.id).forEach((f) => onMover(f.id, null));
+    onCampanhas(excluirCampanha(campanhas, c.id));
+  };
+  const soltar = (ev, campanhaId) => {
+    ev.preventDefault();
+    setSobre(undefined);
+    const id = ev.dataTransfer.getData("text/ficha-dod");
+    if (id) onMover(id, campanhaId);
+  };
+  const cartao = (f) => {
           const classe = CLASSES.find((c) => c.id === f.classe);
           return (
-            <div key={f.id} data-ficha-dod={f.nome} style={{ position: "relative", background: C.painel, border: `1px solid ${C.linha}`, borderRadius: 12, overflow: "hidden" }}>
+            <div key={f.id} data-ficha-dod={f.nome} draggable={gm && campanhas.length > 0}
+              onDragStart={(ev) => { ev.dataTransfer.setData("text/ficha-dod", f.id); ev.dataTransfer.effectAllowed = "move"; }}
+              style={{ cursor: gm && campanhas.length > 0 ? "grab" : undefined, position: "relative", background: C.painel, border: `1px solid ${C.linha}`, borderRadius: 12, overflow: "hidden" }}>
               <button type="button" onClick={() => onAbrir(f.id)} style={{ display: "flex", gap: 12, width: "100%", textAlign: "left", padding: gm ? "14px 14px 38px" : 14, border: "none", background: "transparent", color: C.osso, cursor: "pointer" }}>
                 <div style={{ width: 56, height: 56, borderRadius: "50%", flexShrink: 0, background: f.retrato ? `center/cover url("${f.retrato}")` : C.noite2, border: `2px solid ${C.vela}`, display: "flex", alignItems: "center", justifyContent: "center", fontFamily: fT, color: C.vela }}>
                   {!f.retrato && (f.nome || "?").slice(0, 1)}
@@ -190,8 +211,53 @@ function Lista({ fichas, gm, onAbrir, onNova, onApagar }) {
               )}
             </div>
           );
-        })}
+  };
+  const grade = { display: "grid", gap: 12, gridTemplateColumns: "repeat(auto-fill, minmax(240px, 1fr))" };
+  const mini = { display: "inline-flex", alignItems: "center", gap: 4, padding: "3px 8px", borderRadius: 7, border: `1px solid ${C.linha}`, background: "transparent", color: C.ossoSuave, cursor: "pointer", fontFamily: fM, fontSize: 10.5 };
+  return (
+    <div style={{ display: "grid", gap: 14 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+        <h2 style={{ margin: 0, fontFamily: fT, letterSpacing: 2, color: C.osso, fontSize: 20 }}>Fichas</h2>
+        <span style={{ fontFamily: fM, fontSize: 11, color: C.ossoSuave }}>{fichas.length} personagem(ns)</span>
+        <span style={{ marginLeft: "auto", display: "flex", gap: 8, flexWrap: "wrap" }}>
+          {gm && onCampanhas && <Botao onClick={criar}><Plus size={14} /> Nova campanha</Botao>}
+          <Botao onClick={onNova} cheio><Plus size={14} /> Nova ficha</Botao>
+        </span>
       </div>
+      {fichas.length === 0 && (
+        <div style={{ padding: 24, border: `1px dashed ${C.linha}`, borderRadius: 12, color: C.ossoSuave, fontFamily: fX, fontStyle: "italic", textAlign: "center" }}>
+          Nenhuma ficha ainda. Crie a primeira com “Nova ficha”.
+        </div>
+      )}
+      {campanhas.length === 0
+        ? <div style={grade}>{fichas.map(cartao)}</div>
+        : grupos.map(({ campanha: c, fichas: lista }, gi) => {
+          const chave = c ? c.id : "";
+          const alvo = gm && sobre === chave;
+          return (
+            <section key={chave || "sem"} data-campanha={c ? c.nome : "sem campanha"}
+              onDragOver={gm ? (ev) => { ev.preventDefault(); ev.dataTransfer.dropEffect = "move"; if (sobre !== chave) setSobre(chave); } : undefined}
+              onDragLeave={gm ? (ev) => { if (!ev.currentTarget.contains(ev.relatedTarget)) setSobre(undefined); } : undefined}
+              onDrop={gm ? (ev) => soltar(ev, c ? c.id : null) : undefined}
+              style={{ display: "grid", gap: 10, padding: 12, borderRadius: 14, border: `1px ${alvo ? "solid" : "dashed"} ${alvo ? C.vela : C.linha}`, background: alvo ? C.noite2 : "transparent" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                <h3 style={{ margin: 0, fontFamily: fT, letterSpacing: 1.5, fontSize: 15, color: c ? C.vela : C.ossoSuave }}>{c ? c.nome : "Sem campanha"}</h3>
+                <span style={{ fontFamily: fM, fontSize: 10.5, color: C.ossoSuave }}>{lista.length} ficha(s)</span>
+                {gm && c && (
+                  <span style={{ marginLeft: "auto", display: "flex", gap: 6 }}>
+                    <button type="button" style={mini} title="Subir" aria-label={`Subir ${c.nome}`} disabled={gi === 0} onClick={() => onCampanhas(moverCampanha(campanhas, c.id, -1))}>↑</button>
+                    <button type="button" style={mini} title="Descer" aria-label={`Descer ${c.nome}`} disabled={gi === campanhas.length - 1} onClick={() => onCampanhas(moverCampanha(campanhas, c.id, 1))}>↓</button>
+                    <button type="button" style={mini} title="Renomear campanha" onClick={() => renomear(c)}><Pencil size={12} /> Renomear</button>
+                    <button type="button" style={{ ...mini, borderColor: C.vermelho, color: C.vermelho }} title="Apagar campanha (as fichas ficam)" onClick={() => excluir(c)}><Trash2 size={12} /> Apagar</button>
+                  </span>
+                )}
+              </div>
+              {lista.length ? <div style={grade}>{lista.map(cartao)}</div> : (
+                <div style={{ padding: 14, color: C.ossoSuave, fontFamily: fX, fontStyle: "italic", fontSize: 13 }}>{gm ? "Arraste fichas para cá." : "Nenhuma ficha."}</div>
+              )}
+            </section>
+          );
+        })}
     </div>
   );
 }
@@ -2722,7 +2788,7 @@ export function Ficha({ f, salvar, rolarNoChat, falarNoChat, onVoltar, gm, rotul
 }
 
 export default function FichasDod({ dados, gm }) {
-  const { fichas, salvar, apagar, rolarNoChat, falarNoChat, erro } = dados;
+  const { fichas, campanhas = [], salvarCampanhas, salvar, apagar, rolarNoChat, falarNoChat, erro } = dados;
   const [abertaId, setAbertaId] = useState(null);
   const aberta = fichas.find((f) => f.id === abertaId) || null;
   return (
@@ -2731,6 +2797,8 @@ export default function FichasDod({ dados, gm }) {
       {aberta
         ? <Ficha f={aberta} fichas={fichas} gm={gm} salvar={salvar} rolarNoChat={rolarNoChat} falarNoChat={falarNoChat} onVoltar={() => setAbertaId(null)} onApagar={(id) => { setAbertaId(null); apagar(id); }} />
         : <Lista fichas={fichas} gm={gm} onAbrir={setAbertaId} onApagar={apagar}
+            campanhas={campanhas} onCampanhas={salvarCampanhas}
+            onMover={(id, campanha) => { const f = fichas.find((x) => x.id === id); if (f && (f.campanha || null) !== campanha) salvar({ ...f, campanha }); }}
             onNova={() => { const f = fichaNova(`ficha:${novoId("f")}`); salvar(f); setAbertaId(f.id); }} />}
     </div>
   );

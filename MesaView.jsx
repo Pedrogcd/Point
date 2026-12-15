@@ -16,7 +16,7 @@ import {
   Copy, EyeOff, Focus, ChevronLeft, ChevronRight, Ruler, Swords, SkipForward, SkipBack, Tag,
   Type, Triangle, BookOpen, ListOrdered, MapPin, Images, History, BrickWall, Castle, DoorOpen, DoorClosed,
 } from "lucide-react";
-import { paredesDaCena, segmentosQueBloqueiam, movimentoBloqueado, encaixarNoCanto, paredeNoPonto, meioDaPorta, novaParede, TIPO_PAREDE, poligonoDeVisao, centroDoToken } from "./paredes.js";
+import { paredesDaCena, segmentosQueBloqueiam, movimentoBloqueado, encaixarNoCanto, paredeNoPonto, meioDaPorta, novaParede, TIPO_PAREDE, poligonoDeVisao, centroDoToken, gradeDaMesa, celulasNaVisao, codificarCelulas, decodificarCelulas, caminhoDasCelulas, idDoExplorado } from "./paredes.js";
 import { objetosDaMansao, PREFIXO_MANSAO } from "./mapasMansao.js";
 import {
   tamanhoEmQuadrados, CORES_DESENHO, ALVO_PADRAO, MAX_DADOS, AUTOR_MESTRE, ALVOS_DE_ROLAGEM,
@@ -1702,6 +1702,21 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [chaveVisao],
   );
+  // 15/12 (Pedro): memória do explorado. O que o jogador já viu fica no
+  // mapa em tom escuro, sem tokens. Um objeto por jogador e plano, com os
+  // quadrados vistos em bits (gravado pelo próprio jogador).
+  const gradeVisao = gradeDaMesa(config);
+  const totalCelulas = gradeVisao.cols * gradeVisao.rows;
+  const idExplorado = !gm && euValido && paredes.length > 0 ? idDoExplorado(cenaAtual, idDoJogador(eu)) : null;
+  const objExplorado = idExplorado ? objetosCena.find((o) => o.id === idExplorado) : null;
+  const exploradoValido = objExplorado && objExplorado.cols === gradeVisao.cols && objExplorado.rows === gradeVisao.rows ? objExplorado.celulas : "";
+  const visiveisAgora = useMemo(() => celulasNaVisao(poligonosVisao.map((v) => v.pontos), config),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [poligonosVisao, gradeVisao.g, gradeVisao.cols, gradeVisao.rows]);
+  const explorado = useMemo(() => decodificarCelulas(exploradoValido, totalCelulas), [exploradoValido, totalCelulas]);
+  const caminhoExplorado = useMemo(() => caminhoDasCelulas(explorado, config),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [explorado, gradeVisao.g, gradeVisao.cols, gradeVisao.rows]);
   // Jogador não atravessa parede nem porta fechada; o Mestre passa por tudo.
   const barra = (antes, depois) => !gm && camadaDaImagem(antes) === "token" && movimentoBloqueado(antes, depois, segsParede);
   // 09/11: ordem de turno (iniciativa) do plano atual — o Mestre monta e
@@ -2531,6 +2546,15 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
     clearTimeout(t[obj.id]?.timer);
     t[obj.id] = { obj, timer: setTimeout(() => { const ult = t[obj.id]?.obj; delete t[obj.id]; if (ult) tentar(conexao.salvarObjeto(ult)); }, 300) };
   }
+  useEffect(() => {
+    if (!idExplorado || !visiveisAgora.size) return;
+    let novo = false;
+    for (const i of visiveisAgora) if (!explorado.has(i)) { novo = true; break; }
+    if (!novo) return;
+    const junto = new Set([...explorado, ...visiveisAgora]);
+    salvarDepois({ id: idExplorado, tipo: "explorado", cena: cenaAtual, ordem: -9000, jogador: idDoJogador(eu), cols: gradeVisao.cols, rows: gradeVisao.rows, celulas: codificarCelulas(junto, totalCelulas) });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [idExplorado, visiveisAgora, explorado]);
   function moverTokenPelaRegua() {
     const r = regua;
     const o = r?.tokenId ? objetos.find((x) => x.id === r.tokenId) : null;
@@ -3005,8 +3029,22 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
             <>
               <mask id="mesa-visao" maskUnits="userSpaceOnUse" x={-30} y={-30} width={config.largura + 60} height={config.altura + 60}>
                 <rect x={-30} y={-30} width={config.largura + 60} height={config.altura + 60} fill="white" />
+                {caminhoExplorado && <path d={caminhoExplorado} fill="black" />}
                 {poligonosVisao.map((v) => <polygon key={v.id} points={v.pontos.map((p) => p.join(",")).join(" ")} fill="black" />)}
               </mask>
+              {caminhoExplorado && (
+                <>
+                  <mask id="mesa-memoria" maskUnits="userSpaceOnUse" x={-30} y={-30} width={config.largura + 60} height={config.altura + 60}>
+                    <path d={caminhoExplorado} fill="white" />
+                    {poligonosVisao.map((v) => <polygon key={v.id} points={v.pontos.map((p) => p.join(",")).join(" ")} fill="black" />)}
+                  </mask>
+                  <g mask="url(#mesa-memoria)" pointerEvents="none" data-memoria={explorado.size}>
+                    <rect x={0} y={0} width={config.largura} height={config.altura} fill="#2A241D" />
+                    {mapas.map((o) => <image key={o.id} href={o.url} x={o.x} y={o.y} width={o.w} height={o.h} preserveAspectRatio="none" />)}
+                    <rect x={0} y={0} width={config.largura} height={config.altura} fill="#0E0C0A" opacity={0.58} />
+                  </g>
+                </>
+              )}
               <rect x={-30} y={-30} width={config.largura + 60} height={config.altura + 60} mask="url(#mesa-visao)" pointerEvents="none" fill="#0E0C0A" data-visao={poligonosVisao.length} />
             </>
           )}
@@ -3154,6 +3192,10 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
             )}
             <BotaoFerramenta titulo="Desfazer a última parede/porta" onClick={desfazerUltimaParede}><Undo2 size={17} /></BotaoFerramenta>
             <BotaoFerramenta titulo="Abrir todas as portas deste plano" onClick={() => paredes.filter((p) => p.porta && !p.aberta).forEach((p) => salvar({ ...p, aberta: true }))}><DoorOpen size={17} /></BotaoFerramenta>
+            <BotaoFerramenta titulo="Esquecer o que os jogadores já exploraram neste plano" onClick={() => {
+              const lista = objetosCena.filter((o) => o.tipo === "explorado");
+              if (lista.length && window.confirm("Apagar a memória do explorado deste plano para todos os jogadores?")) lista.forEach((o) => apagar(o.id));
+            }}><History size={17} /></BotaoFerramenta>
             <BotaoFerramenta titulo="Montar campanha: Mansão (10 planos com mapas, paredes e portas)" onClick={montarMansao}><Castle size={17} /></BotaoFerramenta>
           </div>
         )}

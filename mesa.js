@@ -1019,7 +1019,7 @@ function conexaoLocal(espaco) {
 export const CENA_PRINCIPAL = "principal";
 // 07/12: "texto" (ferramenta de texto) e "area" (área de efeito) também
 // são do plano.
-export const TIPOS_DO_TABULEIRO = ["imagem", "traco", "nevoa", "revelado", "config", "descritor", "texto", "area", "parede"];
+export const TIPOS_DO_TABULEIRO = ["imagem", "traco", "nevoa", "revelado", "config", "descritor", "texto", "area", "parede", "explorado"];
 export function cenaDoObjeto(o) {
   return o?.cena || CENA_PRINCIPAL;
 }
@@ -1120,7 +1120,7 @@ export function duplicarCena(objetos, cena, gerarId = novoId) {
   const chave = gerarId("c");
   const plano = { id: idDaCena(chave), tipo: "cena", nome: `${origem.nome} (cópia)`.slice(0, 40), ordem: (origem.ordem ?? 0) + 0.5, oculto: !!origem.oculto };
   const copias = (objetos || [])
-    .filter((o) => TIPOS_DO_TABULEIRO.includes(o.tipo) && cenaDoObjeto(o) === cena)
+    .filter((o) => TIPOS_DO_TABULEIRO.includes(o.tipo) && cenaDoObjeto(o) === cena && o.tipo !== "explorado")
     .map((o) => ({ ...o, id: o.tipo === "config" ? idDaConfig(chave) : gerarId(o.id.split("-")[0] || "i"), cena: chave }));
   return { chave, salvar: [plano, ...copias] };
 }

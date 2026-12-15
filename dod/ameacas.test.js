@@ -95,6 +95,23 @@ await t("API local exige a chave e guarda", async () => {
 });
 
 
+await t("dificuldade escala a sugestão e a ficha (ida e volta)", async () => {
+  const { DIFICULDADES } = await import("./ameacas.js");
+  assert.deepEqual(DIFICULDADES.map((d) => d.id), ["Fácil", "Padrão", "Difícil", "Mortal"]);
+  assert.deepEqual(sugestaoPorNd(4, "Complexo", "Padrão"), sugestaoPorNd(4));
+  assert.equal(sugestaoPorNd(4, "Complexo", "Mortal").pv, 115);
+  assert.equal(sugestaoPorNd(4, "Complexo", "Mortal").dano, "3d8+5");
+  assert.equal(sugestaoPorNd(4, "Complexo", "Fácil").ataque, 5);
+  assert.equal(sugestaoPorNd(3, "Simples", "Difícil").dano, "9");
+  const a = novaAmeaca({ nd: 4 });
+  const m = aplicarSugestao(a, { dificuldade: "Mortal" });
+  assert.equal(m.dificuldade, "Mortal"); assert.equal(m.pv, 115); assert.equal(m.habilidades.find((h) => h.ataque).ataque.bonus, 8);
+  const v = aplicarSugestao(m, { dificuldade: "Padrão" });
+  assert.equal(v.pv, 75); assert.equal(v.habilidades.find((h) => h.ataque).ataque.dano, "2d8+3");
+  // ND novo segue a dificuldade escolhida.
+  assert.equal(aplicarSugestao(m, { nd: 5 }).pv, sugestaoPorNd(5, "Complexo", "Mortal").pv);
+});
+
 // Bestiário: todas as fichas do cap. 8 abrem como ficha válida.
 {
   const { BESTIARIO } = await import("./bestiario.js");

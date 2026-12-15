@@ -9,7 +9,7 @@ import { CHAVE_DOS_LORES } from "../gmSenha.js";
 import { uploadPortrait } from "../imageUpload.js";
 import { HIERARQUIAS, ARQUETIPOS, TIPOS, TAMANHOS, ATRIBUTOS, PROTECOES, CATEGORIAS, TIPOS_DE_ATAQUE, TIPOS_DE_DANO, ND_MAX, HABILIDADES_PADRAO,
   sugestaoPorNd, xpDaAmeaca, protecao, pvMaximo, novaAmeaca, aplicarSugestao, sincronizarPadroes, habilidadeDoPadrao, novoAtaque, duplicarAmeaca,
-  expressaoDoAtaque, expressaoDoDano, danoFixo, resumoDoAtaque, recargasUsadas, filtrarAmeacas, tabelaDeSugestao, novoId, ndValido, profDoNd } from "./ameacas.js";
+  expressaoDoAtaque, expressaoDoDano, danoFixo, resumoDoAtaque, recargasUsadas, filtrarAmeacas, tabelaDeSugestao, novoId, ndValido, profDoNd, DIFICULDADES, dificuldadeValida } from "./ameacas.js";
 import { criarApiAmeacas, AcessoNegado, SemTabela } from "./ameacasApi.js";
 import { BESTIARIO } from "./bestiario.js";
 
@@ -195,7 +195,7 @@ export default function AmeacasDod({ dados, rolarNoChat = null }) {
                 <Retrato a={a} tamanho={52} />
                 <span style={{ minWidth: 0 }}>
                   <span style={{ display: "block", fontFamily: fT, fontSize: 15, fontWeight: 700, color: C.osso, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{a.nome}</span>
-                  <span style={{ display: "block", fontFamily: fM, fontSize: 11, color: C.ossoSuave }}>ND {a.nd} · <span style={{ color: cor }}>{a.hierarquia}</span> · {a.tipo}</span>
+                  <span style={{ display: "block", fontFamily: fM, fontSize: 11, color: C.ossoSuave }}>ND {a.nd} · <span style={{ color: cor }}>{a.hierarquia}</span>{dificuldadeValida(a.dificuldade) !== "Padrão" && <span style={{ color: COR_DIF()[a.dificuldade] }}> · {a.dificuldade}</span>} · {a.tipo}</span>
                 </span>
               </button>
               <div style={{ display: "flex", gap: 4, flexWrap: "wrap", minHeight: 18 }}>
@@ -235,15 +235,21 @@ function Aviso({ titulo, children }) {
   );
 }
 
+const COR_DIF = () => ({ Fácil: C.espectro, Padrão: C.lavanda, Difícil: C.vela, Mortal: C.vermelho });
 function TabelaPorNd() {
+  const [dif, setDif] = useState("Padrão");
   const th = { fontFamily: fM, fontSize: 10, color: C.ossoSuave, textAlign: "left", padding: "4px 6px", borderBottom: `1px solid ${C.linha}`, whiteSpace: "nowrap" };
   const td = { fontFamily: fM, fontSize: 11.5, color: C.osso, padding: "3px 6px", borderBottom: `1px solid ${C.linha}55`, whiteSpace: "nowrap" };
   return (
     <div data-tabela-nd style={{ background: C.painel, border: `1px solid ${C.linha}`, borderRadius: 12, padding: 12, overflowX: "auto" }}>
       <p style={{ fontFamily: fX, fontSize: 12.5, color: C.ossoSuave, margin: "0 0 8px" }}>Sugestão do app (média das fichas do cap. 8; o livro não tem tabela de criação). XP da tabela 8-4. Bruto: +1 dado no dano.</p>
+      <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center", marginBottom: 8 }}>
+        {DIFICULDADES.map((d) => <button key={d.id} type="button" aria-pressed={dif === d.id} title={d.dica} style={chip(dif === d.id, COR_DIF()[d.id])} onClick={() => setDif(d.id)}>{d.id}</button>)}
+        <span style={{ fontFamily: fX, fontSize: 12, color: C.ossoSuave }}>{DIFICULDADES.find((d) => d.id === dif).dica}</span>
+      </div>
       <table style={{ borderCollapse: "collapse", width: "100%" }}>
         <thead><tr>{["ND", "Ataque", "Complexo PV", "F", "Dano", "Simples dano", "F", "Chefão PV", "F", "Dano", "XP S / C / Ch"].map((h, i) => <th key={i} style={th}>{h}</th>)}</tr></thead>
-        <tbody>{tabelaDeSugestao().map((r) => (
+        <tbody>{tabelaDeSugestao(dif).map((r) => (
           <tr key={r.nd}><td style={{ ...td, fontWeight: 700 }}>{r.nd}</td><td style={td}>+{r.complexo.ataque}</td><td style={td}>{r.complexo.pv}</td><td style={td}>{r.complexo.reducao}</td><td style={td}>{r.complexo.dano}</td>
             <td style={td}>{r.simples.dano}</td><td style={td}>{r.simples.reducao}</td><td style={td}>{r.chefao.pv}</td><td style={td}>{r.chefao.reducao}</td><td style={td}>{r.chefao.dano}</td>
             <td style={td}>{r.xp.Simples} / {r.xp.Complexo} / {r.xp.Chefão}</td></tr>
@@ -318,7 +324,7 @@ function Editor({ inicial, onFechar, onSalvar, onApagar, rolar }) {
   const tirarH = (id) => muda({ habilidades: a.habilidades.filter((h) => h.id !== id) });
   const moverH = (id, d) => { const l = [...a.habilidades]; const i = l.findIndex((h) => h.id === id); const j = i + d; if (j < 0 || j >= l.length) return; [l[i], l[j]] = [l[j], l[i]]; muda({ habilidades: l }); };
   const alternarArq = (x) => { const arq = (a.arquetipos || []).includes(x) ? a.arquetipos.filter((y) => y !== x) : [...(a.arquetipos || []), x]; const n = { ...a, arquetipos: arq }; muda({ arquetipos: arq, habilidades: sincronizarPadroes(n) }); };
-  const s = sugestaoPorNd(a.nd, a.hierarquia);
+  const s = sugestaoPorNd(a.nd, a.hierarquia, a.dificuldade);
   const fechar = () => { if (!sujo || window.confirm("Fechar sem salvar as mudanças?")) onFechar(); };
   const salvar = async (fecharDepois = true) => {
     setSalvando(true); setErro("");
@@ -372,6 +378,13 @@ function Editor({ inicial, onFechar, onSalvar, onApagar, rolar }) {
           {/* números */}
           <div style={secao}>
             <h3 style={tituloSecao}>Números</h3>
+            <div data-dificuldade>
+              <span style={rotulo()}>Dificuldade (escala PV, F, ataque e dano desta ficha)</span>
+              <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
+                {DIFICULDADES.map((d) => { const on = dificuldadeValida(a.dificuldade) === d.id; return <button key={d.id} type="button" aria-pressed={on} title={d.dica} style={{ ...chip(on, COR_DIF()[d.id]), padding: "5px 14px", fontSize: 12 }} onClick={() => !on && mudaSug({ dificuldade: d.id })}>{d.id}</button>; })}
+                <span style={{ fontFamily: fX, fontSize: 12, color: C.ossoSuave }}>{DIFICULDADES.find((d) => d.id === dificuldadeValida(a.dificuldade)).dica}</span>
+              </div>
+            </div>
             <div style={grade(4)}>
               <label><span style={rotulo()}>PV {a.hierarquia === "Simples" ? "(sempre 1)" : `· sugerido ${s.pv}`}</span>
                 <input type="number" aria-label="PV" disabled={a.hierarquia === "Simples"} value={a.hierarquia === "Simples" ? 1 : a.pv} onChange={(e) => muda({ pv: Number(e.target.value) || 0 })} style={campo()} /></label>

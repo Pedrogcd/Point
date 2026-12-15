@@ -3199,7 +3199,6 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
               const lista = objetosCena.filter((o) => o.tipo === "explorado");
               if (lista.length && window.confirm("Apagar a memória do explorado deste plano para todos os jogadores?")) lista.forEach((o) => apagar(o.id));
             }}><History size={17} /></BotaoFerramenta>
-            <BotaoFerramenta titulo="Montar campanha: Mansão (10 planos com mapas, paredes e portas)" onClick={montarMansao}><Castle size={17} /></BotaoFerramenta>
           </div>
         )}
         {gm && (ferramenta === "nevoa" || ferramenta === "revelar") && (

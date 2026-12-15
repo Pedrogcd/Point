@@ -48,15 +48,33 @@ const DANO = ["1d8+2", "2d6+2", "2d8+3", "2d8+3", "2d8+4", "2d8+4", "2d8+5", "2d
 const pvComplexo = (nd) => (nd <= 4 ? 15 * nd + 15 : 10 * nd + 45);
 // Chefão: um dado a mais no dano.
 const umDadoAMais = (e) => e.replace(/^(\d+)d/, (_, n) => `${Number(n) + 1}d`);
-export function sugestaoPorNd(nd, hierarquia = "Complexo") {
+// 15/12 (Pedro): seletor de dificuldade escala a sugestão; Padrão = livro.
+export const DIFICULDADES = [
+  { id: "Fácil", pv: 0.75, ataque: -1, reducao: -1, dano: -2, dado: 0, simples: -2, dica: "PV ×0,75, ataque −1, F −1, dano −2" },
+  { id: "Padrão", pv: 1, ataque: 0, reducao: 0, dano: 0, dado: 0, simples: 0, dica: "média das fichas do livro" },
+  { id: "Difícil", pv: 1.25, ataque: 1, reducao: 1, dano: 2, dado: 0, simples: 2, dica: "PV ×1,25, ataque +1, F +1, dano +2" },
+  { id: "Mortal", pv: 1.5, ataque: 2, reducao: 2, dano: 2, dado: 1, simples: 4, dica: "PV ×1,5, ataque +2, F +2, dano +1 dado +2" },
+];
+export const dificuldadeValida = (d) => (DIFICULDADES.some((x) => x.id === d) ? d : "Padrão");
+const escalaDano = (e, k) => {
+  const m = String(e).match(/^(\d+)d(\d+)([+-]\d+)?$/);
+  if (!m) return e;
+  const b = Math.max(0, Number(m[3] || 0) + k.dano);
+  return `${Number(m[1]) + k.dado}d${m[2]}${b ? `+${b}` : ""}`;
+};
+export function sugestaoPorNd(nd, hierarquia = "Complexo", dificuldade = "Padrão") {
   const n = ndValido(nd);
   const i = n - 1;
-  if (hierarquia === "Simples") return { pv: 1, reducao: Math.floor(n / 2), ataque: ATAQUE[i], dano: String(n + 4), danoFixo: true };
-  if (hierarquia === "Chefão") return { pv: 2 * pvComplexo(n), reducao: Math.ceil(n / 2) + 2, ataque: ATAQUE[i], dano: umDadoAMais(DANO[i]), danoFixo: false };
-  return { pv: pvComplexo(n), reducao: Math.ceil(n / 2), ataque: ATAQUE[i], dano: DANO[i], danoFixo: false };
+  const k = DIFICULDADES.find((x) => x.id === dificuldadeValida(dificuldade));
+  const pv = (v) => (k.pv === 1 ? v : Math.max(5, Math.round((v * k.pv) / 5) * 5));
+  const red = (v) => Math.max(0, v + k.reducao);
+  const ataque = ATAQUE[i] + k.ataque;
+  if (hierarquia === "Simples") return { pv: 1, reducao: red(Math.floor(n / 2)), ataque, dano: String(Math.max(1, n + 4 + k.simples)), danoFixo: true };
+  if (hierarquia === "Chefão") return { pv: pv(2 * pvComplexo(n)), reducao: red(Math.ceil(n / 2) + 2), ataque, dano: escalaDano(umDadoAMais(DANO[i]), k), danoFixo: false };
+  return { pv: pv(pvComplexo(n)), reducao: red(Math.ceil(n / 2)), ataque, dano: escalaDano(DANO[i], k), danoFixo: false };
 }
-export const tabelaDeSugestao = () => Array.from({ length: ND_MAX }, (_, i) => ({ nd: i + 1, xp: { Simples: XP.Simples[i], Complexo: XP.Complexo[i], Chefão: XP.Chefão[i] },
-  simples: sugestaoPorNd(i + 1, "Simples"), complexo: sugestaoPorNd(i + 1, "Complexo"), chefao: sugestaoPorNd(i + 1, "Chefão") }));
+export const tabelaDeSugestao = (dif = "Padrão") => Array.from({ length: ND_MAX }, (_, i) => ({ nd: i + 1, xp: { Simples: XP.Simples[i], Complexo: XP.Complexo[i], Chefão: XP.Chefão[i] },
+  simples: sugestaoPorNd(i + 1, "Simples", dif), complexo: sugestaoPorNd(i + 1, "Complexo", dif), chefao: sugestaoPorNd(i + 1, "Chefão", dif) }));
 
 // Proteção = 10 + atributo (+ bônus de proficiência do ND nas marcadas);
 // um valor digitado em protecoes[X] vale no lugar.
@@ -134,7 +152,7 @@ export function habilidadeDoPadrao(id) {
 
 // Ataque novo com os números sugeridos pelo ND.
 export function novoAtaque(a, { nome = "Ataque", tipo = "Ataque Corpo a Corpo", vs = "DES" } = {}) {
-  const s = sugestaoPorNd(a?.nd, a?.hierarquia);
+  const s = sugestaoPorNd(a?.nd, a?.hierarquia, a?.dificuldade);
   const alcance = tipo === "Ataque Corpo a Corpo" ? alcanceDoTamanho(a?.tamanho) : "9 m (6 q)";
   return { id: uid(), cat: "A", nome, texto: "", recarga: false,
     ataque: { tipo, bonus: s.ataque, vs, alcance, alvo: "uma criatura", dano: s.dano, tipoDano: tipo === "Ataque Mágico" ? "ENERGÉTICO" : "CORTANTE", efeito: "" } };
@@ -163,9 +181,9 @@ export function sincronizarPadroes(a) {
   return [...novas.filter((h) => h.cat === "P"), ...ficam, ...novas.filter((h) => h.cat !== "P")];
 }
 
-export function novaAmeaca({ nd = 1, hierarquia = "Complexo", nome = "Nova ameaça" } = {}) {
-  const s = sugestaoPorNd(nd, hierarquia);
-  const a = { id: null, nome, nd: ndValido(nd), hierarquia, arquetipos: [], tipo: "Humanoide", subtipo: "", tamanho: "Médio", desloc: "9 m (6 q)",
+export function novaAmeaca({ nd = 1, hierarquia = "Complexo", nome = "Nova ameaça", dificuldade = "Padrão" } = {}) {
+  const s = sugestaoPorNd(nd, hierarquia, dificuldade);
+  const a = { id: null, nome, nd: ndValido(nd), hierarquia, dificuldade: dificuldadeValida(dificuldade), arquetipos: [], tipo: "Humanoide", subtipo: "", tamanho: "Médio", desloc: "9 m (6 q)",
     pv: s.pv, reducao: s.reducao, atributos: { for: 1, des: 1, con: 1, int: 0, sab: 0, car: 0 }, protProf: ["DES"], protecoes: {},
     resistencias: "", imunidades: "", vulnerabilidades: "", pericias: "", descricao: "", notas: "", retrato: "", habilidades: [], origem: null };
   a.habilidades = [...sincronizarPadroes(a), novoAtaque(a)];
@@ -174,10 +192,31 @@ export function novaAmeaca({ nd = 1, hierarquia = "Complexo", nome = "Nova amea�
 
 // Mudou ND ou hierarquia: PV e redução vão para a sugestão nova; ataques
 // que ainda estavam no número sugerido antigo acompanham.
+// Trocar só a dificuldade escala os números atuais (vale para fichas do
+// livro e para o que o mestre já editou): PV pela razão, F/ataque/dano pela diferença.
+export function mudarDificuldade(a, dificuldade) {
+  const de = DIFICULDADES.find((x) => x.id === dificuldadeValida(a?.dificuldade));
+  const para = DIFICULDADES.find((x) => x.id === dificuldadeValida(dificuldade));
+  const d = { dano: para.dano - de.dano, dado: para.dado - de.dado };
+  const n = { ...a, dificuldade: para.id };
+  if (a.hierarquia !== "Simples") n.pv = Math.max(5, Math.round((Number(a.pv) || 0) * para.pv / de.pv / 5) * 5);
+  n.reducao = Math.max(0, (Number(a.reducao) || 0) + para.reducao - de.reducao);
+  n.habilidades = (a.habilidades || []).map((h) => {
+    if (!h.ataque) return h;
+    const at = { ...h.ataque };
+    if (at.bonus !== "" && at.bonus != null && !Number.isNaN(Number(at.bonus))) at.bonus = Number(at.bonus) + para.ataque - de.ataque;
+    const dn = String(at.dano ?? "").trim();
+    if (/^\d+$/.test(dn)) at.dano = String(Math.max(1, Number(dn) + para.simples - de.simples));
+    else if (dn) at.dano = escalaDano(dn, d);
+    return { ...h, ataque: at };
+  });
+  return n;
+}
 export function aplicarSugestao(a, patch) {
-  const antes = sugestaoPorNd(a?.nd, a?.hierarquia);
+  if (patch && Object.keys(patch).length === 1 && "dificuldade" in patch) return mudarDificuldade(a, patch.dificuldade);
+  const antes = sugestaoPorNd(a?.nd, a?.hierarquia, a?.dificuldade);
   const n = { ...a, ...patch };
-  const s = sugestaoPorNd(n.nd, n.hierarquia);
+  const s = sugestaoPorNd(n.nd, n.hierarquia, n.dificuldade);
   n.pv = s.pv;
   n.reducao = s.reducao;
   n.habilidades = sincronizarPadroes(n).map((h) => {

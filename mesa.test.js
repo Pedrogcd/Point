@@ -783,6 +783,19 @@ describe("modificadores da rolagem pelos descritores da mensagem (15/12)", async
     const a = rolarComModificadores(3, 6, [{ id: "azarado", n: 1 }], seq([0.35, 0.75, 0.0, 0.1]));
     assert.deepEqual(a.faces, [4, 2, 1]); assert.equal(a.sucessos, 0); assert.equal(a.trocas[0].por, "Azarado");
   });
+  it("Sortudo e Azarado acumulam (15/12)", () => {
+    assert.deepEqual(modificadoresDoTexto("[Sortudo 2] [Azarado]"), [{ id: "sortudo", n: 2 }, { id: "azarado", n: 1 }]);
+    assert.deepEqual(modificadoresDoTexto("[Sortudo] [Sortudo]"), [{ id: "sortudo", n: 2 }]);
+    // faces 1, 2, 1 -> Sortudo 2 re-rola os dois primeiros (para 10 e 8); o terceiro fica
+    const r = rolarComModificadores(3, 6, [{ id: "sortudo", n: 2 }], seq([0.0, 0.1, 0.0, 0.95, 0.75]));
+    assert.deepEqual(r.faces, [10, 8, 1]);
+    assert.deepEqual(r.trocas.map((t) => t.indice), [0, 1]);
+    assert.ok(r.mods.includes("Sortudo 2"));
+    // Azarado 2: sucessos 8 e 9 re-rolados para 1 e 4; o 10 do terceiro fica
+    const a = rolarComModificadores(3, 6, [{ id: "azarado", n: 2 }], seq([0.75, 0.85, 0.95, 0.0, 0.35]));
+    assert.deepEqual(a.faces, [1, 4, 10]);
+    assert.equal(a.sucessos, 1);
+  });
   it("garantidos e Veloz somam no resultado e continuam após re-rolar um dado", () => {
     const r = rolarComModificadores(4, 6, [{ id: "firme", n: 1 }, { id: "veloz", n: 1 }], seq([0.0]));
     assert.equal(r.faces.length, 3); assert.equal(r.sucessos, 2);
@@ -806,7 +819,8 @@ describe("descritor com N escolhido de novo soma (15/12)", async () => {
   });
   it("Ágil soma; sem N não repete", () => {
     assert.equal(adicionarDescritorAoTexto("[Ágil 1]", d("agil"), 1), "[Ágil 2]");
-    assert.equal(adicionarDescritorAoTexto("[Sortudo]", d("sortudo")), "[Sortudo]");
+    assert.equal(adicionarDescritorAoTexto("[Sortudo]", d("sortudo")), "[Sortudo 2]");
+    assert.equal(adicionarDescritorAoTexto("[Azarado 2] x", d("azarado")), "[Azarado 3] x");
     assert.equal(adicionarDescritorAoTexto("oi", d("sortudo")), "oi [Sortudo] ");
   });
   it("repetidos digitados somam na rolagem", () => {

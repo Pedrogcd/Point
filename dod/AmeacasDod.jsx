@@ -1,7 +1,7 @@
 // 15/12: aba "Ameaças" do DoD (só o mestre): fichas de monstros e NPCs no
 // padrão Skyfall (cap. 8), em cartões; o editor abre numa janela com a
 // ficha ao vivo ao lado. As fichas ficam no banco só do mestre
-// (supabase/ameacas.sql, mesma chave das Lores); nada disso vai no código.
+// (supabase/ameacas.sql, chave do mestre em lore_config); nada disso vai no código.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Skull, Plus, Search, X as XIcon, Copy, Trash2, MapPin, Pencil, Camera, Dices, BookOpen, Table2, EyeOff, Minus } from "lucide-react";
 import { C } from "./tema.js";
@@ -145,7 +145,7 @@ export default function AmeacasDod({ dados, rolarNoChat = null }) {
   const rolarDe = (a) => (rolarNoChat ? (expr, rot) => rolarNoChat({ id: `ameaca:${a.id || "nova"}`, nome: a.nome || "Ameaça", retrato: a.retrato || null }, expr, rot, { gm: escondido }) : null);
   const mudarEscondido = () => { const v = !escondido; setEscondido(v); try { localStorage.setItem(CHAVE_ROLAR_ESCONDIDO, v ? "1" : "0"); } catch (e) { /* ok */ } };
 
-  if (estado === "semChave") return <Aviso titulo="Entre como GM com a senha">A aba de ameaças usa a mesma chave das Lores. Clique em GM no topo e digite a senha de mestre neste navegador.</Aviso>;
+  if (estado === "semChave") return <Aviso titulo="Entre como GM com a senha">A aba de ameaças usa a chave do mestre. Clique em GM no topo e digite a senha de mestre neste navegador.</Aviso>;
   if (estado === "semTabela") return <Aviso titulo="Falta criar a tabela no Supabase">Rode o arquivo <code>supabase/ameacas.sql</code> no SQL Editor do Supabase (uma vez) e recarregue a página.</Aviso>;
 
   return (

@@ -296,7 +296,7 @@
       "tipo": "Teste",
       "status": "Definido",
       "resumo": "Re-rola o primeiro 1 ou 2 do teste.",
-      "regra": "Re-rola o primeiro 1 ou 2 do teste (de ataque ou de defesa, conforme a habilidade). O site mostra o dado original e o novo.",
+      "regra": "Re-rola o primeiro 1 ou 2 do teste (de ataque ou de defesa, conforme a habilidade). O site mostra o dado original e o novo. Acumula: Sortudo 2 re-rola os dois primeiros 1 ou 2, e assim por diante.",
       "usadoEm": "Encantamento: Sortudo, Mísseis, Suth, Radiante, Coelho, Arte e Tradição",
       "linkEmTextoLivre": true
     },
@@ -307,7 +307,7 @@
       "tipo": "Teste",
       "status": "Definido",
       "resumo": "O alvo re-rola o primeiro sucesso do teste.",
-      "regra": "O alvo re-rola o primeiro sucesso do teste e fica com o novo resultado. Oposto do Sortudo.",
+      "regra": "O alvo re-rola o primeiro sucesso do teste e fica com o novo resultado. Oposto do Sortudo. Acumula: Azarado 2 re-rola os dois primeiros sucessos, e assim por diante.",
       "usadoEm": "Bomba de Fumaça, Raposa, Noctis",
       "linkEmTextoLivre": true
     },

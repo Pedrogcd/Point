@@ -61,8 +61,8 @@ export function rolarDados(dados, alvo = ALVO_PADRAO, aleatorio = Math.random) {
 // ---- Modificadores da rolagem (15/12, Pedro) -------------------------
 // Os descritores escritos na mensagem (ex.: "[Sortudo]", "[Lento 1]") mudam
 // a rolagem de d10 do chat, como no motor da ficha:
-// - Sortudo: re-rola o primeiro 1 ou 2. Azarado: re-rola o primeiro
-//   sucesso e fica com o novo (Sortudo primeiro, como em resolveAtaque).
+// - Sortudo N: re-rola os N primeiros 1 ou 2. Azarado N: re-rola os N
+//   primeiros sucessos e fica com o novo (Sortudo primeiro). Acumulam.
 // - Lento N, Preciso N, Esmagador N: N dados a menos.
 // - Firme N / Ágil N: N dados a menos e N sucessos garantidos.
 // - Reabastecer: 1 dado a mais. Veloz: +1 no resultado.
@@ -96,10 +96,10 @@ export function planoDaRolagem(dados, alvo = ALVO_PADRAO, mods = []) {
     alvoFinal = Math.min(10, Math.max(2, limiar + 1 + (alvo - ALVO_PADRAO)));
   }
   const notas = mods.map((m) => {
-    const nome = `${NOME_DO_MOD[m.id] || m.id}${["lento", "preciso", "esmagador", "firme", "agil"].includes(m.id) ? ` ${m.n}` : ""}`;
+    const nome = `${NOME_DO_MOD[m.id] || m.id}${["lento", "preciso", "esmagador", "firme", "agil"].includes(m.id) || (DESCRITORES_QUE_ACUMULAM.includes(m.id) && m.n > 1) ? ` ${m.n}` : ""}`;
     return nome;
   });
-  return { dados: final, dadosBase: base, alvo: alvoFinal, garantidos, bonus: tem("veloz") ? 1 : 0, sortudo: !!tem("sortudo"), azarado: !!tem("azarado"), notas };
+  return { dados: final, dadosBase: base, alvo: alvoFinal, garantidos, bonus: tem("veloz") ? 1 : 0, sortudo: tem("sortudo"), azarado: tem("azarado"), notas };
 }
 const contaSucessos = (faces, alvo) => faces.filter((d) => d === 10 || d >= alvo).length;
 export function rolarComModificadores(dados, alvo = ALVO_PADRAO, mods = [], aleatorio = Math.random) {
@@ -108,14 +108,20 @@ export function rolarComModificadores(dados, alvo = ALVO_PADRAO, mods = [], alea
   const d10 = () => Math.floor(aleatorio() * 10) + 1;
   const faces = Array.from({ length: p.dados }, d10);
   const trocas = [];
-  if (p.sortudo) {
-    const i = faces.findIndex((d) => d === 1 || d === 2);
-    if (i >= 0) { const de = faces[i]; faces[i] = d10(); trocas.push({ indice: i, de, para: faces[i], por: "Sortudo" }); }
-  }
-  if (p.azarado) {
-    const i = faces.findIndex((d) => d === 10 || d >= p.alvo);
-    if (i >= 0) { const de = faces[i]; faces[i] = d10(); trocas.push({ indice: i, de, para: faces[i], por: "Azarado" }); }
-  }
+  // Cada dado é re-rolado no máximo uma vez por efeito; o novo valor fica.
+  const rerrolar = (vezes, cond, por) => {
+    const usados = new Set();
+    for (let k = 0; k < vezes; k++) {
+      const i = faces.findIndex((d, j) => !usados.has(j) && cond(d));
+      if (i < 0) break;
+      usados.add(i);
+      const de = faces[i];
+      faces[i] = d10();
+      trocas.push({ indice: i, de, para: faces[i], por });
+    }
+  };
+  rerrolar(p.sortudo, (d) => d === 1 || d === 2, "Sortudo");
+  rerrolar(p.azarado, (d) => d === 10 || d >= p.alvo, "Azarado");
   return {
     faces, alvo: p.alvo, sucessos: contaSucessos(faces, p.alvo) + p.garantidos + p.bonus, criticos: faces.filter((d) => d === 10).length,
     garantidos: p.garantidos, bonus: p.bonus, trocas, mods: p.notas, dadosBase: p.dadosBase,
@@ -441,6 +447,10 @@ for (const d of DESCRITORES) {
   DESCRITOR_POR_NOME.set(normalizarNome(d.id.replace(/_/g, " ")), d);
 }
 // "Preciso 2" -> { descritor, n: 2 }; "Letal" -> { descritor, n: null }.
+// 15/12 (Pedro): Sortudo e Azarado acumulam ([Sortudo 2] re-rola os dois
+// primeiros 1 ou 2), mesmo sem N no catálogo.
+export const DESCRITORES_QUE_ACUMULAM = ["sortudo", "azarado"];
+const contaN = (d) => !!d && (d.temN || DESCRITORES_QUE_ACUMULAM.includes(d.id));
 export function acharDescritorPorNome(texto) {
   const t = normalizarNome(texto);
   if (!t) return null;
@@ -449,7 +459,7 @@ export function acharDescritorPorNome(texto) {
   const m = /^(.*\S)\s+(\d{1,2})$/.exec(t);
   if (m) {
     const d = DESCRITOR_POR_NOME.get(m[1]);
-    if (d && d.temN) return { descritor: d, n: Number(m[2]) };
+    if (contaN(d)) return { descritor: d, n: Number(m[2]) };
   }
   return null;
 }
@@ -472,15 +482,16 @@ export function partesDaMensagem(texto) {
   return partes.length ? partes : [texto];
 }
 export function textoDoDescritorNoChat(descritor, n = null) {
-  return `[${descritor.nome}${descritor.temN && n ? ` ${n}` : ""}]`;
+  const mostra = descritor.temN ? n : DESCRITORES_QUE_ACUMULAM.includes(descritor.id) && n > 1 ? n : null;
+  return `[${descritor.nome}${mostra ? ` ${mostra}` : ""}]`;
 }
 // 15/12 (Pedro): escolher de novo um descritor com N que já está no texto
 // soma no mesmo colchete: [Queimadura 1] + Queimadura 1 = [Queimadura 2].
 // Sem N (ou ainda não está no texto), acrescenta no fim.
 export function adicionarDescritorAoTexto(texto, descritor, n = null) {
   const t = String(texto || "");
-  if (!descritor?.temN && partesDaMensagem(t).some((p) => p && typeof p === "object" && p.descritorId === descritor?.id)) return t;
-  if (descritor?.temN) {
+  if (!contaN(descritor) && partesDaMensagem(t).some((p) => p && typeof p === "object" && p.descritorId === descritor?.id)) return t;
+  if (contaN(descritor)) {
     const somar = Math.max(1, Number(n) || 1);
     const re = /\[([^\[\]\n]{1,40})\]/g;
     let m;

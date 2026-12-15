@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { paredesDaCena, segmentosQueBloqueiam, segmentosSeCruzam, caminhoBloqueado, movimentoBloqueado, encaixarNoCanto, paredeNoPonto, novaParede } from "./paredes.js";
+import { paredesDaCena, segmentosQueBloqueiam, segmentosSeCruzam, caminhoBloqueado, movimentoBloqueado, encaixarNoCanto, paredeNoPonto, novaParede, poligonoDeVisao, pontoNoPoligono } from "./paredes.js";
 
 const parede = novaParede({ id: "w1", pontos: [[140, 0], [140, 140], [140, 140]] });
 const porta = novaParede({ id: "w2", pontos: [[140, 140], [140, 210]], porta: true });
@@ -32,5 +32,23 @@ describe("paredes (15/12)", () => {
     assert.equal(paredeNoPonto([parede, porta], [145, 60], 10)?.id, "w1");
     assert.equal(paredeNoPonto([parede, porta], [145, 180], 10)?.id, "w2");
     assert.equal(paredeNoPonto([parede, porta], [100, 60], 10), null);
+  });
+});
+
+describe("visão dinâmica", () => {
+  const mesa = { largura: 100, altura: 100 };
+  it("sem paredes vê a mesa toda", () => {
+    const pol = poligonoDeVisao([50, 50], [], mesa);
+    for (const p of [[1, 1], [99, 1], [99, 99], [1, 99]]) assert.equal(pontoNoPoligono(p, pol), true);
+  });
+  it("parede esconde o que está atrás; porta aberta deixa ver", () => {
+    const sala = [[60, 0, 60, 40], [60, 60, 60, 100]];
+    const porta = { id: "d", tipo: "parede", porta: true, aberta: false, pontos: [[60, 40], [60, 60]] };
+    const fechada = poligonoDeVisao([20, 50], [...sala, ...segmentosQueBloqueiam([porta])], mesa);
+    assert.equal(pontoNoPoligono([80, 50], fechada), false);
+    assert.equal(pontoNoPoligono([40, 10], fechada), true);
+    const aberta = poligonoDeVisao([20, 50], [...sala, ...segmentosQueBloqueiam([{ ...porta, aberta: true }])], mesa);
+    assert.equal(pontoNoPoligono([80, 50], aberta), true);
+    assert.equal(pontoNoPoligono([80, 5], aberta), false);
   });
 });

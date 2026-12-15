@@ -1104,3 +1104,15 @@ describe("Alquimia — Proficiência em Armas de Fogo (02/12)", () => {
     assert.equal(comGrausEfetivos({ ...base, disciplinas: [{ disciplinaId: "oficio-encantamentos", habilidadesAtivas: ["proficiencia_armas_de_fogo"] }] }).character.proficiencias.armasDeFogo, 1);
   });
 });
+
+// 15/12/2026 (Pedro): Sortudo acumula — conta as fontes (ficha + encantamento).
+describe("fontes de Sortudo na ficha", () => {
+  it("descritor da ficha + Encantamento: Sortudo = 2 fontes, mesmo passando duas vezes", () => {
+    const ficha = { descritores: ["sortudo"], encantamentosAtivos: ["encantamento_sortudo"] };
+    const um = comGrausEfetivos(ficha).character;
+    assert.equal(um.fontesDescritores.sortudo, 2);
+    assert.equal(um.descritores.filter((d) => d === "sortudo").length, 1);
+    assert.equal(comGrausEfetivos(um).character.fontesDescritores.sortudo, 2);
+    assert.equal(comGrausEfetivos({ descritores: ["sortudo"] }).character.fontesDescritores.sortudo, undefined);
+  });
+});

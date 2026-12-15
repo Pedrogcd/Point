@@ -795,18 +795,28 @@ export function rollSuccessDice(totalDice, limiar = 5) {
 // ou 2; se nenhum saiu 1/2, não faz nada. Usado tanto pela rolagem de Ataque
 // quanto pela de Defesa (cada lado aplica Sortudo de forma independente, se
 // tiver o descritor) e pelo Teste genérico da ficha.
+// 15/12/2026 (Pedro): acumula — `temSortudo` pode ser um número N (Sortudo
+// N re-rola os N primeiros 1 ou 2, cada dado uma vez). `true` vale 1.
+// `sortudoAplicado` continua sendo a primeira troca; `sortudoAplicados`
+// traz todas.
 export function rolarComSortudo(totalDice, limiar, temSortudo) {
   const base = rollSuccessDice(totalDice, limiar);
-  if (!temSortudo) return { ...base, sortudoAplicado: null };
-  const idx = base.dice.findIndex((d) => d === 1 || d === 2);
-  if (idx === -1) return { ...base, sortudoAplicado: null };
+  const vezes = temSortudo === true ? 1 : Math.max(0, Math.floor(Number(temSortudo) || 0));
+  if (!vezes) return { ...base, sortudoAplicado: null, sortudoAplicados: [] };
   const dice = [...base.dice];
-  const original = dice[idx];
-  const novo = Math.floor(Math.random() * 10) + 1;
-  dice[idx] = novo;
+  const aplicados = [];
+  for (let k = 0; k < vezes; k++) {
+    const idx = dice.findIndex((d, j) => (d === 1 || d === 2) && !aplicados.some((a) => a.indice === j));
+    if (idx === -1) break;
+    const original = dice[idx];
+    const novo = Math.floor(Math.random() * 10) + 1;
+    dice[idx] = novo;
+    aplicados.push({ indice: idx, original, novo });
+  }
+  if (!aplicados.length) return { ...base, sortudoAplicado: null, sortudoAplicados: [] };
   const successes = dice.filter((d) => d === 10 || d > limiar).length;
   const criticos = dice.filter((d) => d === 10).length;
-  return { dice, successes, criticos, superSucesso: successes >= 3, sortudoAplicado: { indice: idx, original, novo } };
+  return { dice, successes, criticos, superSucesso: successes >= 3, sortudoAplicado: aplicados[0], sortudoAplicados: aplicados };
 }
 
 // Azarado (21/10, docs/ATUALIZACAO_21-10.md seção 5): "o alvo re-rola o
@@ -824,16 +834,23 @@ export function rolarComSortudo(totalDice, limiar, temSortudo) {
 // 1/2 original) — só depois o Azarado escaneia o array já modificado em
 // busca do primeiro sucesso. Não é regra fechada, é a leitura mais direta
 // de aplicar os dois descritores em sequência.
-export function aplicarAzarado(resultado, limiar) {
-  const idx = resultado.dice.findIndex((d) => d === 10 || d > limiar);
-  if (idx === -1) return { ...resultado, azaradoAplicado: null };
+// 15/12/2026: Azarado N re-rola os N primeiros sucessos (cada dado uma vez).
+export function aplicarAzarado(resultado, limiar, vezes = 1) {
+  const n = Math.max(0, Math.floor(Number(vezes) || 0));
   const dice = [...resultado.dice];
-  const original = dice[idx];
-  const novo = Math.floor(Math.random() * 10) + 1;
-  dice[idx] = novo;
+  const aplicados = [];
+  for (let k = 0; k < n; k++) {
+    const idx = dice.findIndex((d, j) => (d === 10 || d > limiar) && !aplicados.some((a) => a.indice === j));
+    if (idx === -1) break;
+    const original = dice[idx];
+    const novo = Math.floor(Math.random() * 10) + 1;
+    dice[idx] = novo;
+    aplicados.push({ indice: idx, original, novo });
+  }
+  if (!aplicados.length) return { ...resultado, azaradoAplicado: null, azaradoAplicados: [] };
   const successes = dice.filter((d) => d === 10 || d > limiar).length;
   const criticos = dice.filter((d) => d === 10).length;
-  return { ...resultado, dice, successes, criticos, superSucesso: successes >= 3, azaradoAplicado: { indice: idx, original, novo } };
+  return { ...resultado, dice, successes, criticos, superSucesso: successes >= 3, azaradoAplicado: aplicados[0], azaradoAplicados: aplicados };
 }
 
 // Checa se uma entidade (personagem OU ataque/magia — qualquer coisa com um
@@ -842,6 +859,23 @@ export function aplicarAzarado(resultado, limiar) {
 // explicitamente: temDescritor(entidade, nome)).
 export function temDescritor(entidade, nome) {
   return (entidade?.descritores || []).includes(nome);
+}
+// 15/12/2026 (Pedro): quantas fontes dão o descritor (Sortudo e Azarado
+// acumulam). `fontesDescritores` vem de racasCatalogo.js:comGrausEfetivos;
+// sem ele, conta as repetições na lista.
+export function fontesDoDescritor(entidade, nome) {
+  const lista = (entidade?.descritores || []).filter((d) => d === nome).length;
+  return Math.max(Number(entidade?.fontesDescritores?.[nome]) || 0, lista);
+}
+// Sortudo do atacante: fontes do personagem + as do próprio ataque/arma/
+// magia. descritoresEfetivosDoAtaque já copia UM "sortudo" do personagem
+// para o ataque; esse não conta duas vezes.
+export function sortudoDoAtacante(attacker, descritoresAtaque = [], ehMagia = false) {
+  const doPersonagem = fontesDoDescritor(attacker, "sortudo");
+  const noAtaque = descritoresAtaque.filter((d) => d === "sortudo").length;
+  const doAtaque = Math.max(0, noAtaque - (temDescritor(attacker, "sortudo") ? 1 : 0));
+  const fisico = ehMagia ? 0 : fontesDoDescritor(attacker, "sortudo_fisico");
+  return doPersonagem + doAtaque + fisico;
 }
 
 // Grau de um descritor NUMÉRICO genérico: "nome" sozinho no array vale grau
@@ -1125,8 +1159,8 @@ export function resolveRolagemDefesa({ defensor, defesaAtributo, descritoresAtaq
   // 8.5: "Sortudo ao esquivar"): mesma restrição de sortudo_fisico, mas por
   // ATRIBUTO de defesa em vez de tipo de ataque — só vale quando a defesa
   // usa Destreza (esquivar), nunca ao bloquear.
-  const temSortudo = temDescritor(defensor, "sortudo")
-    || (defesaAtributo === "destreza" && temDescritor(defensor, "sortudo_esquiva"));
+  const temSortudo = fontesDoDescritor(defensor, "sortudo")
+    + (defesaAtributo === "destreza" ? fontesDoDescritor(defensor, "sortudo_esquiva") : 0);
   const rolagem = rolarComSortudo(totalDice, limiar, temSortudo);
   if (firmeGarantidos) rolagem.successes += firmeGarantidos; // sucessos garantidos do Firme N somam direto, sem rolar
   if (agilGarantidos) rolagem.successes += agilGarantidos; // idem, Ágil N na esquiva
@@ -1408,13 +1442,12 @@ export function resolveAtaque({
   // Sortudo "normal" (personagem ou a própria magia/arma) vale pra qualquer
   // ataque. "sortudo_fisico" (14/10, Descendentes de Sabato — pedido do
   // Pedro) é uma versão restrita: só ativa quando o ataque NÃO é mágico.
-  const temSortudoAtacante = temDescritor(attacker, "sortudo") || descritoresAtaque.includes("sortudo")
-    || (!ehMagia && temDescritor(attacker, "sortudo_fisico"));
+  const temSortudoAtacante = sortudoDoAtacante(attacker, descritoresAtaque, ehMagia);
   let rolagemAtaque = rolarComSortudo(totalDiceAtaque, limiar, temSortudoAtacante);
   // Azarado (21/10, descritor do DEFENSOR): re-rola o primeiro sucesso do
   // ATACANTE, incondicional — depois do Sortudo (ver aplicarAzarado acima).
   if (temDescritor(defender, "azarado")) {
-    rolagemAtaque = aplicarAzarado(rolagemAtaque, limiar);
+    rolagemAtaque = aplicarAzarado(rolagemAtaque, limiar, fontesDoDescritor(defender, "azarado"));
   }
   const rolagemDefesa = resolveRolagemDefesa({ defensor: defender, defesaAtributo, descritoresAtaque, ehMagia, totalDiceManual: totalDiceDefesaManual });
   const sucessosLiquidos = Math.max(0, rolagemAtaque.successes - rolagemDefesa.successes);
@@ -1456,8 +1489,7 @@ export function resolveAtaqueEmArea({
 }) {
   const ehMagia = descritoresAtaque.includes("magia");
   // Mesma regra de resolveAtaque: sortudo_fisico só ativa fora de magia.
-  const temSortudoAtacante = temDescritor(attacker, "sortudo") || descritoresAtaque.includes("sortudo")
-    || (!ehMagia && temDescritor(attacker, "sortudo_fisico"));
+  const temSortudoAtacante = sortudoDoAtacante(attacker, descritoresAtaque, ehMagia);
   const rolagemAtaqueBase = rolarComSortudo(totalDiceAtaque, LIMIAR_SUCESSO, temSortudoAtacante);
   const resultados = (defenders || []).map((defender) => {
     const limiar = limiarAtaque({ atacante: attacker, defensor: defender, descritoresAtaque });

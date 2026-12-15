@@ -806,6 +806,7 @@ function grausEmNumero(mapa) {
 // devolve mais o mesmo `character` por referência quando não há bônus de
 // grau/ofício extra (só proficiencias/atributosGerais continuam sem clonar
 // nesse caso).
+const DESCRITORES_QUE_ACUMULAM_NA_FICHA = ["sortudo", "azarado", "sortudo_fisico", "sortudo_esquiva"];
 export function comGrausEfetivos(character) {
   if (!character) return { character, bonusAplicado: { proficiencias: {}, atributos: {} } };
   const bonus = bonusGrauDoPersonagem(character);
@@ -915,5 +916,16 @@ export function comGrausEfetivos(character) {
     atributosGerais[chave] = novoGrau;
     bonusAplicado.atributos[chave] = novoGrau - base;
   }
-  return { character: { ...character, proficiencias, atributosGerais, disciplinaMagica, descritores, penalidadeDefesaSemPericia, bonusDefesaEquipamento, periciasOficio }, bonusAplicado };
+  // 15/12/2026 (Pedro): Sortudo e Azarado acumulam. `descritores` junta as
+  // fontes sem repetir; aqui contamos quantas fontes dão cada um (a ficha
+  // como está + cada encantamento/invocação/equipamento/postura...).
+  // `descritoresProprios` guarda a lista antes da mescla, para contar certo
+  // se a ficha passar por aqui de novo.
+  const descritoresProprios = character.descritoresProprios ?? character.descritores ?? [];
+  const fontesDescritores = {};
+  for (const nome of DESCRITORES_QUE_ACUMULAM_NA_FICHA) {
+    const n = (descritoresProprios.includes(nome) ? 1 : 0) + descritoresExtras.filter((d) => d === nome).length;
+    if (n > 1) fontesDescritores[nome] = n;
+  }
+  return { character: { ...character, proficiencias, atributosGerais, disciplinaMagica, descritores, descritoresProprios, fontesDescritores, penalidadeDefesaSemPericia, bonusDefesaEquipamento, periciasOficio }, bonusAplicado };
 }

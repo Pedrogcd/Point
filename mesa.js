@@ -75,8 +75,8 @@ export function modificadoresDoTexto(texto) {
   const porId = new Map();
   for (const p of partesDaMensagem(String(texto || ""))) {
     if (!p || typeof p !== "object" || !DESCRITORES_DA_ROLAGEM.includes(p.descritorId)) continue;
-    const n = Math.max(1, Number(p.n) || 1);
-    porId.set(p.descritorId, Math.max(porId.get(p.descritorId) || 0, n));
+    const n = Math.max(1, Number(p.n) || 1); // repetido soma (15/12)
+    porId.set(p.descritorId, (porId.get(p.descritorId) || 0) + n);
   }
   return [...porId].map(([id, n]) => ({ id, n }));
 }
@@ -473,6 +473,25 @@ export function partesDaMensagem(texto) {
 }
 export function textoDoDescritorNoChat(descritor, n = null) {
   return `[${descritor.nome}${descritor.temN && n ? ` ${n}` : ""}]`;
+}
+// 15/12 (Pedro): escolher de novo um descritor com N que já está no texto
+// soma no mesmo colchete: [Queimadura 1] + Queimadura 1 = [Queimadura 2].
+// Sem N (ou ainda não está no texto), acrescenta no fim.
+export function adicionarDescritorAoTexto(texto, descritor, n = null) {
+  const t = String(texto || "");
+  if (!descritor?.temN && partesDaMensagem(t).some((p) => p && typeof p === "object" && p.descritorId === descritor?.id)) return t;
+  if (descritor?.temN) {
+    const somar = Math.max(1, Number(n) || 1);
+    const re = /\[([^\[\]\n]{1,40})\]/g;
+    let m;
+    while ((m = re.exec(t))) {
+      const achado = acharDescritorPorNome(m[1]);
+      if (achado?.descritor?.id !== descritor.id) continue;
+      const total = Math.min(99, (achado.n || 1) + somar);
+      return `${t.slice(0, m.index)}${textoDoDescritorNoChat(descritor, total)}${t.slice(m.index + m[0].length)}`;
+    }
+  }
+  return `${t}${t && !/\s$/.test(t) ? " " : ""}${textoDoDescritorNoChat(descritor, n)} `;
 }
 export function marcadorDeDescritor({ id, descritorId, n = null, x, y, ordem = 0 }) {
   const d = DESCRITORES.find((x) => x.id === descritorId);

@@ -33,7 +33,7 @@ import {
   velozNaIniciativa, rolarIniciativa, textoDaIniciativa, INICIATIVA_PADRAO,
   ferimentoNoHp, textoDoFerimento, CONDICOES, condicoesDoToken, alternarCondicao,
   macrosDaFicha, adicionarMacro, tirarMacro, podeEditarMacros, podeRerrolar, mensagemDeRerrolagem,
-  partesDaMensagem, textoDoDescritorNoChat, marcadorDeDescritor,
+  partesDaMensagem, textoDoDescritorNoChat, adicionarDescritorAoTexto, marcadorDeDescritor,
   rolarExpressao, textoDaExpressao, rolagensNoTexto, parseComandoChat, SISTEMA_POINT,
   TAMANHOS_DE_TOKEN, modelosDeToken, nomeNumerado, tokenPersonalizado,
   objetoDeTexto, objetoDeArea, caminhoDaArea, FORMAS_DE_AREA, handoutsVisiveis, itensDaTabelaDeTexto, sortearTabela,
@@ -3461,7 +3461,7 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
             {seletorChat && (
               <div style={{ position: "absolute", bottom: "calc(100% + 6px)", right: 0, zIndex: 30 }}>
                 <SeletorDeDescritor titulo="Descritor no chat" onFechar={() => setSeletorChat(false)}
-                  onEscolher={(d, n) => { setTexto((t) => `${t}${t && !/\s$/.test(t) ? " " : ""}${textoDoDescritorNoChat(d, n)} `); setSeletorChat(false); }} />
+                  onEscolher={(d, n) => { setTexto((t) => adicionarDescritorAoTexto(t, d, n)); setSeletorChat(false); }} />
               </div>
             )}
             <textarea

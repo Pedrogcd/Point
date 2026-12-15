@@ -792,3 +792,24 @@ describe("modificadores da rolagem pelos descritores da mensagem (15/12)", async
     assert.deepEqual(Object.keys(rolarComModificadores(3, 6, [], seq([0.5]))).sort(), ["alvo", "criticos", "faces", "sucessos"]);
   });
 });
+
+describe("descritor com N escolhido de novo soma (15/12)", async () => {
+  const { adicionarDescritorAoTexto, modificadoresDoTexto } = await import("./mesa.js");
+  const { DESCRITORES } = await import("./data/descritores.js");
+  const d = (id) => DESCRITORES.find((x) => x.id === id);
+  it("Queimadura 1 + Queimadura 1 = Queimadura 2, no mesmo lugar", () => {
+    let t = adicionarDescritorAoTexto("Ataque", d("queimadura"), 1);
+    assert.equal(t, "Ataque [Queimadura 1] ");
+    t = adicionarDescritorAoTexto(`${t}de fogo`, d("queimadura"), 1);
+    assert.equal(t, "Ataque [Queimadura 2] de fogo");
+    assert.equal(adicionarDescritorAoTexto(t, d("queimadura"), 3), "Ataque [Queimadura 5] de fogo");
+  });
+  it("Ágil soma; sem N não repete", () => {
+    assert.equal(adicionarDescritorAoTexto("[Ágil 1]", d("agil"), 1), "[Ágil 2]");
+    assert.equal(adicionarDescritorAoTexto("[Sortudo]", d("sortudo")), "[Sortudo]");
+    assert.equal(adicionarDescritorAoTexto("oi", d("sortudo")), "oi [Sortudo] ");
+  });
+  it("repetidos digitados somam na rolagem", () => {
+    assert.deepEqual(modificadoresDoTexto("[Lento 1] [Lento 1]"), [{ id: "lento", n: 2 }]);
+  });
+});

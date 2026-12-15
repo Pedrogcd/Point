@@ -19,7 +19,7 @@ const PROJECT_ROOT = path.dirname(fileURLToPath(import.meta.url));
 const ENTRY = path.join(PROJECT_ROOT, "point-amaranth-app.jsx");
 
 // Carrega point-amaranth-app.jsx compilado. Devolve os exports nomeados
-// usados nos testes (CharacterForm, CompareView, SEED_CHARACTERS) + default.
+// usados nos testes (CharacterForm, SEED_CHARACTERS) + default.
 export async function loadAppModule(entrada = ENTRY) {
   const outFile = path.join(PROJECT_ROOT, `.render-test-bundle.${process.pid}.${Date.now()}.mjs`);
   await build({

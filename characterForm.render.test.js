@@ -11,12 +11,11 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { loadAppModule } from "./renderTestUtils.js";
 
-let CharacterForm, CompareView, CharacterSheet, SEED_CHARACTERS;
+let CharacterForm, CharacterSheet, SEED_CHARACTERS;
 
 before(async () => {
   const mod = await loadAppModule();
   CharacterForm = mod.CharacterForm;
-  CompareView = mod.CompareView;
   CharacterSheet = mod.CharacterSheet;
   SEED_CHARACTERS = mod.SEED_CHARACTERS;
 });
@@ -134,66 +133,4 @@ describe("CharacterSheet — painel Teste/Ataque nos dois modos, todos os person
       assert.doesNotThrow(() => renderCharacterSheet(character, "ataque"));
     });
   }
-});
-
-describe("Confronto (CompareView) — personagem do Aurora selecionado", () => {
-  it("renderiza sem lançar com um personagem do Aurora como seleção inicial (A)", () => {
-    // aId (seleção A) inicia como characters[0]?.id — colocar um personagem
-    // do Aurora na frente da lista reproduz o crash relatado (ch.abilities
-    // desprotegido no painel de estatísticas do Confronto).
-    const aurora = SEED_CHARACTERS.find((c) => c.id === "sp_leon");
-    const resto = SEED_CHARACTERS.filter((c) => c.id !== "sp_leon");
-    const characters = [aurora, ...resto];
-    assert.doesNotThrow(() => {
-      renderToStaticMarkup(React.createElement(CompareView, { characters, onUpdateCharacter: () => {} }));
-    });
-  });
-
-  it("renderiza sem lançar pra cada um dos 6 personagens do Aurora como seleção inicial", () => {
-    for (const id of ["sp_leon", "sp_merkel", "sp_raiko", "sp_akira", "sp_k", "sp_ishran"]) {
-      const aurora = SEED_CHARACTERS.find((c) => c.id === id);
-      const resto = SEED_CHARACTERS.filter((c) => c.id !== id);
-      const characters = [aurora, ...resto];
-      assert.doesNotThrow(
-        () => renderToStaticMarkup(React.createElement(CompareView, { characters, onUpdateCharacter: () => {} })),
-        `Confronto quebrou com ${id} selecionado`
-      );
-    }
-  });
-
-  it("renderiza sem lançar pra cada um dos 14 personagens do Suth como seleção inicial", () => {
-    for (const id of SUTH_IDS) {
-      const suth = SEED_CHARACTERS.find((c) => c.id === id);
-      const resto = SEED_CHARACTERS.filter((c) => c.id !== id);
-      const characters = [suth, ...resto];
-      assert.doesNotThrow(
-        () => renderToStaticMarkup(React.createElement(CompareView, { characters, onUpdateCharacter: () => {} })),
-        `Confronto quebrou com ${id} selecionado`
-      );
-    }
-  });
-
-  it("renderiza sem lançar pra cada um dos 10 personagens do Goethia como seleção inicial", () => {
-    for (const id of GOETHIA_IDS) {
-      const goethia = SEED_CHARACTERS.find((c) => c.id === id);
-      const resto = SEED_CHARACTERS.filter((c) => c.id !== id);
-      const characters = [goethia, ...resto];
-      assert.doesNotThrow(
-        () => renderToStaticMarkup(React.createElement(CompareView, { characters, onUpdateCharacter: () => {} })),
-        `Confronto quebrou com ${id} selecionado`
-      );
-    }
-  });
-
-  it("renderiza sem lançar pra cada um dos 8 personagens do Hetalion como seleção inicial", () => {
-    for (const id of HETALION_IDS) {
-      const hetalion = SEED_CHARACTERS.find((c) => c.id === id);
-      const resto = SEED_CHARACTERS.filter((c) => c.id !== id);
-      const characters = [hetalion, ...resto];
-      assert.doesNotThrow(
-        () => renderToStaticMarkup(React.createElement(CompareView, { characters, onUpdateCharacter: () => {} })),
-        `Confronto quebrou com ${id} selecionado`
-      );
-    }
-  });
 });

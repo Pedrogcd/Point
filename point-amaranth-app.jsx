@@ -5,7 +5,7 @@ import {
   Pencil, Trash2, Save, ShieldHalf, Shield, Flame, Droplet, BookOpen, Landmark,
   ChevronDown, ChevronRight, Star, Crown, Home, ScrollText, Target, Check,
   Upload, Download, ExternalLink, Eye, EyeOff, Route, RefreshCw,
-  ChevronUp, UserPlus, Skull, Play, StopCircle, Network, Tags, Search,
+  ChevronUp, Skull, Network, Tags, Search,
   Lock,
   Music as MusicIcon,
   Images as ImagesIcon,
@@ -45,12 +45,6 @@ import {
   ARMADURAS, getArmaduraPorId, armadurasDoSlot,
 } from "./data/armaduras.js";
 import { grupoDoPersonagem, reporSidepoint } from "./sidepoint.js";
-import {
-  criarEncontro, criarCombatentePersonagem, criarCombatenteAvulso,
-  adicionarCombatente, removerCombatente, atualizarCombatente, reordenar,
-  alternarEstado, alternarAcaoGasta, proximoTurno, registrarRolagemManutencao,
-  registrarAcao, normalizarEncontro, ESTADOS_COMBATE, LADOS,
-} from "./encontro.js";
 import { reporCidadesSemente, idsCidadesSemente } from "./cidades.js";
 import { aplicarFichaSuthDoFate, preencherReinoSuth } from "./suth.js";
 import {
@@ -5102,58 +5096,6 @@ function TextoComDescritores({ texto, style }) {
 /* ---------------------------------------------------------------
    FICHA — visualização completa + rolador de dados
 ----------------------------------------------------------------*/
-function StatBlock({ character }) {
-  const caixa = { background: "#00000030", border: `1px solid ${LINE}`, borderRadius: 6, padding: "8px 10px", textAlign: "center" };
-  const rotulo = { fontSize: 9.5, color: MUTED, fontFamily: "'IBM Plex Mono', monospace", letterSpacing: 0.5, textTransform: "uppercase" };
-  const numero = { fontFamily: "'Cinzel', serif", fontSize: 20, color: BRASS_BRIGHT, fontWeight: 700 };
-  const detalhe = { fontSize: 9, color: MUTED, fontFamily: "'IBM Plex Mono', monospace" };
-  const sinal = (n) => (n >= 0 ? `+${n}` : `${n}`);
-
-  return (
-    <div>
-      <div style={{ fontSize: 10, color: BRASS, fontFamily: "'IBM Plex Mono', monospace", fontWeight: 700, marginBottom: 6, textTransform: "uppercase" }}>Acerto (por tipo de ataque)</div>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 8, marginBottom: 12 }}>
-        {ACERTOS_POR_TIPO.map((e) => {
-          const { total, doAtributo, daProficiencia } = computeAcertoTipo(character, e);
-          const grauAttr = e.attr ? getAttrGrade(character, e.attr) ?? 1 : null;
-          const grauProf = character?.proficiencias?.[e.prof] ?? 1;
-          const nomeProf = PROFICIENCIAS_LIST.find((p) => p.key === e.prof)?.label || e.prof;
-          return (
-            <div key={e.key} style={caixa}>
-              <div style={rotulo}>{e.label}</div>
-              <div style={numero}>{sinal(total)}</div>
-              <div style={detalhe}>
-                {e.attr
-                  ? `Destreza ${grauAttr} ${sinal(doAtributo)} · ${nomeProf} ${grauProf} ${sinal(daProficiencia)}`
-                  : `${nomeProf} ${grauProf} ${sinal(daProficiencia)} · sem atributo`}
-              </div>
-            </div>
-          );
-        })}
-      </div>
-
-      <div style={{ fontSize: 10, color: BRASS, fontFamily: "'IBM Plex Mono', monospace", fontWeight: 700, marginBottom: 6, textTransform: "uppercase" }}>Defesa e Resistências</div>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 8 }}>
-        {STAT_LIST.map((st) => {
-          const usaGrau = STAT_USA_GRAU_CHEIO.has(st.key);
-          const profKey = STAT_PROF_LINK[st.key];
-          const nomeProf = profKey ? PROFICIENCIAS_LIST.find((p) => p.key === profKey)?.label : null;
-          return (
-            <div key={st.key} style={caixa}>
-              <div style={rotulo}>{st.label}</div>
-              <div style={numero}>{computeStat(character, st.key)}</div>
-              {usaGrau && (
-                <div style={detalhe}>
-                  2 + Vigor {character?.atributosGerais?.vigor ?? 1} + {nomeProf} {character?.proficiencias?.[profKey] ?? 1}
-                </div>
-              )}
-            </div>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
 
 function AbilityCategoryList({ title, items }) {
   if (!items || items.length === 0) return null;
@@ -9141,112 +9083,6 @@ function AttackResultPanel({ result, emptyMessage = "Escolha um ataque à esquer
   );
 }
 
-// Rolagem de Confronto 1v1 (docs/MUDANCAS_RACAS_E_MAGIA.md, 14/10): ataca com
-// um dos ataques físicos de `a`, `b` defende sempre com a proficiência
-// Defesa + Destreza (esquivar) ou Força (bloquear), escolhido abaixo (21/10,
-// docs/ATUALIZACAO_21-10.md — substitui Resistência Física; Resistência
-// Mágica não existe mais separada). Substitui o antigo modelo Acerto/
-// Confirmação em duas fases (e a
-// re-rolagem de dado a dado via MP/SP, que dependia dele) — ver nota
-// "simplificação" no relatório final da PR.
-function DuelRoller({ a, b, onUpdateCharacter }) {
-  const attacksA = a.attacks && a.attacks.length > 0
-    ? a.attacks
-    : [{ nome: "(ataque genérico)", tipo: "marcial", atributoKey: "destreza", profKey: "combateCorpoACorpo", ajusteDados: 0, feridas: 1, descritores: [] }];
-  // 24/10: a defesa usa Esquiva (com Destreza) ou Bloqueio (com Força).
-  const [attackIdx, setAttackIdx] = useState(0);
-  const [result, setResult] = useState(null);
-  // 21/10 (docs/ATUALIZACAO_21-10.md item 1): Defesa = Destreza (esquivar) ou
-  // Força (bloquear) + proficiência Defesa — só esses dois atributos valem
-  // como base agora (um terceiro tipo, tipo "Resistir com Vigor sem
-  // penalidade", está em aberto no documento, seção 7 item 3 — não
-  // implementado).
-  const [defesaAtributo, setDefesaAtributo] = useState("destreza");
-  const attack = attacksA[attackIdx] || attacksA[0];
-  const vigorGrauB = grauNumero(getAttrGrade(b, "vigor"));
-  const reducedMotion = usePrefersReducedMotion();
-
-  function chooseAndRoll(i) {
-    setAttackIdx(i);
-    const atk = attacksA[i];
-    const descritoresAtaque = descritoresEfetivosDoAtaque(a, atk);
-    const totalDiceAtaque = diceAtaqueFisico(a, atk.atributoKey || "destreza", atk.profKey, atk.ajusteDados || 0);
-    const r = resolveAtaque({
-      attacker: a, defender: b, totalDiceAtaque, descritoresAtaque,
-      defesaAtributo, feridas: atk.feridas || 1, superficial: !!atk.superficial,
-    });
-    setResult(r);
-  }
-
-  return (
-    <div style={{ marginTop: 24 }}>
-      <SectionTitle icon={Dices}>Rolagem de Confronto — Ataque × Defesa</SectionTitle>
-      <p style={{ fontSize: 11.5, color: MUTED, margin: "-4px 0 14px" }}>
-        {a.name} ataca, {b.name} defende. Ataque: dados = Destreza + Proficiência de Combate (físico), sucesso 6+ (7+ se {b.name} tiver Blindado ou o ataque for Pesado, exceto ataque Perfurante). Defesa de {b.name}: Destreza + Esquiva (esquivar) ou Força + Bloqueio (bloquear), mesmo limiar — Preciso N penaliza quem esquiva, Esmagador N penaliza quem bloqueia — cada sucesso da defesa cancela 1 do ataque (mínimo 0). Sucessos líquidos ≥ Vigor de {b.name} (grau cheio {vigorGrauB}; Letal reduz em 1, Resistente soma 1 — se anulam) = ferimento agravante; senão, superficial.
-      </p>
-
-      <div style={{ maxWidth: 260, marginBottom: 14 }}>
-        <Field label={`Defesa de ${b.name}`}>
-          <select style={inputStyle} value={defesaAtributo} onChange={(e) => { setDefesaAtributo(e.target.value); setResult(null); }}>
-            <option value="destreza">Esquivar — Destreza ({getAttrGrade(b, "destreza") ?? 1}) + Esquiva ({b.proficiencias?.esquiva ?? b.proficiencias?.defesaProf ?? 1})</option>
-            <option value="forca">Bloquear — Força ({getAttrGrade(b, "forca") ?? 1}) + Bloqueio ({b.proficiencias?.bloqueio ?? b.proficiencias?.defesaProf ?? 1})</option>
-          </select>
-        </Field>
-      </div>
-
-      <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) minmax(0,1fr)", gap: 20 }}>
-        <div>
-          <div style={{ fontSize: 11, color: MUTED, marginBottom: 8, fontFamily: "'IBM Plex Mono', monospace" }}>
-            Clique num ataque de {a.name} pra rolar:
-          </div>
-          <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-            {attacksA.map((atk, i) => (
-              <AttackCard key={i} atk={atk} character={a} selected={i === attackIdx && !!result} onClick={() => chooseAndRoll(i)} />
-            ))}
-          </div>
-        </div>
-
-        <div style={{ background: PANEL_2, border: `1px solid ${LINE}`, borderRadius: 8, padding: 16, alignSelf: "start" }}>
-          <AttackResultPanel result={result} reduced={reducedMotion} />
-        </div>
-      </div>
-    </div>
-  );
-}
-
-
-/* ---------------------------------------------------------------
-   COMPARATIVO — Confronto Direto (1v1)
-----------------------------------------------------------------*/
-const EDITABLE_OPPONENT_ID = "__editavel__";
-
-const EDITABLE_ATTR_DEFAULTS = {};
-
-function makeEditableOpponent(stats) {
-  return {
-    id: EDITABLE_OPPONENT_ID,
-    name: "Editável",
-    epithet: "Oponente customizado",
-    faction: "—",
-    singularity: { name: "—", level: "E", description: "Oponente genérico para testar Ataque/Defesa sem precisar de uma ficha completa." },
-    attributes: { ...EDITABLE_ATTR_DEFAULTS, ...stats.attributes },
-    atributosGerais: { ...ATRIBUTOS_GERAIS_DEFAULT, ...stats.atributosGerais },
-    proficiencias: { ...PROFICIENCIAS_DEFAULT, ...stats.proficiencias },
-    statBase: { ...STAT_BASE_DEFAULTS },
-    statTemp: { acerto: 0, defesa: 0, resistArmadura: 0, geral: 0 },
-    statLinks: JSON.parse(JSON.stringify(DEFAULT_STAT_LINKS)),
-    itens: { usaveis: [], principais: [], armadura: [] },
-    attacks: [],
-    abilities: [],
-    procs: stats.procs || [],
-    // Blindado (docs/MUDANCAS_RACAS_E_MAGIA.md, 14/10: unificado, vale contra
-    // físico e mágico) e Resiste a Magia são descritores de PERSONAGEM —
-    // Resistência Armadura/Natural não têm mais função mecânica no
-    // resolveAtaque novo, então saíram deste oponente sintético.
-    descritores: [...(stats.blindado ? ["blindado"] : []), ...(stats.resisteAMagia ? ["resiste_a_magia"] : [])],
-  };
-}
-
 // Monta o defensor sintético do modo Ataque/Magia do painel "Teste" da ficha
 // (mesma peça que o Confronto usa pro oponente Editável — ver
 // makeEditableOpponent) e resolve o ataque contra ele via resolveAtaque
@@ -9273,702 +9109,6 @@ export function resolveFichaAtaque({
     attacker: character, defender, totalDiceAtaque, descritoresAtaque,
     defesaAtributo: targetDefesaAtributo, feridas: attack.feridas || 1, superficial: !!attack.superficial,
   });
-}
-
-export function CompareView({ characters, onUpdateCharacter, gm, askConfirm, encontro, setEncontro }) {
-  // Sub-aba "Encontro" (painel de combate em grupo) é GM-only — se o modo
-  // virar Jogador enquanto ela estiver aberta, cai de volta pro Duelo (a
-  // sub-aba nunca fica selecionada sem o botão que leva a ela existir).
-  const [subTab, setSubTab] = useState("duelo");
-  useEffect(() => { if (!gm && subTab === "encontro") setSubTab("duelo"); }, [gm, subTab]);
-
-  const [aId, setAId] = useState(characters[0]?.id || "");
-  const [bId, setBId] = useState(EDITABLE_OPPONENT_ID);
-  const [editableStats, setEditableStats] = useState({
-    blindado: false, resisteAMagia: false,
-    attributes: { ...EDITABLE_ATTR_DEFAULTS },
-    atributosGerais: { ...ATRIBUTOS_GERAIS_DEFAULT },
-    proficiencias: { ...PROFICIENCIAS_DEFAULT },
-    procs: [],
-  });
-  // Atributo Geral que o defensor usa como base da defesa (docs/SISTEMA_MAGIA.md
-  // — escolha do jogador; afeta inclusive Saturante, que reduz 2 dados só
-  // quando a defesa usar Destreza).
-  const [defesaAtributoDuelo, setDefesaAtributoDuelo] = useState("vigor");
-
-
-  const selectOptions = [{ id: EDITABLE_OPPONENT_ID, name: "Editável (oponente customizado)" }, ...characters];
-  const editableOpponent = makeEditableOpponent(editableStats);
-  // Grau efetivo (base + bônus de raça) pros dois lados — mesma regra da ficha
-  // (CharacterSheet), pro Confronto comparar/rolar com os números de verdade.
-  const { character: a, bonusAplicado: bonusA } = comGrausEfetivos(aId === EDITABLE_OPPONENT_ID ? editableOpponent : characters.find((c) => c.id === aId));
-  const { character: b, bonusAplicado: bonusB } = comGrausEfetivos(bId === EDITABLE_OPPONENT_ID ? editableOpponent : characters.find((c) => c.id === bId));
-
-  function updateEditableAttr(key, grade) {
-    setEditableStats((prev) => ({ ...prev, attributes: { ...prev.attributes, [key]: grade } }));
-  }
-  function updateEditableAtributoGeral(key, grade) {
-    setEditableStats((prev) => ({ ...prev, atributosGerais: { ...prev.atributosGerais, [key]: grade } }));
-  }
-  function updateEditableProficiencia(key, grade) {
-    setEditableStats((prev) => ({ ...prev, proficiencias: { ...prev.proficiencias, [key]: grade } }));
-  }
-  function toggleEditableProc(procId) {
-    setEditableStats((prev) => {
-      const cur = prev.procs || [];
-      const next = cur.includes(procId) ? cur.filter((id) => id !== procId) : [...cur, procId].slice(0, MAX_PROCS);
-      return { ...prev, procs: next };
-    });
-  }
-
-  return (
-    <div>
-      <SectionTitle icon={Swords}>Confronto</SectionTitle>
-      <div style={{ display: "flex", gap: 8, marginBottom: 16 }}>
-        <Btn variant={subTab === "duelo" ? "primary" : "ghost"} onClick={() => setSubTab("duelo")}>
-          <Swords size={13} /> Duelo
-        </Btn>
-        {gm && (
-          <Btn variant={subTab === "encontro" ? "primary" : "ghost"} onClick={() => setSubTab("encontro")}>
-            <Users size={13} /> Encontro
-          </Btn>
-        )}
-      </div>
-
-      {subTab === "encontro" && gm && (
-        <EncontroPainel characters={characters} onUpdateCharacter={onUpdateCharacter} askConfirm={askConfirm} encontro={encontro} setEncontro={setEncontro} />
-      )}
-
-      {subTab === "duelo" && (
-      <>
-      <div style={{ display: "grid", gridTemplateColumns: "1fr auto 1fr", gap: 16, marginBottom: 8, alignItems: "center" }}>
-        <div>
-          <div style={{ fontSize: 10.5, color: MUTED, marginBottom: 4, fontFamily: "'IBM Plex Mono', monospace" }}>ATACANTE</div>
-          <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
-            {a && <Retrato character={a} size={44} borderRadius={8} iconSize={22} style={{ border: `1px solid ${LINE}` }} />}
-            <select style={inputStyle} value={aId} onChange={(e) => setAId(e.target.value)}>
-              {selectOptions.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-            </select>
-          </div>
-        </div>
-        <Btn variant="ghost" onClick={() => { setAId(bId); setBId(aId); }} style={{ marginTop: 16 }} title="Trocar lados">⇄</Btn>
-        <div>
-          <div style={{ fontSize: 10.5, color: MUTED, marginBottom: 4, fontFamily: "'IBM Plex Mono', monospace" }}>DEFENSOR</div>
-          <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
-            {b && <Retrato character={b} size={44} borderRadius={8} iconSize={22} style={{ border: `1px solid ${LINE}` }} />}
-            <select style={inputStyle} value={bId} onChange={(e) => setBId(e.target.value)}>
-              {selectOptions.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-            </select>
-          </div>
-        </div>
-      </div>
-
-      {(aId === EDITABLE_OPPONENT_ID || bId === EDITABLE_OPPONENT_ID) && (
-        <div style={{ background: `${BRASS}18`, border: `1px solid ${BRASS}`, borderRadius: 8, padding: 12, marginBottom: 16 }}>
-          <div style={{ fontSize: 10.5, color: BRASS_BRIGHT, fontFamily: "'IBM Plex Mono', monospace", letterSpacing: 0.5, marginBottom: 8, textTransform: "uppercase" }}>
-            Valores do oponente Editável
-          </div>
-          <div style={{ fontSize: 10, color: MUTED, margin: "0 0 8px", fontStyle: "italic" }}>
-            Vigor, Destreza, Força e Defesa já são editáveis abaixo, nos Atributos Gerais e Proficiências de Combate — a defesa contra qualquer ataque (físico ou mágico) é sempre a rolagem ativa de Defesa + Destreza (esquivar) ou Força (bloquear) (21/10, docs/ATUALIZACAO_21-10.md — substitui Resistência Física).
-          </div>
-          <div style={{ display: "flex", gap: 14 }}>
-            <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, color: PARCHMENT }}>
-              <input type="checkbox" checked={editableStats.blindado} onChange={(e) => setEditableStats((prev) => ({ ...prev, blindado: e.target.checked }))} /> Blindado (vale contra físico e mágico)
-            </label>
-            <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, color: PARCHMENT }}>
-              <input type="checkbox" checked={editableStats.resisteAMagia} onChange={(e) => setEditableStats((prev) => ({ ...prev, resisteAMagia: e.target.checked }))} /> Resiste a Magia
-            </label>
-          </div>
-
-          <div style={{ fontSize: 10.5, color: BRASS_BRIGHT, fontFamily: "'IBM Plex Mono', monospace", letterSpacing: 0.5, margin: "14px 0 8px", textTransform: "uppercase" }}>
-            Atributos Gerais (Força/Destreza agora moram aqui)
-          </div>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 10, marginBottom: 12 }}>
-            {ATRIBUTOS_GERAIS_LIST.map((attr) => (
-              <Field key={attr.key} label={attr.label}>
-                <select style={inputStyle} value={editableStats.atributosGerais[attr.key]} onChange={(e) => updateEditableAtributoGeral(attr.key, Number(e.target.value))}>
-                  {GRADE_ORDER.map((g) => <option key={g} value={g}>{g}</option>)}
-                </select>
-              </Field>
-            ))}
-          </div>
-
-          <div style={{ fontSize: 10.5, color: BRASS_BRIGHT, fontFamily: "'IBM Plex Mono', monospace", letterSpacing: 0.5, margin: "14px 0 8px", textTransform: "uppercase" }}>
-            Proficiências de Combate
-          </div>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 10, marginBottom: 12 }}>
-            {PROFICIENCIAS_LIST.filter((p) => p.categoria === "combate").map((p) => (
-              <Field key={p.key} label={p.label}>
-                <select style={inputStyle} value={editableStats.proficiencias[p.key]} onChange={(e) => updateEditableProficiencia(p.key, Number(e.target.value))}>
-                  {GRADE_ORDER.map((g) => <option key={g} value={g}>{g}</option>)}
-                </select>
-              </Field>
-            ))}
-          </div>
-
-        </div>
-      )}
-
-      {a && b && (
-        <>
-          <div style={{ display: "grid", gridTemplateColumns: "1fr auto 1fr", gap: 16 }}>
-            {[a, b].map((ch, side) => (
-              <div key={ch.id} style={{ background: PANEL_2, border: `1px solid ${LINE}`, borderRadius: 8, padding: 16, order: side === 0 ? 0 : 2 }}>
-                <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 10 }}>
-                  <Retrato character={ch} size={40} borderRadius={8} iconSize={22} style={{ border: `1px solid ${LINE}` }} />
-                  <div>
-                    <div style={{ fontFamily: "'Cinzel', serif", fontSize: 15, color: PARCHMENT }}>{ch.name}</div>
-                    <div style={{ fontSize: 11, color: BRASS, fontStyle: "italic" }}>{ch.epithet}</div>
-                  </div>
-                </div>
-                <div style={{ fontSize: 11.5, color: tierColor(ch.singularity.level), marginBottom: 8, fontFamily: "'IBM Plex Mono', monospace" }}>
-                  Singularidade: {ch.singularity.name} ({ch.singularity.level})
-                </div>
-                {ATRIBUTOS_GERAIS_LIST.filter((attr) => attr.categoria === "fisica").map((attr) => {
-                  const outro = (side === 0 ? b : a);
-                  const bonus = (side === 0 ? bonusA : bonusB);
-                  const otherVal = grauNumero(outro.atributosGerais?.[attr.key]);
-                  const thisVal = grauNumero(ch.atributosGerais?.[attr.key]);
-                  return <AttrBar key={attr.key} label={attr.label} grade={ch.atributosGerais?.[attr.key] ?? 1} highlight={thisVal > otherVal} bonus={bonus.atributos[attr.key] || 0} />;
-                })}
-                {PROFICIENCIAS_LIST.filter((p) => p.categoria === "combate").map((p) => {
-                  const outro = (side === 0 ? b : a);
-                  const bonus = (side === 0 ? bonusA : bonusB);
-                  const otherVal = grauNumero(outro.proficiencias?.[p.key]);
-                  const thisVal = grauNumero(ch.proficiencias?.[p.key]);
-                  return <AttrBar key={p.key} label={p.label} grade={ch.proficiencias?.[p.key] ?? 1} highlight={thisVal > otherVal} bonus={bonus.proficiencias[p.key] || 0} />;
-                })}
-                <div style={{ marginTop: 10 }}>
-                  <StatBlock character={ch} />
-                </div>
-                <div style={{ marginTop: 10, fontSize: 11, color: MUTED }}>
-                  {(ch.abilities || []).slice(0, 4).map((ab, i) => (
-                    <div key={i} style={{ display: "flex", justifyContent: "space-between", padding: "2px 0" }}>
-                      <span>{ab.name}</span><span style={{ color: GRADE_COLOR[ab.grade] || BRASS }}>{ab.grade}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            ))}
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "center", order: 1 }}>
-              <span style={{ fontFamily: "'Cinzel', serif", fontSize: 22, color: EMBER }}>VS</span>
-            </div>
-          </div>
-
-          <DuelRoller key={`${a.id}-${b.id}`} a={a} b={b} onUpdateCharacter={onUpdateCharacter} />
-        </>
-      )}
-      </>
-      )}
-    </div>
-  );
-}
-
-/* ---------------------------------------------------------------
-   ENCONTRO — painel de combate em grupo (sub-aba do Confronto, GM-only).
-   Dados puros em encontro.js; aqui só desenho/wiring com `characters`
-   (HP/MP/SP/Defesa/RN de combatentes-personagem são SEMPRE lidos/gravados
-   por onUpdateCharacter, nunca duplicados — ver criarCombatentePersonagem).
-----------------------------------------------------------------*/
-const ALIADOS_COR = "#2F8577"; // verde-água, só deste painel — distinto do SP_COLOR (verde oliva) e do MP_COLOR (azul)
-
-function iniciaisDoNomeEncontro(nome) {
-  const partes = String(nome || "").trim().split(/\s+/).filter(Boolean);
-  if (partes.length === 0) return "?";
-  if (partes.length === 1) return partes[0].slice(0, 2).toUpperCase();
-  return (partes[0][0] + partes[partes.length - 1][0]).toUpperCase();
-}
-
-function nomeDoCombatente(combatente, characters) {
-  if (!combatente) return "?";
-  if (combatente.tipo === "avulso") return combatente.nome;
-  return (characters || []).find((c) => c.id === combatente.personagemId)?.name || "(ficha apagada)";
-}
-
-function personagemDoCombatente(combatente, characters) {
-  return combatente?.tipo === "personagem" ? (characters || []).find((c) => c.id === combatente.personagemId) || null : null;
-}
-
-function recursoDoCombatente(combatente, characters, chave) {
-  if (combatente.tipo === "avulso") return combatente[chave] || { current: 0, max: 0 };
-  const p = personagemDoCombatente(combatente, characters);
-  if (!p) return { current: 0, max: 0 };
-  const max = chave === "hp" ? computeMaxHP(p) : chave === "mp" ? computeMaxMana(p) : computeMaxSP(p);
-  const current = Math.max(0, Math.min(p[chave]?.current ?? max, max));
-  return { current, max };
-}
-
-// 21/10 (docs/ATUALIZACAO_21-10.md item 1): a antiga estatística "Defesa"
-// (computeStat(p,"defesa"), fórmula "8+bônus") foi removida de vez — pra
-// combatente do tipo "personagem", mostra o grau de verdade da proficiência
-// Defesa (defesaProf), que agora é a Defesa mecânica real (ver
-// resolveRolagemDefesa). Pra "avulso" continua sendo o número livre que o
-// GM digita na criação (campo "Defesa" do formulário, só referência — o
-// painel Encontro não rola ataque nenhum, é tracker de HP/MP/SP/estados).
-// 24/10: a Defesa virou Esquiva + Bloqueio — mostra os dois graus.
-function defesaDoCombatente(combatente, characters) {
-  if (combatente.tipo === "avulso") return combatente.defesa;
-  const p = personagemDoCombatente(combatente, characters);
-  if (!p) return null;
-  const esq = p.proficiencias?.esquiva ?? p.proficiencias?.defesaProf;
-  const blo = p.proficiencias?.bloqueio ?? p.proficiencias?.defesaProf;
-  return esq || blo ? `Esq ${esq || "—"} / Blo ${blo || "—"}` : null;
-}
-
-function armaduraDoCombatente(combatente, characters) {
-  if (combatente.tipo === "avulso") return null;
-  const p = personagemDoCombatente(combatente, characters);
-  return p ? computeStat(p, "resistArmadura") : null;
-}
-
-const ACOES_TURNO = [
-  { key: "movimento", label: "Movimento" },
-  { key: "acao", label: "Ação" },
-  { key: "bAcao", label: "B.Ação" },
-  { key: "reacao", label: "Reação" },
-];
-
-function RecursoMini({ label, resource, color, icon, visual, verboEsvaziar, onToggle }) {
-  return (
-    <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
-      <span style={{ fontSize: 8.5, color: MUTED, fontFamily: "'IBM Plex Mono', monospace", width: 20 }}>{label}</span>
-      <ResourceDots
-        label={label} resource={resource} color={color} icon={icon} visual={visual}
-        rachavel={visual === "coracao"} verboEsvaziar={verboEsvaziar} onToggle={onToggle}
-      />
-    </div>
-  );
-}
-
-function CombatenteCard({ combatente, characters, ehAVez, selecionado, onSelecionar, onAlternarAcao }) {
-  const nome = nomeDoCombatente(combatente, characters);
-  const personagem = personagemDoCombatente(combatente, characters);
-  const cor = combatente.lado === "aliados" ? ALIADOS_COR : EMBER;
-  const hp = recursoDoCombatente(combatente, characters, "hp");
-  const mp = recursoDoCombatente(combatente, characters, "mp");
-  const sp = recursoDoCombatente(combatente, characters, "sp");
-  const defesa = defesaDoCombatente(combatente, characters);
-  return (
-    <div
-      role="button" tabIndex={0} aria-pressed={selecionado}
-      onClick={() => onSelecionar(combatente.id)}
-      onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onSelecionar(combatente.id); } }}
-      style={{
-        ...cardBox, cursor: "pointer", outline: "none", position: "relative",
-        border: ehAVez ? `2px solid ${BRASS_BRIGHT}` : selecionado ? `1.5px solid ${BRASS}` : `1px solid ${LINE}`,
-        boxShadow: ehAVez ? `0 0 10px ${BRASS_BRIGHT}66` : "none",
-      }}
-    >
-      {ehAVez && (
-        <span style={{
-          position: "absolute", top: -9, left: 10, fontSize: 8.5, fontFamily: "'IBM Plex Mono', monospace",
-          letterSpacing: 0.5, color: INK, background: BRASS_BRIGHT, padding: "1px 7px", borderRadius: 3, textTransform: "uppercase",
-        }}>
-          Turno
-        </span>
-      )}
-      <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
-        {personagem ? (
-          <Retrato character={personagem} size={34} borderRadius={7} iconColor={cor} style={{ border: `1.5px solid ${cor}` }} />
-        ) : (
-          <div style={{
-            width: 34, height: 34, borderRadius: "50%", flexShrink: 0, background: `${cor}33`, border: `1.5px solid ${cor}`,
-            display: "flex", alignItems: "center", justifyContent: "center", fontFamily: "'Cinzel', serif", fontSize: 12, color: cor,
-          }}>
-            {iniciaisDoNomeEncontro(nome)}
-          </div>
-        )}
-        <div style={{ minWidth: 0 }}>
-          <div style={{ fontFamily: "'Cinzel', serif", fontSize: 13, color: PARCHMENT, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{nome}</div>
-          <div style={{ fontSize: 9.5, color: MUTED, fontFamily: "'IBM Plex Mono', monospace" }}>
-            Def {defesa ?? "—"}
-          </div>
-        </div>
-      </div>
-
-      <div style={{ display: "flex", flexDirection: "column", gap: 3, marginBottom: 8 }}>
-        <RecursoMini label="HP" resource={hp} color={EMBER} icon={Droplet} visual="coracao" />
-        <RecursoMini label="MP" resource={mp} color={MP_COLOR} icon={Sparkles} visual="liquido" />
-        <RecursoMini label="SP" resource={sp} color={SP_COLOR} icon={Flame} visual="gas" verboEsvaziar="evaporar" />
-      </div>
-
-      {combatente.estados.length > 0 && (
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 4, marginBottom: 8 }}>
-          {combatente.estados.map((id) => {
-            const info = ESTADOS_COMBATE.find((e) => e.id === id);
-            return (
-              <span key={id} style={{ fontSize: 8.5, fontFamily: "'IBM Plex Mono', monospace", color: "#fff", background: info?.cor || MUTED, borderRadius: 3, padding: "1px 6px" }}>
-                {info?.label || id}
-              </span>
-            );
-          })}
-        </div>
-      )}
-
-      {ehAVez && (
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 4 }}>
-          {ACOES_TURNO.map((a) => {
-            const gasta = combatente.acoesGastas?.[a.key];
-            return (
-              <button
-                key={a.key}
-                onClick={(e) => { e.stopPropagation(); onAlternarAcao(combatente.id, a.key); }}
-                style={{
-                  fontSize: 9.5, fontFamily: "'IBM Plex Mono', monospace", padding: "2px 7px", borderRadius: 10,
-                  border: `1px solid ${gasta ? MUTED : BRASS}`, background: gasta ? "#00000020" : "transparent",
-                  color: gasta ? MUTED : BRASS, textDecoration: gasta ? "line-through" : "none", cursor: "pointer",
-                }}
-              >
-                {a.label}
-              </button>
-            );
-          })}
-        </div>
-      )}
-    </div>
-  );
-}
-
-function GavetaCombatente({ combatente, characters, onUpdateCharacter, encontro, setEncontro, askConfirm }) {
-  const nome = nomeDoCombatente(combatente, characters);
-  const defesa = defesaDoCombatente(combatente, characters);
-  const armadura = armaduraDoCombatente(combatente, characters);
-
-  function aplicarRecurso(chave, novoCurrent) {
-    if (combatente.tipo === "avulso") {
-      const atual = combatente[chave];
-      setEncontro((prev) => atualizarCombatente(prev, combatente.id, { [chave]: { ...atual, current: Math.max(0, Math.min(novoCurrent, atual.max)) } }));
-    } else {
-      const p = personagemDoCombatente(combatente, characters);
-      if (!p || !onUpdateCharacter) return;
-      const max = chave === "hp" ? computeMaxHP(p) : chave === "mp" ? computeMaxMana(p) : computeMaxSP(p);
-      onUpdateCharacter(p.id, { [chave]: { ...p[chave], current: Math.max(0, Math.min(novoCurrent, max)) } });
-    }
-  }
-  function ajustar(chave, delta) {
-    const r = recursoDoCombatente(combatente, characters, chave);
-    aplicarRecurso(chave, r.current + delta);
-    setEncontro((prev) => registrarAcao(prev, `${nome}: ${chave.toUpperCase()} ${delta > 0 ? "+" : ""}${delta}.`));
-  }
-
-  return (
-    <div style={{ ...cardBox, marginBottom: 12 }}>
-      <div style={{ fontFamily: "'Cinzel', serif", fontSize: 14, color: PARCHMENT, marginBottom: 8 }}>{nome}</div>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: 6, marginBottom: 10, fontSize: 10.5, fontFamily: "'IBM Plex Mono', monospace", color: MUTED }}>
-        <div>Defesa<br /><span style={{ color: BRASS_BRIGHT, fontSize: 14 }}>{defesa ?? "—"}</span></div>
-        <div>Armadura<br /><span style={{ color: BRASS_BRIGHT, fontSize: 14 }}>{armadura ?? "—"}</span></div>
-      </div>
-
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 10 }}>
-        <Btn variant="ghost" onClick={() => ajustar("hp", -1)}><Droplet size={12} /> Dano −1 HP</Btn>
-        <Btn variant="ghost" onClick={() => ajustar("hp", 1)}><Droplet size={12} /> Cura +1 HP</Btn>
-        <Btn variant="ghost" onClick={() => ajustar("mp", -1)}><Sparkles size={12} /> Gastar MP</Btn>
-        <Btn variant="ghost" onClick={() => ajustar("sp", -1)}><Flame size={12} /> Gastar SP</Btn>
-      </div>
-
-      <div style={{ fontSize: 10, color: MUTED, fontFamily: "'IBM Plex Mono', monospace", textTransform: "uppercase", marginBottom: 5 }}>Estados</div>
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 5, marginBottom: 10 }}>
-        {ESTADOS_COMBATE.map((estado) => {
-          const ligado = combatente.estados.includes(estado.id);
-          return (
-            <button
-              key={estado.id}
-              onClick={() => setEncontro((prev) => atualizarCombatente(prev, combatente.id, alternarEstado(combatente, estado.id)))}
-              style={{
-                fontSize: 10.5, fontFamily: "'IBM Plex Mono', monospace", padding: "3px 9px", borderRadius: 12, cursor: "pointer",
-                border: `1px solid ${estado.cor}`, background: ligado ? estado.cor : "transparent", color: ligado ? "#fff" : estado.cor,
-              }}
-            >
-              {estado.label}
-            </button>
-          );
-        })}
-      </div>
-
-      <Field label="Nota do mestre">
-        <textarea
-          style={{ ...inputStyle, minHeight: 50, resize: "vertical" }} value={combatente.nota}
-          onChange={(e) => setEncontro((prev) => atualizarCombatente(prev, combatente.id, { nota: e.target.value }))}
-        />
-      </Field>
-
-      <div style={{ display: "flex", gap: 6, marginTop: 8 }}>
-        <Btn variant="ghost" onClick={() => setEncontro((prev) => ({ ...prev, ordem: reordenar(prev.ordem, combatente.id, "cima") }))}>
-          <ChevronUp size={13} /> Subir
-        </Btn>
-        <Btn variant="ghost" onClick={() => setEncontro((prev) => ({ ...prev, ordem: reordenar(prev.ordem, combatente.id, "baixo") }))}>
-          <ChevronDown size={13} /> Descer
-        </Btn>
-        <Btn variant="danger" onClick={() => setEncontro((prev) => removerCombatente(prev, combatente.id))}>
-          <Trash2 size={13} /> Remover
-        </Btn>
-      </div>
-    </div>
-  );
-}
-
-export function AdicionarCombatente({ characters, jaAdicionados, onAdicionar, onFechar }) {
-  const [personagemId, setPersonagemId] = useState("");
-  const [lado, setLado] = useState("aliados");
-  const porGrupo = useMemo(() => {
-    const mapa = new Map();
-    for (const c of characters) {
-      if (jaAdicionados.has(c.id)) continue;
-      const g = grupoDoPersonagem(c);
-      if (!mapa.has(g)) mapa.set(g, []);
-      mapa.get(g).push(c);
-    }
-    return mapa;
-  }, [characters, jaAdicionados]);
-  return (
-    <div style={{ ...cardBox, marginBottom: 12 }} onClick={(e) => e.stopPropagation()}>
-      <div style={{ fontFamily: "'Cinzel', serif", fontSize: 13, color: PARCHMENT, marginBottom: 8 }}>Adicionar combatente</div>
-      <Field label="Personagem">
-        <select style={inputStyle} value={personagemId} onChange={(e) => setPersonagemId(e.target.value)}>
-          <option value="">— escolha —</option>
-          {[...porGrupo.entries()].map(([grupoId, membros]) => (
-            <optgroup key={grupoId} label={GRUPOS.find((g) => g.id === grupoId)?.label || grupoId}>
-              {membros.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-            </optgroup>
-          ))}
-        </select>
-      </Field>
-      <div style={{ display: "flex", gap: 10, marginBottom: 10 }}>
-        {LADOS.map((l) => (
-          <label key={l} style={{ display: "flex", alignItems: "center", gap: 5, fontSize: 12, color: PARCHMENT, textTransform: "capitalize" }}>
-            <input type="radio" name="lado-personagem" checked={lado === l} onChange={() => setLado(l)} /> {l}
-          </label>
-        ))}
-      </div>
-      <div style={{ display: "flex", gap: 6 }}>
-        <Btn variant="primary" disabled={!personagemId} onClick={() => { if (personagemId) onAdicionar(criarCombatentePersonagem(personagemId, lado)); }}>
-          <UserPlus size={13} /> Adicionar
-        </Btn>
-        <Btn variant="ghost" onClick={onFechar}><X size={13} /> Cancelar</Btn>
-      </div>
-    </div>
-  );
-}
-
-export function AdicionarAvulso({ onAdicionar, onFechar }) {
-  const [nome, setNome] = useState("");
-  const [lado, setLado] = useState("inimigos");
-  const [defesa, setDefesa] = useState(8);
-  const [hp, setHp] = useState(3);
-  const [mp, setMp] = useState(0);
-  const [sp, setSp] = useState(0);
-  return (
-    <div style={{ ...cardBox, marginBottom: 12 }} onClick={(e) => e.stopPropagation()}>
-      <div style={{ fontFamily: "'Cinzel', serif", fontSize: 13, color: PARCHMENT, marginBottom: 8 }}>Adicionar inimigo avulso</div>
-      <Field label="Nome"><input style={inputStyle} value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Ex: Bandido" /></Field>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 8, marginBottom: 10 }}>
-        <Field label="Defesa"><input type="number" style={inputStyle} value={defesa} onChange={(e) => setDefesa(Number(e.target.value))} /></Field>
-        <Field label="HP"><input type="number" style={inputStyle} value={hp} onChange={(e) => setHp(Number(e.target.value))} /></Field>
-        <Field label="MP"><input type="number" style={inputStyle} value={mp} onChange={(e) => setMp(Number(e.target.value))} /></Field>
-        <Field label="SP"><input type="number" style={inputStyle} value={sp} onChange={(e) => setSp(Number(e.target.value))} /></Field>
-      </div>
-      <div style={{ display: "flex", gap: 10, marginBottom: 10 }}>
-        {LADOS.map((l) => (
-          <label key={l} style={{ display: "flex", alignItems: "center", gap: 5, fontSize: 12, color: PARCHMENT, textTransform: "capitalize" }}>
-            <input type="radio" name="lado-avulso" checked={lado === l} onChange={() => setLado(l)} /> {l}
-          </label>
-        ))}
-      </div>
-      <div style={{ display: "flex", gap: 6 }}>
-        <Btn variant="primary" onClick={() => onAdicionar(criarCombatenteAvulso({ nome, lado, defesa, hp, mp, sp }))}>
-          <Skull size={13} /> Adicionar
-        </Btn>
-        <Btn variant="ghost" onClick={onFechar}><X size={13} /> Cancelar</Btn>
-      </div>
-    </div>
-  );
-}
-
-export function EncontroPainel({ characters, onUpdateCharacter, askConfirm, encontro, setEncontro }) {
-  const [selecionadoId, setSelecionadoId] = useState(null);
-  const [mostrarAddPersonagem, setMostrarAddPersonagem] = useState(false);
-  const [mostrarAddAvulso, setMostrarAddAvulso] = useState(false);
-  const [ultimaManutencao, setUltimaManutencao] = useState(null); // { combatenteId, resultados, sucessos }
-  const reducedMotion = usePrefersReducedMotion();
-  const timeoutsRef = useRef([]);
-  useEffect(() => () => { timeoutsRef.current.forEach(clearTimeout); }, []);
-
-  const combatentesOrdenados = encontro.ordem.map((id) => encontro.combatentes[id]).filter(Boolean);
-  const combatenteAtual = combatentesOrdenados[encontro.turnoIdx] || null;
-  const selecionado = selecionadoId ? encontro.combatentes[selecionadoId] : null;
-  const jaAdicionados = useMemo(() => new Set(Object.values(encontro.combatentes).filter((c) => c.tipo === "personagem").map((c) => c.personagemId)), [encontro.combatentes]);
-
-  function alternarAcao(id, acaoKey) {
-    setEncontro((prev) => atualizarCombatente(prev, id, alternarAcaoGasta(prev.combatentes[id], acaoKey)));
-  }
-
-  function iniciarOuEncerrarTurno() {
-    if (!combatenteAtual) return;
-    const nome = nomeDoCombatente(combatenteAtual, characters);
-    if (encontro.fase === "turno") {
-      setEncontro((prev) => registrarAcao(proximoTurno(prev), `Rodada ${prev.rodada} — ${nome} encerrou o turno.`));
-    } else {
-      setEncontro((prev) => registrarAcao(proximoTurno(prev), `Rodada ${prev.rodada} — ${nome} inicia o turno.`));
-    }
-  }
-
-  function rolarManutencao() {
-    if (!combatenteAtual) return;
-    const recurso = recursoDoCombatente(combatenteAtual, characters, "mp");
-    const vazios = recurso.max - recurso.current;
-    if (vazios <= 0) {
-      setEncontro((prev) => registrarAcao(prev, `Manutenção: ${nomeDoCombatente(combatenteAtual, characters)} não tem MP vazio pra rolar.`));
-      return;
-    }
-    const vals = Array.from({ length: vazios }, () => 1 + Math.floor(Math.random() * 10));
-    const { resultados, sucessos } = registrarRolagemManutencao(vals, encontro.limiarManutencao);
-    setUltimaManutencao({ combatenteId: combatenteAtual.id, resultados, sucessos });
-
-    function aplicarMP(novoCurrent) {
-      if (combatenteAtual.tipo === "avulso") {
-        setEncontro((prev) => atualizarCombatente(prev, combatenteAtual.id, { mp: { ...prev.combatentes[combatenteAtual.id].mp, current: novoCurrent } }));
-      } else if (onUpdateCharacter) {
-        onUpdateCharacter(combatenteAtual.personagemId, { mp: { ...personagemDoCombatente(combatenteAtual, characters)?.mp, current: novoCurrent } });
-      }
-    }
-    // Cada sucesso enche uma bolinha de MP por vez (0,35s entre elas, pra
-    // a animação de líquido enchendo do ResourceDots tocar uma de cada
-    // vez) — prefers-reduced-motion aplica tudo de uma vez.
-    const passo = reducedMotion ? 0 : 350;
-    for (let i = 0; i < sucessos; i++) {
-      const alvo = recurso.current + i + 1;
-      timeoutsRef.current.push(setTimeout(() => aplicarMP(alvo), i * passo));
-    }
-    const nome = nomeDoCombatente(combatenteAtual, characters);
-    setEncontro((prev) => registrarAcao(prev, `Manutenção: ${nome} rolou ${vals.join(", ")} (sucesso >${prev.limiarManutencao}) — ${sucessos} MP recuperado${sucessos === 1 ? "" : "s"}.`));
-  }
-
-  function adicionar(combatente) {
-    setEncontro((prev) => registrarAcao(adicionarCombatente(prev, combatente), `${nomeDoCombatente(combatente, characters)} entrou no encontro (${combatente.lado}).`));
-    setMostrarAddPersonagem(false);
-    setMostrarAddAvulso(false);
-  }
-
-  function encerrarEncontro() {
-    askConfirm("Encerrar o encontro? Isso limpa a rodada, os combatentes e o registro. Essa ação não pode ser desfeita.", () => {
-      setEncontro(criarEncontro());
-      setSelecionadoId(null);
-      setUltimaManutencao(null);
-    });
-  }
-
-  return (
-    <div>
-      {/* Barra de rodada */}
-      <div style={{
-        borderRadius: 6, padding: "10px 14px", marginBottom: 14,
-        background: `linear-gradient(100deg, ${PURPLE} 0%, ${PURPLE_LIGHT} 100%)`,
-        display: "flex", flexWrap: "wrap", alignItems: "center", gap: 12,
-      }}>
-        <span style={{ fontFamily: "'Cinzel', serif", fontSize: 15, color: PURPLE_TEXT, letterSpacing: 1 }}>
-          RODADA {encontro.rodada}
-        </span>
-        <div style={{ display: "flex", gap: 6, fontFamily: "'IBM Plex Mono', monospace", fontSize: 10.5, textTransform: "uppercase" }}>
-          <span style={{ color: encontro.fase === "manutencao" ? "#F0D98C" : "#F3E9D299", fontWeight: encontro.fase === "manutencao" ? 700 : 400 }}>Manutenção</span>
-          <span style={{ color: "#F3E9D266" }}>·</span>
-          <span style={{ color: encontro.fase === "turno" ? "#F0D98C" : "#F3E9D299", fontWeight: encontro.fase === "turno" ? 700 : 400 }}>Turno</span>
-        </div>
-        <span style={{ color: PURPLE_TEXT, fontSize: 12, fontStyle: "italic" }}>
-          {combatenteAtual ? `Vez de ${nomeDoCombatente(combatenteAtual, characters)}` : "Nenhum combatente no encontro"}
-        </span>
-        <div style={{ marginLeft: "auto", display: "flex", gap: 8, alignItems: "center" }}>
-          {encontro.fase === "manutencao" && combatenteAtual && (
-            <Btn variant="default" onClick={rolarManutencao}><Dices size={13} /> Rolar MP vazios</Btn>
-          )}
-          <Btn variant="primary" disabled={!combatenteAtual} onClick={iniciarOuEncerrarTurno}>
-            {encontro.fase === "manutencao" ? <><Play size={13} /> Iniciar turno</> : <><StopCircle size={13} /> Encerrar turno</>}
-          </Btn>
-        </div>
-      </div>
-
-      {ultimaManutencao && ultimaManutencao.combatenteId === combatenteAtual?.id && (
-        <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap", marginBottom: 14 }}>
-          <span style={{ fontSize: 10, color: MUTED, fontFamily: "'IBM Plex Mono', monospace" }}>Manutenção:</span>
-          {ultimaManutencao.resultados.map((r, i) => (
-            <span
-              key={i}
-              style={{
-                width: 22, height: 22, borderRadius: 4, display: "flex", alignItems: "center", justifyContent: "center",
-                fontSize: 11, fontFamily: "'IBM Plex Mono', monospace", fontWeight: 700,
-                background: r.sucesso ? "#2F6D4D" : "#00000020", color: r.sucesso ? "#fff" : MUTED,
-                border: `1px solid ${r.sucesso ? "#2F6D4D" : LINE}`,
-              }}
-            >
-              {r.valor}
-            </span>
-          ))}
-          <span style={{ fontSize: 10.5, color: BRASS, fontFamily: "'IBM Plex Mono', monospace" }}>{ultimaManutencao.sucessos} MP recuperado{ultimaManutencao.sucessos === 1 ? "" : "s"}</span>
-        </div>
-      )}
-
-      <Field label={`Limiar de sucesso da Manutenção (dado > N — padrão ${LIMIAR_SUCESSO}, não especificado em CORE_RULES pra essa rolagem)`}>
-        <input
-          type="number" style={{ ...inputStyle, maxWidth: 100 }} value={encontro.limiarManutencao}
-          onChange={(e) => setEncontro((prev) => ({ ...prev, limiarManutencao: Number(e.target.value) }))}
-        />
-      </Field>
-
-      <div className="pt-encontro-grid" style={{ marginTop: 14 }}>
-        <div>
-          <div className="pt-encontro-cartoes">
-            {combatentesOrdenados.map((c, i) => (
-              <CombatenteCard
-                key={c.id} combatente={c} characters={characters}
-                ehAVez={i === encontro.turnoIdx} selecionado={selecionadoId === c.id}
-                onSelecionar={(id) => setSelecionadoId((prev) => (prev === id ? null : id))}
-                onAlternarAcao={alternarAcao}
-              />
-            ))}
-          </div>
-
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 14 }}>
-            <Btn variant="default" onClick={() => { setMostrarAddPersonagem((v) => !v); setMostrarAddAvulso(false); }}>
-              <UserPlus size={13} /> Adicionar combatente
-            </Btn>
-            <Btn variant="default" onClick={() => { setMostrarAddAvulso((v) => !v); setMostrarAddPersonagem(false); }}>
-              <Skull size={13} /> Adicionar inimigo avulso
-            </Btn>
-            <Btn variant="danger" onClick={encerrarEncontro}><Trash2 size={13} /> Encerrar encontro</Btn>
-          </div>
-          {mostrarAddPersonagem && (
-            <div style={{ marginTop: 10 }}>
-              <AdicionarCombatente characters={characters} jaAdicionados={jaAdicionados} onAdicionar={adicionar} onFechar={() => setMostrarAddPersonagem(false)} />
-            </div>
-          )}
-          {mostrarAddAvulso && (
-            <div style={{ marginTop: 10 }}>
-              <AdicionarAvulso onAdicionar={adicionar} onFechar={() => setMostrarAddAvulso(false)} />
-            </div>
-          )}
-        </div>
-
-        <div className="pt-encontro-gaveta">
-          {selecionado && (
-            <GavetaCombatente
-              combatente={selecionado} characters={characters} onUpdateCharacter={onUpdateCharacter}
-              encontro={encontro} setEncontro={setEncontro} askConfirm={askConfirm}
-            />
-          )}
-          <div style={cardBox}>
-            <div style={{ fontFamily: "'Cinzel', serif", fontSize: 13, color: PARCHMENT, marginBottom: 8 }}>Registro</div>
-            {encontro.registro.length === 0 && <p style={{ fontSize: 11.5, color: MUTED, margin: 0 }}>Nada ainda.</p>}
-            <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
-              {encontro.registro.map((item, i) => (
-                <div key={item.id} style={{ fontSize: 11.5, color: i === 0 ? PARCHMENT : MUTED, fontWeight: i === 0 ? 600 : 400 }}>
-                  {item.texto}
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
 }
 
 // Conteúdo fixo por reino e por cidade (ver mundoDados.js). Reinos/cidades que
@@ -14202,10 +13342,6 @@ export default function App({ onTrocarSite = null } = {}) {
   // Rotas do mapa (ver rotasMapa.js) — dado do MUNDO, cruza reinos, por isso
   // é uma lista irmã de `kingdoms`, não um campo dentro de cada reino.
   const [rotas, setRotas] = useState([]);
-  // Painel de Encontro (aba Confronto > Encontro, GM-only) — um único
-  // encontro em andamento por vez (ver encontro.js); HP/MP/SP/Defesa/RN dos
-  // combatentes-personagem continuam vivendo em `characters`, não aqui.
-  const [encontro, setEncontro] = useState(() => criarEncontro());
   const [gods, setGods] = useState(SEED_GODS);
   const [sagas, setSagas] = useState(SEED_SAGAS);
   const [objectives, setObjectives] = useState(SEED_OBJECTIVES);
@@ -14485,10 +13621,6 @@ export default function App({ onTrocarSite = null } = {}) {
         const r = await storage.get("point-rotas");
         if (r?.value) setRotas(migrarRotas(JSON.parse(r.value)));
       } catch (e) {}
-      try {
-        const en = await storage.get("point-encontro");
-        if (en?.value) setEncontro(normalizarEncontro(JSON.parse(en.value)));
-      } catch (e) {}
       setLoaded(true);
     })();
   }, []);
@@ -14557,7 +13689,6 @@ export default function App({ onTrocarSite = null } = {}) {
   useEffect(() => { if (loaded) salvarChave("point-sagas", sagas); }, [sagas, loaded]);
   useEffect(() => { if (loaded) salvarChave("point-objectives", objectives); }, [objectives, loaded]);
   useEffect(() => { if (loaded) salvarChave("point-rotas", rotas); }, [rotas, loaded]);
-  useEffect(() => { if (loaded) salvarChave("point-encontro", encontro); }, [encontro, loaded]);
 
   // Tempo real (29/10): mudanças de outras pessoas chegam na hora — fichas
   // (point_personagens) e as demais chaves (point_kv). Ao (re)conectar,
@@ -14579,7 +13710,6 @@ export default function App({ onTrocarSite = null } = {}) {
       "point-sagas": (v) => setSagas(v),
       "point-objectives": (v) => setObjectives(v),
       "point-rotas": (v) => setRotas(migrarRotas(v)),
-      "point-encontro": (v) => setEncontro(normalizarEncontro(v)),
     };
     return assinarMudancas(supabase, {
       aoMudarPersonagem: (linha) => aplicarFichas((atual) => aplicarLinhaRemota(atual, snapshotRef.current, ordensRef.current, linha)),
@@ -14719,7 +13849,7 @@ export default function App({ onTrocarSite = null } = {}) {
   // login, isso é a rede de segurança — baixa um .json com tudo (personagens +
   // reinos/deuses/sagas/objetivos) pra poder restaurar se algo for apagado.
   function handleExportBackup() {
-    const backup = buildBackup({ characters, kingdoms, gods, sagas, objectives, cidadesOverrides, pessoasOverrides, npcsOverrides, rotas, encontro });
+    const backup = buildBackup({ characters, kingdoms, gods, sagas, objectives, cidadesOverrides, pessoasOverrides, npcsOverrides, rotas });
     const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
@@ -14758,7 +13888,6 @@ export default function App({ onTrocarSite = null } = {}) {
         setPessoasOverrides(normalizado.pessoasOverrides);
         setNpcsOverrides(normalizado.npcsOverrides);
         setRotas(normalizado.rotas);
-        setEncontro(normalizado.encontro);
       },
       { title: "Importar backup", confirmLabel: "Importar", icon: Upload, tone: PURPLE }
     );
@@ -14796,7 +13925,6 @@ export default function App({ onTrocarSite = null } = {}) {
     { id: "home", label: "Início", icon: Home },
     { id: "objectives", label: "Objetivos", icon: Target },
     { id: "characters", label: "Personagens", icon: Users },
-    { id: "compare", label: "Confronto", icon: Swords },
     { id: "mesa", label: "Mesa", icon: Dices },
     // 07/11: administração dos jogadores da Mesa — só na visão de Mestre.
     ...(gm ? [{ id: "jogadores", label: "Jogadores", icon: UserCog }] : []),
@@ -14840,15 +13968,6 @@ export default function App({ onTrocarSite = null } = {}) {
         .mapa-distritos svg { display: block; width: 100%; height: auto; }
         .mapa-distritos .region { cursor: pointer; }
         .mapa-distritos .region:hover .shape, .mapa-distritos .region:focus .shape { stroke: ${INK}; stroke-width: 2.5; }
-
-        /* ---------- Painel de Encontro (Confronto > Encontro) ---------- */
-        .pt-encontro-grid { display: grid; grid-template-columns: 1fr 330px; gap: 16px; align-items: start; }
-        .pt-encontro-gaveta { position: sticky; top: 12px; }
-        .pt-encontro-cartoes { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 10px; }
-        @media (max-width: 900px) {
-          .pt-encontro-grid { grid-template-columns: 1fr; }
-          .pt-encontro-gaveta { position: static; }
-        }
 
         /* ---------- Recursos animados: HP (coração) / MP (líquido) / SP (gás) ---------- */
         .pt-orb { position: relative; width: 28px; height: 28px; background: none; border: 0; padding: 0; overflow: visible; -webkit-tap-highlight-color: transparent; }
@@ -15204,12 +14323,6 @@ export default function App({ onTrocarSite = null } = {}) {
           />
         )}
 
-        {tab === "compare" && (
-          <CompareView
-            characters={characters} onUpdateCharacter={updateCharacterFields}
-            gm={gm} askConfirm={askConfirm} encontro={encontro} setEncontro={setEncontro}
-          />
-        )}
         {tab === "mesa" && (
           <MesaView
             gm={gm} personagens={characters} supabase={supabase} resolverImagem={assetUrl}

@@ -1812,13 +1812,39 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
     setFerramenta("mover");
     setTimeout(() => setSelecionadoId(obj.id), 0);
   }
+  // 15/12: ameaças do DoD ("Pôr no mapa" da aba Ameaças): N tokens numerados
+  // (Lobo, Lobo 2...), em fileiras no centro da tela, cada um com o PV
+  // próprio (escondido dos jogadores) e o vínculo com a ficha (ameacaId).
+  function porAmeacas(p) {
+    const t = config.tamanhoGrade;
+    const n = Math.max(1, Math.min(20, Number(p.quantidade) || 1));
+    const lado = t * Math.max(1, Math.min(4, Number(p.tamanho) || 1));
+    const porLinha = Math.min(n, 5);
+    const [cx, cy] = centroDaTela();
+    const x0 = cx - (porLinha * lado) / 2;
+    const y0 = cy - (Math.ceil(n / porLinha) * lado) / 2;
+    const ja = [...objetos];
+    let ultimo = null;
+    for (let i = 0; i < n; i++) {
+      const obj = { ...tokenPersonalizado({ id: novoId("i"), modelo: { nome: p.nome, url: p.url, tamanho: p.tamanho, pvMax: p.pvMax, pvVisivel: false }, tamanhoGrade: t, camada: "token", ordem: proximaOrdem() + i,
+        x: encaixarNaGrade(x0 + (i % porLinha) * lado, t), y: encaixarNaGrade(y0 + Math.floor(i / porLinha) * lado, t), nome: nomeNumerado(p.nome, ja) }), ameacaId: p.ameacaId };
+      ja.push(obj);
+      salvar(obj);
+      ultimo = obj;
+    }
+    setCamadaAtiva("token");
+    setFerramenta("mover");
+    if (ultimo) setTimeout(() => setSelecionadoId(ultimo.id), 0);
+  }
   // Pedido vindo de fora (botão "Pôr na Mesa" da ficha): espera a mesa carregar.
   // (e a tela ter tamanho e câmera, senão o centro cai no canto).
   const porCompanheiroRef = useRef(porCompanheiro);
   porCompanheiroRef.current = porCompanheiro;
+  const porAmeacasRef = useRef(porAmeacas);
+  porAmeacasRef.current = porAmeacas;
   useEffect(() => {
     if (!pedidoDeToken || !carregado || !tamanho.w) return undefined;
-    const id = setTimeout(() => { porCompanheiroRef.current(pedidoDeToken); aoAtenderPedido?.(); }, 300);
+    const id = setTimeout(() => { if (pedidoDeToken.ameacaId) porAmeacasRef.current(pedidoDeToken); else porCompanheiroRef.current(pedidoDeToken); aoAtenderPedido?.(); }, 300);
     return () => clearTimeout(id);
   }, [pedidoDeToken, carregado, tamanho.w]); // eslint-disable-line react-hooks/exhaustive-deps
   // 10/12: imagem ou NPC arrastado da biblioteca (painel Imagens ou aba

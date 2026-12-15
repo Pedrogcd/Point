@@ -24,6 +24,8 @@ import GestaoDeMusica, { coresGestaoDod } from "./GestaoDeMusica.jsx";
 import GestaoDeBiblioteca from "./GestaoDeBiblioteca.jsx";
 import { useBiblioteca, npcsParaMesa } from "./biblioteca.js";
 import LoresDod from "./dod/LoresDod.jsx";
+import AmeacasDod, { useAmeacas, FichaDaAmeaca, EVENTO_POR_AMEACA } from "./dod/AmeacasDod.jsx";
+import { pedidoParaMesa, marcarRecarga } from "./dod/ameacas.js";
 import { EVENTO_ABRIR_ABA } from "./trilhaLista.js";
 
 // Paleta: noite, osso, vela e sangue — "fantasia trágica".
@@ -280,8 +282,22 @@ function expressaoDaIniciativa(f) {
 // 14/12: pop-up do token de um companheiro animal na Mesa: cargas (editam
 // a ficha do dono) e a ficha da fera.
 const COR_FERA_MESA = { texto: "#2B2116", suave: "#6B5D45", linha: "#C9B78E", destaque: "#8A5A1F" };
-function detalheDoCompanheiro(fichas, salvar) {
+function lerAmeacaEscondida() { try { return localStorage.getItem("dod-ameacas-escondido") === "1"; } catch (e) { return false; } }
+function detalheDoCompanheiro(fichas, salvar, ameacas = null, rolarNoChat = null) {
   return function DetalheDoToken({ token, gm, minhas }) {
+    // 15/12: token de ameaça (só o mestre vê a ficha, que mora no banco do mestre).
+    if (token.ameacaId) {
+      if (!gm) return null;
+      const a = ameacas?.lista.find((x) => x.id === token.ameacaId);
+      if (!a) return <p style={{ fontSize: 12, color: "#6B5D45", fontStyle: "italic", marginTop: 12 }}>{ameacas?.estado === "ok" ? "A ficha desta ameaça foi apagada." : "Ficha da ameaça: entre como GM com a senha (aba Ameaças)."}</p>;
+      const rolar = rolarNoChat ? (expr, rot) => rolarNoChat({ id: `ameaca:${a.id}`, nome: token.nome || a.nome, retrato: a.retrato || null }, expr, rot.replace(a.nome, token.nome || a.nome), { gm: lerAmeacaEscondida() }) : null;
+      return (
+        <div data-ameaca-na-mesa style={{ marginTop: 10, padding: 10, borderRadius: 10, background: C.noite, border: `1px solid ${C.linha}` }}>
+          <FichaDaAmeaca a={a} compacta rolar={rolar} tokenId={token.id} onRecarga={(habId, usada) => ameacas.salvar(marcarRecarga(a, token.id, habId, usada))} />
+          {a.notas && <p style={{ fontSize: 12, color: C.ossoSuave, fontStyle: "italic", margin: "8px 0 0" }}>Notas: {a.notas}</p>}
+        </div>
+      );
+    }
     if (!token.companheiroId) return null;
     const f = fichas.find((x) => x.id === token.companheiroDe);
     const c = f && (f.companheiros || []).find((x) => x.id === token.companheiroId);
@@ -331,10 +347,14 @@ export default function DodApp({ onTrocarSite }) {
   const [pedidoCompanheiro, setPedidoCompanheiro] = useState(null);
   useEffect(() => {
     const pedir = (e) => { if (e.detail) { setPedidoCompanheiro(e.detail); setAba("mesa"); window.scrollTo(0, 0); } };
+    // 15/12: "Pôr no mapa" das ameaças (aba Ameaças): N tokens numerados.
+    const pedirAmeaca = (e) => { if (e.detail?.ameaca) { setPedidoCompanheiro(pedidoParaMesa(e.detail.ameaca, e.detail.quantidade)); setAba("mesa"); window.scrollTo(0, 0); } };
     window.addEventListener(EVENTO_POR_COMPANHEIRO, pedir);
-    return () => window.removeEventListener(EVENTO_POR_COMPANHEIRO, pedir);
+    window.addEventListener(EVENTO_POR_AMEACA, pedirAmeaca);
+    return () => { window.removeEventListener(EVENTO_POR_COMPANHEIRO, pedir); window.removeEventListener(EVENTO_POR_AMEACA, pedirAmeaca); };
   }, []);
-  const DetalheDoToken = useMemo(() => detalheDoCompanheiro(dadosFichas.fichas, dadosFichas.salvar), [dadosFichas.fichas, dadosFichas.salvar]);
+  const ameacas = useAmeacas(supabase, modo === "gm");
+  const DetalheDoToken = useMemo(() => detalheDoCompanheiro(dadosFichas.fichas, dadosFichas.salvar, ameacas, dadosFichas.rolarNoChat), [dadosFichas.fichas, dadosFichas.salvar, ameacas, dadosFichas.rolarNoChat]);
   const [fichaPopupId, setFichaPopupId] = useState(null);
   const fichaPopup = fichaPopupId ? dadosFichas.fichas.find((f) => f.id === fichaPopupId) || null : null;
   const [tema, setTemaState] = useState(lerTemaDod);
@@ -345,7 +365,7 @@ export default function DodApp({ onTrocarSite }) {
   const { dados: biblioteca } = useBiblioteca();
   const npcsDaMesa = useMemo(() => npcsParaMesa(biblioteca.npcs), [biblioteca.npcs]);
   // 09/12: aba "Música" só para o GM; o painel da trilha pode abri-la.
-  useEffect(() => { if (modo !== "gm" && (aba === "musica" || aba === "biblioteca" || aba === "lores")) setAba("inicio"); }, [modo, aba]);
+  useEffect(() => { if (modo !== "gm" && (aba === "musica" || aba === "biblioteca" || aba === "lores" || aba === "ameacas")) setAba("inicio"); }, [modo, aba]);
   useEffect(() => {
     const abrir = (e) => { const a = e.detail?.aba; if (a === "mesa" || ((a === "musica" || a === "biblioteca") && modo === "gm")) { setAba(a); window.scrollTo(0, 0); } };
     window.addEventListener(EVENTO_ABRIR_ABA, abrir);
@@ -371,7 +391,7 @@ export default function DodApp({ onTrocarSite }) {
           <GmDod modo={modo} setModo={setModo} />
         </div>
         <nav aria-label="Seções do DoD" style={{ display: "flex", gap: 4, flexWrap: "wrap", alignItems: "center" }}>
-          {[...ABAS, ...(modo === "gm" ? [{ id: "musica", label: "Música", icon: Music }, { id: "biblioteca", label: "NPCs e imagens", icon: Images }, { id: "lores", label: "Lores", icon: Scroll }] : [])].map((a) => {
+          {[...ABAS, ...(modo === "gm" ? [{ id: "musica", label: "Música", icon: Music }, { id: "biblioteca", label: "NPCs e imagens", icon: Images }, { id: "ameacas", label: "Ameaças", icon: Skull }, { id: "lores", label: "Lores", icon: Scroll }] : [])].map((a) => {
             const ativa = aba === a.id;
             return (
               <button key={a.id} type="button" onClick={() => setAba(a.id)} aria-pressed={ativa}
@@ -409,6 +429,7 @@ export default function DodApp({ onTrocarSite }) {
         {aba === "plano" && <Plano />}
         {aba === "musica" && modo === "gm" && <GestaoDeMusica site="dod" cor={coresGestaoDod(DOD)} />}
         {aba === "biblioteca" && modo === "gm" && <GestaoDeBiblioteca cor={coresGestaoDod(DOD)} />}
+        {aba === "ameacas" && modo === "gm" && <AmeacasDod dados={ameacas} rolarNoChat={dadosFichas.rolarNoChat} />}
         {aba === "lores" && modo === "gm" && <LoresDod cor={coresGestaoDod(DOD)} supabase={supabase} fichas={dadosFichas.fichas} />}
       </main>
     </div>

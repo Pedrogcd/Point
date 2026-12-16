@@ -26,3 +26,10 @@ test("posição anda com o relógio só tocando; estado velho", () => {
   assert.equal(trilhaVelha(e, 1000 + VELHO_MS + 1), true);
   assert.equal(trilhaVelha({ ...e, tocando: false }, 1e12), false);
 });
+
+test("volume para todos começa na metade quando não vem no estado (16/12)", async () => {
+  const { normalizarTrilha, VOLUME_GM_PADRAO } = await import("./trilhaAoVivo.js");
+  assert.equal(VOLUME_GM_PADRAO, 0.5);
+  const e = normalizarTrilha(JSON.stringify({ ativo: true, fonte: "arquivos", faixas: [{ id: "a", url }] }));
+  assert.equal(e.volumeGm, 0.5);
+});

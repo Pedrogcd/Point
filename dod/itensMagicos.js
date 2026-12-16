@@ -49,6 +49,10 @@ export function bonusDeAtributoDosItens(f, id) {
 }
 
 // "+1 Proteções físicas · +1 FOR · +1d6 de dano"
+// PV máximo dos itens: soma também sobre o PV máximo digitado à mão (Pedro, 16/12).
+export function pvDosItens(f) {
+  return itensMagicosEquipados(f).reduce((a, x) => a + num(x.efeitos?.pv), 0);
+}
 export function resumoDoItem(x) {
   const e = x?.efeitos || {};
   const s = (v) => (v > 0 ? `+${v}` : `${v}`);

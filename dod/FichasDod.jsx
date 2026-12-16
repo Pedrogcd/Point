@@ -1887,9 +1887,9 @@ function EfeitosDeHabilidades({ f, fichas = [], muda, passarTurno }) {
           <div style={{ fontFamily: fM, fontSize: 10.5, color: C.ossoSuave, marginBottom: 4 }}>LIGUE QUANDO VALER</div>
           <div role="group" aria-label="Efeitos situacionais" style={{ display: "flex", flexWrap: "wrap", gap: 5 }}>
             {ordem.map((e) => (
-              <button key={e.id} type="button" data-efeito={e.id} aria-pressed={e.ativo} onClick={() => alternar(e)} title={`${e.nome}: ${e.situacao}`}
-                style={{ padding: "4px 8px", borderRadius: 6, cursor: "pointer", fontFamily: fM, fontSize: 11, textAlign: "left", marginLeft: e.escolha ? 14 : 0, border: `1px ${e.escolha ? "dashed" : "solid"} ${e.ativo ? C.espectro : C.linha}`, background: e.ativo ? `${C.espectro}33` : "transparent", color: e.ativo ? C.espectro : C.ossoSuave }}>
-                {e.ativo ? "✓ " : e.escolha ? "↳ " : ""}{e.nome} <span style={{ opacity: 0.8 }}>· {e.situacao}{resumo(e) ? ` · ${resumo(e)}` : ""}</span>
+              <button key={e.id} type="button" data-efeito={e.id} aria-pressed={e.ativo} disabled={e.autoLigado} onClick={() => alternar(e)} title={e.autoLigado ? `${e.nome}: ligado sozinho pelo que está equipado no Inventário` : `${e.nome}: ${e.situacao}`}
+                style={{ padding: "4px 8px", borderRadius: 6, cursor: e.autoLigado ? "default" : "pointer", fontFamily: fM, fontSize: 11, textAlign: "left", marginLeft: e.escolha ? 14 : 0, border: `1px ${e.escolha ? "dashed" : "solid"} ${e.ativo ? C.espectro : C.linha}`, background: e.ativo ? `${C.espectro}33` : "transparent", color: e.ativo ? C.espectro : C.ossoSuave }}>
+                {e.ativo ? "✓ " : e.escolha ? "↳ " : ""}{e.nome} <span style={{ opacity: 0.8 }}>· {e.autoLigado ? "automático (equipamento)" : e.situacao}{resumo(e) ? ` · ${resumo(e)}` : ""}</span>
               </button>
             ))}
           </div>

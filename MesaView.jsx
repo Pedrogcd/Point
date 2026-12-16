@@ -17,7 +17,9 @@ import {
   Type, Triangle, BookOpen, ListOrdered, MapPin, Images, History, BrickWall, Castle, DoorOpen, DoorClosed,
 } from "lucide-react";
 import { paredesDaCena, segmentosQueBloqueiam, movimentoBloqueado, encaixarNoCanto, paredeNoPonto, meioDaPorta, novaParede, TIPO_PAREDE, poligonoDeVisao, centroDoToken, gradeDaMesa, celulasNaVisao, codificarCelulas, decodificarCelulas, caminhoDasCelulas, idDoExplorado } from "./paredes.js";
-import { objetosDaMansao, PREFIXO_MANSAO } from "./mapasMansao.js";
+import { objetosDaMansao, PREFIXO_MANSAO, planosDaMansao } from "./mapasMansao.js";
+
+const CHAVES_MANSAO = planosDaMansao().map((p) => p.chave);
 import {
   tamanhoEmQuadrados, CORES_DESENHO, ALVO_PADRAO, MAX_DADOS, AUTOR_MESTRE, ALVOS_DE_ROLAGEM,
   novoId, parseComandoRolagem, rolarComModificadores, modificadoresDoTexto, planoDaRolagem, identidadesDaMesa, mensagemDeFala, mensagemDeRolagem,
@@ -1086,9 +1088,20 @@ function BarraDePlanos({ gm, cenas, cenaAtual, cenaJogadores, objetos, jogadores
           );
         })}
         <button type="button" onClick={aoNova} title="Novo plano" aria-label="Novo plano" style={mini}><Plus size={14} /></button>
-        {gm && aoMontarMansao && !cenas.some((c) => String(c.id).startsWith("mansao-")) && (
-          <button type="button" onClick={aoMontarMansao} title="Montar campanha: Mansão (12 planos com mapas, paredes e portas)" data-montar-mansao style={mini}><Castle size={14} /> Mansão</button>
-        )}
+        {/* 16/12: o botão fica sempre visível pro GM; com os planos já
+            montados ele refaz (ex.: trocar os mapas antigos pelas imagens). */}
+        {gm && aoMontarMansao && (() => {
+          const ja = cenas.some((c) => String(c.id).startsWith("mansao-"));
+          const completa = CHAVES_MANSAO.every((k) => cenas.some((c) => c.id === k));
+          const rotulo = !ja ? "Mansão" : completa ? "Refazer mansão" : "Atualizar mansão";
+          return (
+            <button type="button" onClick={aoMontarMansao} data-montar-mansao
+              title={`${rotulo}: ${CHAVES_MANSAO.length} planos com mapas, paredes e portas`}
+              style={{ ...mini, ...(ja && !completa ? { borderColor: "#c9a227", fontWeight: 700 } : {}) }}>
+              <Castle size={14} /> {rotulo}
+            </button>
+          );
+        })()}
         <span style={{ flex: 1 }} />
         <button type="button" onClick={() => setAberto((v) => !v)} aria-expanded={aberto} title="Onde estão os jogadores" style={mini}>
           <Users size={14} /> Neste plano: {aqui.length}

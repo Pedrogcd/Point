@@ -843,3 +843,13 @@ it("tokensNoRetangulo pega só tokens com o centro dentro da zona e que posso me
   assert.deepEqual(tokensNoRetangulo(objs, null), []);
   assert.deepEqual(moverGrupo([{ id: "a", x: 10, y: 20 }], 70, -10), [{ id: "a", x: 80, y: 10 }]);
 });
+
+it("marcacaoDoTexto: **negrito**, *itálico*, ***os dois*** (16/12)", async () => {
+  const { marcacaoDoTexto: f } = await import("./mesa.js");
+  assert.deepEqual(f("oi **forte** e *leve*").map((p) => [p.texto, p.negrito, p.italico]), [["oi ", false, false], ["forte", true, false], [" e ", false, false], ["leve", false, true]]);
+  assert.deepEqual(f("***ambos***")[0], { texto: "ambos", negrito: true, italico: true });
+  assert.deepEqual(f("****ação****")[0], { texto: "ação", negrito: true, italico: true });
+  assert.equal(f("2 * 3 * 4").length, 1);
+  assert.equal(f("2 * 3 * 4")[0].italico, false);
+  assert.equal(f("**")[0].texto, "**");
+});

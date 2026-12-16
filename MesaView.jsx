@@ -42,7 +42,7 @@ import {
   TAMANHOS_DE_TOKEN, modelosDeToken, nomeNumerado, tokenPersonalizado,
   objetoDeTexto, objetoDeArea, caminhoDaArea, FORMAS_DE_AREA, handoutsVisiveis, itensDaTabelaDeTexto, sortearTabela,
   fracaoDePv, rolarIniciativaD20, textoDaIniciativaD20, iniciativaDaFichaNaOrdem, CORES_DE_DADO, lerCorDoDado, salvarCorDoDado, corDoTextoNoDado, pingsVivos, DURACAO_PING, medirDistancia as medirDistanciaArea,
-  normalizarMostrar, cartaoPublicoPoint, resumirDescricao, tokenDerrotado, caiuAgora, idsDerrotados, tirarDerrotadosDaIniciativa, tokensNoRetangulo, moverGrupo } from "./mesa.js";
+  normalizarMostrar, cartaoPublicoPoint, resumirDescricao, tokenDerrotado, caiuAgora, idsDerrotados, tirarDerrotadosDaIniciativa, tokensNoRetangulo, moverGrupo, marcacaoDoTexto } from "./mesa.js";
 import { useBiblioteca, registrarImagem, tirarImagem, podeApagarDoSite, npcsComImagem, cartaoDoNpc, naPasta, TIPO_ARRASTO_BIBLIOTECA, lerArrastoBiblioteca, PREFIXO_NPC, idDaBiblioteca, comPvDoNpc, salvarNpc, pegarPedidoDeMostrar, temPedidoDeMostrar, EVENTO_MOSTRAR_NA_MESA, recarregarBiblioteca } from "./biblioteca.js";
 import { abrirAba } from "./trilhaLista.js";
 import { DESCRITORES, DESCRITORES_POR_ID, TIPOS_DESCRITOR } from "./data/descritores.js";
@@ -312,7 +312,22 @@ export function RolagemNaMesa({ m }) {
 // 02/12: texto de mensagem com descritores — "[Preciso 2]" vira o selo com
 // a explicação (o componente Descritor vem do app, via `ui`), e os nomes de
 // descritor soltos no texto também viram selo (TextoComDescritores).
-function TextoDaMensagem({ texto, ui, inline = [] }) {
+function TextoDaMensagem({ texto, ui, inline = [], semMarcacao = false }) {
+  // 16/12: **negrito** e *itálico* (marcacaoDoTexto, mesa.js).
+  if (!semMarcacao && typeof texto === "string" && texto.includes("*")) {
+    const pedacos = marcacaoDoTexto(texto);
+    if (pedacos.length > 1 || pedacos[0].negrito || pedacos[0].italico) {
+      return (
+        <>
+          {pedacos.map((p, i) => {
+            const dentro = <TextoDaMensagem texto={p.texto} ui={ui} inline={inline} semMarcacao />;
+            if (!p.negrito && !p.italico) return <React.Fragment key={i}>{dentro}</React.Fragment>;
+            return <span key={i} data-marcacao={p.negrito && p.italico ? "ambos" : p.negrito ? "negrito" : "italico"} style={{ fontWeight: p.negrito ? 700 : undefined, fontStyle: p.italico ? "italic" : undefined }}>{dentro}</span>;
+          })}
+        </>
+      );
+    }
+  }
   // 07/12: ⟦n⟧ é uma rolagem [[ ]] feita no envio (m.rolagem.inline).
   if (inline.length && /⟦\d+⟧/.test(texto || "")) {
     const pedacos = String(texto).split(/(⟦\d+⟧)/);
@@ -320,7 +335,7 @@ function TextoDaMensagem({ texto, ui, inline = [] }) {
       <>
         {pedacos.map((p, i) => {
           const m = /^⟦(\d+)⟧$/.exec(p);
-          return m ? <RolagemInline key={i} r={inline[Number(m[1])]} /> : <TextoDaMensagem key={i} texto={p} ui={ui} />;
+          return m ? <RolagemInline key={i} r={inline[Number(m[1])]} /> : <TextoDaMensagem key={i} texto={p} ui={ui} semMarcacao />;
         })}
       </>
     );

@@ -57,12 +57,33 @@ export function gravarEscolhaDaClasse(f, id, valores) {
   return { escolhasClasse: { ...escolhasDaClasse(f), classe: f?.classe, [id]: valores } };
 }
 
+// 16/12: toda classe pode trocar uma perícia por proficiência com armas de
+// fogo ou com uma arma regional (exótica). A arma fica em escolhasClasse.troca
+// ([nome]) e o pedido de perícias da classe (o último) pede uma a menos.
+export const TROCA_DE_PERICIA = "troca";
+export function pedidoDaTroca(prof) {
+  const ps = (prof?.pedidos || []).filter((x) => x.tipo === "pericia");
+  return ps[ps.length - 1] || null;
+}
+export const armaDaTroca = (f) => escolhidosDaClasse(f, TROCA_DE_PERICIA)[0] || null;
+export function quantosDoPedido(f, p) {
+  const alvo = pedidoDaTroca(profDaClasse(f));
+  return p.quantos - (alvo && alvo.id === p.id && armaDaTroca(f) ? 1 : 0);
+}
+// Escolher (nome) ou desfazer (null) a troca; sobra de perícia sai da escolha.
+export function gravarTrocaDeArma(f, nome) {
+  const alvo = pedidoDaTroca(profDaClasse(f));
+  const e = { ...escolhasDaClasse(f), classe: f?.classe, [TROCA_DE_PERICIA]: nome ? [nome] : [] };
+  if (alvo && nome) e[alvo.id] = escolhidosDaClasse(f, alvo.id).slice(0, alvo.quantos - 1);
+  return { escolhasClasse: e };
+}
+
 // [[perícia, fonte], ...]: fixas + escolhidas.
 export function periciasDaClasse(f) {
   const p = profDaClasse(f);
   if (!p) return [];
   const fonte = nomeDaClasse(f.classe);
-  const escolhidas = p.pedidos.filter((x) => x.tipo === "pericia").flatMap((x) => escolhidosDaClasse(f, x.id));
+  const escolhidas = p.pedidos.filter((x) => x.tipo === "pericia").flatMap((x) => escolhidosDaClasse(f, x.id).slice(0, quantosDoPedido(f, x)));
   return [...p.pericias, ...escolhidas].map((n) => [n, fonte]);
 }
 export function protecoesDaClasse(f) {

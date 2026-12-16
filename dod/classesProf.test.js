@@ -1,7 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { separarIdiomas, juntarIdiomas, sugestoesDeIdiomas, idiomasLivresDoTexto, idiomasDaClasse, gravarEscolhaDaClasse, escolhidosDaClasse } from "./classesProf.js";
-import { periciasAutomaticas, protecoesAutomaticas, aptidoesDaFicha, normalizarFicha, sincronizarAptidoes, grauNaPericia } from "./skyfall.js";
+import { separarIdiomas, juntarIdiomas, sugestoesDeIdiomas, idiomasLivresDoTexto, idiomasDaClasse, gravarEscolhaDaClasse, escolhidosDaClasse, gravarTrocaDeArma, quantosDoPedido, armaDaTroca, PROFICIENCIAS_DA_CLASSE } from "./classesProf.js";
+import { periciasAutomaticas, protecoesAutomaticas, aptidoesDaFicha, normalizarFicha, sincronizarAptidoes, grauNaPericia, equipamentoAutomatico } from "./skyfall.js";
 
 describe("Idiomas como etiquetas (11/12)", () => {
   it("separa, tira repetidos e junta de volta em texto", () => {
@@ -99,5 +99,31 @@ describe("Inteligência dá truque ou perícia a cada 2 pontos (11/12)", async (
   it("Aptidão pela Inteligência ocupa uma linha", () => {
     const l = sincronizarAptidoes({ atributos: { int: 2 }, escolhasInt: [{ tipo: "pericia", valor: "Aptidão" }] });
     assert.equal(l[0].autoFonte, "Inteligência");
+  });
+});
+
+describe("Trocar 1 perícia da classe por arma de fogo ou regional (16/12)", () => {
+  it("pede uma perícia a menos, corta a sobra e dá a proficiência da arma", () => {
+    let f = { classe: "especialista" };
+    f = { ...f, ...gravarEscolhaDaClasse(f, "pericias", ["Aptidão", "Furtividade", "Intimidação", "Cultura", "Medicina"]) };
+    const p = PROFICIENCIAS_DA_CLASSE.especialista.pedidos[0];
+    assert.equal(quantosDoPedido(f, p), 5);
+    f = { ...f, ...gravarTrocaDeArma(f, "Pistola") };
+    assert.equal(armaDaTroca(f), "Pistola");
+    assert.equal(quantosDoPedido(f, p), 4);
+    assert.deepEqual(escolhidosDaClasse(f, "pericias"), ["Aptidão", "Furtividade", "Intimidação", "Cultura"]);
+    assert.equal(periciasAutomaticas(f)["Medicina"], undefined);
+    assert.ok(equipamentoAutomatico(f).armas.some((a) => a.nome === "Pistola" && /troca/.test(a.fonte)));
+    f = { ...f, ...gravarTrocaDeArma(f, null) };
+    assert.equal(quantosDoPedido(f, p), 5);
+    assert.ok(!equipamentoAutomatico(f).armas.some((a) => a.nome === "Pistola"));
+  });
+  it("no Ocultista e no Combatente reduz o pedido de perícias livres, não o fixo", () => {
+    const o = { classe: "ocultista", ...gravarTrocaDeArma({ classe: "ocultista" }, "Katana") };
+    const [base, livres] = PROFICIENCIAS_DA_CLASSE.ocultista.pedidos;
+    assert.equal(quantosDoPedido(o, base), 1);
+    assert.equal(quantosDoPedido(o, livres), 2);
+    const c = { classe: "combatente", ...gravarTrocaDeArma({ classe: "combatente" }, "Mosquete") };
+    assert.equal(quantosDoPedido(c, PROFICIENCIAS_DA_CLASSE.combatente.pedidos[0]), 1);
   });
 });

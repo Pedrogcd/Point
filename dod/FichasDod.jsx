@@ -16,7 +16,7 @@ import { baixarPdfContinuo, LARGURA_DO_PDF } from "./pdfDaFicha.js";
 import { HABILIDADES_DE_CLASSE, CLASSES_DO_CATALOGO, gruposDaClasse, habilidadeParaFicha } from "./habilidades.js";
 import { HABILIDADES_DE_TRILHA, gruposDaTrilha, trilhaParaFicha, CATEGORIAS_DE_TRILHA, PAGINA_DA_TRILHA } from "./trilhas.js";
 import { moverNaLista, limiteDeVolume, ESTADOS_DO_ITEM, estadoDoItem, volumeDosItens, armaduraEquipada, reducaoDaArmadura, ataquesEquipados, itemDoAtaque, mudarEstadoDoItem } from "./equipamento.js";
-import { chaveIdioma, profDaClasse, escolhidosDaClasse, gravarEscolhaDaClasse, nomeDaClasse, idiomasDaClasse, separarIdiomas, juntarIdiomas, sugestoesDeIdiomas, idiomasLivresDoTexto } from "./classesProf.js";
+import { chaveIdioma, profDaClasse, escolhidosDaClasse, gravarEscolhaDaClasse, quantosDoPedido, armaDaTroca, gravarTrocaDeArma, pedidoDaTroca, nomeDaClasse, idiomasDaClasse, separarIdiomas, juntarIdiomas, sugestoesDeIdiomas, idiomasLivresDoTexto } from "./classesProf.js";
 import { HABILIDADES_DE_LEGADO, MALDICOES_DO_CATALOGO, PAGINA_DO_LEGADO, gruposDoLegado, herancasDoLegado, legadoParaFicha, preencherOrigem, podeEscolherArma, TIPOS_DE_SEGREDO, porAptidaoNaFicha, tirarAptidaoDaFicha } from "./legados.js";
 import { ARMAS as ARMAS_DO_LIVRO } from "./compendio.js";
 import { NOMES_DOS_ANTECEDENTES, antecedentePorNome, habilidadesDoAntecedente, NOTA_DO_DINHEIRO, eventoAoTrocarAntecedente } from "./antecedentes.js";
@@ -688,16 +688,26 @@ function EscolhasDaClasse({ f, muda }) {
     <div data-escolhas-classe={f.classe} style={{ display: "grid", gap: 5 }}>
       {fixas.length > 0 && <div style={{ fontFamily: fM, fontSize: 10.5, color: C.ossoSuave }}>✓ {nomeDaClasse(f.classe)} (fixas): {fixas.join(", ")}</div>}
       {prof.pedidos.map((p) => {
-        const sel = escolhidosDaClasse(f, p.id);
-        const cheio = sel.length >= p.quantos;
+        const q = quantosDoPedido(f, p);
+        const sel = escolhidosDaClasse(f, p.id).slice(0, q);
+        const cheio = sel.length >= q;
         const gravar = (v) => muda(gravarEscolhaDaClasse(f, p.id, v));
+        const rot = q === p.quantos ? p.rotulo : `${p.rotulo.replace(/\d+ perícias?/, `${q} ${q === 1 ? "perícia" : "perícias"}`)} (1 trocada por arma)`;
         return (
           <div key={p.id} data-pedido={`classe:${p.id}`} style={{ display: "flex", gap: 4, flexWrap: "wrap", alignItems: "center" }}>
-            <span style={{ fontFamily: fM, fontSize: 10.5, color: cheio ? C.ossoSuave : C.vela }}>{cheio ? "✓ " : "Escolha — "}{p.rotulo} ({sel.length}/{p.quantos}):</span>
-            <ChipsDoPedido p={p} sel={sel} gravar={gravar} chip={chip} unico={p.tipo === "opcao"} />
+            <span style={{ fontFamily: fM, fontSize: 10.5, color: cheio ? C.ossoSuave : C.vela }}>{cheio ? "✓ " : "Escolha — "}{rot} ({sel.length}/{q}):</span>
+            <ChipsDoPedido p={{ ...p, quantos: q }} sel={sel} gravar={gravar} chip={chip} unico={p.tipo === "opcao"} />
           </div>
         );
       })}
+      {pedidoDaTroca(prof) && (
+        <div data-troca-de-pericia style={{ display: "flex", gap: 4, flexWrap: "wrap", alignItems: "center" }}>
+          <span style={{ fontFamily: fM, fontSize: 10.5, color: C.ossoSuave }}>Opcional — trocar 1 perícia por arma de fogo ou regional (exótica):</span>
+          {armaDaTroca(f)
+            ? <button type="button" aria-pressed aria-label={`Desfazer troca: ${armaDaTroca(f)}`} title="Clique para desfazer a troca" onClick={() => muda(gravarTrocaDeArma(f, null))} style={chip(true, false)}>{armaDaTroca(f)} ×</button>
+            : <SeletorDeArma p={{ soRegional: true }} sel={[]} deFogo rotulo={`${nomeDaClasse(f.classe)}: trocar 1 perícia por arma`} aoEscolher={(v) => muda(gravarTrocaDeArma(f, v))} />}
+        </div>
+      )}
     </div>
   );
 }
@@ -736,7 +746,7 @@ function PainelDeEscolhas({ f, muda }) {
 function pedidosPendentes(f) {
   let n = escolhasDaInteligencia(f).length < vagasDeInteligencia(f) ? 1 : 0;
   const prof = profDaClasse(f);
-  if (prof) for (const p of prof.pedidos) if (escolhidosDaClasse(f, p.id).length < p.quantos) n++;
+  if (prof) for (const p of prof.pedidos) if (escolhidosDaClasse(f, p.id).length < quantosDoPedido(f, p)) n++;
   for (const h of f.habilidades || []) for (const p of pedidosDaHabilidade(f, h)) {
     const k = Array.isArray(h.escolhas?.[p.id]) ? h.escolhas[p.id].length : 0;
     if (p.tipo === "arma" ? k === 0 : k < (p.quantos || 1)) n++;

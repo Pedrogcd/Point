@@ -1593,6 +1593,23 @@ export function tokenNoPonto(objetos, [x, y], pode = () => true) {
   return null;
 }
 
+// 16/12: Ctrl + arrastar no fundo desenha uma zona; seleciona os tokens
+// (redondos) cujo centro cai dentro dela e que a pessoa pode mexer.
+export function tokensNoRetangulo(objetos, area, pode = () => true) {
+  if (!area) return [];
+  return (objetos || []).filter((o) => {
+    if (o?.tipo !== "imagem" || !o.redondo || !pode(o)) return false;
+    const cx = o.x + o.w / 2;
+    const cy = o.y + o.h / 2;
+    return cx >= area.x && cx <= area.x + area.w && cy >= area.y && cy <= area.y + area.h;
+  }).map((o) => o.id);
+}
+
+// Move um grupo de tokens pelo mesmo deslocamento (a partir das posições originais).
+export function moverGrupo(originais, dx, dy) {
+  return (originais || []).map((o) => ({ ...o, x: o.x + dx, y: o.y + dy }));
+}
+
 // 08/12: setas do teclado movem a imagem/token selecionado. Um quadrado da
 // grade por toque (ou `passo` px sem grade). Devolve {x, y} ou null se a
 // tecla não for seta.

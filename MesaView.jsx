@@ -42,8 +42,7 @@ import {
   TAMANHOS_DE_TOKEN, modelosDeToken, nomeNumerado, tokenPersonalizado,
   objetoDeTexto, objetoDeArea, caminhoDaArea, FORMAS_DE_AREA, handoutsVisiveis, itensDaTabelaDeTexto, sortearTabela,
   fracaoDePv, rolarIniciativaD20, textoDaIniciativaD20, iniciativaDaFichaNaOrdem, CORES_DE_DADO, lerCorDoDado, salvarCorDoDado, corDoTextoNoDado, pingsVivos, DURACAO_PING, medirDistancia as medirDistanciaArea,
-  normalizarMostrar, cartaoPublicoPoint, resumirDescricao, tokenDerrotado, caiuAgora, idsDerrotados, tirarDerrotadosDaIniciativa,
-} from "./mesa.js";
+  normalizarMostrar, cartaoPublicoPoint, resumirDescricao, tokenDerrotado, caiuAgora, idsDerrotados, tirarDerrotadosDaIniciativa, tokensNoRetangulo, moverGrupo } from "./mesa.js";
 import { useBiblioteca, registrarImagem, tirarImagem, podeApagarDoSite, npcsComImagem, cartaoDoNpc, naPasta, TIPO_ARRASTO_BIBLIOTECA, lerArrastoBiblioteca, PREFIXO_NPC, idDaBiblioteca, comPvDoNpc, salvarNpc, pegarPedidoDeMostrar, temPedidoDeMostrar, EVENTO_MOSTRAR_NA_MESA, recarregarBiblioteca } from "./biblioteca.js";
 import { abrirAba } from "./trilhaLista.js";
 import { DESCRITORES, DESCRITORES_POR_ID, TIPOS_DESCRITOR } from "./data/descritores.js";
@@ -1670,6 +1669,10 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
   const [cor, setCor] = useState(CORES_DESENHO[1]);
   const [largura, setLargura] = useState(5);
   const [selecionadoId, setSelecionadoId] = useState(null);
+  // 16/12: Ctrl + arrastar no fundo seleciona vários tokens; arrastar um
+  // deles leva o grupo todo.
+  const [grupoIds, setGrupoIds] = useState([]);
+  const [caixaSel, setCaixaSel] = useState(null);
   const [tracoAtual, setTracoAtual] = useState(null);
   // Névoa (07/11): retângulo sendo arrastado com a ferramenta "nevoa"
   // (cobrir) ou "revelar" (abrir buraco) — só o Mestre.
@@ -2217,9 +2220,19 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
       gestoRef.current = { tipo: "desenho" };
       return;
     }
+    if (ferramenta === "mover" && ev.button === 0 && (ev.ctrlKey || ev.metaKey)) {
+      ev.currentTarget.setPointerCapture(ev.pointerId);
+      const p = paraMundo(ev);
+      setSelecionadoId(null);
+      setAreaSelId(null);
+      setCaixaSel({ inicio: p, fim: p });
+      gestoRef.current = { tipo: "caixa" };
+      return;
+    }
     if (ferramenta === "mover") {
       setSelecionadoId(null);
       setAreaSelId(null);
+      setGrupoIds([]);
       gestoRef.current = { tipo: "pan", inicio: [ev.clientX, ev.clientY], cam };
       ev.currentTarget.setPointerCapture(ev.pointerId);
     }
@@ -2230,6 +2243,19 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
   // "dblclick" ao token.
   const ultimoToqueRef = useRef(null);
   function aoApertarImagem(ev, o) {
+    // 16/12: Ctrl num mapa/imagem solta começa a zona de seleção; soltar sem
+    // arrastar ainda mostra a imagem a todos.
+    if (ev.button === 0 && (ev.ctrlKey || ev.metaKey) && !o.redondo && ferramenta === "mover") {
+      ev.stopPropagation();
+      ev.preventDefault();
+      areaRef.current.setPointerCapture?.(ev.pointerId);
+      const p = paraMundo(ev);
+      setSelecionadoId(null);
+      setAreaSelId(null);
+      setCaixaSel({ inicio: p, fim: p });
+      gestoRef.current = { tipo: "caixa", mostrar: o.url ? o : null };
+      return;
+    }
     if (ev.button === 0 && (ev.ctrlKey || ev.metaKey) && o.url) {
       ev.stopPropagation();
       ev.preventDefault();
@@ -2252,6 +2278,13 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
       }
     }
     if (!podeMexer(o)) return;
+    if (grupoIds.length > 1 && grupoIds.includes(o.id)) {
+      const originais = imagens.filter((it) => grupoIds.includes(it.id) && podeMexer(it));
+      gestoRef.current = { tipo: "arrastarGrupo", inicio: paraMundo(ev), originais };
+      areaRef.current.setPointerCapture?.(ev.pointerId);
+      return;
+    }
+    setGrupoIds([]);
     setSelecionadoId(o.id);
     setAreaSelId(null);
     const [x, y] = paraMundo(ev);
@@ -2279,6 +2312,18 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
       const dy = y - g.inicio[1];
       const o = g.original;
       setObjetos((l) => l.map((it) => (it.id === o.id ? { ...it, x: o.x + dx, y: o.y + dy, x2: o.x2 + dx, y2: o.y2 + dy } : it)));
+      return;
+    }
+    if (g.tipo === "caixa") {
+      const p = paraMundo(ev);
+      setCaixaSel((c) => (c ? { ...c, fim: p } : c));
+      return;
+    }
+    if (g.tipo === "arrastarGrupo") {
+      const [x, y] = paraMundo(ev);
+      const movidos = moverGrupo(g.originais, x - g.inicio[0], y - g.inicio[1]);
+      const porId = new Map(movidos.map((o) => [o.id, o]));
+      setObjetos((l) => l.map((o) => porId.get(o.id) || o));
       return;
     }
     if (g.tipo === "pan") {
@@ -2313,6 +2358,37 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
       const a = areaAtual;
       setAreaAtual(null);
       if (a) { const o = objetoDeArea({ id: novoId("a"), forma: formaArea, ...a, cor, ordem: proximaOrdem() }); if (o) salvar(o); }
+      return;
+    }
+    if (g.tipo === "caixa") {
+      const c = caixaSel;
+      setCaixaSel(null);
+      const area = c ? retanguloDeArraste(c.inicio, c.fim, 4 / cam.zoom, config) : null;
+      if (!area) {
+        setGrupoIds([]);
+        const o = g.mostrar;
+        if (o) mostrarParaTodos(o.url, o.nome || "", o.fichaId || null, { npcId: o.npcId || null });
+        return;
+      }
+      const ids = tokensNoRetangulo(imagens, area, podeMexer);
+      setGrupoIds(ids);
+      setSelecionadoId(ids.length === 1 ? ids[0] : null);
+      return;
+    }
+    if (g.tipo === "arrastarGrupo") {
+      let bloqueou = false;
+      for (const orig of g.originais) {
+        const o = objetos.find((x) => x.id === orig.id);
+        if (!o) continue;
+        const final = config.grade ? { ...o, x: encaixarNaGrade(o.x, config.tamanhoGrade), y: encaixarNaGrade(o.y, config.tamanhoGrade) } : o;
+        if (barra(orig, final)) {
+          bloqueou = true;
+          setObjetos((l) => l.map((x) => (x.id === orig.id ? orig : x)));
+          continue;
+        }
+        if (final.x !== orig.x || final.y !== orig.y) salvar(final);
+      }
+      if (bloqueou) barradoPelaParede();
       return;
     }
     if (g.tipo === "moverArea") {
@@ -2545,7 +2621,19 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
       }
       if (regua && ev.key === "Escape") { setRegua(null); return; }
       // 08/12: Esc fecha o pop-up do token e tira a seleção.
-      if (ev.key === "Escape" && (tokenAberto || selecionadoId || areaSelId)) { setTokenAberto(null); setSelecionadoId(null); setAreaSelId(null); return; }
+      if (ev.key === "Escape" && (tokenAberto || selecionadoId || areaSelId || grupoIds.length)) { setTokenAberto(null); setSelecionadoId(null); setAreaSelId(null); setGrupoIds([]); return; }
+      // 16/12: setas andam com o grupo selecionado (Ctrl + zona).
+      if (grupoIds.length > 1) {
+        const membros = imagens.filter((o) => grupoIds.includes(o.id) && podeMexer(o));
+        const passo = config.grade ? config.tamanhoGrade : 10;
+        const destinos = membros.map((o) => ({ o, p: moverPorSeta(o, ev.key, passo) }));
+        if (destinos.length && destinos[0].p) {
+          ev.preventDefault();
+          if (destinos.some(({ o, p }) => barra(o, { ...o, ...p }))) { barradoPelaParede(); return; }
+          destinos.forEach(({ o, p }) => salvarDepois({ ...o, ...p }));
+          return;
+        }
+      }
       const area = areaSelId ? areasDoPlano.find((a) => a.id === areaSelId) : null;
       if (area && ferramenta === "mover") {
         if (ev.key === "Delete" || ev.key === "Backspace") { ev.preventDefault(); apagar(area.id); setAreaSelId(null); return; }
@@ -2711,7 +2799,7 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
   const online = status === "SUBSCRIBED";
 
   function desenharImagem(o) {
-    const sel = o.id === selecionadoId;
+    const sel = o.id === selecionadoId || grupoIds.includes(o.id);
     if (o.redondo) {
       const r = Math.min(o.w, o.h) / 2;
       const cx = o.x + o.w / 2;
@@ -2986,6 +3074,11 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
                 <text x={mx} y={my} textAnchor="middle" dominantBaseline="central" fontSize={fs} fontFamily="'IBM Plex Mono', monospace" fill={PANEL} data-regua="texto">{texto}</text>
               </g>
             );
+          })()}
+          {caixaSel && (() => {
+            const area = retanguloDeArraste(caixaSel.inicio, caixaSel.fim, 0, config);
+            if (!area) return null;
+            return <rect pointerEvents="none" data-caixa-selecao x={area.x} y={area.y} width={area.w} height={area.h} fill={`${PURPLE}18`} stroke={PURPLE} strokeWidth={2 / cam.zoom} strokeDasharray={`${8 / cam.zoom} ${5 / cam.zoom}`} />;
           })()}
           {areaApagar && (() => {
             const area = retanguloDeArraste(areaApagar.inicio, areaApagar.fim, 0, config);

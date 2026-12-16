@@ -4,10 +4,11 @@ import React, { useState } from "react";
 import { Search, Plus, Check } from "lucide-react";
 import {
   SECOES, REGRAS, CRIACAO, LEGADOS, MALDICOES, NOTA_LEGADOS, ANTECEDENTES, NOTA_ANTECEDENTES, CLASSES, NOTA_CLASSES,
-  TRILHAS, PERICIAS, CONDICOES, ARMAS, ARMADURAS, DESCRITORES_DE_EQUIPAMENTO, OUTROS_EQUIPAMENTOS, MAGIA, MUNDO, buscarNoCompendio,
+  TRILHAS, PERICIAS, CONDICOES, ARMAS, ARMADURAS, DESCRITORES_DE_EQUIPAMENTO, OUTROS_EQUIPAMENTOS, OUTROS_ITENS, MAGIA, MUNDO, buscarNoCompendio,
 } from "./compendio.js";
 import { magiasPrincipais, magiaPorNome, paraFicha, CAMADAS_DE_MAGIA, TIPOS_DE_MAGIA } from "./magias.js";
 import { novoId } from "../mesa.js";
+import { porItemDoCompendio } from "./equipamento.js";
 import { HABILIDADES_DE_CLASSE, CLASSES_DO_CATALOGO, gruposDaClasse, habilidadeParaFicha } from "./habilidades.js";
 import { HABILIDADES_DE_TRILHA, PAGINA_DA_TRILHA, gruposDaTrilha, trilhaParaFicha } from "./trilhas.js";
 import { HABILIDADES_DE_BENCAO, DEUSAS as DEUSAS_DO_CATALOGO, bencaoParaFicha } from "./bencaos.js";
@@ -45,16 +46,18 @@ function Lista({ itens }) {
     </div>
   );
 }
-function Tabela({ colunas, linhas }) {
+// 16/12: com `acao`, cada linha ganha uma célula de ação no começo (ex.:
+// pôr o item na ficha) e clicar na linha faz o mesmo que o botão.
+function Tabela({ colunas, linhas, acao = null, aoClicar = null }) {
   return (
     <div style={{ overflowX: "auto" }}>
       <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
         <thead>
-          <tr>{colunas.map((c) => <th key={c} style={{ textAlign: "left", padding: "6px 8px", borderBottom: `1px solid ${C.linha}`, fontFamily: fMono, fontSize: 11, color: C.ossoSuave, fontWeight: 500, whiteSpace: "nowrap" }}>{c}</th>)}</tr>
+          <tr>{acao && <th style={{ width: 1, borderBottom: `1px solid ${C.linha}` }} />}{colunas.map((c) => <th key={c} style={{ textAlign: "left", padding: "6px 8px", borderBottom: `1px solid ${C.linha}`, fontFamily: fMono, fontSize: 11, color: C.ossoSuave, fontWeight: 500, whiteSpace: "nowrap" }}>{c}</th>)}</tr>
         </thead>
         <tbody>
           {linhas.map((l, i) => (
-            <tr key={i}>{l.map((v, j) => <td key={j} style={{ padding: "6px 8px", borderBottom: `1px solid ${C.linha}55`, whiteSpace: j === l.length - 1 ? "normal" : "nowrap", color: j === 0 ? C.osso : C.ossoSuave }}>{v}</td>)}</tr>
+            <tr key={i} onClick={aoClicar ? () => aoClicar(i) : undefined} style={aoClicar ? { cursor: "pointer" } : undefined}>{acao && <td style={{ padding: "4px 4px 4px 0", borderBottom: `1px solid ${C.linha}55` }} onClick={(e) => e.stopPropagation()}>{acao(i)}</td>}{l.map((v, j) => <td key={j} style={{ padding: "6px 8px", borderBottom: `1px solid ${C.linha}55`, whiteSpace: j === l.length - 1 ? "normal" : "nowrap", color: j === 0 ? C.osso : C.ossoSuave }}>{v}</td>)}</tr>
           ))}
         </tbody>
       </table>
@@ -76,6 +79,20 @@ function PorNaFicha({ fichas, alvoId, setAlvoId, oque = "magias" }) {
         {fichas.map((f) => <option key={f.id} value={f.id}>{f.nome}</option>)}
       </select>
     </label>
+  );
+}
+// 16/12: pôr equipamento do compêndio na ficha (dod/equipamento.js).
+const porItem = (ficha, salvar, nome) => salvar({ ...ficha, ...porItemDoCompendio(ficha, nome, novoId) });
+function BotaoPorItem({ ficha, salvar, nome }) {
+  const linha = (ficha.itens || []).find((x) => String(x.nome || "").trim().toLowerCase() === nome.toLowerCase());
+  const qtd = linha ? String(linha.qtd ?? "1").trim() || "1" : "";
+  return (
+    <button type="button" aria-label={`Pôr ${nome} na ficha de ${ficha.nome}`} title={linha ? `Já tem ${qtd} na ficha de ${ficha.nome}; clique para somar 1` : `Pôr na ficha de ${ficha.nome}`}
+      onClick={() => porItem(ficha, salvar, nome)}
+      style={{ display: "inline-flex", alignItems: "center", gap: 3, padding: "2px 7px", borderRadius: 6, cursor: "pointer", fontFamily: fMono, fontSize: 11, whiteSpace: "nowrap",
+        border: `1px solid ${linha ? C.espectro : C.vela}`, background: linha ? `${C.espectro}22` : "transparent", color: linha ? C.espectro : C.vela }}>
+      {linha ? <><Check size={11} /> {qtd}</> : <Plus size={11} />}
+    </button>
   );
 }
 function Linha({ t, v }) {
@@ -188,21 +205,34 @@ function Secao({ id, fichas = [], salvar, alvoId, setAlvoId }) {
   if (id === "condicoes") return (
     <Bloco titulo={`Condições (${CONDICOES.length})`} pagina={495}><Tabela colunas={["Condição", "Efeito"]} linhas={CONDICOES.map((p) => [p.nome, p.texto])} /></Bloco>
   );
-  if (id === "equipamento") return (
+  if (id === "equipamento") {
+    const ficha = fichas.find((f) => f.id === alvoId);
+    // Clicar num item (ou no botão) põe uma unidade no Equipamento da ficha escolhida.
+    const doItem = (lista) => (ficha ? { acao: (i) => <BotaoPorItem ficha={ficha} salvar={salvar} nome={lista[i].nome} />, aoClicar: (i) => porItem(ficha, salvar, lista[i].nome) } : {});
+    const armaduras = ARMADURAS.itens;
+    return (
     <div style={{ display: "grid", gap: 12 }}>
+      <PorNaFicha fichas={fichas} alvoId={alvoId} setAlvoId={setAlvoId} oque="equipamentos" />
+      {ficha && <Nota>Clique num item (ou no +) para pô-lo no Equipamento de {ficha.nome}, como Carregado. Clicar de novo soma 1 na quantidade.</Nota>}
       {ARMAS.map((g) => (
         <Bloco key={g.grupo} titulo={g.grupo} pagina={g.pagina}>
-          <Tabela colunas={["Arma", "Mãos", "Preço", "Dano", "Alcance", "Volume", "Descritores"]} linhas={g.itens.map((a) => [a.nome, a.maos, a.preco, a.dano, a.alcance, a.volume, a.descritores])} />
+          <Tabela colunas={["Arma", "Mãos", "Preço", "Dano", "Alcance", "Volume", "Descritores"]} linhas={g.itens.map((a) => [a.nome, a.maos, a.preco, a.dano, a.alcance, a.volume, a.descritores])} {...doItem(g.itens)} />
         </Bloco>
       ))}
       <Bloco titulo="Armaduras e escudos" pagina={ARMADURAS.pagina} cor={C.espectro}>
         <Nota>{ARMADURAS.nota}</Nota>
-        <Tabela colunas={["Item", "Tipo", "Preço", "Redução", "Volume", "Descritores"]} linhas={ARMADURAS.itens.map((a) => [a.nome, a.tipo, a.preco, a.reducao, a.volume, a.descritores])} />
+        <Tabela colunas={["Item", "Tipo", "Preço", "Redução", "Volume", "Descritores"]} linhas={armaduras.map((a) => [a.nome, a.tipo, a.preco, a.reducao, a.volume, a.descritores])} {...doItem(armaduras)} />
       </Bloco>
+      {OUTROS_ITENS.map((g) => (
+        <Bloco key={g.grupo} titulo={g.grupo} pagina={g.pagina} cor={C.espectro}>
+          <Tabela colunas={["Item", "Preço", "Volume", "Efeito (resumo)"]} linhas={g.itens.map((a) => [a.nome, a.preco, a.volume, a.efeito || "—"])} {...doItem(g.itens)} />
+        </Bloco>
+      ))}
       <Bloco titulo="Descritores de equipamento" pagina={229}><Tabela colunas={["Descritor", "Efeito (resumo)"]} linhas={DESCRITORES_DE_EQUIPAMENTO.map((d) => [d.nome, d.texto])} /></Bloco>
       <Bloco titulo="Outros equipamentos" cor={C.espectro}><Lista itens={OUTROS_EQUIPAMENTOS} /></Bloco>
     </div>
-  );
+    );
+  }
   if (id === "magia") return (
     <div style={{ display: "grid", gap: 12 }}>
       <div style={grade(280)}>{MAGIA.regras.map((r) => <Bloco key={r.titulo} titulo={r.titulo} pagina={r.pagina} cor={C.espectro}>{r.texto}</Bloco>)}</div>

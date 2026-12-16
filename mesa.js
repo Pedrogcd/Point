@@ -465,6 +465,27 @@ export function acharDescritorPorNome(texto) {
 }
 // Texto de mensagem -> partes: strings e { descritorId, n } (só os
 // colchetes que batem com um descritor; o resto do texto fica como está).
+// 16/12 (Pedro): imagens e GIFs no chat. Um link https terminado em
+// .png/.jpg/.gif/.webp (ou os de GIF do Tenor/Giphy), ou a imagem enviada
+// pelo botão do chat (o envio põe o link no texto), aparece como imagem.
+// data:image só no modo local (sem Supabase).
+const RE_IMAGEM_CHAT = /(https:\/\/[^\s<>"']+?\.(?:png|jpe?g|gif|webp|avif)(?:\?[^\s<>"']*)?(?=$|[\s)\]]))|(https:\/\/(?:media\d*\.giphy\.com|i\.giphy\.com|media\d*\.tenor\.com)\/[^\s<>"']+)|(data:image\/(?:png|jpe?g|gif|webp);base64,[A-Za-z0-9+/=]+)/gi;
+export function pedacosComImagens(texto) {
+  const t = String(texto ?? "");
+  if (!/https:\/\/|data:image\//i.test(t)) return [{ texto: t }];
+  const pedacos = [];
+  let pos = 0;
+  let m;
+  RE_IMAGEM_CHAT.lastIndex = 0;
+  while ((m = RE_IMAGEM_CHAT.exec(t))) {
+    if (m.index > pos) pedacos.push({ texto: t.slice(pos, m.index) });
+    pedacos.push({ imagem: m[0] });
+    pos = m.index + m[0].length;
+  }
+  if (pos < t.length) pedacos.push({ texto: t.slice(pos) });
+  return pedacos.length ? pedacos : [{ texto: t }];
+}
+
 // 16/12 (Pedro): negrito e itálico no chat, como no Discord:
 // **negrito**, *itálico*, ***os dois*** (e ****ação****, do jeito das
 // notas de narrativa, também vira os dois). Devolve pedaços
@@ -662,7 +683,7 @@ export const TIPOS_DE_FALA = ["fala", "emote", "ooc", "desc"];
 export function mensagemDeFala(autor, texto, { gm = false, agora = new Date(), para = null, jogador = null, tipo = "fala", rolagem = null } = {}) {
   const t = String(texto || "").trim();
   if (!t) return null;
-  return { id: novoId(""), criado_em: agora.toISOString(), tipo: TIPOS_DE_FALA.includes(tipo) ? tipo : "fala", autor: autorResumido(autor, jogador), texto: t.slice(0, 2000), rolagem, gm: !!gm, para: para || null };
+  return { id: novoId(""), criado_em: agora.toISOString(), tipo: TIPOS_DE_FALA.includes(tipo) ? tipo : "fala", autor: autorResumido(autor, jogador), texto: /data:image\//.test(t) ? t : t.slice(0, 2000), rolagem, gm: !!gm, para: para || null };
 }
 
 export function mensagemDeRolagem(autor, rolagem, { rotulo = "", gm = false, agora = new Date(), para = null, jogador = null, cor = null } = {}) {

@@ -4,7 +4,8 @@
 // para o Mestre das Feras e a modificação do Comando Feral "Atacar e
 // Machucar". "reducao" guarda o número do ícone "F" da ficha do livro
 // (significado a confirmar; o app só mostra, não usa em conta). A ficha guarda f.companheiros = [{ id, fera, nome, cargasPerdidas, retrato }].
-import { bonusDeProficiencia, nivelDaFicha, valorDoAtributo } from "./skyfall.js";
+import { bonusDeProficiencia, nivelDaFicha, valorDoAtributo, grauNaPericia, PERICIAS } from "./skyfall.js";
+import { efeitosDaFicha } from "./efeitos.js";
 
 const ataque = (nome, tipo, bonus, vs, alcance, dano, extra = "") => ({ nome, tipo, bonus, vs, alcance, dano, extra });
 
@@ -123,12 +124,61 @@ export function ferasDisponiveis(f, companheiroId = null) {
 
 // Cargas de vida: + bônus de proficiência (Companheiro Animal) + atributo-chave
 // de conjuração com "Cuidador de Pet". Em 0 ou menos, foge do combate.
-export function cargasDoCompanheiro(f) {
+// 16/12: com c, soma as 2 cargas da Conexão Poderosa se ela estiver nele.
+export function cargasDoCompanheiro(f, c = null) {
   let n = bonusDeProficiencia(nivelDaFicha(f));
   if (tem(f, "Cuidador de Pet")) n += Math.max(0, valorDoAtributo(f, f?.atributoConjuracao || "int"));
+  if (c && conexaoEm(f, c)) n += 2;
   return n;
 }
-export function cargasAtuais(f, c) { return Math.max(0, cargasDoCompanheiro(f) - (Number(c?.cargasPerdidas) || 0)); }
+export function cargasAtuais(f, c) { return Math.max(0, cargasDoCompanheiro(f, c) - (Number(c?.cargasPerdidas) || 0)); }
+
+// ---- 16/12: talentos do Mestre das Feras que mudam o companheiro ----------
+// Conexão Poderosa (p. 193) é o botão situacional da Face (f.situacoes): o
+// alvo é f.conexaoCom (ou o primeiro companheiro). Enquanto ligada: +1 em
+// todas as Proteções, +2 cargas e + bônus de proficiência no dano.
+export const ID_CONEXAO = "tri-mestre-das-feras-conexao-poderosa";
+export const FUNCOES_DE_EXPLORACAO = ["Batedor", "Caçador ou coletor", "Cartógrafo", "Guarda", "Navegador", "Suporte"];
+const quantas = (f, nome) => (f?.habilidades || []).filter((h) => sem(h.nome) === sem(nome)).length;
+export const temConexao = (f) => tem(f, "Conexão Poderosa") || tem(f, "Melhores Amigos");
+export const conexaoLigada = (f) => efeitosDaFicha(f).some((e) => e.id === ID_CONEXAO && e.ativo);
+export function alvoDaConexao(f) {
+  const lista = f?.companheiros || [];
+  return (lista.find((c) => c.id === f?.conexaoCom) || lista[0] || null)?.id || null;
+}
+export const conexaoEm = (f, c) => !!c && conexaoLigada(f) && alvoDaConexao(f) === c.id;
+// Vagas do Explorador Feral (o talento pode ser escolhido mais vezes).
+export const vagasDeExplorador = (f) => quantas(f, "Explorador Feral");
+// Perícias em que o dono é proficiente (para o Explorador Feral escolher).
+export const periciasDoDono = (f) => PERICIAS.filter((p) => grauNaPericia(f, p));
+
+// Tudo o que os talentos mudam neste companheiro.
+export function ajustesDoCompanheiro(f, c) {
+  const prof = bonusDeProficiencia(nivelDaFicha(f));
+  const conexao = conexaoEm(f, c);
+  const vagas = vagasDeExplorador(f);
+  const explorador = (Array.isArray(c?.explorador) ? c.explorador : []).slice(0, vagas);
+  const pericias = [...new Set([...(tem(f, "Chamado das Feras") ? ["Furtividade"] : []), ...explorador.map((x) => x.pericia).filter(Boolean)])];
+  const notas = [];
+  if (tem(f, "Cuidador de Pet")) notas.push(`Cuidador de Pet: +${Math.max(0, valorDoAtributo(f, f?.atributoConjuracao || "int"))} cargas (já somadas); seus ATAQUES contra alvo adjacente a ele causam +SAB de dano (botão na Face).`);
+  if (temConexao(f)) notas.push(conexao ? `Conexão Poderosa ligada: +1 nas Proteções, +2 cargas e +${prof} de dano (já somados).` : "Conexão Poderosa: ligue (4 PE, uma cena) para +1 nas Proteções, +2 cargas e + bônus de proficiência no dano.");
+  if (vagas) {
+    const funcoes = explorador.map((x) => x.funcao).filter(Boolean);
+    notas.push(`Explorador Feral: ${funcoes.length ? `função de ${funcoes.join(" e ")}` : `ocupa ${vagas === 1 ? "uma função" : `${vagas} funções`}`} em Cenas de Exploração; ignora terreno difícil natural.`);
+  }
+  if (tem(f, "Chamado das Feras")) notas.push("Chamado das Feras: proficiente em Furtividade; seus comandos ignoram VOZ.");
+  if (tem(f, "Conjuração Animal")) notas.push("Conjuração Animal: suas magias com ele como alvo custam −1 PE.");
+  return { conexao, prot: conexao ? 1 : 0, dano: conexao ? prof : 0, pericias, explorador, vagasExplorador: vagas, terrenoNatural: vagas > 0, notas };
+}
+// A fera com os números ajustados (Proteções e dano das ações).
+export function feraAjustada(f, c) {
+  const x = feraPorId(c?.fera);
+  if (!x) return null;
+  const a = ajustesDoCompanheiro(f, c);
+  if (!a.prot && !a.dano) return x;
+  return { ...x, protecoes: Object.fromEntries(Object.entries(x.protecoes).map(([k, v]) => [k, v + a.prot])),
+    acoes: x.acoes.map((ac) => (ac.dano && ac.dano !== "—" && a.dano ? { ...ac, danoExtra: a.dano } : ac)) };
+}
 
 export function novoCompanheiro(f, fera) {
   const x = feraPorId(fera);
@@ -149,6 +199,6 @@ export function companheirosParaMesa(f) {
   return (f?.companheiros || []).filter((c) => feraPorId(c.fera)).map((c) => {
     const x = feraPorId(c.fera);
     return { id: c.id, fichaId: f.id, nome: c.nome || x.nome, fera: x.nome, url: c.retrato || null, lado: ladoDoToken(c.fera),
-      cargas: { atual: cargasAtuais(f, c), max: cargasDoCompanheiro(f) } };
+      cargas: { atual: cargasAtuais(f, c), max: cargasDoCompanheiro(f, c) } };
   });
 }

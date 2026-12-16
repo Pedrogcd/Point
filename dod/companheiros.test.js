@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
-import { FERAS, feraPorId, expressaoDoDanoDaFera, vagasDeCompanheiro, ferasDisponiveis, cargasDoCompanheiro, cargasAtuais, novoCompanheiro, companheirosAposDescanso, companheirosParaMesa, ladoDoToken } from "./companheiros.js";
+import { FERAS, feraPorId, expressaoDoDanoDaFera, vagasDeCompanheiro, ferasDisponiveis, cargasDoCompanheiro, cargasAtuais, novoCompanheiro, companheirosAposDescanso, companheirosParaMesa, ladoDoToken, ajustesDoCompanheiro, feraAjustada, ID_CONEXAO, vagasDeExplorador } from "./companheiros.js";
 import { descansoDaFicha } from "./progressao.js";
+import { extrasDoAtaque } from "./skyfall.js";
+import { fimDaCena } from "./efeitos.js";
 import { tokenDeCompanheiro, podeMoverImagem } from "../mesa.js";
 
 let n = 0;
@@ -67,6 +69,41 @@ t("expressão de dano das ações da fera", () => {
   assert.equal(expressaoDoDanoDaFera("3d8+3+1d8 CONTUNDENTE"), "3d8+3+1d8");
   assert.equal(expressaoDoDanoDaFera("—"), null);
   for (const x of FERAS) for (const a of x.acoes) assert.ok(a.dano === "—" || expressaoDoDanoDaFera(a.dano), `${x.id} ${a.nome}`);
+});
+
+t("16/12: Conexão Poderosa ligada muda Proteções, cargas e dano do companheiro escolhido", () => {
+  const base = { nivel: 5, habilidades: hab("Companheiro Animal", "Feras, no Plural", "Conexão Poderosa"), companheiros: [{ id: "a", fera: "lobo" }, { id: "b", fera: "onca" }] };
+  const [a, b] = base.companheiros;
+  assert.equal(ajustesDoCompanheiro(base, a).conexao, false);
+  assert.equal(feraAjustada(base, a).protecoes.des, 14);
+  const lig = { ...base, situacoes: [ID_CONEXAO], conexaoCom: "b" };
+  assert.equal(ajustesDoCompanheiro(lig, a).conexao, false);
+  assert.equal(cargasDoCompanheiro(lig, b), 5);
+  assert.equal(cargasDoCompanheiro(lig, a), 3);
+  assert.equal(feraAjustada(lig, b).protecoes.des, 16);
+  assert.equal(feraAjustada(lig, b).acoes[0].danoExtra, 3);
+  assert.equal(companheirosParaMesa(lig).find((x) => x.id === "b").cargas.max, 5);
+  // no "Comandar Companheiro" do dono também entra o bônus de proficiência
+  assert.ok(extrasDoAtaque(lig, { atk: { nome: "Comandar Companheiro", dano: "1d10" } }).some((x) => x.dados === "3"));
+  assert.ok(!extrasDoAtaque(lig, { atk: { nome: "Espada", dano: "1d8" } }).some((x) => /Conexão/.test(x.rotulo)));
+  assert.deepEqual(fimDaCena(lig).situacoes, []);
+});
+
+t("16/12: Explorador Feral, Chamado das Feras e Cuidador de Pet no companheiro", () => {
+  const f = { nivel: 1, atributos: { sab: 2 }, atributoConjuracao: "sab", pericias: { Percepção: "prof" },
+    habilidades: hab("Companheiro Animal", "Explorador Feral", "Explorador Feral", "Chamado das Feras", "Cuidador de Pet"),
+    companheiros: [{ id: "a", fera: "onca", explorador: [{ funcao: "Batedor", pericia: "Percepção" }, { funcao: "Guarda" }, { funcao: "sobra" }] }] };
+  assert.equal(vagasDeExplorador(f), 2);
+  const a = ajustesDoCompanheiro(f, f.companheiros[0]);
+  assert.deepEqual(a.pericias, ["Furtividade", "Percepção"]);
+  assert.equal(a.explorador.length, 2);
+  assert.ok(a.terrenoNatural);
+  assert.ok(a.notas.some((x) => /Batedor e Guarda/.test(x)));
+  assert.ok(a.notas.some((x) => /Cuidador de Pet/.test(x)));
+  // Cuidador de Pet: + SAB no dano só com o botão "alvo adjacente" ligado
+  const id = "tri-mestre-das-feras-cuidador-de-pet";
+  assert.ok(!extrasDoAtaque(f, { atk: { nome: "Espada", dano: "1d8" } }).some((x) => /Cuidador/.test(x.rotulo)));
+  assert.ok(extrasDoAtaque({ ...f, situacoes: [id] }, { atk: { nome: "Espada", dano: "1d8" } }).some((x) => x.dados === "2" && /Cuidador/.test(x.rotulo)));
 });
 
 console.log(`companheiros.test.js: ${n} ok`);

@@ -28,7 +28,7 @@ import { magiasPrincipais, paraFicha, CAMADAS_DE_MAGIA } from "./magias.js";
 import { uploadPortrait } from "../imageUpload.js";
 import { ATRIBUTOS_DO_ITEM, CAMPOS_DO_ITEM, novoItemMagico, itensMagicosDaFicha, resumoDoItem } from "./itensMagicos.js";
 import { ID_CAMPANHAS, normalizarCampanhas, objetoDasCampanhas, novaCampanha, renomearCampanha, excluirCampanha, fichasDaCampanha, gruposDeFichas, moverCampanha } from "./campanhas.js";
-import { feraPorId, ferasDisponiveis, vagasDeCompanheiro, cargasDoCompanheiro, cargasAtuais, novoCompanheiro, companheirosParaMesa } from "./companheiros.js";
+import { feraPorId, ferasDisponiveis, vagasDeCompanheiro, cargasDoCompanheiro, cargasAtuais, novoCompanheiro, companheirosParaMesa, ajustesDoCompanheiro, feraAjustada, temConexao, conexaoEm, ID_CONEXAO, FUNCOES_DE_EXPLORACAO, periciasDoDono } from "./companheiros.js";
 import { FichaDaFera, CargasDoCompanheiro, FichaDaInvocacao } from "./Companheiro.jsx";
 import { invocacaoPorId, invocacoesDisponiveis, podeInvocar, novaInvocacao, cargasDaInvocacao, cargasMaxDaInvocacao, invocacoesParaMesa , ferasDaInvocacao, feraDaInvocacao } from "./invocacoes.js";
 import AjustarRetrato from "./AjustarRetrato.jsx";
@@ -938,11 +938,44 @@ function PopupDoCompanheiro({ f, c, muda, onFechar, rolarFera = null }) {
           </div>
           <button type="button" aria-label="Fechar" onClick={onFechar} style={{ border: "none", background: "transparent", color: C.ossoSuave, cursor: "pointer" }}><X size={16} /></button>
         </div>
-        <CargasDoCompanheiro atual={cargasAtuais(f, c)} max={cargasDoCompanheiro(f)} cor={COR_FERA()} onMudar={(n) => mudaC({ cargasPerdidas: cargasDoCompanheiro(f) - n })} />
-        <FichaDaFera fera={fera} cor={COR_FERA()} rolar={rolarFera} nome={c.nome} />
+        <CargasDoCompanheiro atual={cargasAtuais(f, c)} max={cargasDoCompanheiro(f, c)} cor={COR_FERA()} onMudar={(n) => mudaC({ cargasPerdidas: cargasDoCompanheiro(f, c) - n })} />
+        <TalentosNoCompanheiro f={f} c={c} muda={muda} />
+        <FichaDaFera fera={feraAjustada(f, c)} cor={COR_FERA()} rolar={rolarFera} nome={c.nome} ajustes={ajustesDoCompanheiro(f, c)} />
         <Campo rot="Imagem do token (link)"><input aria-label="Imagem do companheiro" value={c.retrato || ""} placeholder="https://…" onChange={(e) => mudaC({ retrato: e.target.value })} style={campo} /></Campo>
         <Botao cheio onClick={() => { onFechar(); porCompanheiroNaMesa(f, c.id); }} title="Abre a Mesa e põe o token ao lado do seu">Pôr na Mesa</Botao>
       </div>
+    </div>
+  );
+}
+// 16/12: o que o dono escolhe dos talentos do Mestre das Feras neste
+// companheiro: ligar a Conexão Poderosa nele e, no Explorador Feral, a
+// função de exploração e a perícia (uma por vez que o talento foi escolhido).
+function TalentosNoCompanheiro({ f, c, muda }) {
+  const a = ajustesDoCompanheiro(f, c);
+  if (!temConexao(f) && !a.vagasExplorador) return null;
+  const ligada = conexaoEm(f, c);
+  const alternar = () => {
+    const sit = (f.situacoes || []).filter((x) => x !== ID_CONEXAO);
+    muda(ligada ? { situacoes: sit } : { situacoes: [...sit, ID_CONEXAO], conexaoCom: c.id });
+  };
+  const exp = Array.from({ length: a.vagasExplorador }, (_, i) => a.explorador[i] || {});
+  const mudaExp = (i, patch) => muda({ companheiros: (f.companheiros || []).map((x) => (x.id === c.id ? { ...x, explorador: exp.map((e, j) => (j === i ? { ...e, ...patch } : e)) } : x)) });
+  const sel = { ...pequeno, width: "auto", padding: "2px 4px" };
+  return (
+    <div data-talentos-no-companheiro style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center", fontFamily: fM, fontSize: 11, color: C.ossoSuave }}>
+      {temConexao(f) && <button type="button" aria-pressed={ligada} onClick={alternar} title="Conexão Poderosa (4 PE, uma cena): +1 nas Proteções, +2 cargas e + bônus de proficiência no dano enquanto ele estiver a até 18 m. É o mesmo botão da Face."
+        style={estiloChip(ligada, false)}>{ligada ? "✓ " : ""}Conexão Poderosa</button>}
+      {exp.map((e, i) => (
+        <span key={i} style={{ display: "inline-flex", gap: 4, alignItems: "center" }}>
+          Explorador Feral{exp.length > 1 ? ` ${i + 1}` : ""}:
+          <select aria-label={`Explorador Feral ${i + 1}: função`} value={e.funcao || ""} onChange={(ev) => mudaExp(i, { funcao: ev.target.value })} style={sel}>
+            <option value="">função…</option>{FUNCOES_DE_EXPLORACAO.map((x) => <option key={x} value={x}>{x}</option>)}
+          </select>
+          <select aria-label={`Explorador Feral ${i + 1}: perícia`} value={e.pericia || ""} onChange={(ev) => mudaExp(i, { pericia: ev.target.value })} style={sel}>
+            <option value="">perícia…</option>{periciasDoDono(f).map((x) => <option key={x} value={x}>{x}</option>)}
+          </select>
+        </span>
+      ))}
     </div>
   );
 }
@@ -1056,7 +1089,7 @@ function CompanheiroAnimal({ f, muda, rolar = null }) {
     <Bloco titulo="Companheiro animal" cor={C.vela} extra={
       <button type="button" onClick={recolher} aria-expanded={!recolhido} aria-label={recolhido ? "Abrir o companheiro animal" : "Recolher o companheiro animal"}
         style={{ border: "none", background: "transparent", color: C.ossoSuave, cursor: "pointer", fontFamily: fM, fontSize: 10.5, display: "inline-flex", alignItems: "center", gap: 4 }}>
-        {recolhido ? <>{lista.map((c) => `${c.nome} ${cargasAtuais(f, c)}/${max}`).join(" · ") || "abrir"} <ChevronRight size={13} /></> : <>{`ND até ${Math.max(0, ...ferasDisponiveis(f).map((x) => x.nd))} · ${max} cargas`} <ChevronDown size={13} /></>}
+        {recolhido ? <>{lista.map((c) => `${c.nome} ${cargasAtuais(f, c)}/${cargasDoCompanheiro(f, c)}`).join(" · ") || "abrir"} <ChevronRight size={13} /></> : <>{`ND até ${Math.max(0, ...ferasDisponiveis(f).map((x) => x.nd))} · ${max} cargas`} <ChevronDown size={13} /></>}
       </button>}>
       {!recolhido && <div data-companheiros style={{ display: "grid", gap: 10 }}>
         {lista.map((c) => {
@@ -1070,8 +1103,9 @@ function CompanheiroAnimal({ f, muda, rolar = null }) {
                   {[fera, ...ferasDisponiveis(f, c.id).filter((x) => x.id !== c.fera)].filter(Boolean).map((x) => <option key={x.id} value={x.id}>{x.nome} (ND {x.nd})</option>)}
                 </select>
               </div>
-              <CargasDoCompanheiro atual={cargasAtuais(f, c)} max={max} cor={COR_FERA()} onMudar={(n) => mudaC(c.id, { cargasPerdidas: max - n })} />
-              {fera && <FichaDaFera fera={fera} cor={COR_FERA()} compacto rolar={rolarFera} nome={c.nome} />}
+              <CargasDoCompanheiro atual={cargasAtuais(f, c)} max={cargasDoCompanheiro(f, c)} cor={COR_FERA()} onMudar={(n) => mudaC(c.id, { cargasPerdidas: cargasDoCompanheiro(f, c) - n })} />
+              <TalentosNoCompanheiro f={f} c={c} muda={muda} />
+              {fera && <FichaDaFera fera={feraAjustada(f, c)} cor={COR_FERA()} compacto rolar={rolarFera} nome={c.nome} ajustes={ajustesDoCompanheiro(f, c)} />}
               <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
                 <Botao onClick={() => setAberto(c.id)} title="Abrir num pop-up (com o link da imagem do token)">Ampliar</Botao>
                 <Botao onClick={() => porCompanheiroNaMesa(f, c.id)} title="Abre a Mesa e põe o token ao lado do seu">Pôr na Mesa</Botao>

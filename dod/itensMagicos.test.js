@@ -1,7 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { efeitosDosItens, bonusDeAtributoDosItens, resumoDoItem, novoItemMagico } from "./itensMagicos.js";
-import { protecao, valorDoAtributo, reducaoTotal, deslocamentoTotal, iniciativaDaFicha, fichaNova } from "./skyfall.js";
+import { protecao, valorDoAtributo, reducaoTotal, deslocamentoTotal, iniciativaDaFicha, fichaNova, pvMaximo, pvCalculado } from "./skyfall.js";
 import { acertosDoAtaque, efeitosDaFicha } from "./efeitos.js";
 
 const base = () => ({ ...fichaNova("ficha:t"), atributos: { for: 2, des: 1, con: 0, int: 0, sab: 0, car: 0 }, deslocamento: "9 m" });
@@ -32,6 +32,16 @@ describe("itens mágicos (DoD)", () => {
     assert.equal(iniciativaDaFicha(f).valor - iniciativaDaFicha(base()).valor, 2);
     assert.ok(efeitosDaFicha(f).some((e) => e.item && e.danoAtaque === "1d6"));
     assert.equal(resumoDoItem(item), "+1 FOR · +1 Redução de dano · +3 m Deslocamento · +1 Acerto dos ataques · +2 Iniciativa · +2 Proteção de DES · +1d6 de dano nos ataques");
+  });
+  it("PV máximo do item soma no calculado e no digitado à mão", () => {
+    const item = { id: "v", nome: "Amuleto", equipado: true, efeitos: { pv: 5 } };
+    const calc = { ...base(), classe: "combatente" };
+    assert.ok(pvCalculado(calc) > 0);
+    assert.equal(pvMaximo({ ...calc, itensMagicos: [item] }) - pvMaximo(calc), 5);
+    const manual = { ...base(), pvMaximoManual: "30" };
+    assert.equal(pvMaximo(manual), 30);
+    assert.equal(pvMaximo({ ...manual, itensMagicos: [item] }), 35);
+    assert.equal(pvMaximo({ ...manual, itensMagicos: [{ ...item, equipado: false }] }), 30);
   });
   it("item novo vem equipado e vazio", () => {
     assert.deepEqual(novoItemMagico("x"), { id: "x", nome: "", descricao: "", equipado: true, efeitos: {} });

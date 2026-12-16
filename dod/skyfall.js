@@ -11,7 +11,7 @@ import { efeitosDaFicha, somaDeEfeitos, atributoDeEfeito, danoCondicional, acert
 import { ARMADURAS } from "./compendio.js";
 import { PROFICIENCIAS_DO_LEGADO as PROF_LEG, ESCOLHAS_DE_PROFICIENCIA as ESC_LEG, HABILIDADES_DE_LEGADO } from "./legados.js";
 import { PROFICIENCIAS_DO_ANTECEDENTE, ESCOLHAS_DO_ANTECEDENTE, eventoInicial } from "./antecedentes.js";
-import { bonusDeAtributoDosItens } from "./itensMagicos.js";
+import { bonusDeAtributoDosItens, pvDosItens } from "./itensMagicos.js";
 import { EQUIPAMENTO_DE_HABILIDADE, periciasDaClasse, protecoesDaClasse, aptidoesDaClasse, nomeDaClasse, escolhidosDaClasse, profDaClasse } from "./classesProf.js";
 
 // Proficiências fixas e "à sua escolha" do legado, herança, talento e antecedente.
@@ -314,7 +314,7 @@ export function classeDaFicha(f) { return CLASSES.find((c) => c.id === f?.classe
 // calculado pela média da classe — fichas vindas do Roll20 ou do papel.
 export function pvMaximo(f) {
   const m = Number(f?.pvMaximoManual);
-  if (f?.pvMaximoManual != null && f.pvMaximoManual !== "" && Number.isFinite(m) && m > 0) return Math.round(m);
+  if (f?.pvMaximoManual != null && f.pvMaximoManual !== "" && Number.isFinite(m) && m > 0) return Math.round(m) + pvDosItens(f); // itens mágicos somam sempre
   return pvCalculado(f);
 }
 export function pvCalculado(f) {

@@ -1927,7 +1927,7 @@ function Combate({ f, fichas, muda, rolar, passarTurno }) {
           </div>
         </div>
         <div style={{ fontFamily: fM, fontSize: 10, color: C.ossoSuave, marginTop: 6 }}>
-          Máximo vazio = calculado pela classe ({calc ?? "—"}). PV negativos: morre ao chegar a −{pvMax ?? "PV máx."}.
+          Máximo vazio = calculado pela classe ({calc ?? "—"}); itens mágicos equipados somam sempre. PV negativos: morre ao chegar a −{pvMax ?? "PV máx."}.
         </div>
       </Bloco>
 

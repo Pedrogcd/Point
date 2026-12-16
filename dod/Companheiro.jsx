@@ -10,7 +10,8 @@ const sinal = (v) => (v > 0 ? `+${v}` : `${v}`);
 // cor = { texto, suave, linha, destaque }
 // compacto: passivas, benefício e aviso ficam atrás de "ver mais".
 // rolar(expressao, rotulo): ações viram botões de ataque e dano.
-export function FichaDaFera({ fera, cor, mestre = true, compacto = false, rolar = null, nome = null }) {
+// ajustes: ajustesDoCompanheiro (talentos do Mestre das Feras) — perícias e notas.
+export function FichaDaFera({ fera, cor, mestre = true, compacto = false, rolar = null, nome = null, ajustes = null }) {
   const [mais, setMais] = useState(false);
   if (!fera) return null;
   const detalhes = !compacto || mais;
@@ -24,8 +25,10 @@ export function FichaDaFera({ fera, cor, mestre = true, compacto = false, rolar 
       <div style={{ display: "flex", gap: 10, flexWrap: "wrap", fontSize: 12.5, margin: "8px 0" }}>
         <span>PV <strong>{fera.pv}</strong></span>
         <span data-valor-f title="Número marcado com o ícone “F” na ficha do livro; significado ainda a confirmar">F <strong>{fera.reducao}</strong></span>
-        <span>Deslocamento <strong>{fera.desloc}</strong></span>
+        <span>Deslocamento <strong>{fera.desloc}</strong>{ajustes?.terrenoNatural ? " · ignora terreno difícil natural" : ""}</span>
       </div>
+      {ajustes?.pericias?.length > 0 && <div data-pericias-da-fera style={{ fontSize: 12.5, marginBottom: 6 }}>Perícias (proficiente): <strong>{ajustes.pericias.join(", ")}</strong></div>}
+      {ajustes?.prot > 0 && <div style={{ fontSize: 11.5, color: cor.destaque, marginBottom: 4 }}>Proteções com +{ajustes.prot} da Conexão Poderosa</div>}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "3px 12px", fontSize: 12.5 }}>
         {ATRIBUTOS.map((a) => (
           <div key={a.id} style={{ display: "flex", justifyContent: "space-between", borderBottom: `1px dotted ${cor.linha}` }}>
@@ -36,17 +39,19 @@ export function FichaDaFera({ fera, cor, mestre = true, compacto = false, rolar 
       {detalhes && fera.passivas.length > 0 && <><div style={titulo}>Passivas</div>{fera.passivas.map((p) => <p key={p} style={item}>{p}</p>)}</>}
       <div style={titulo}>Ações</div>
       {fera.acoes.map((a) => {
-        const dano = expressaoDoDanoDaFera(a.dano);
+        const base = expressaoDoDanoDaFera(a.dano);
+        const dano = base && a.danoExtra ? `${base}+${a.danoExtra}` : base;
         return (
           <div key={a.nome} data-acao-da-fera={a.nome} style={{ ...item, display: "flex", gap: 6, alignItems: "baseline", flexWrap: "wrap" }}>
-            <span style={{ flex: "1 1 180px" }}><strong>{a.nome}</strong> ({a.tipo}) · {sinal(a.bonus)} vs {a.vs} · {a.alcance}{a.dano !== "—" ? ` · ${a.dano}` : ""}{a.extra ? ` · ${a.extra}` : ""}</span>
+            <span style={{ flex: "1 1 180px" }}><strong>{a.nome}</strong> ({a.tipo}) · {sinal(a.bonus)} vs {a.vs} · {a.alcance}{a.dano !== "—" ? ` · ${a.dano}${a.danoExtra ? ` +${a.danoExtra} (Conexão)` : ""}` : ""}{a.extra ? ` · ${a.extra}` : ""}</span>
             {rolar && <span style={{ display: "flex", gap: 4 }}>
               <button type="button" aria-label={`Rolar ataque: ${a.nome}`} onClick={() => rolar(`1d20+${a.bonus}`, `${quem}: ${a.nome} (ataque vs ${a.vs})`, true)} style={bt}>ataque</button>
-              {dano && <button type="button" aria-label={`Rolar dano: ${a.nome}`} onClick={() => rolar(dano, `${quem}: ${a.nome} (dano: ${a.dano})`)} style={bt}>dano</button>}
+              {dano && <button type="button" aria-label={`Rolar dano: ${a.nome}`} onClick={() => rolar(dano, `${quem}: ${a.nome} (dano: ${a.dano}${a.danoExtra ? ` +${a.danoExtra} Conexão Poderosa` : ""})`)} style={bt}>dano</button>}
             </span>}
           </div>
         );
       })}
+      {ajustes?.notas?.length > 0 && <div data-talentos-da-fera><div style={titulo}>Talentos do Mestre das Feras</div>{ajustes.notas.map((t) => <p key={t} style={item}>{t}</p>)}</div>}
       {detalhes && fera.bonus.length > 0 && <><div style={titulo}>Ação bônus</div>{fera.bonus.map((p) => <p key={p} style={item}>{p}</p>)}</>}
       {compacto && <button type="button" onClick={() => setMais(!mais)} aria-expanded={mais} style={{ ...bt, border: "none", padding: "4px 0", marginTop: 4 }}>{mais ? "− ver menos" : "+ ver mais (passivas, benefício, Atacar e Machucar)"}</button>}
       {detalhes && mestre && (

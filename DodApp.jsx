@@ -11,7 +11,7 @@ import { SISTEMA_DOD, resumirDescricao } from "./mesa.js";
 import { supabase } from "./supabaseClient.js";
 import { senhaGmConfere, gmLiberadoNoNavegador, liberarGmComSenha, bloquearGmNoNavegador } from "./gmSenha.js";
 import FichasDod, { useFichasDod, Ficha as FichaDod, EVENTO_POR_COMPANHEIRO } from "./dod/FichasDod.jsx";
-import { companheirosParaMesa, feraPorId, cargasAtuais, cargasDoCompanheiro } from "./dod/companheiros.js";
+import { companheirosParaMesa, feraPorId, cargasAtuais, cargasDoCompanheiro, feraAjustada, ajustesDoCompanheiro } from "./dod/companheiros.js";
 import { invocacoesParaMesa, cargasDaInvocacao, cargasMaxDaInvocacao } from "./dod/invocacoes.js";
 import { FichaDaFera, CargasDoCompanheiro, FichaDaInvocacao } from "./dod/Companheiro.jsx";
 import { RolagemDod, RolagensNaMiniFicha } from "./dod/MiniFichaRolagens.jsx";
@@ -315,13 +315,13 @@ function detalheDoCompanheiro(fichas, salvar, ameacas = null, rolarNoChat = null
     }
     if (!c) return <p style={{ fontSize: 12, color: "#6B5D45", fontStyle: "italic", marginTop: 12 }}>Companheiro sem vínculo (a ficha do dono não o tem mais).</p>;
     const pode = gm || (minhas || []).includes(f.id);
-    const max = cargasDoCompanheiro(f);
+    const max = cargasDoCompanheiro(f, c);
     return (
       <div data-companheiro-na-mesa style={{ marginTop: 10, display: "grid", gap: 8 }}>
         <div style={{ fontSize: 12.5, color: "#6B5D45" }}>{feraPorId(c.fera)?.nome} · companheiro de {f.nome || "—"}</div>
         <CargasDoCompanheiro atual={cargasAtuais(f, c)} max={max} cor={COR_FERA_MESA}
           onMudar={pode ? (n) => salvar({ ...f, companheiros: f.companheiros.map((x) => (x.id === c.id ? { ...x, cargasPerdidas: max - n } : x)) }) : null} />
-        <FichaDaFera fera={feraPorId(c.fera)} cor={COR_FERA_MESA} mestre={pode} />
+        <FichaDaFera fera={feraAjustada(f, c)} cor={COR_FERA_MESA} mestre={pode} ajustes={ajustesDoCompanheiro(f, c)} />
       </div>
     );
   };

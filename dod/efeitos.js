@@ -120,6 +120,10 @@ export const EFEITOS = [
   { id: "tri-pugilista-maratonista", nome: "Maratonista", situacao: "sem armadura nem escudo", desloc: ({ prof }) => 3 + 1.5 * (prof - 2) },
   { id: "cls-pew-pew", expira: "fim", nome: "Pew Pew", situacao: "arma sacada neste turno", danoSe: { descritores: ["ARREMESSAV", "DISPARAV"], valor: "1d6" }, rotulo: "arma sacada" },
   { id: "leg-kishin-forca-impactante", nome: "Força Impactante", situacao: "ATAQUE de FOR contra FOR ou CON", danoSe: { casa: (atk, ctx) => ctx.atributo === "for", valor: ({ prof }) => prof } },
+  // 16/12: talentos do Mestre das Feras que mexem com o companheiro (dod/companheiros.js).
+  { id: "tri-mestre-das-feras-cuidador-de-pet", nome: "Cuidador de Pet", situacao: "alvo adjacente ao seu companheiro", danoAtaque: ({ attr }) => (attr("sab") > 0 ? String(attr("sab")) : null), rotulo: "SAB" },
+  { id: "tri-mestre-das-feras-conexao-poderosa", expira: "cena", nome: "Conexão Poderosa", situacao: "companheiro a até 18 m (4 PE, uma cena)",
+    danoSe: { casa: (atk) => /comandar companheiro/i.test(String(atk?.nome || "")), valor: ({ prof }) => prof }, rotulo: "dano do companheiro" },
   { id: "tri-pugilista-agarradinho", nome: "Agarradinho", situacao: "acertando quem você está Agarrando", danoAtaque: "2d6", rotulo: "CONTUNDENTE" },
   { id: "leg-gorgon-forca-dos-cardumes", expira: "cena", nome: "Força dos Cardumes", situacao: "lutando em maior número", prot: { des: 1 }, acerto: 2 },
   { id: "leg-gnomo-ataque-feroz", expira: "fim", nome: "Ataque Feroz", situacao: "moveu 6 m ou mais antes do ataque", danoArma: "1d6" },

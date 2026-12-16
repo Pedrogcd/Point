@@ -827,3 +827,19 @@ describe("descritor com N escolhido de novo soma (15/12)", async () => {
     assert.deepEqual(modificadoresDoTexto("[Lento 1] [Lento 1]"), [{ id: "lento", n: 2 }]);
   });
 });
+
+it("tokensNoRetangulo pega só tokens com o centro dentro da zona e que posso mexer", async () => {
+  const { tokensNoRetangulo, moverGrupo } = await import("./mesa.js");
+  const objs = [
+    { id: "a", tipo: "imagem", redondo: true, x: 0, y: 0, w: 70, h: 70 },
+    { id: "b", tipo: "imagem", redondo: true, x: 100, y: 0, w: 70, h: 70 },
+    { id: "c", tipo: "imagem", redondo: true, x: 400, y: 400, w: 70, h: 70 },
+    { id: "m", tipo: "imagem", x: 0, y: 0, w: 900, h: 900 },
+    { id: "d", tipo: "imagem", redondo: true, x: 50, y: 50, w: 70, h: 70, travado: true },
+  ];
+  const area = { x: 0, y: 0, w: 200, h: 120 };
+  assert.deepEqual(tokensNoRetangulo(objs, area), ["a", "b", "d"]);
+  assert.deepEqual(tokensNoRetangulo(objs, area, (o) => !o.travado), ["a", "b"]);
+  assert.deepEqual(tokensNoRetangulo(objs, null), []);
+  assert.deepEqual(moverGrupo([{ id: "a", x: 10, y: 20 }], 70, -10), [{ id: "a", x: 80, y: 10 }]);
+});

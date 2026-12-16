@@ -51,6 +51,25 @@
 //             o valor é o id do talento do Comandante que permite a opção
 
 import { efeitosDosItens } from "./itensMagicos.js";
+import { ARMAS, ARMADURAS } from "./compendio.js";
+
+// 16/12: só uma arma de uma mão equipada e nada mais nas mãos (escudo, outra
+// arma, arma de duas mãos). Itens fora do compêndio não contam.
+const ARMAS_POR_NOME = new Map(ARMAS.flatMap((g) => g.itens).filter((a) => a.nome !== "Ataque desarmado").map((a) => [a.nome.toLowerCase(), a]));
+export function umaArmaNumaMao(f) {
+  let maos = 0, armas = 0;
+  for (const x of Array.isArray(f?.itens) ? f.itens : []) {
+    if (x?.estado !== "equipado") continue;
+    const n = String(x.nome || "").trim().toLowerCase();
+    const escudo = ARMADURAS.itens.some((a) => a.tipo === "Escudo" && n.startsWith(a.nome.toLowerCase()));
+    const arma = !escudo && (ARMAS_POR_NOME.get(n) || [...ARMAS_POR_NOME.values()].find((a) => n.startsWith(`${a.nome.toLowerCase()} `)));
+    if (!arma && !escudo) continue;
+    const q = Math.max(1, Math.round(Number(x.qtd) || 1));
+    maos += (escudo ? 1 : Number(arma.maos) || 1) * q;
+    if (arma) armas += q;
+  }
+  return armas === 1 && maos === 1;
+}
 
 export const FISICAS = ["for", "des", "con"];
 export const MENTAIS = ["int", "sab", "car"];
@@ -89,7 +108,8 @@ export const EFEITOS = [
   // ---- situacionais (botão na folha Face) ----------------------------------
   { id: "ben-a-terra-o-imovel-e-eterno", expira: "inicio", nome: "O Imóvel é Eterno", situacao: "não se deslocou neste turno", reducao: 1 },
   { id: "ben-a-mare-forca-equivalente", expira: "cena", nome: "Força Equivalente", situacao: "contra quem feriu você nesta cena", danoAtaque: "2" },
-  { id: "cls-combate-com-uma-arma", expira: "cena", nome: "Combate com uma Arma", situacao: "arma numa mão, a outra livre", protFisicas: 1, danoArma: "1" },
+  // 16/12 (Pedro): liga sozinho quando o Equipamento tem só uma arma de uma mão equipada (sem escudo nem outra arma); o botão fica para armas fora do compêndio.
+  { id: "cls-combate-com-uma-arma", expira: "cena", nome: "Combate com uma Arma", situacao: "arma numa mão, a outra livre", auto: (f) => umaArmaNumaMao(f), protFisicas: 1, danoArma: "1" },
   { id: "cls-pinaculo-defensivo", expira: "cena", nome: "Pináculo Defensivo", situacao: "vestindo armadura (+1 a mais com escudo: anote na redução)", reducao: 1 },
   { id: "cls-armadurado-da-cabeca-aos-pes", nome: "Armadurado da Cabeça aos Pés", situacao: "com armadura pesada", reducao: 2 },
   { id: "cls-trajado", nome: "Trajado", situacao: "armadura leve, sem escudo", reducao: 2 },
@@ -186,6 +206,7 @@ function efeitosDeHabilidades(f) {
   const porId = new Map(presentes.map((e) => [e.id, e]));
   const ativo = (e) => {
     if (!e.situacao) return true;
+    if (e.auto && e.auto(f)) return true;
     const pai = porId.get(e.depende || e.escolha);
     if (e.depende && pai) return ativo(pai);
     if (e.escolha) return !!pai && ativo(pai) && ligados.has(e.id);
@@ -198,7 +219,7 @@ function efeitosDeHabilidades(f) {
     if (e.escolha) return !!pai && ativo(pai);
     return true;
   };
-  return presentes.map((e) => ({ ...e, ativo: ativo(e), botao: botao(e), pai: e.depende || e.escolha ? porId.get(e.depende || e.escolha)?.nome : undefined }));
+  return presentes.map((e) => ({ ...e, ativo: ativo(e), botao: botao(e), autoLigado: !!(e.auto && e.auto(f)), pai: e.depende || e.escolha ? porId.get(e.depende || e.escolha)?.nome : undefined }));
 }
 
 // Atributo que um efeito ativo impõe (o primeiro que tiver o campo), ou null.

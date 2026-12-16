@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { EFEITOS, EFEITOS_RECEBIDOS, efeitosDaFicha, alternarSituacao, quemDa, expirarEfeitos, fimDaCena } from "./efeitos.js";
+import { EFEITOS, EFEITOS_RECEBIDOS, efeitosDaFicha, alternarSituacao, quemDa, expirarEfeitos, fimDaCena, umaArmaNumaMao } from "./efeitos.js";
 import { HABILIDADES_DE_LEGADO } from "./legados.js";
 import { HABILIDADES_DE_TRILHA } from "./trilhas.js";
 import { HABILIDADES_DE_CLASSE } from "./habilidades.js";
@@ -287,4 +287,20 @@ t("13/12: magias só lembrete em \"Magias em você\" não somam nada", () => {
     assert.deepEqual(Object.keys(e).filter((k) => !["id", "magia", "recebido", "expira", "nome", "lembrete", "situacao"].includes(k)), [], id);
   }
 });
+t("16/12: Combate com uma Arma liga sozinho com uma arma de uma mão equipada e a outra mão livre", () => {
+  const base = { atributos: { for: 1, des: 1, con: 0, int: 0, sab: 0, car: 0 }, habilidades: [{ id: "h", nome: "Combate com uma Arma", catalogo: "cls-combate-com-uma-arma" }] };
+  const com = (...itens) => ({ ...base, itens: itens.map(([nome, estado = "equipado"], i) => ({ id: `i${i}`, nome, qtd: "1", estado })) });
+  assert.equal(umaArmaNumaMao(com(["Espada longa"])), true);
+  assert.equal(umaArmaNumaMao(com(["Espada longa"], ["Escudo leve"])), false);
+  assert.equal(umaArmaNumaMao(com(["Espada longa"], ["Adaga"])), false);
+  assert.equal(umaArmaNumaMao(com(["Montante"])), false);
+  assert.equal(umaArmaNumaMao(com(["Espada longa"], ["Escudo leve", "carregado"])), true);
+  const f = com(["Espada longa"]);
+  assert.equal(protecao(f, "des") - protecao(base, "des"), 1);
+  assert.equal(protecao(f, "int") - protecao(base, "int"), 0);
+  assert.ok(extrasDoAtaque(f, { arma: true }).some((x) => x.dados === "1" && /Combate com uma Arma/.test(x.rotulo)));
+  assert.ok(!extrasDoAtaque(com(["Espada longa"], ["Escudo leve"]), { arma: true }).some((x) => /Combate com uma Arma/.test(x.rotulo)));
+});
+
 console.log(`efeitos.test.js: ${n} ok`);
+

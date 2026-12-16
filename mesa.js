@@ -465,6 +465,28 @@ export function acharDescritorPorNome(texto) {
 }
 // Texto de mensagem -> partes: strings e { descritorId, n } (só os
 // colchetes que batem com um descritor; o resto do texto fica como está).
+// 16/12 (Pedro): negrito e itálico no chat, como no Discord:
+// **negrito**, *itálico*, ***os dois*** (e ****ação****, do jeito das
+// notas de narrativa, também vira os dois). Devolve pedaços
+// { texto, negrito, italico }; sem marcação, um pedaço só.
+const RE_MARCACAO = /(\*{2,4})(?=\S)([^\n]*?\S)\1|\*(?=[^\s*])([^*\n]*?[^\s*])\*|\*(?=[^\s*])([^*\s])\*/g;
+export function marcacaoDoTexto(texto) {
+  const t = String(texto ?? "");
+  if (!t.includes("*")) return [{ texto: t, negrito: false, italico: false }];
+  const pedacos = [];
+  let pos = 0;
+  let m;
+  RE_MARCACAO.lastIndex = 0;
+  while ((m = RE_MARCACAO.exec(t))) {
+    if (m.index > pos) pedacos.push({ texto: t.slice(pos, m.index), negrito: false, italico: false });
+    if (m[1]) pedacos.push({ texto: m[2], negrito: true, italico: m[1].length >= 3 });
+    else pedacos.push({ texto: m[3] ?? m[4], negrito: false, italico: true });
+    pos = m.index + m[0].length;
+  }
+  if (pos < t.length) pedacos.push({ texto: t.slice(pos), negrito: false, italico: false });
+  return pedacos.length ? pedacos : [{ texto: t, negrito: false, italico: false }];
+}
+
 export function partesDaMensagem(texto) {
   if (!texto || typeof texto !== "string") return [texto ?? ""];
   const partes = [];

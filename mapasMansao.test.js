@@ -23,7 +23,7 @@ describe("mapas da mansão", () => {
       const daCena = objetosDaCena(objs, p.chave);
       const c = configDaMesa(daCena);
       assert.deepEqual([c.largura, c.altura, c.tamanhoGrade], [p.cols * 70, p.rows * 70, 70]);
-      const imgs = daCena.filter((o) => o.tipo === "imagem");
+      const imgs = daCena.filter((o) => o.tipo === "imagem" && o.id === `${p.chave}-mapa`);
       assert.equal(imgs.length, 1);
       if (p.imagem) assert.equal(imgs[0].url, `${PASTA_MAPAS}${p.imagem}`);
       else assert.ok(imgs[0].url.startsWith("data:image/svg+xml"));
@@ -34,10 +34,14 @@ describe("mapas da mansão", () => {
   });
   it("térreo e 1º andar em escala 2: o dobro do tamanho na Mesa", () => {
     const ps = planosDaMansao().filter((p) => ["mansao-terreo", "mansao-andar1"].includes(p.chave));
-    assert.deepEqual(ps.map((p) => [p.cols, p.rows]), [[68, 44], [68, 44]]);
+    assert.deepEqual(ps.map((p) => [p.cols, p.rows]), [[68, 67], [68, 44]]);
     const objs = objetosDaMansao({ g: 70 });
     const img = objs.find((o) => o.id === "mansao-terreo-mapa");
     assert.deepEqual([img.w, img.h], [68 * 70, 44 * 70]);
+    // a frente da mansão fica logo abaixo do térreo, na mesma largura
+    const frente = objs.find((o) => o.id === "mansao-terreo-mapa-2");
+    assert.ok(frente.url.endsWith("frente.jpg"));
+    assert.deepEqual([frente.x, frente.y, frente.w, frente.h], [0, 44 * 70, 68 * 70, 23 * 70]);
     // a parede de cima da ala oeste (y = 5 na imagem) cai em y = 10 da Mesa
     assert.ok(objs.some((o) => o.cena === "mansao-terreo" && !o.porta && o.pontos?.[0]?.[1] === 10 * 70 && o.pontos?.[1]?.[1] === 10 * 70));
   });

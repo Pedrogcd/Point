@@ -2527,12 +2527,22 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
   }
 
   // Delete/Backspace apaga a imagem (ou, 08/12, a área) selecionada; setas
-  // andam com ela um quadrado; Enter/Esc confirmam ou cancelam a régua do token.
+  // andam com ela um quadrado; Enter (ou Espaço)/Esc confirmam ou cancelam a
+  // régua do token.
   useEffect(() => {
     function tecla(ev) {
       const alvoTag = ev.target?.tagName;
       if (alvoTag === "INPUT" || alvoTag === "TEXTAREA" || alvoTag === "SELECT" || ev.target?.isContentEditable) return;
       if (regua?.pronta && ev.key === "Enter") { ev.preventDefault(); moverTokenPelaRegua(); return; }
+      // 16/12 (Pedro): Espaço também leva o token até a ponta — com a régua
+      // pronta ou ainda no meio do arraste (aí encerra o arraste junto).
+      if (regua?.tokenId && (ev.key === " " || ev.code === "Space")) {
+        ev.preventDefault();
+        if (ev.repeat) return;
+        if (gestoRef.current?.tipo === "regua") gestoRef.current = null;
+        if (regua.fim[0] !== regua.inicio[0] || regua.fim[1] !== regua.inicio[1]) moverTokenPelaRegua();
+        return;
+      }
       if (regua && ev.key === "Escape") { setRegua(null); return; }
       // 08/12: Esc fecha o pop-up do token e tira a seleção.
       if (ev.key === "Escape" && (tokenAberto || selecionadoId || areaSelId)) { setTokenAberto(null); setSelecionadoId(null); setAreaSelId(null); return; }
@@ -3265,12 +3275,12 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
           </div>
         )}
 
-        {/* 08/12: régua do token pronta — Enter (ou Mover) leva o token até a ponta. */}
+        {/* 08/12: régua do token pronta — Enter, Espaço (16/12) ou Mover leva o token até a ponta. */}
         {regua?.pronta && (() => {
           const o = objetos.find((x) => x.id === regua.tokenId);
           return (
             <div className="mesa-hud" data-regua-pronta style={{ ...barraFlutuante, bottom: 76, left: "50%", transform: "translateX(-50%)", alignItems: "center", padding: "6px 10px", gap: 8, maxWidth: "calc(100% - 24px)", flexWrap: "wrap", justifyContent: "center" }} onPointerDown={(e) => e.stopPropagation()}>
-              <span style={{ color: PARCHMENT }}>{textoDistancia(medirDistancia(regua.inicio, regua.fim, config))} · <strong>Enter</strong> leva {o?.nome || "o token"} até a ponta · <strong>Esc</strong> cancela</span>
+              <span style={{ color: PARCHMENT }}>{textoDistancia(medirDistancia(regua.inicio, regua.fim, config))} · <strong>Enter</strong> ou <strong>Espaço</strong> leva {o?.nome || "o token"} até a ponta · <strong>Esc</strong> cancela</span>
               <button type="button" onClick={moverTokenPelaRegua} style={{ padding: "6px 12px", borderRadius: 8, border: "none", background: PURPLE, color: PANEL, cursor: "pointer" }}>Mover</button>
               <button type="button" onClick={() => setRegua(null)} style={{ padding: "6px 12px", borderRadius: 8, border: `1px solid ${LINE}`, background: "#fff", color: PARCHMENT, cursor: "pointer" }}>Cancelar</button>
             </div>

@@ -1087,7 +1087,7 @@ function BarraDePlanos({ gm, cenas, cenaAtual, cenaJogadores, objetos, jogadores
         })}
         <button type="button" onClick={aoNova} title="Novo plano" aria-label="Novo plano" style={mini}><Plus size={14} /></button>
         {gm && aoMontarMansao && !cenas.some((c) => String(c.id).startsWith("mansao-")) && (
-          <button type="button" onClick={aoMontarMansao} title="Montar campanha: Mansão (10 planos com mapas, paredes e portas)" data-montar-mansao style={mini}><Castle size={14} /> Mansão</button>
+          <button type="button" onClick={aoMontarMansao} title="Montar campanha: Mansão (12 planos com mapas, paredes e portas)" data-montar-mansao style={mini}><Castle size={14} /> Mansão</button>
         )}
         <span style={{ flex: 1 }} />
         <button type="button" onClick={() => setAberto((v) => !v)} aria-expanded={aberto} title="Onde estão os jogadores" style={mini}>
@@ -1234,14 +1234,15 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
     salvar({ id: idDaCena(chave), tipo: "cena", nome, ordem: Math.max(0, ...cenas.map((c) => c.ordem ?? 0)) + 1 });
     verCena(chave);
   }
-  // 15/12 (Pedro): monta os 10 planos da mansão (pátio, arredores e andares)
+  // 15/12 (Pedro): monta os planos da mansão (pátio, arredores e andares)
+  // 16/12: agora 12, com as imagens do Pedro de fundo.
   // com mapa, paredes e portas. Ids fixos: montar de novo refaz o desenho.
   function montarMansao() {
     if (!gm) return;
     const ja = objetos.some((o) => typeof o.id === "string" && o.id.startsWith(`cena:${PREFIXO_MANSAO}`));
     const pergunta = ja
-      ? "Os planos da mansão já existem. Refazer mapas, paredes e portas? (Tokens e desenhos ficam; portas voltam a ficar fechadas.)"
-      : "Criar os 10 planos da mansão (pátio, labirinto, praça, floresta, térreo, 3 andares e 2 subsolos) com mapas, paredes e portas?";
+      ? "Os planos da mansão já existem. Refazer mapas, paredes e portas com as imagens novas? (Tokens e desenhos ficam; portas voltam a ficar fechadas.)"
+      : "Criar os 12 planos da mansão (pátio, labirinto, jardim, floresta, térreo, 3 andares, telhado, 2 subsolos e câmaras de pedra) com mapas, paredes e portas?";
     if (!window.confirm(pergunta)) return;
     const maior = Math.max(0, ...cenas.map((c) => c.ordem ?? 0));
     const novos = objetosDaMansao({ g: 70, ordemInicial: maior + 1 }).map((o) => {

@@ -23,7 +23,7 @@ import {
   ACERTOS_POR_TIPO, computeAcertoTipo,
   PROC_ABILITIES, categoriaDaHabilidade, CATEGORIA_ORDEM, PROC_ABILITIES_AGRUPADAS, MAX_PROCS,
   TIPOS_ATAQUE, BASE_ATTACK_TYPES,
-  attrBonus, computeMaxHP, computeMaxSP, computeMaxMana, MANA_MIN, MANA_MAX, parseFlatBonus, quebrarMana, repararMana,
+  attrBonus, computeMaxHP, computeMaxSP, computeMaxMana, comRecursosCalculados, MANA_MIN, MANA_MAX, parseFlatBonus, quebrarMana, repararMana,
   quebrarSP, repararSP,
   limiarDaHabilidade, attrLabelDaHabilidade, findTriggeredProc, computeStat, rollSuccessDice,
   defaultAttacksForCharacter, temDescritor, rolarComSortudo, resolveAtaque, resolveRolagemDefesa,
@@ -7012,7 +7012,7 @@ export function CharacterSheet({ character, onBack, onEdit, onRequestDelete, onR
             {onUpdateCharacter && character.habilidadePrincipal === "cla-corvus" && (() => {
               const hpAtual = character.hp?.current ?? computeMaxHP(character);
               const mpAtual = character.mp?.current ?? 0;
-              const mpMax = character.mp?.max ?? 3;
+              const mpMax = computeMaxMana(character);
               const podeConverter = hpAtual > 0 && mpAtual < mpMax;
               return (
                 <Btn
@@ -13400,6 +13400,8 @@ export default function App({ onTrocarSite = null } = {}) {
     setSelectedId(nav.selectedId ?? null);
   });
   const [editingChar, setEditingChar] = useState(null);
+  // 16/12: a Mesa (mini ficha, barras do token) vê HP/MP/SP com o máximo calculado.
+  const personagensDaMesa = useMemo(() => characters.map(comRecursosCalculados), [characters]);
   const [factionFilter, setFactionFilter] = useState("Todos");
   const [grupoFilter, setGrupoFilter] = useState("c"); // abre no Grupo C (campanha principal)
   // Ver como Jogador ou GM: esconde/mostra o conteúdo do mestre no Mundo e
@@ -14340,7 +14342,7 @@ export default function App({ onTrocarSite = null } = {}) {
 
         {tab === "mesa" && (
           <MesaView
-            gm={gm} personagens={characters} supabase={supabase} resolverImagem={assetUrl}
+            gm={gm} personagens={personagensDaMesa} supabase={supabase} resolverImagem={assetUrl}
             npcs={npcsDaMesa}
             onAbrirFicha={(characterId) => setFichaMesaId(characterId)}
             onAtualizarFicha={updateCharacterFields}

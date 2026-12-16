@@ -1829,3 +1829,17 @@ describe("Sortudo/Azarado acumulados", () => {
     assert.equal(sortudoDoAtacante({ descritores: ["sortudo_fisico"] }, ["magia"], true), 0);
   });
 });
+
+describe("comRecursosCalculados (16/12)", () => {
+  it("troca o máximo salvo pelo calculado e limita o atual", async () => {
+    const { comRecursosCalculados, computeMaxSP, computeMaxHP } = await import("./engine.js");
+    const c = withDescritores({ ...makeCharacter(), sp: { current: 3, max: 3 }, hp: { current: 9, max: 9 } }, ["sp_maximo_1"]);
+    const r = comRecursosCalculados(c);
+    assert.equal(r.sp.max, computeMaxSP(c));
+    assert.equal(r.sp.max, 4);
+    assert.equal(r.sp.current, 3);
+    assert.equal(r.hp.max, computeMaxHP(c));
+    assert.equal(r.hp.current, r.hp.max);
+    assert.equal(comRecursosCalculados(null), null);
+  });
+});

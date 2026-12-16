@@ -12,7 +12,7 @@ import { ARMADURAS } from "./compendio.js";
 import { PROFICIENCIAS_DO_LEGADO as PROF_LEG, ESCOLHAS_DE_PROFICIENCIA as ESC_LEG, HABILIDADES_DE_LEGADO } from "./legados.js";
 import { PROFICIENCIAS_DO_ANTECEDENTE, ESCOLHAS_DO_ANTECEDENTE, eventoInicial } from "./antecedentes.js";
 import { bonusDeAtributoDosItens, pvDosItens } from "./itensMagicos.js";
-import { EQUIPAMENTO_DE_HABILIDADE, periciasDaClasse, protecoesDaClasse, aptidoesDaClasse, nomeDaClasse, escolhidosDaClasse, profDaClasse } from "./classesProf.js";
+import { EQUIPAMENTO_DE_HABILIDADE, periciasDaClasse, protecoesDaClasse, aptidoesDaClasse, nomeDaClasse, escolhidosDaClasse, profDaClasse, armaDaTroca } from "./classesProf.js";
 
 // Proficiências fixas e "à sua escolha" do legado, herança, talento e antecedente.
 export const PROFICIENCIAS_DO_LEGADO = { ...PROF_LEG, ...PROFICIENCIAS_DO_ANTECEDENTE,
@@ -233,6 +233,7 @@ export function equipamentoAutomatico(f) {
   const por = (k, nome, fonte) => { if (!out[k].some((x) => x.nome.toLowerCase() === nome.toLowerCase())) out[k].push({ nome, fonte }); };
   const p = profDaClasse(f);
   if (p) for (const k of ["armas", "armaduras", "escudos"]) for (const n of p[k] || []) por(k, n, nomeDaClasse(f.classe));
+  if (p && armaDaTroca(f)) por("armas", armaDaTroca(f), `${nomeDaClasse(f.classe)} (troca de perícia)`);
   for (const h of f?.habilidades || []) {
     const e = EQUIPAMENTO_DE_HABILIDADE[h.nome];
     if (e) for (const k of ["armas", "armaduras", "escudos"]) for (const n of e[k] || []) por(k, n, h.nome);

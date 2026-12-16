@@ -98,7 +98,7 @@ describe("Item do compêndio no Equipamento (16/12)", () => {
   let n = 0; const id = () => `i${++n}`;
   it("catálogo agrupado, sem escudo repetido nas armas", () => {
     const grupos = CATALOGO_DE_ITENS.map((g) => g.grupo);
-    assert.deepEqual(grupos, ["Armas simples", "Armas marciais", "Armas de fogo", "Armas regionais", "Armaduras leves", "Armaduras pesadas", "Escudos"]);
+    assert.deepEqual(grupos, ["Armas simples", "Armas marciais", "Armas de fogo", "Armas regionais", "Armaduras leves", "Armaduras pesadas", "Escudos", "Equipamentos diversos", "Munição", "Poções e consumíveis", "Venenos", "Engenhocas magitec"]);
     const nomes = CATALOGO_DE_ITENS.flatMap((g) => g.itens.map((x) => x.nome));
     assert.equal(nomes.filter((x) => x === "Escudo leve").length, 1);
     assert.equal(CATALOGO_DE_ITENS[0].itens.find((x) => x.nome === "Besta leve").resumo, "1d6 · vol 2 · T$ 35");
@@ -113,5 +113,15 @@ describe("Item do compêndio no Equipamento (16/12)", () => {
     assert.equal(f.itens[0].qtd, "2");
     f = { ...f, ...porItemDoCompendio(f, "Cota de malha", id) };
     assert.equal(f.itens[1].descritores, "Barulhenta");
+  });
+  it("itens diversos, poções e engenhocas entram com volume e efeito resumido", () => {
+    let f = { itens: [] };
+    f = { ...f, ...porItemDoCompendio(f, "Poção de cura", id) };
+    f = { ...f, ...porItemDoCompendio(f, "Bolsão", id) };
+    f = { ...f, ...porItemDoCompendio(f, "Virotes de besta (20)", id) };
+    assert.deepEqual(f.itens.map((x) => [x.nome, x.vol, x.descritores]), [
+      ["Poção de cura", "1", "cura 2d4+2 PV (p. 233)"], ["Bolsão", "2", "+20 de limite de volume; itens de até 5 (p. 236)"], ["Virotes de besta (20)", "1", "perdida ao disparar (p. 231)"]]);
+    const nomes = CATALOGO_DE_ITENS.flatMap((g) => g.itens.map((x) => x.nome));
+    assert.equal(new Set(nomes).size, nomes.length);
   });
 });

@@ -1,7 +1,7 @@
 // Equipamento inicial (Livro Básico: classes p. 132, 140, 148; antecedentes
 // p. 122–128): o que vai para o Inventário com "Pôr no inventário".
 // Cada linha da classe é um item fixo ou uma escolha (a)/(b).
-import { ARMAS, ARMADURAS } from "./compendio.js";
+import { ARMAS, ARMADURAS, OUTROS_ITENS } from "./compendio.js";
 import { antecedentePorNome } from "./antecedentes.js";
 import { armasAutomaticas, TIPOS_DE_DANO, equipamentoAutomatico, valorDoAtributo, bonusDeProficiencia, nivelDaFicha } from "./skyfall.js";
 
@@ -126,8 +126,12 @@ const semTraco = (v) => (v == null || v === "—" ? "" : String(v));
 export const CATALOGO_DE_ITENS = [
   ...ARMAS.map((g) => ({ grupo: g.grupo, itens: g.itens.filter((x) => x.nome !== "Ataque desarmado" && !/^Escudo/.test(x.nome)).map((x) => ({ nome: x.nome, resumo: [x.dano, semTraco(x.volume) && `vol ${x.volume}`, semTraco(x.preco)].filter(Boolean).join(" · ") })) })),
   ...[["Armaduras leves", "Leve"], ["Armaduras pesadas", "Pesada"], ["Escudos", "Escudo"]].map(([grupo, tipo]) => ({ grupo, itens: ARMADURAS.itens.filter((x) => x.tipo === tipo).map((x) => ({ nome: x.nome, resumo: [`RD ${x.reducao}`, `vol ${x.volume}`, semTraco(x.preco)].filter(Boolean).join(" · ") })) })),
+  ...OUTROS_ITENS.map((g) => ({ grupo: g.grupo, itens: g.itens.map((x) => ({ nome: x.nome, resumo: [`vol ${x.volume}`, x.preco].join(" · ") })) })),
 ];
+const OUTRO_DO_COMPENDIO = new Map(OUTROS_ITENS.flatMap((g) => g.itens.map((x) => [x.nome.toLowerCase(), { ...x, pagina: g.pagina }])));
 export function linhaDoCompendio(nome, novoId) {
+  const o = OUTRO_DO_COMPENDIO.get(String(nome || "").toLowerCase());
+  if (o) return { id: novoId("item"), nome: o.nome, qtd: "1", vol: String(o.volume), frag: "", descritores: o.efeito ? `${o.efeito} (p. ${o.pagina})` : "", estado: "carregado" };
   const c = DO_COMPENDIO.get(String(nome || "").toLowerCase());
   return { id: novoId("item"), nome: c?.nome || nome, qtd: "1", vol: c && semTraco(c.volume) ? String(c.volume) : "", frag: "", descritores: c ? semTraco(c.descritores) : "", estado: "carregado" };
 }

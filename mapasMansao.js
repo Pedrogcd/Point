@@ -153,7 +153,7 @@ const PLANOS_COM_IMAGEM = [
   },
   {
     // 120 (Tom Cartos): térreo.
-    chave: "mansao-terreo", nome: "Mansão · Térreo", imagem: "terreo.jpg", cols: 34, rows: 22,
+    chave: "mansao-terreo", nome: "Mansão · Térreo", imagem: "terreo.jpg", cols: 34, rows: 22, escala: 2,
     paredes: [
       h(5, 3, 29), v(3, 5, 13), h(13, 3, 11), h(13, 12, 13),
       [[8, 13], [8, 16], [15, 16], [15, 17], [19, 17], [19, 16], [26, 16]],
@@ -175,7 +175,7 @@ const PLANOS_COM_IMAGEM = [
   },
   {
     // 121 (Tom Cartos): 1º andar.
-    chave: "mansao-andar1", nome: "Mansão · 1º andar", imagem: "andar1.jpg", cols: 34, rows: 22,
+    chave: "mansao-andar1", nome: "Mansão · 1º andar", imagem: "andar1.jpg", cols: 34, rows: 22, escala: 2,
     paredes: [
       h(5, 3, 15), h(1, 9, 23), v(9, 1, 5), v(11, 1, 5), v(15, 1, 5), v(19, 1, 5), v(23, 1, 5), h(5, 18, 29),
       v(3, 5, 13), h(9, 3, 12), v(6, 5, 9), v(9, 5, 9), v(12, 5, 9),
@@ -267,8 +267,23 @@ export function paredesDoPlanoComImagem(p) {
   return { segmentos: segs, portas };
 }
 
+// 16/12 (Pedro): "escala" aumenta o plano na Mesa. Com escala 2, cada
+// quadrado desenhado na imagem vale 2x2 quadrados da Mesa (o mapa fica
+// com o dobro do tamanho); paredes e portas acompanham.
+function comEscala(p) {
+  const e = p.escala || 1;
+  if (e === 1) return p;
+  const pt = ([x, y]) => [x * e, y * e];
+  return {
+    ...p, cols: p.cols * e, rows: p.rows * e,
+    origem: p.origem ? pt(p.origem) : undefined,
+    paredes: (p.paredes || []).map((l) => l.map(pt)),
+    portas: (p.portas || []).map((d) => d.map(pt)),
+  };
+}
+
 export function planosDaMansao() {
-  const [patio, ...resto] = PLANOS_COM_IMAGEM;
+  const [patio, ...resto] = PLANOS_COM_IMAGEM.map(comEscala);
   return [patio, labirinto(), ...resto];
 }
 

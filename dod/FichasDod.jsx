@@ -2921,9 +2921,12 @@ export function Ficha({ f, salvar, rolarNoChat, falarNoChat, onVoltar, gm, rotul
   );
 }
 
-export default function FichasDod({ dados, gm }) {
+export default function FichasDod({ dados, gm, abertaId: abertaExterna, setAbertaId: setAbertaExterna }) {
   const { fichas, campanhas = [], salvarCampanhas, salvar, apagar, rolarNoChat, falarNoChat, erro } = dados;
-  const [abertaId, setAbertaId] = useState(null);
+  const [abertaLocal, setAbertaLocal] = useState(null);
+  const controlada = typeof setAbertaExterna === "function";
+  const abertaId = controlada ? abertaExterna : abertaLocal;
+  const setAbertaId = controlada ? setAbertaExterna : setAbertaLocal;
   const aberta = fichas.find((f) => f.id === abertaId) || null;
   return (
     <div>

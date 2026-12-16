@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import App from "./point-amaranth-app.jsx";
 import DodApp from "./DodApp.jsx";
@@ -21,10 +21,25 @@ function Raiz() {
     salvarSiteAtivo(novo);
     setNoPortal(false);
     try { sessionStorage.setItem("point-portal-visto", "1"); } catch (e) { /* ok */ }
-    try { window.history.replaceState(null, "", urlComSite(window.location.href, novo)); } catch (e) { /* ok */ }
+    // 16/12: trocar de site vira uma entrada no histórico (o "voltar" volta ao outro site).
+    try {
+      const url = urlComSite(window.location.href, novo);
+      if (siteDaUrl(window.location.search) && siteDaUrl(window.location.search) !== novo) window.history.pushState({}, "", url);
+      else window.history.replaceState(window.history.state, "", url);
+    } catch (e) { /* ok */ }
     window.scrollTo(0, 0);
     setSite(novo);
   };
+  useEffect(() => {
+    const onPop = () => {
+      const daUrl = siteDaUrl(window.location.search);
+      if (!daUrl) return;
+      setNoPortal(false);
+      setSite((atual) => { if (atual === daUrl) return atual; salvarSiteAtivo(daUrl); return daUrl; });
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
   if (noPortal) {
     return <Portal ultimo={site} onEntrar={(novo, modo) => { salvarModoDoSite(novo, modo); trocar(novo); setNoPortal(false); }} />;
   }

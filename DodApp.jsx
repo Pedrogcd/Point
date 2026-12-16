@@ -4,6 +4,7 @@
 // criada (aba Fichas mostra o esqueleto), a aba Sistema resume as regras com
 // as nossas palavras (o livro é comercial: nada de texto copiado dele aqui,
 // o site é público) e a aba Plano lista o que falta decidir e construir.
+import { useHistoricoDeNavegacao } from "./historicoNavegacao.js";
 import React, { useEffect, useMemo, useState } from "react";
 import { Music, Images, Sun, Moon, Skull, ScrollText, BookOpen, ListChecks, Swords, Heart, Sparkles, Flame, Shield, Users, Feather, ArrowLeftRight, Eye, EyeOff, Lock, Map as MapIcon, X as XIcon } from "lucide-react";
 import MesaView, { CampoConta } from "./MesaView.jsx";
@@ -329,6 +330,14 @@ function detalheDoCompanheiro(fichas, salvar, ameacas = null, rolarNoChat = null
 
 export default function DodApp({ onTrocarSite }) {
   const [aba, setAba] = useState("inicio");
+  // 16/12: ficha aberta fica aqui (não dentro de FichasDod) para o "voltar"
+  // do navegador lembrar dela junto com a aba.
+  const [fichaAbertaId, setFichaAbertaId] = useState(null);
+  useHistoricoDeNavegacao("navDod", { aba, ficha: aba === "fichas" ? fichaAbertaId : null }, (nav) => {
+    setAba(nav.aba || "inicio");
+    setFichaAbertaId(nav.ficha ?? null);
+  });
+  useEffect(() => { if (aba !== "fichas") setFichaAbertaId(null); }, [aba]);
   const dadosFichas = useFichasDod(supabase);
   // Fichas no formato que a Mesa espera (id, name, imageUrl), com o PV.
   const personagensMesa = dadosFichas.fichas.map((f) => ({
@@ -422,7 +431,7 @@ export default function DodApp({ onTrocarSite }) {
       {aba === "mesa" && fichaPopup && <FichaPopup ficha={fichaPopup} dados={dadosFichas} gm={modo === "gm"} onFechar={() => setFichaPopupId(null)} />}
       <main style={{ maxWidth: 1180, margin: "0 auto", padding: "22px 16px 40px", display: aba === "mesa" ? "none" : "block" }}>
         {aba === "inicio" && <Inicio irPara={setAba} />}
-        {aba === "fichas" && <FichasDod dados={dadosFichas} gm={modo === "gm"} />}
+        {aba === "fichas" && <FichasDod dados={dadosFichas} gm={modo === "gm"} abertaId={fichaAbertaId} setAbertaId={setFichaAbertaId} />}
         {aba === "sistema" && <Sistema />}
         {aba === "compendio" && <CompendioDod fichas={dadosFichas.fichas} salvar={dadosFichas.salvar} />}
         {aba === "plano" && <Plano />}

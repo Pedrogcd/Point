@@ -1,4 +1,6 @@
-// 15/12/2026 (Pedro): mapas simples da campanha da mansão (DoD).
+// 15/12/2026 (Pedro): mapas da campanha da mansão (DoD). 16/12: os planos
+// passaram a usar as imagens do Pedro (ver PLANOS_COM_IMAGEM); só o
+// labirinto continua desenhado aqui.
 // Cada plano é desenhado aqui em células da grade: cômodos retangulares,
 // portas, vãos abertos e obstáculos. Daqui saem a imagem do mapa (SVG em
 // data URL, camada "mapa"), as paredes e as portas da Mesa (paredes.js).
@@ -72,74 +74,6 @@ export function paredesDoPlano(p, { semBlocos = false } = {}) {
   return { segmentos: juntarArestas([...set]), portas: p.portas || [] };
 }
 
-// ---- mansão ---------------------------------------------------------
-// Todos os andares: 30 x 20 células, corredor no meio (linhas 9 a 11),
-// cômodos em cima e embaixo nas larguras 5, 4, 12, 4, 5. A escadaria fica
-// sempre no mesmo lugar (embaixo, x 5 a 9), para os andares baterem.
-const LARGURAS = [5, 4, 12, 4, 5];
-const COR_PISO = ["#e8dcc4", "#e2d3b6", "#ddd0b8", "#e6d8bf", "#dfd2bc"];
-
-function andar(chave, nome, cima, baixo, { salao = false, fundo = "#3a3129", subsolo = false } = {}) {
-  const comodos = [];
-  const portas = [];
-  const vaos = [];
-  const marcas = [];
-  let x = 0;
-  LARGURAS.forEach((w, i) => {
-    const nomeCima = cima[i];
-    const nomeBaixo = baixo[i];
-    const alto = salao && i === 2;
-    if (alto) {
-      comodos.push({ x, y: 0, w, h: 20, nome: nomeCima, piso: "#efe3c8" });
-      vaos.push({ x, y: 9, v: true, len: 2 }, { x: x + w, y: 9, v: true, len: 2 });
-      portas.push({ x: x + 5, y: 20, v: false, len: 2 });
-      marcas.push({ x: x + 6, y: 2.2, texto: "Escadaria principal ↑" }, { x: x + 6, y: 19.2, texto: "Porta principal · Pátio" });
-    } else {
-      comodos.push({ x, y: 0, w, h: 9, nome: nomeCima, piso: COR_PISO[i] });
-      comodos.push({ x, y: 11, w, h: 9, nome: nomeBaixo, piso: COR_PISO[(i + 2) % 5] });
-      const meio = x + Math.floor(w / 2) - (w >= 8 ? 1 : 0);
-      const len = w >= 8 ? 2 : 1;
-      portas.push({ x: meio, y: 9, v: false, len }, { x: meio, y: 11, v: false, len });
-    }
-    x += w;
-  });
-  marcas.push({ x: 7, y: 15.5, texto: subsolo ? "Escada de serviço ↑↓" : "Escada ↑↓" });
-  return { chave, nome, cols: 30, rows: 20, fundo, piso: "#cfc2a8", comodos, portas, vaos, marcas, corredor: { y: 9, h: 2, nome: "Corredor" } };
-}
-
-// ---- área externa -------------------------------------------------------
-function patio() {
-  const cols = 40;
-  const rows = 28;
-  const vaos = [
-    { x: 18, y: 0, v: false, len: 4 },
-    { x: 0, y: 12, v: true, len: 4 },
-    { x: 40, y: 12, v: true, len: 4 },
-    { x: 18, y: 28, v: false, len: 4 },
-    { x: 4, y: 28, v: false, len: 3 },
-    { x: 33, y: 28, v: false, len: 3 },
-  ];
-  const blocos = [
-    { x: 18, y: 12, w: 4, h: 4, tipo: "fonte" },
-    { x: 6, y: 5, w: 2, h: 2, tipo: "canteiro" }, { x: 32, y: 5, w: 2, h: 2, tipo: "canteiro" },
-    { x: 6, y: 21, w: 2, h: 2, tipo: "canteiro" }, { x: 32, y: 21, w: 2, h: 2, tipo: "canteiro" },
-  ];
-  const enfeites = [
-    { x: 14, y: 3, w: 12, h: 3, nome: "Palanque", cor: "#b89463" },
-    { x: 4, y: 9, w: 6, h: 10, nome: "Arena das gincanas", cor: "#cdb98b" },
-    { x: 30, y: 9, w: 6, h: 10, nome: "Tendas", cor: "#d9c7a0" },
-  ];
-  const marcas = [
-    { x: 20, y: 1, texto: "↑ Mansão (porta principal)" },
-    { x: 2.5, y: 14, texto: "← Labirinto" },
-    { x: 37.3, y: 14, texto: "Praça das estátuas →" },
-    { x: 20, y: 27, texto: "↓ Floresta densa" },
-    { x: 5.5, y: 27, texto: "↓ Campos de caça" },
-    { x: 34.5, y: 27, texto: "↓ Campos de caça" },
-  ];
-  return { chave: "mansao-patio", nome: "Pátio", cols, rows, fundo: "#7d9a5a", piso: "#a7b47a", vaos, blocos, enfeites, marcas, sebe: true };
-}
-
 // Labirinto perfeito (backtracker com semente fixa): 13 x 9 salas de 2x2.
 function labirinto() {
   const mc = 13;
@@ -178,78 +112,164 @@ function labirinto() {
   };
 }
 
-function praca() {
-  const cols = 30;
-  const rows = 22;
-  const blocos = [{ x: 14, y: 10, w: 2, h: 2, tipo: "fonte" }];
-  const anel = [[11, 7], [18, 7], [11, 14], [18, 14], [9, 10], [20, 10], [14, 5], [15, 16]];
-  const aleia = [];
-  for (let y = 3; y <= 18; y += 3) aleia.push([4, y], [25, y]);
-  for (let x = 7; x <= 22; x += 3) aleia.push([x, 2], [x, 19]);
-  for (const [x, y] of [...anel, ...aleia]) blocos.push({ x, y, w: 1, h: 1, tipo: "estatua" });
-  return {
-    chave: "mansao-praca", nome: "Praça das estátuas", cols, rows, fundo: "#8a8a80", piso: "#c9c4b4", blocos, sebe: true,
-    vaos: [{ x: 13, y: rows, v: false, len: 4 }],
-    enfeites: [{ x: 8, y: 6, w: 14, h: 10, nome: "", cor: "#d6d0bf" }],
-    marcas: [{ x: 15, y: rows - 0.6, texto: "↓ Pátio" }],
-  };
+// ---- planos com imagem ------------------------------------------------------
+// 16/12/2026 (Pedro): os mapas da mansão e dos arredores agora usam as
+// imagens que o Pedro mandou (ficam no Storage do Supabase, pasta
+// retratos/mapas/mansao/, fora do repositório). Cada plano diz quantas
+// células a imagem tem (cols x rows): a imagem ocupa o plano inteiro e a
+// grade da Mesa bate com a grade desenhada. Paredes são linhas (pontos em
+// células, podem ser frações); portas são segmentos que abrem um buraco
+// na parede onde caem. "origem" desloca coordenadas medidas na imagem
+// inteira (a 118 foi recortada em 5 blocos).
+const BASE_SUPABASE = (typeof import.meta !== "undefined" && import.meta.env?.VITE_SUPABASE_URL) || "https://ucadqfozmsflcrudnfee.supabase.co";
+export const PASTA_MAPAS = `${BASE_SUPABASE}/storage/v1/object/public/retratos/mapas/mansao/`;
+
+const r = (x0, y0, x1, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]];
+const h = (y, x0, x1) => [[x0, y], [x1, y]];
+const v = (x, y0, y1) => [[x, y0], [x, y1]];
+// portas de 1 célula numa linha horizontal (y) ou vertical (x)
+const ph = (y, ...xs) => xs.map((x) => [[x, y], [x + 1, y]]);
+const pv = (x, ...ys) => ys.map((y) => [[x, y], [x, y + 1]]);
+
+const PLANOS_COM_IMAGEM = [
+  {
+    // 117: trilha, lago com estátuas, celeiro e mesas redondas.
+    chave: "mansao-patio", nome: "Pátio das gincanas", imagem: "patio.jpg", cols: 17, rows: 28,
+    paredes: [r(10.75, 9.5, 15.87, 18.48)],
+    portas: [[[10.75, 11.5], [10.75, 12.6]]],
+  },
+  {
+    // 119: jardim com fonte, lago, canteiro em pentagrama. Aberto.
+    chave: "mansao-praca", nome: "Jardim", imagem: "jardim.jpg", cols: 28, rows: 28, paredes: [], portas: [],
+  },
+  {
+    // 116: floresta, lamaçal com riacho e a praça murada das estátuas.
+    chave: "mansao-floresta", nome: "Floresta e praça das estátuas", imagem: "floresta.jpg", cols: 28, rows: 28,
+    paredes: [
+      [[14, 26.32], [14, 16.8], [14.56, 16.1], [19.53, 16.1]],
+      [[20.23, 16.1], [24.64, 16.1], [26.25, 18.06], [26.25, 26.32], [14, 26.32]],
+    ],
+    portas: [],
+  },
+  {
+    // 120 (Tom Cartos): térreo.
+    chave: "mansao-terreo", nome: "Mansão · Térreo", imagem: "terreo.jpg", cols: 34, rows: 22,
+    paredes: [
+      h(5, 3, 29), v(3, 5, 13), h(13, 3, 11), h(13, 12, 13),
+      [[8, 13], [8, 16], [15, 16], [15, 17], [19, 17], [19, 16], [26, 16]],
+      v(14, 10, 16), v(12, 5, 11), h(11, 10, 14), v(10, 10, 13), v(13, 11, 12),
+      h(10, 14, 20), v(20, 10, 16), h(11, 20, 26), v(22, 5, 11),
+      v(29, 5, 9), [[26, 9], [31, 9], [31, 13], [26, 13]], v(26, 9, 16),
+      v(11, 1, 4), h(1, 11, 22), [[22, 1], [22, 3], [24, 3], [24, 5]], h(4, 11, 16), v(16, 1, 4), v(18, 1, 4), [[18, 4], [20, 4], [20, 5]],
+      h(1, 8, 11), v(8, 1, 3), h(3, 5, 11), v(5, 3, 5), v(7, 3, 5),
+      h(7, 3, 12), v(6, 5, 7), v(9, 5, 7), v(11, 5, 7),
+      h(8, 5, 11), v(5, 8, 10), v(8, 8, 10), v(11, 8, 10),
+      h(10, 4, 11), v(4, 10, 13), v(6, 10, 13),
+    ],
+    portas: [
+      ...ph(5, 9, 19), [[3, 7], [3, 9]], ...ph(13, 9), [[16.5, 17], [17.5, 17]],
+      ...pv(12, 9), ...ph(11, 13), ...pv(20, 13), ...ph(11, 21), ...pv(22, 9), ...pv(29, 6), ...pv(26, 10),
+      ...ph(4, 14), ...ph(3, 9), ...pv(5, 4),
+      ...ph(7, 4, 7, 9, 11), ...ph(8, 6, 9), ...ph(10, 5, 7),
+    ],
+  },
+  {
+    // 121 (Tom Cartos): 1º andar.
+    chave: "mansao-andar1", nome: "Mansão · 1º andar", imagem: "andar1.jpg", cols: 34, rows: 22,
+    paredes: [
+      h(5, 3, 15), h(1, 9, 23), v(9, 1, 5), v(11, 1, 5), v(15, 1, 5), v(19, 1, 5), v(23, 1, 5), h(5, 18, 29),
+      v(3, 5, 13), h(9, 3, 12), v(6, 5, 9), v(9, 5, 9), v(12, 5, 9),
+      h(13, 3, 10), h(10, 3, 15), h(10, 19, 22), v(5, 10, 13),
+      v(10, 10, 13), v(11, 10, 12), h(12, 10, 14), v(14, 10, 16), v(9, 13, 16), h(13, 9, 10),
+      [[9, 16], [15, 16], [15, 17], [19, 17], [19, 16], [24, 16]],
+      v(20, 10, 16), h(12, 20, 24), v(22, 11, 12), v(24, 11, 16), v(22, 5, 11), h(11, 22, 29), v(29, 5, 11),
+    ],
+    portas: [
+      ...ph(5, 13), ...pv(11, 1), ...pv(19, 3),
+      ...ph(9, 4, 7, 10), ...ph(10, 4, 8),
+      ...ph(12, 12), ...pv(14, 14), ...pv(20, 14), ...ph(12, 21), ...pv(24, 14), ...pv(22, 9),
+    ],
+  },
+  {
+    // 118, bloco de cima.
+    chave: "mansao-andar2", nome: "Mansão · 2º andar", imagem: "andar2.jpg", cols: 49, rows: 17, origem: [1, 2],
+    paredes: [
+      [[2, 3], [25, 3], [25, 11], [31, 11], [31, 6], [50, 6], [50, 11], [48, 11], [48, 13], [50, 13], [50, 18], [2, 18], [2, 3]],
+      h(4, 3, 25), v(3, 4, 12), h(9, 3, 21), h(12, 3, 21), v(11, 4, 9), v(18, 4, 9), v(21, 9, 12), v(18, 12, 18), v(8, 12, 18),
+      v(25, 11, 18), h(11, 31, 48), h(13, 31, 48), v(36, 6, 11), v(41, 6, 11), v(46, 6, 11), v(36, 13, 18), v(41, 13, 18), v(46, 13, 18), v(31, 13, 18),
+    ],
+    portas: [
+      ...pv(25, 5), ...pv(2, 13), ...ph(18, 6),
+      ...ph(9, 5, 12, 16, 19), ...ph(12, 5, 9, 15, 19), ...pv(25, 14),
+      ...ph(11, 33, 38, 43, 47), ...ph(13, 33, 38, 43, 47),
+    ],
+  },
+  {
+    // 118, bloco do meio à esquerda.
+    chave: "mansao-andar3", nome: "Mansão · 3º andar", imagem: "andar3.jpg", cols: 25, rows: 17, origem: [1, 18],
+    paredes: [
+      r(2, 19, 25, 34), h(20, 3, 10), h(20, 16, 25), v(3, 20, 28), v(10, 20, 26), h(26, 3, 10), v(6, 26, 34), h(28, 2, 3),
+      v(16, 20, 24), v(18, 20, 24), v(20, 20, 26), h(24, 16, 20), h(26, 20, 25), h(28, 20, 25), v(20, 28, 34),
+    ],
+    portas: [...ph(26, 4, 7), ...pv(6, 29), ...pv(20, 24, 30), ...ph(24, 16, 18)],
+  },
+  {
+    // 122 (Tom Cartos): telhado com o terraço. Aberto.
+    chave: "mansao-telhado", nome: "Mansão · Telhado", imagem: "telhado.jpg", cols: 34, rows: 22, paredes: [], portas: [],
+  },
+  {
+    // 118, bloco do meio à direita.
+    chave: "mansao-subsolo1", nome: "Mansão · Subsolo 1", imagem: "subsolo1.jpg", cols: 25, rows: 17, origem: [25, 18],
+    paredes: [
+      r(26, 19, 49, 34), v(27, 19, 33), h(33, 27, 48), v(48, 19, 26), v(48, 29, 33), v(32, 19, 33), h(23, 27, 32), h(27, 27, 32),
+      h(29, 32, 48), v(36, 29, 33), v(40, 29, 33), v(44, 29, 33), v(41, 19, 26), h(26, 41, 48),
+    ],
+    portas: [...pv(32, 21, 25, 28), ...ph(29, 34, 37, 41, 45), ...ph(26, 43)],
+  },
+  {
+    // 118, bloco de baixo à esquerda.
+    chave: "mansao-subsolo2", nome: "Mansão · Subsolo 2", imagem: "subsolo2.jpg", cols: 27, rows: 16, origem: [1, 34],
+    paredes: [r(2, 35, 27, 49), h(41, 2, 21), h(43, 2, 21), v(12, 35, 41), v(7, 43, 49), v(21, 35, 41), v(21, 43, 49)],
+    portas: [...pv(2, 42), ...ph(41, 3), ...ph(43, 3, 8, 17), ...pv(12, 38)],
+  },
+  {
+    // 118, bloco de baixo à direita.
+    chave: "mansao-cripta", nome: "Mansão · Câmaras de pedra", imagem: "cripta.jpg", cols: 21, rows: 16, origem: [28, 34],
+    paredes: [r(29, 35, 48, 49), v(35, 35, 49), h(42, 29, 35)],
+    portas: [...ph(35, 36), ...ph(49, 36), ...pv(35, 39, 45)],
+  },
+];
+
+// Tira de um segmento reto o trecho coberto por uma porta na mesma linha.
+function tirarTrecho([a, b], [c, d]) {
+  const hor = a[1] === b[1] && c[1] === d[1] && a[1] === c[1];
+  const ver = a[0] === b[0] && c[0] === d[0] && a[0] === c[0];
+  if (!hor && !ver) return [[a, b]];
+  const k = hor ? 0 : 1;
+  const [s0, s1] = [Math.min(a[k], b[k]), Math.max(a[k], b[k])];
+  const [p0, p1] = [Math.min(c[k], d[k]), Math.max(c[k], d[k])];
+  if (p1 <= s0 || p0 >= s1) return [[a, b]];
+  const ponto = (t) => (hor ? [t, a[1]] : [a[0], t]);
+  const sobra = [];
+  if (p0 > s0) sobra.push([ponto(s0), ponto(p0)]);
+  if (p1 < s1) sobra.push([ponto(p1), ponto(s1)]);
+  return sobra;
 }
 
-function floresta() {
-  const cols = 36;
-  const rows = 26;
-  const rnd = aleatorioComSemente(2612);
-  const ocupado = new Set();
-  const livre = (x, y) => {
-    const dx = x - 18; const dy = y - 13;
-    if (dx * dx + dy * dy < 16) return true; // clareira no meio
-    if (y < 4 && x >= 15 && x <= 21) return true; // entrada
-    if (Math.abs(x - (18 + Math.round(6 * Math.sin(y / 3)))) <= 1) return true; // trilha
-    return false;
-  };
-  const blocos = [];
-  for (let y = 1; y < rows - 1; y++) {
-    for (let x = 1; x < cols - 1; x++) {
-      if (livre(x, y) || ocupado.has(`${x},${y}`) || rnd() > 0.17) continue;
-      const grande = rnd() < 0.25 && !livre(x + 1, y) && !livre(x, y + 1) && !livre(x + 1, y + 1) && x < cols - 2 && y < rows - 2
-        && !ocupado.has(`${x + 1},${y}`);
-      const w = grande ? 2 : 1;
-      for (let i = 0; i < w; i++) for (let j = 0; j < w; j++) ocupado.add(`${x + i},${y + j}`);
-      blocos.push({ x, y, w, h: w, tipo: "arvore" });
-    }
-  }
-  return {
-    chave: "mansao-floresta", nome: "Floresta densa", cols, rows, fundo: "#2e4a2a", piso: "#5e7a45", blocos, sebe: true,
-    vaos: [{ x: 16, y: 0, v: false, len: 4 }],
-    marcas: [{ x: 18, y: 1, texto: "↑ Pátio" }, { x: 18, y: 13.2, texto: "Clareira" }],
-  };
+// Plano com imagem -> { segmentos de parede, portas }, em células do plano.
+export function paredesDoPlanoComImagem(p) {
+  const [ox, oy] = p.origem || [0, 0];
+  const mover = ([x, y]) => [x - ox, y - oy];
+  let segs = [];
+  for (const linha of p.paredes || []) for (let i = 1; i < linha.length; i++) segs.push([mover(linha[i - 1]), mover(linha[i])]);
+  const portas = (p.portas || []).map(([a, b]) => [mover(a), mover(b)]);
+  for (const pt of portas) segs = segs.flatMap((s) => tirarTrecho(s, pt));
+  return { segmentos: segs, portas };
 }
 
 export function planosDaMansao() {
-  return [
-    patio(),
-    labirinto(),
-    praca(),
-    floresta(),
-    andar("mansao-terreo", "Mansão · Térreo",
-      ["Biblioteca", "Escritório", "Salão de entrada", "Sala de jantar", "Cozinha"],
-      ["Sala de estar", "Escadaria", null, "Sala de música", "Despensa"], { salao: true }),
-    andar("mansao-andar1", "Mansão · 1º andar",
-      ["Sala de leitura", "Quarto", "Galeria (sobre o salão)", "Quarto", "Sala de costura"],
-      ["Quarto", "Escadaria", "Salão de baile", "Banheiro", "Quarto"]),
-    andar("mansao-andar2", "Mansão · 2º andar",
-      ["Suíte principal", "Quarto de vestir", "Sala de troféus", "Quarto de hóspedes", "Quarto de hóspedes"],
-      ["Estúdio", "Escadaria", "Sala de jogos", "Banheiro", "Quarto"]),
-    andar("mansao-andar3", "Mansão · 3º andar",
-      ["Observatório", "Depósito", "Sótão", "Quarto de criados", "Quarto de criados"],
-      ["Oficina", "Escadaria", "Arquivo", "Depósito", "Rouparia"]),
-    andar("mansao-subsolo1", "Mansão · Subsolo 1",
-      ["Adega", "Depósito", "Salão de pedra", "Lavanderia", "Despensa fria"],
-      ["Caldeira", "Escadaria", "Galeria de pedra", "Depósito", "Oficina"], { fundo: "#26221e", subsolo: true }),
-    andar("mansao-subsolo2", "Mansão · Subsolo 2",
-      ["Cisterna", "Corredor antigo", "Câmara grande", "Sala fechada", "Poço"],
-      ["Túnel", "Escadaria", "Câmara baixa", "Sala fechada", "Túnel"], { fundo: "#1c1916", subsolo: true }),
-  ];
+  const [patio, ...resto] = PLANOS_COM_IMAGEM;
+  return [patio, labirinto(), ...resto];
 }
 
 // ---- desenho (SVG) -------------------------------------------------------
@@ -306,20 +326,16 @@ export function objetosDaMansao({ g = 70, ordemInicial = 1 } = {}) {
     const cena = p.chave;
     objs.push({ id: `cena:${cena}`, tipo: "cena", nome: p.nome, ordem: ordemInicial + i });
     objs.push({ id: `config:${cena}`, tipo: "config", cena, ordem: -9999, grade: true, tamanhoGrade: g, largura: p.cols * g, altura: p.rows * g });
-    const svg = svgDoPlano(p, g);
-    objs.push({
-      id: `${cena}-mapa`, tipo: "imagem", cena, camada: "mapa", ordem: -1000, nome: p.nome,
-      url: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`, x: 0, y: 0, w: p.cols * g, h: p.rows * g,
-    });
-    const { segmentos, portas } = paredesDoPlano(p);
+    const url = p.imagem ? `${PASTA_MAPAS}${p.imagem}` : `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svgDoPlano(p, g))}`;
+    objs.push({ id: `${cena}-mapa`, tipo: "imagem", cena, camada: "mapa", ordem: -1000, nome: p.nome, url, x: 0, y: 0, w: p.cols * g, h: p.rows * g });
+    const { segmentos, portas } = p.imagem ? paredesDoPlanoComImagem(p) : paredesDoPlano(p);
     segmentos.forEach(([[ax, ay], [bx, by]], k) => {
       const parede = novaParede({ id: `${cena}-p${k}`, pontos: [[ax * g, ay * g], [bx * g, by * g]], ordem: 0 });
       if (parede) objs.push({ ...parede, cena });
     });
     portas.forEach((pt, k) => {
-      const len = pt.len || 1;
-      const fim = pt.v ? [pt.x * g, (pt.y + len) * g] : [(pt.x + len) * g, pt.y * g];
-      const porta = novaParede({ id: `${cena}-d${k}`, pontos: [[pt.x * g, pt.y * g], fim], porta: true, ordem: 0 });
+      const [ini, fim] = Array.isArray(pt) ? pt : [[pt.x, pt.y], pt.v ? [pt.x, pt.y + (pt.len || 1)] : [pt.x + (pt.len || 1), pt.y]];
+      const porta = novaParede({ id: `${cena}-d${k}`, pontos: [[ini[0] * g, ini[1] * g], [fim[0] * g, fim[1] * g]], porta: true, ordem: 0 });
       if (porta) objs.push({ ...porta, cena });
     });
   });

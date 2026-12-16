@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { juntarArestas, paredesDoPlano, planosDaMansao, objetosDaMansao, PREFIXO_MANSAO } from "./mapasMansao.js";
+import { juntarArestas, paredesDoPlano, paredesDoPlanoComImagem, planosDaMansao, objetosDaMansao, PREFIXO_MANSAO, PASTA_MAPAS } from "./mapasMansao.js";
 import { paredesDaCena, segmentosQueBloqueiam, caminhoBloqueado } from "./paredes.js";
 import { objetosDaCena, configDaMesa } from "./mesa.js";
 
@@ -14,17 +14,28 @@ describe("mapas da mansão", () => {
     assert.ok(segmentos.some(([a, b]) => a[1] === 0 && b[1] === 0 && a[0] === 0 && b[0] === 1));
     assert.ok(segmentos.some(([a, b]) => a[1] === 0 && a[0] === 3 && b[0] === 4));
   });
-  it("10 planos, ids únicos, todos com o prefixo e com config do próprio plano", () => {
+  it("12 planos, ids únicos, todos com o prefixo e com config do próprio plano", () => {
     const objs = objetosDaMansao({ g: 70 });
-    assert.equal(planosDaMansao().length, 10);
+    assert.equal(planosDaMansao().length, 12);
     assert.equal(new Set(objs.map((o) => o.id)).size, objs.length);
     for (const p of planosDaMansao()) {
       assert.ok(p.chave.startsWith(PREFIXO_MANSAO));
       const daCena = objetosDaCena(objs, p.chave);
       const c = configDaMesa(daCena);
       assert.deepEqual([c.largura, c.altura, c.tamanhoGrade], [p.cols * 70, p.rows * 70, 70]);
-      assert.equal(daCena.filter((o) => o.tipo === "imagem").length, 1);
+      const imgs = daCena.filter((o) => o.tipo === "imagem");
+      assert.equal(imgs.length, 1);
+      if (p.imagem) assert.equal(imgs[0].url, `${PASTA_MAPAS}${p.imagem}`);
+      else assert.ok(imgs[0].url.startsWith("data:image/svg+xml"));
     }
+  });
+  it("só o labirinto continua desenhado; o resto usa as imagens", () => {
+    assert.deepEqual(planosDaMansao().filter((p) => !p.imagem).map((p) => p.chave), ["mansao-labirinto"]);
+  });
+  it("porta abre um buraco na parede onde cai, e a origem desloca o recorte", () => {
+    const { segmentos, portas } = paredesDoPlanoComImagem({ origem: [1, 1], paredes: [[[1, 1], [6, 1]]], portas: [[[3, 1], [4, 1]]] });
+    assert.deepEqual(segmentos, [[[0, 0], [2, 0]], [[3, 0], [5, 0]]]);
+    assert.deepEqual(portas, [[[2, 0], [3, 0]]]);
   });
   it("labirinto: toda sala é alcançável da entrada", () => {
     const lab = planosDaMansao().find((p) => p.chave === "mansao-labirinto");
@@ -47,12 +58,12 @@ describe("mapas da mansão", () => {
   it("térreo: porta fechada barra o corredor -> quarto; aberta deixa passar", () => {
     const objs = objetosDaMansao({ g: 1 });
     const paredes = paredesDaCena(objetosDaCena(objs, "mansao-terreo"));
-    const corredor = [2.5, 10];
-    const biblioteca = [2.5, 5];
-    assert.equal(caminhoBloqueado(corredor, biblioteca, segmentosQueBloqueiam(paredes)), true);
+    const corredor = [4.5, 7.5];
+    const quarto = [4.5, 6];
+    assert.equal(caminhoBloqueado(corredor, quarto, segmentosQueBloqueiam(paredes)), true);
     const abertas = paredes.map((p) => (p.porta ? { ...p, aberta: true } : p));
-    assert.equal(caminhoBloqueado(corredor, biblioteca, segmentosQueBloqueiam(abertas)), false);
-    // corredor -> salão de entrada é vão aberto
-    assert.equal(caminhoBloqueado([7, 10], [15, 10], segmentosQueBloqueiam(paredes)), false);
+    assert.equal(caminhoBloqueado(corredor, quarto, segmentosQueBloqueiam(abertas)), false);
+    // dentro do salão não há parede no caminho
+    assert.equal(caminhoBloqueado([13, 7], [20, 7], segmentosQueBloqueiam(paredes)), false);
   });
 });

@@ -645,6 +645,24 @@ export function computeMaxMana(character) {
   return Math.max(MANA_MIN, Math.min(MANA_MAX, base + bonusMagiaInata + bonusDescritor));
 }
 
+// 16/12 (Pedro: "o SP está errado" na mini ficha da Mesa): HP/MP/SP com o
+// máximo CALCULADO (raça, descritores, Magia Inata) — o `max` salvo na ficha
+// pode estar velho. A ficha completa já usava computeMax*; a Mesa recebia
+// o salvo. O atual fica limitado ao máximo, igual na ficha.
+export function comRecursosCalculados(character) {
+  if (!character) return character;
+  const um = (r, max) => {
+    const atual = r?.current ?? max;
+    return { ...(r || {}), current: Math.max(0, Math.min(max, atual)), max };
+  };
+  return {
+    ...character,
+    hp: um(character.hp, computeMaxHP(character)),
+    mp: um(character.mp, computeMaxMana(character)),
+    sp: um(character.sp, computeMaxSP(character)),
+  };
+}
+
 // Mana quebrada (21/10, docs/ATUALIZACAO_21-10.md item 3): mana gasta pra
 // ativar uma habilidade (Encantamento, item de Alquimia, Constructo...) que
 // NÃO volta sozinha — nem no fim de cena, nem no início de turno — até o

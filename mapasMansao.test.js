@@ -32,6 +32,15 @@ describe("mapas da mansão", () => {
   it("só o labirinto continua desenhado; o resto usa as imagens", () => {
     assert.deepEqual(planosDaMansao().filter((p) => !p.imagem).map((p) => p.chave), ["mansao-labirinto"]);
   });
+  it("térreo e 1º andar em escala 2: o dobro do tamanho na Mesa", () => {
+    const ps = planosDaMansao().filter((p) => ["mansao-terreo", "mansao-andar1"].includes(p.chave));
+    assert.deepEqual(ps.map((p) => [p.cols, p.rows]), [[68, 44], [68, 44]]);
+    const objs = objetosDaMansao({ g: 70 });
+    const img = objs.find((o) => o.id === "mansao-terreo-mapa");
+    assert.deepEqual([img.w, img.h], [68 * 70, 44 * 70]);
+    // a parede de cima da ala oeste (y = 5 na imagem) cai em y = 10 da Mesa
+    assert.ok(objs.some((o) => o.cena === "mansao-terreo" && !o.porta && o.pontos?.[0]?.[1] === 10 * 70 && o.pontos?.[1]?.[1] === 10 * 70));
+  });
   it("porta abre um buraco na parede onde cai, e a origem desloca o recorte", () => {
     const { segmentos, portas } = paredesDoPlanoComImagem({ origem: [1, 1], paredes: [[[1, 1], [6, 1]]], portas: [[[3, 1], [4, 1]]] });
     assert.deepEqual(segmentos, [[[0, 0], [2, 0]], [[3, 0], [5, 0]]]);
@@ -58,12 +67,13 @@ describe("mapas da mansão", () => {
   it("térreo: porta fechada barra o corredor -> quarto; aberta deixa passar", () => {
     const objs = objetosDaMansao({ g: 1 });
     const paredes = paredesDaCena(objetosDaCena(objs, "mansao-terreo"));
-    const corredor = [4.5, 7.5];
-    const quarto = [4.5, 6];
+    // térreo em escala 2: tudo medido na imagem vale o dobro na Mesa
+    const corredor = [9, 15];
+    const quarto = [9, 12];
     assert.equal(caminhoBloqueado(corredor, quarto, segmentosQueBloqueiam(paredes)), true);
     const abertas = paredes.map((p) => (p.porta ? { ...p, aberta: true } : p));
     assert.equal(caminhoBloqueado(corredor, quarto, segmentosQueBloqueiam(abertas)), false);
     // dentro do salão não há parede no caminho
-    assert.equal(caminhoBloqueado([13, 7], [20, 7], segmentosQueBloqueiam(paredes)), false);
+    assert.equal(caminhoBloqueado([26, 14], [40, 14], segmentosQueBloqueiam(paredes)), false);
   });
 });

@@ -1,3 +1,4 @@
+import { useHistoricoDeNavegacao } from "./historicoNavegacao.js";
 import React, { useState, useEffect, useLayoutEffect, useMemo, useRef, useId } from "react";
 import { createPortal } from "react-dom";
 import {
@@ -13389,9 +13390,15 @@ export default function App({ onTrocarSite = null } = {}) {
   useEffect(() => {
     if (tab === "characters" && subView === "detail") return;
     if (fichaDoHash(window.location.hash)) {
-      try { window.history.replaceState(null, "", window.location.pathname + window.location.search); } catch (e) { /* ignora */ }
+      try { window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search); } catch (e) { /* ignora */ }
     }
   }, [tab, subView]);
+  // 16/12: o "voltar" do navegador anda entre abas e fichas, sem sair do site.
+  useHistoricoDeNavegacao("navPoint", { tab, subView, selectedId }, (nav) => {
+    setTab(nav.tab || "home");
+    setSubView(nav.subView || "list");
+    setSelectedId(nav.selectedId ?? null);
+  });
   const [editingChar, setEditingChar] = useState(null);
   const [factionFilter, setFactionFilter] = useState("Todos");
   const [grupoFilter, setGrupoFilter] = useState("c"); // abre no Grupo C (campanha principal)

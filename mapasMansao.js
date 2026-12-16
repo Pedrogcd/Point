@@ -153,7 +153,10 @@ const PLANOS_COM_IMAGEM = [
   },
   {
     // 120 (Tom Cartos): térreo.
-    chave: "mansao-terreo", nome: "Mansão · Térreo", imagem: "terreo.jpg", cols: 34, rows: 22, escala: 2,
+    chave: "mansao-terreo", nome: "Mansão · Térreo", imagem: "terreo.jpg", cols: 34, rows: 33.5, rowsImagem: 22, escala: 2,
+    // 16/12: a frente da mansão (escada, fonte, barracas) embaixo do térreo,
+    // na largura da casa; a escada dela bate com a da entrada.
+    extras: [{ imagem: "frente.jpg", x: 0, y: 22, w: 34, h: 11.5 }],
     paredes: [
       h(5, 3, 29), v(3, 5, 13), h(13, 3, 11), h(13, 12, 13),
       [[8, 13], [8, 16], [15, 16], [15, 17], [19, 17], [19, 16], [26, 16]],
@@ -276,6 +279,8 @@ function comEscala(p) {
   const pt = ([x, y]) => [x * e, y * e];
   return {
     ...p, cols: p.cols * e, rows: p.rows * e,
+    rowsImagem: p.rowsImagem ? p.rowsImagem * e : undefined,
+    extras: p.extras?.map((x) => ({ ...x, x: x.x * e, y: x.y * e, w: x.w * e, h: x.h * e })),
     origem: p.origem ? pt(p.origem) : undefined,
     paredes: (p.paredes || []).map((l) => l.map(pt)),
     portas: (p.portas || []).map((d) => d.map(pt)),
@@ -342,7 +347,11 @@ export function objetosDaMansao({ g = 70, ordemInicial = 1 } = {}) {
     objs.push({ id: `cena:${cena}`, tipo: "cena", nome: p.nome, ordem: ordemInicial + i });
     objs.push({ id: `config:${cena}`, tipo: "config", cena, ordem: -9999, grade: true, tamanhoGrade: g, largura: p.cols * g, altura: p.rows * g });
     const url = p.imagem ? `${PASTA_MAPAS}${p.imagem}` : `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svgDoPlano(p, g))}`;
-    objs.push({ id: `${cena}-mapa`, tipo: "imagem", cena, camada: "mapa", ordem: -1000, nome: p.nome, url, x: 0, y: 0, w: p.cols * g, h: p.rows * g });
+    objs.push({ id: `${cena}-mapa`, tipo: "imagem", cena, camada: "mapa", ordem: -1000, nome: p.nome, url, x: 0, y: 0, w: p.cols * g, h: (p.rowsImagem || p.rows) * g });
+    (p.extras || []).forEach((x, k) => objs.push({
+      id: `${cena}-mapa-${k + 2}`, tipo: "imagem", cena, camada: "mapa", ordem: -1000, nome: `${p.nome} (${k + 2})`,
+      url: `${PASTA_MAPAS}${x.imagem}`, x: x.x * g, y: x.y * g, w: x.w * g, h: x.h * g,
+    }));
     const { segmentos, portas } = p.imagem ? paredesDoPlanoComImagem(p) : paredesDoPlano(p);
     segmentos.forEach(([[ax, ay], [bx, by]], k) => {
       const parede = novaParede({ id: `${cena}-p${k}`, pontos: [[ax * g, ay * g], [bx * g, by * g]], ordem: 0 });

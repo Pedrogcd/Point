@@ -20,7 +20,7 @@ import { chaveIdioma, profDaClasse, escolhidosDaClasse, gravarEscolhaDaClasse, q
 import { HABILIDADES_DE_LEGADO, MALDICOES_DO_CATALOGO, PAGINA_DO_LEGADO, gruposDoLegado, herancasDoLegado, legadoParaFicha, preencherOrigem, podeEscolherArma, TIPOS_DE_SEGREDO, porAptidaoNaFicha, tirarAptidaoDaFicha } from "./legados.js";
 import { ARMAS as ARMAS_DO_LIVRO } from "./compendio.js";
 import { NOMES_DOS_ANTECEDENTES, antecedentePorNome, habilidadesDoAntecedente, NOTA_DO_DINHEIRO, eventoAoTrocarAntecedente } from "./antecedentes.js";
-import { maosOcupadas, pacoteInicial, porPacoteNaFicha, nomesDoPacote, escolhaDoItem, rotuloDaOpcao } from "./equipamento.js";
+import { maosOcupadas, pacoteInicial, porPacoteNaFicha, nomesDoPacote, escolhaDoItem, rotuloDaOpcao, CATALOGO_DE_ITENS, porItemDoCompendio } from "./equipamento.js";
 import { HABILIDADES_DE_BENCAO, NOMES_DAS_DEUSAS, bencaosDaDeusa, bencaoParaFicha } from "./bencaos.js";
 import { efeitosDaFicha, alternarSituacao, expirarEfeitos, EFEITOS_RECEBIDOS, EFEITOS_DE_MAGIA, quemDa, especializacoesDaFicha } from "./efeitos.js";
 import { ganhoDoNivel, recursosDaClasse, resumoAutomatico, sincronizarHabilidades, sincronizarMagiasDeTalentos, escolhasDaFicha, travaDaOpcao, usosDaHabilidade, descansoDaFicha, usosAposTurno, sincronizarArmasNaturais, ARMAS_NATURAIS, tipoDaArmaNatural } from "./progressao.js";
@@ -1485,7 +1485,7 @@ function Caixinhas({ total, marcadas, onMudar, rot, cor }) {
   );
 }
 // Tabela editável simples (talentos, itens, sigilos, recursos).
-function TabelaEditavel({ linhas, colunas, onMudar, novo, rot }) {
+function TabelaEditavel({ linhas, colunas, onMudar, novo, rot, rotuloNovo = "Linha", rodape = null }) {
   const l = Array.isArray(linhas) ? linhas : [];
   const muda = (id, p) => onMudar(l.map((x) => (x.id === id ? { ...x, ...p } : x)));
   return (
@@ -1511,8 +1511,19 @@ function TabelaEditavel({ linhas, colunas, onMudar, novo, rot }) {
           </tbody>
         </table>
       </div>
-      <div><Botao cor={C.ossoSuave} onClick={() => onMudar([...l, { id: novoId("l"), ...novo }])}><Plus size={12} /> Linha</Botao></div>
+      <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>{rodape}<Botao cor={C.ossoSuave} onClick={() => onMudar([...l, { id: novoId("l"), ...novo }])}><Plus size={12} /> {rotuloNovo}</Botao></div>
     </div>
+  );
+}
+// 16/12 (Pedro): pôr no Equipamento um item do compêndio, num menu só,
+// agrupado e com o resumo de cada item (dano/RD, volume, preço).
+function ItemDoCompendio({ aoEscolher }) {
+  return (
+    <select aria-label="Adicionar item do compêndio" value="" onChange={(e) => e.target.value && aoEscolher(e.target.value)}
+      style={{ ...pequeno, width: 220, maxWidth: "100%", padding: "4px 8px", borderColor: C.vela, color: C.vela, cursor: "pointer" }}>
+      <option value="">+ Item do compêndio…</option>
+      {CATALOGO_DE_ITENS.map((g) => <optgroup key={g.grupo} label={g.grupo}>{g.itens.map((x) => <option key={x.nome} value={x.nome}>{x.nome} — {x.resumo}</option>)}</optgroup>)}
+    </select>
   );
 }
 // 15/12 (Pedro): itens mágicos que mudam números da ficha (dod/itensMagicos.js).
@@ -2660,7 +2671,8 @@ function FolhaInventario({ f, muda, rolarNoChat, gm }) {
             <EquipamentoInicial f={f} muda={muda} rolarNoChat={rolarNoChat} gm={gm} fonte="antecedente" />
           </div>
         )}
-        <TabelaEditavel rot="Equipamento" linhas={f.itens} onMudar={(l) => muda({ itens: l })} novo={{ nome: "", qtd: "1", vol: "", frag: "", descritores: "" }}
+        <TabelaEditavel rot="Equipamento" linhas={f.itens} onMudar={(l) => muda({ itens: l })} novo={{ nome: "", qtd: "1", vol: "", frag: "", descritores: "" }} rotuloNovo="Item customizado"
+          rodape={<ItemDoCompendio aoEscolher={(nome) => muda(porItemDoCompendio(f, nome, novoId))} />}
           colunas={[{ k: "estado", rotulo: "Estado", largura: 104, opcoes: ESTADOS_DO_ITEM, valor: estadoDoItem, estilo: corEstado, aoMudar: (x, v) => muda(mudarEstadoDoItem(f, x.id, v, novoId)) }, { k: "nome", rotulo: "Item" }, { k: "qtd", rotulo: "Qtd", largura: 50 }, { k: "vol", rotulo: "Vol", largura: 50 }, { k: "frag", rotulo: "Frag", largura: 50 }, { k: "descritores", rotulo: "Descritores" }]} />
         {f.equipamento ? <div style={{ marginTop: 8 }}><span style={rotulo}>Notas de equipamento</span><Texto f={f} muda={muda} k="equipamento" rot="Notas de equipamento" linhas={3} /></div> : null}
       </Bloco>

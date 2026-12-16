@@ -119,6 +119,27 @@ export function porPacoteNaFicha(f, pacote, escolhas, total, novoId, trocas = {}
   };
 }
 
+// ---- 16/12: pôr um item do compêndio no Equipamento -------------------
+// Catálogo agrupado (armas por tipo, armaduras leves/pesadas, escudos) para
+// um menu só; cada opção mostra o resumo (dano, RD, volume, preço).
+const semTraco = (v) => (v == null || v === "—" ? "" : String(v));
+export const CATALOGO_DE_ITENS = [
+  ...ARMAS.map((g) => ({ grupo: g.grupo, itens: g.itens.filter((x) => x.nome !== "Ataque desarmado" && !/^Escudo/.test(x.nome)).map((x) => ({ nome: x.nome, resumo: [x.dano, semTraco(x.volume) && `vol ${x.volume}`, semTraco(x.preco)].filter(Boolean).join(" · ") })) })),
+  ...[["Armaduras leves", "Leve"], ["Armaduras pesadas", "Pesada"], ["Escudos", "Escudo"]].map(([grupo, tipo]) => ({ grupo, itens: ARMADURAS.itens.filter((x) => x.tipo === tipo).map((x) => ({ nome: x.nome, resumo: [`RD ${x.reducao}`, `vol ${x.volume}`, semTraco(x.preco)].filter(Boolean).join(" · ") })) })),
+];
+export function linhaDoCompendio(nome, novoId) {
+  const c = DO_COMPENDIO.get(String(nome || "").toLowerCase());
+  return { id: novoId("item"), nome: c?.nome || nome, qtd: "1", vol: c && semTraco(c.volume) ? String(c.volume) : "", frag: "", descritores: c ? semTraco(c.descritores) : "", estado: "carregado" };
+}
+// Já tem a linha? Soma 1 na quantidade; senão, nova linha no fim.
+export function porItemDoCompendio(f, nome, novoId) {
+  const itens = Array.isArray(f?.itens) ? f.itens : [];
+  const n = String(nome).trim().toLowerCase();
+  const i = itens.findIndex((x) => String(x.nome || "").trim().toLowerCase() === n);
+  if (i >= 0) return { itens: itens.map((x, j) => (j === i ? { ...x, qtd: String(qtdDe(x) + 1) } : x)) };
+  return { itens: [...itens, linhaDoCompendio(nome, novoId)] };
+}
+
 // ---- 11/12: itens equipados, carregados ou guardados -------------------
 // item.estado: "equipado" | "carregado" (padrão) | "guardado". Guardado não
 // conta no Volume; só o equipado conta na armadura, na redução e nos ataques.

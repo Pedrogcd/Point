@@ -7,6 +7,9 @@
 
 import { normalizarFaixas, REPETIR } from "./audioTrilha.js";
 
+// 16/12 (Pedro): "Volume para todos" começa sempre na metade.
+export const VOLUME_GM_PADRAO = 0.5;
+
 export const BATIDA_MS = 20000; // o GM republica o estado enquanto toca
 export const VELHO_MS = 75000; // sem batida por isso, o GM saiu
 export const TOLERANCIA_S = 2.5; // diferença aceitável antes de pular
@@ -36,7 +39,7 @@ export function normalizarTrilha(bruto) {
       tocando: Boolean(e.tocando),
       t: num(e.t),
       repetir: REPETIR.includes(e.repetir) ? e.repetir : "playlist",
-      volumeGm: Math.min(1, Math.max(0, num(e.volumeGm, 1))),
+      volumeGm: Math.min(1, Math.max(0, num(e.volumeGm, VOLUME_GM_PADRAO))),
     };
   }
   return { ativo: false };

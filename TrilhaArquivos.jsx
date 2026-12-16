@@ -6,7 +6,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { Upload, Trash2, Play, Pause, SkipBack, SkipForward, Repeat, Repeat1, Radio, Square, Volume2, ArrowUp, ArrowDown, HardDrive, Loader2, Pencil, Shuffle, GripVertical, ChevronDown, ChevronRight, LayoutList } from "lucide-react";
 import { supabase } from "./supabaseClient.js";
 import { BUCKET_TRILHAS, ACCEPT, conferirArquivo, caminhoDoArquivo, nomeDaFaixa, pastaDoSite, formatarTamanho, formatarTempo, proximaFaixa, proximaAleatoria, decidirAudio, duracaoTotal, formatarTotal } from "./audioTrilha.js";
-import { BATIDA_MS } from "./trilhaAoVivo.js";
+import { BATIDA_MS, VOLUME_GM_PADRAO } from "./trilhaAoVivo.js";
 import { urlTocavel, guardarNoAparelho, apagarDoAparelho, estaNoAparelho, SUAVE_MS as SUAVE } from "./motorDeAudio.js";
 
 // Arrastar faixas (09/12): o tipo leva { de, faixaId } em JSON.
@@ -302,7 +302,7 @@ export function PlayerDoGmArquivos({ playlist, motor, dono, publicar, onParar, c
   const [tocando, setTocando] = useState(false);
   const [carregando, setCarregando] = useState(true);
   const [repetir, setRepetir] = useState("playlist");
-  const [volumeGm, setVolumeGm] = useState(1);
+  const [volumeGm, setVolumeGm] = useState(VOLUME_GM_PADRAO); // 16/12: começa na metade
   const [aleatorio, setAleatorio] = useState(false);
   const tocadas = useRef([]); // índices já tocados nesta volta (aleatório)
   const faixaAtualId = useRef(null);
@@ -467,7 +467,7 @@ export function PlayerSeguidorArquivos({ estado, motor, cor, onDesativar }) {
     return () => { tirar(); clearInterval(ciclo); motor.pararSuave(); };
   }, [motor]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { sincronizar(); }, [estado]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { motor.setVolume({ gm: estado.volumeGm ?? 1, meu: meuVolume / 100 }); }, [estado.volumeGm, meuVolume, motor]);
+  useEffect(() => { motor.setVolume({ gm: estado.volumeGm ?? VOLUME_GM_PADRAO, meu: meuVolume / 100 }); }, [estado.volumeGm, meuVolume, motor]);
 
   function mudarVolume(v) {
     setMeuVolume(v);

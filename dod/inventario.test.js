@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { volumeDosItens, armaduraEquipada, reducaoDaArmadura, ataquesEquipados, mudarEstadoDoItem, estadoDoItem, porPacoteNaFicha, pacoteInicial } from "./equipamento.js";
+import { volumeDosItens, armaduraEquipada, reducaoDaArmadura, ataquesEquipados, mudarEstadoDoItem, estadoDoItem, porPacoteNaFicha, pacoteInicial, CATALOGO_DE_ITENS, porItemDoCompendio } from "./equipamento.js";
 
 let n = 0;
 const novoId = (p) => `${p}${++n}`;
@@ -91,5 +91,27 @@ describe("Mãos ocupadas (13/12)", async () => {
     assert.equal(maosOcupadas(f([{ nome: "Montante", estado: "equipado" }])).total, 2);
     assert.equal(maosOcupadas(f([{ nome: "Machadinha", qtd: 2, estado: "equipado" }])).total, 2);
     assert.equal(maosOcupadas(f([{ nome: "Montante", estado: "carregado" }, { nome: "Cota de malha", estado: "equipado" }, { nome: "Corda", estado: "equipado" }])).total, 0);
+  });
+});
+
+describe("Item do compêndio no Equipamento (16/12)", () => {
+  let n = 0; const id = () => `i${++n}`;
+  it("catálogo agrupado, sem escudo repetido nas armas", () => {
+    const grupos = CATALOGO_DE_ITENS.map((g) => g.grupo);
+    assert.deepEqual(grupos, ["Armas simples", "Armas marciais", "Armas de fogo", "Armas regionais", "Armaduras leves", "Armaduras pesadas", "Escudos"]);
+    const nomes = CATALOGO_DE_ITENS.flatMap((g) => g.itens.map((x) => x.nome));
+    assert.equal(nomes.filter((x) => x === "Escudo leve").length, 1);
+    assert.equal(CATALOGO_DE_ITENS[0].itens.find((x) => x.nome === "Besta leve").resumo, "1d6 · vol 2 · T$ 35");
+    assert.equal(CATALOGO_DE_ITENS[5].itens.find((x) => x.nome === "Cota de malha").resumo, "RD 3 · vol 3 · T$ 40");
+  });
+  it("põe a linha com volume e descritores; repetido soma na quantidade", () => {
+    let f = { itens: [] };
+    f = { ...f, ...porItemDoCompendio(f, "Besta leve", id) };
+    assert.deepEqual({ ...f.itens[0], id: undefined }, { id: undefined, nome: "Besta leve", qtd: "1", vol: "2", frag: "", descritores: "Perfurante, Disparável, Recarregável (1 B)", estado: "carregado" });
+    f = { ...f, ...porItemDoCompendio(f, "Besta leve", id) };
+    assert.equal(f.itens.length, 1);
+    assert.equal(f.itens[0].qtd, "2");
+    f = { ...f, ...porItemDoCompendio(f, "Cota de malha", id) };
+    assert.equal(f.itens[1].descritores, "Barulhenta");
   });
 });

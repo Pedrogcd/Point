@@ -42,7 +42,7 @@ import {
   TAMANHOS_DE_TOKEN, modelosDeToken, nomeNumerado, tokenPersonalizado,
   objetoDeTexto, objetoDeArea, caminhoDaArea, FORMAS_DE_AREA, handoutsVisiveis, itensDaTabelaDeTexto, sortearTabela,
   fracaoDePv, rolarIniciativaD20, textoDaIniciativaD20, iniciativaDaFichaNaOrdem, CORES_DE_DADO, lerCorDoDado, salvarCorDoDado, corDoTextoNoDado, pingsVivos, DURACAO_PING, medirDistancia as medirDistanciaArea,
-  normalizarMostrar, cartaoPublicoPoint, resumirDescricao, tokenDerrotado, caiuAgora, idsDerrotados, tirarDerrotadosDaIniciativa, tokensNoRetangulo, moverGrupo, marcacaoDoTexto, pedacosComImagens, podeApagarMensagem } from "./mesa.js";
+  normalizarMostrar, cartaoPublicoPoint, resumirDescricao, tokenDerrotado, caiuAgora, idsDerrotados, tirarDerrotadosDaIniciativa, tokensNoRetangulo, moverGrupo, marcacaoDoTexto, pedacosComImagens, podeApagarMensagem, identidadeTemporaria, lerNomesTemporarios, CHAVE_NOMES_TEMPORARIOS } from "./mesa.js";
 import { useBiblioteca, registrarImagem, tirarImagem, podeApagarDoSite, npcsComImagem, cartaoDoNpc, naPasta, TIPO_ARRASTO_BIBLIOTECA, lerArrastoBiblioteca, PREFIXO_NPC, idDaBiblioteca, comPvDoNpc, salvarNpc, pegarPedidoDeMostrar, temPedidoDeMostrar, EVENTO_MOSTRAR_NA_MESA, recarregarBiblioteca } from "./biblioteca.js";
 import { abrirAba } from "./trilhaLista.js";
 import { DESCRITORES, DESCRITORES_POR_ID, TIPOS_DESCRITOR } from "./data/descritores.js";
@@ -1353,10 +1353,15 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
   const cenaJogadores = cenaDoJogador(objetos.filter((o) => o.tipo !== "jogador"), "");
 
   // ---- identidades ("falar como")
-  const identidades = useMemo(
-    () => identidadesDaMesa({ personagens, npcs, gm, resolverImagem, minhas, eu: euValido ? eu : "" }),
-    [personagens, npcs, gm, resolverImagem, minhas.join(","), euValido, eu], // eslint-disable-line react-hooks/exhaustive-deps
-  );
+  // 17/12: nomes temporários do Mestre (só neste navegador).
+  const [nomesTemp, setNomesTemp] = useState(() => lerNomesTemporarios());
+  const gravarNomesTemp = (l) => { setNomesTemp(l); try { localStorage.setItem(CHAVE_NOMES_TEMPORARIOS, JSON.stringify(l)); } catch (e) { /* ignora */ } };
+  const identidades = useMemo(() => {
+    const base = identidadesDaMesa({ personagens, npcs, gm, resolverImagem, minhas, eu: euValido ? eu : "" });
+    if (!gm || !nomesTemp.length) return base;
+    const temp = nomesTemp.map(identidadeTemporaria).filter(Boolean);
+    return [base[0], ...temp, ...base.slice(1)];
+  }, [personagens, npcs, gm, resolverImagem, minhas.join(","), euValido, eu, nomesTemp]); // eslint-disable-line react-hooks/exhaustive-deps
   const [autorId, setAutorId] = useState(() => { try { return localStorage.getItem(CHAVE_AUTOR) || ""; } catch (e) { return ""; } });
   // Jogador nunca cai em "Mestre" (08/11): sem identidade nenhuma, fala
   // como "Jogador".
@@ -1365,6 +1370,17 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
   function escolherAutor(id) {
     setAutorId(id);
     try { localStorage.setItem(CHAVE_AUTOR, id); } catch (e) { /* ignora */ }
+  }
+  function criarNomeTemporario() {
+    const nome = window.prompt("Nome temporário para falar no chat (ex.: Guarda, Taverneiro):");
+    const i = identidadeTemporaria(nome);
+    if (!i) return;
+    if (!nomesTemp.some((n) => identidadeTemporaria(n)?.id === i.id)) gravarNomesTemp([...nomesTemp, i.nome]);
+    escolherAutor(i.id);
+  }
+  function tirarNomeTemporario(id) {
+    gravarNomesTemp(nomesTemp.filter((n) => identidadeTemporaria(n)?.id !== id));
+    escolherAutor(AUTOR_MESTRE.id);
   }
 
   // ---- chat
@@ -3575,7 +3591,7 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
                     ))}
                   </div>
                 )}
-                {gruposDeIdentidades(identidades.filter((i) => i.tipo !== "mestre" && i.nome.toLowerCase().includes(buscaToken.trim().toLowerCase()))).map((g) => (
+                {gruposDeIdentidades(identidades.filter((i) => i.tipo !== "mestre" && !i.id.startsWith("temp:") && i.nome.toLowerCase().includes(buscaToken.trim().toLowerCase()))).map((g) => (
                   <div key={g.rotulo}>
                     <div style={{ fontSize: 10, color: MUTED, margin: "4px 0 2px", letterSpacing: 0.5 }}>{g.rotulo.toUpperCase()}</div>
                     {g.itens.map((i) => (
@@ -3871,6 +3887,18 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
                 </optgroup>
               ))}
             </select>
+            {gm && autor.id.startsWith("temp:") && (
+              <button type="button" onClick={(e) => { e.preventDefault(); tirarNomeTemporario(autor.id); }} title={`Tirar o nome temporário "${autor.nome}"`} aria-label="Tirar nome temporário"
+                style={{ width: 28, height: 28, borderRadius: 6, border: `1px solid ${LINE}`, background: "#fff", color: MUTED, display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", flexShrink: 0 }}>
+                <XIcon size={14} />
+              </button>
+            )}
+            {gm && (
+              <button type="button" onClick={(e) => { e.preventDefault(); criarNomeTemporario(); }} title="Criar um nome temporário para falar (só o Mestre)" aria-label="Nome temporário"
+                style={{ width: 28, height: 28, borderRadius: 6, border: `1px solid ${LINE}`, background: "#fff", color: PURPLE, display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", flexShrink: 0 }}>
+                <UserPlus size={14} />
+              </button>
+            )}
           </label>
           <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 11, color: paraAtual ? PURPLE : MUTED }}>
             <span style={{ width: 28, display: "flex", justifyContent: "center" }}>{paraAtual ? <Lock size={15} /> : <Users size={15} />}</span>

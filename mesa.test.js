@@ -877,3 +877,15 @@ it("podeApagarMensagem: Mestre apaga qualquer uma, jogador só as suas (17/12)",
   assert.equal(f(minha, {}), false);
   assert.equal(f(null, { gm: true }), false);
 });
+
+it("nomes temporários do Mestre (17/12)", async () => {
+  const { identidadeTemporaria: f, lerNomesTemporarios, gruposDeIdentidades, AUTOR_MESTRE, GRUPO_TEMPORARIOS } = await import("./mesa.js");
+  assert.deepEqual(f("  Guarda   da Ponte "), { id: "temp:guarda-da-ponte", nome: "Guarda da Ponte", img: null, tipo: "npc", grupo: GRUPO_TEMPORARIOS });
+  assert.equal(f("Taverneiro Ávila").id, "temp:taverneiro-avila");
+  assert.equal(f("   "), null);
+  const mem = { getItem: () => JSON.stringify(["Guarda", "guarda", "", "Velho"]) };
+  assert.deepEqual(lerNomesTemporarios(mem), ["Guarda", "Velho"]);
+  assert.deepEqual(lerNomesTemporarios({ getItem: () => "lixo" }), []);
+  const g = gruposDeIdentidades([{ ...AUTOR_MESTRE }, f("Guarda"), f("Velho")]);
+  assert.deepEqual(g.map((x) => [x.rotulo, x.itens.length]), [["Mestre", 1], [GRUPO_TEMPORARIOS, 2]]);
+});

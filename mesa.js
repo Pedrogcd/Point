@@ -1540,8 +1540,19 @@ export function caminhoDaArea(a, tamanhoGrade = GRADE_PADRAO) {
 
 // Handout (Diário): { id: "handout:<id>", tipo: "handout", titulo, texto,
 // img, visivel }. Jogador só vê os visíveis.
-export function handoutsVisiveis(objetos, gm) {
-  return (objetos || []).filter((o) => o.tipo === "handout" && (gm || o.visivel)).sort((a, b) => String(a.titulo).localeCompare(String(b.titulo), "pt-BR"));
+// 17/12 (Pedro): jogadores também criam entradas. `dono` (nome do jogador)
+// marca quem escreveu: o dono vê e edita as suas (mesmo as só dele); o
+// Mestre vê todas.
+export function handoutsVisiveis(objetos, gm, eu = "") {
+  const meu = slugJogador(eu);
+  return (objetos || []).filter((o) => o.tipo === "handout" && (gm || o.visivel || (meu && o.dono && slugJogador(o.dono) === meu)))
+    .sort((a, b) => String(a.titulo).localeCompare(String(b.titulo), "pt-BR"));
+}
+export function podeEditarHandout(h, { gm = false, eu = "" } = {}) {
+  if (!h) return false;
+  if (gm) return true;
+  const meu = slugJogador(eu);
+  return !!meu && !!h.dono && slugJogador(h.dono) === meu;
 }
 
 // Tabela sorteável: { id: "tabela:<id>", tipo: "tabela", nome, itens: [{ texto, peso }] }.

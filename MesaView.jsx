@@ -40,7 +40,7 @@ import {
   partesDaMensagem, textoDoDescritorNoChat, adicionarDescritorAoTexto, marcadorDeDescritor,
   rolarExpressao, textoDaExpressao, rolagensNoTexto, parseComandoChat, SISTEMA_POINT,
   TAMANHOS_DE_TOKEN, modelosDeToken, nomeNumerado, tokenPersonalizado,
-  objetoDeTexto, objetoDeArea, caminhoDaArea, FORMAS_DE_AREA, handoutsVisiveis, itensDaTabelaDeTexto, sortearTabela,
+  objetoDeTexto, objetoDeArea, caminhoDaArea, FORMAS_DE_AREA, handoutsVisiveis, podeEditarHandout, itensDaTabelaDeTexto, sortearTabela,
   fracaoDePv, rolarIniciativaD20, textoDaIniciativaD20, iniciativaDaFichaNaOrdem, CORES_DE_DADO, lerCorDoDado, salvarCorDoDado, corDoTextoNoDado, pingsVivos, DURACAO_PING, medirDistancia as medirDistanciaArea,
   normalizarMostrar, cartaoPublicoPoint, resumirDescricao, tokenDerrotado, caiuAgora, idsDerrotados, tirarDerrotadosDaIniciativa, tokensNoRetangulo, moverGrupo, marcacaoDoTexto, pedacosComImagens, podeApagarMensagem, identidadeTemporaria, lerNomesTemporarios, CHAVE_NOMES_TEMPORARIOS } from "./mesa.js";
 import { useBiblioteca, registrarImagem, tirarImagem, podeApagarDoSite, npcsComImagem, cartaoDoNpc, naPasta, TIPO_ARRASTO_BIBLIOTECA, lerArrastoBiblioteca, PREFIXO_NPC, idDaBiblioteca, comPvDoNpc, salvarNpc, pegarPedidoDeMostrar, temPedidoDeMostrar, EVENTO_MOSTRAR_NA_MESA, recarregarBiblioteca } from "./biblioteca.js";
@@ -583,8 +583,10 @@ function BarraD20({ onRolar }) {
 
 // Diário (handouts, estilo Roll20): o Mestre escreve; os jogadores leem os
 // marcados como visíveis.
-function PainelDiario({ objetos, gm, aoSalvar, aoApagar, aoFechar, aoMostrarNoChat }) {
-  const lista = handoutsVisiveis(objetos, gm);
+function PainelDiario({ objetos, gm, eu = "", aoSalvar, aoApagar, aoFechar, aoMostrarNoChat }) {
+  const lista = handoutsVisiveis(objetos, gm, eu);
+  const podeCriar = gm || !!eu;
+  const podeEditar = (h) => podeEditarHandout(h, { gm, eu });
   const [abertoId, setAbertoId] = useState(null);
   const [editando, setEditando] = useState(null);
   const aberto = lista.find((h) => h.id === abertoId) || null;
@@ -594,9 +596,9 @@ function PainelDiario({ objetos, gm, aoSalvar, aoApagar, aoFechar, aoMostrarNoCh
       <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 6 }}>
         <BookOpen size={13} color={PURPLE} />
         <strong style={{ fontFamily: "'Cinzel', serif", fontSize: 12, color: PURPLE }}>Diário</strong>
-        {gm && <button type="button" onClick={() => setEditando({ id: `handout:${novoId("h")}`, tipo: "handout", titulo: "", texto: "", img: "", visivel: false, ordem: -9000 })}
+        {podeCriar && <button type="button" onClick={() => setEditando({ id: `handout:${novoId("h")}`, tipo: "handout", titulo: "", texto: "", img: "", visivel: !gm, ordem: -9000, ...(gm ? {} : { dono: eu }) })}
           style={{ marginLeft: "auto", fontSize: 11, border: `1px solid ${LINE}`, background: PANEL, borderRadius: 6, padding: "2px 8px", cursor: "pointer" }}><Plus size={11} /> Novo</button>}
-        <button type="button" aria-label="Fechar o Diário" onClick={aoFechar} style={{ marginLeft: gm ? 0 : "auto", border: "none", background: "transparent", cursor: "pointer", color: MUTED }}><XIcon size={13} /></button>
+        <button type="button" aria-label="Fechar o Diário" onClick={aoFechar} style={{ marginLeft: podeCriar ? 0 : "auto", border: "none", background: "transparent", cursor: "pointer", color: MUTED }}><XIcon size={13} /></button>
       </div>
       {editando ? (
         <form onSubmit={(e) => { e.preventDefault(); if (!editando.titulo.trim()) return; aoSalvar({ ...editando, titulo: editando.titulo.trim().slice(0, 80), texto: editando.texto.slice(0, 5000) }); setEditando(null); setAbertoId(editando.id); }}
@@ -605,7 +607,7 @@ function PainelDiario({ objetos, gm, aoSalvar, aoApagar, aoFechar, aoMostrarNoCh
           <input value={editando.img} onChange={(e) => setEditando({ ...editando, img: e.target.value })} placeholder="Link de imagem (opcional)" aria-label="Imagem do handout" style={campo} />
           <textarea value={editando.texto} onChange={(e) => setEditando({ ...editando, texto: e.target.value })} rows={5} placeholder="Texto" aria-label="Texto do handout" style={{ ...campo, resize: "vertical" }} />
           <label style={{ fontSize: 11.5, color: MUTED, display: "flex", alignItems: "center", gap: 5 }}>
-            <input type="checkbox" checked={!!editando.visivel} onChange={(e) => setEditando({ ...editando, visivel: e.target.checked })} /> Jogadores veem
+            <input type="checkbox" checked={!!editando.visivel} onChange={(e) => setEditando({ ...editando, visivel: e.target.checked })} /> {gm ? "Jogadores veem" : "Todos veem (desmarcado: só você e o Mestre)"}
           </label>
           <div style={{ display: "flex", gap: 6, justifyContent: "flex-end" }}>
             <button type="button" onClick={() => setEditando(null)} style={{ fontSize: 11.5, border: `1px solid ${LINE}`, background: PANEL, borderRadius: 6, padding: "3px 10px", cursor: "pointer" }}>Cancelar</button>
@@ -615,13 +617,14 @@ function PainelDiario({ objetos, gm, aoSalvar, aoApagar, aoFechar, aoMostrarNoCh
       ) : aberto ? (
         <div>
           <button type="button" onClick={() => setAbertoId(null)} style={{ fontSize: 11, border: "none", background: "transparent", color: PURPLE, cursor: "pointer", padding: 0, marginBottom: 4 }}>← todos</button>
-          <div style={{ fontFamily: "'Cinzel', serif", fontSize: 14, color: PARCHMENT, fontWeight: 700 }}>{aberto.titulo}{gm && !aberto.visivel && <span style={{ fontSize: 10, color: EMBER, marginLeft: 6 }}>só GM</span>}</div>
+          <div style={{ fontFamily: "'Cinzel', serif", fontSize: 14, color: PARCHMENT, fontWeight: 700 }}>{aberto.titulo}{!aberto.visivel && <span style={{ fontSize: 10, color: EMBER, marginLeft: 6 }}>{aberto.dono ? "privado" : "só GM"}</span>}</div>
+          {aberto.dono && <div style={{ fontSize: 10.5, color: MUTED, fontStyle: "italic" }}>por {aberto.dono}</div>}
           {aberto.img && <img src={aberto.img} alt="" style={{ maxWidth: "100%", borderRadius: 8, margin: "6px 0" }} />}
           <div style={{ fontSize: 12.5, color: PARCHMENT, whiteSpace: "pre-wrap", lineHeight: 1.5 }}>{aberto.texto}</div>
-          {gm && (
+          {podeEditar(aberto) && (
             <div style={{ display: "flex", gap: 6, marginTop: 6, flexWrap: "wrap" }}>
               <button type="button" onClick={() => setEditando({ img: "", texto: "", ...aberto })} style={{ fontSize: 11, border: `1px solid ${LINE}`, background: PANEL, borderRadius: 6, padding: "2px 8px", cursor: "pointer" }}>Editar</button>
-              <button type="button" onClick={() => aoSalvar({ ...aberto, visivel: !aberto.visivel })} style={{ fontSize: 11, border: `1px solid ${LINE}`, background: PANEL, borderRadius: 6, padding: "2px 8px", cursor: "pointer" }}>{aberto.visivel ? "Esconder dos jogadores" : "Mostrar aos jogadores"}</button>
+              <button type="button" onClick={() => aoSalvar({ ...aberto, visivel: !aberto.visivel })} style={{ fontSize: 11, border: `1px solid ${LINE}`, background: PANEL, borderRadius: 6, padding: "2px 8px", cursor: "pointer" }}>{aberto.visivel ? (aberto.dono ? "Deixar privado" : "Esconder dos jogadores") : (aberto.dono ? "Mostrar a todos" : "Mostrar aos jogadores")}</button>
               <button type="button" onClick={() => aoMostrarNoChat(aberto)} style={{ fontSize: 11, border: `1px solid ${LINE}`, background: PANEL, borderRadius: 6, padding: "2px 8px", cursor: "pointer" }}>Avisar no chat</button>
               <button type="button" onClick={() => { if (window.confirm(`Apagar "${aberto.titulo}"?`)) { aoApagar(aberto.id); setAbertoId(null); } }} style={{ fontSize: 11, border: `1px solid ${EMBER}`, color: EMBER, background: "transparent", borderRadius: 6, padding: "2px 8px", cursor: "pointer" }}>Apagar</button>
             </div>
@@ -629,10 +632,10 @@ function PainelDiario({ objetos, gm, aoSalvar, aoApagar, aoFechar, aoMostrarNoCh
         </div>
       ) : (
         <>
-          {lista.length === 0 && <p style={{ fontSize: 11.5, color: MUTED, margin: 0, fontStyle: "italic" }}>{gm ? "Nenhum handout ainda. Use Novo." : "Nada no Diário ainda."}</p>}
+          {lista.length === 0 && <p style={{ fontSize: 11.5, color: MUTED, margin: 0, fontStyle: "italic" }}>{podeCriar ? "Nada no Diário ainda. Use Novo." : "Nada no Diário ainda."}</p>}
           {lista.map((h) => (
             <button key={h.id} type="button" onClick={() => setAbertoId(h.id)} style={{ display: "block", width: "100%", textAlign: "left", border: "none", background: "transparent", padding: "4px 2px", cursor: "pointer", fontSize: 12.5, color: PARCHMENT, borderBottom: `1px dotted ${LINE}` }}>
-              {h.titulo}{gm && !h.visivel && <span style={{ fontSize: 10, color: EMBER, marginLeft: 6 }}>só GM</span>}
+              {h.titulo}{h.dono && <span style={{ fontSize: 10, color: MUTED, marginLeft: 6, fontStyle: "italic" }}>· {h.dono}</span>}{!h.visivel && <span style={{ fontSize: 10, color: EMBER, marginLeft: 6 }}>{h.dono ? "privado" : "só GM"}</span>}
             </button>
           ))}
         </>
@@ -3847,8 +3850,8 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
           />
         )}
         {painelChat === "diario" && (
-          <PainelDiario objetos={objetos} gm={gm} aoSalvar={salvar} aoApagar={apagar} aoFechar={() => setPainelChat(null)}
-            aoMostrarNoChat={(h) => publicar(mensagemDeFala(AUTOR_MESTRE, `Novo no Diário: ${h.titulo}`, { ...opcoesMsg(""), tipo: "desc" }))} />
+          <PainelDiario objetos={objetos} gm={gm} eu={euValido ? eu : ""} aoSalvar={salvar} aoApagar={apagar} aoFechar={() => setPainelChat(null)}
+            aoMostrarNoChat={(h) => publicar(mensagemDeFala(gm ? AUTOR_MESTRE : autor, `Novo no Diário: ${h.titulo}`, { ...opcoesMsg(""), tipo: "desc" }))} />
         )}
         {painelChat === "imagens" && gm && (
           <PainelImagens imagens={biblioteca.imagens} npcs={biblioteca.npcs} pastas={biblioteca.pastas || []} aoFechar={() => setPainelChat(null)}

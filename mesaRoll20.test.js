@@ -143,3 +143,21 @@ describe("Cor do dado (09/12)", () => {
     assert.ok(CORES_DE_DADO.every((c) => corDeDadoValida(c.cor) === c.cor));
   });
 });
+
+describe("Diário dos jogadores (17/12)", () => {
+  it("dono vê e edita as suas; os outros só as visíveis; Mestre vê tudo", async () => {
+    const { handoutsVisiveis: v, podeEditarHandout: e } = await import("./mesa.js");
+    const objs = [
+      { id: "a", tipo: "handout", titulo: "A", visivel: true, dono: "Ana" },
+      { id: "b", tipo: "handout", titulo: "B", visivel: false, dono: "Ana" },
+      { id: "c", tipo: "handout", titulo: "C", visivel: false },
+    ];
+    assert.deepEqual(v(objs, false, "ana").map((h) => h.id), ["a", "b"]);
+    assert.deepEqual(v(objs, false, "Bia").map((h) => h.id), ["a"]);
+    assert.deepEqual(v(objs, true).map((h) => h.id), ["a", "b", "c"]);
+    assert.equal(e(objs[1], { eu: "Ana" }), true);
+    assert.equal(e(objs[0], { eu: "Bia" }), false);
+    assert.equal(e(objs[2], { eu: "Ana" }), false);
+    assert.equal(e(objs[2], { gm: true }), true);
+  });
+});

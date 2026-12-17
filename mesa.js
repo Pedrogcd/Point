@@ -268,12 +268,31 @@ export function identidadesDaMesa({ personagens = [], npcs = [], gm = false, res
   return [{ ...AUTOR_MESTRE, grupo: "Mestre" }, ...fichas, ...doMundo];
 }
 
+// 17/12 (Pedro): o Mestre cria um nome temporário para falar no chat
+// (um figurante qualquer). Fica só neste navegador; tipo "npc" (borda
+// dourada no avatar). id "temp:<slug>".
+export const GRUPO_TEMPORARIOS = "Nomes temporários";
+export const CHAVE_NOMES_TEMPORARIOS = "mesa-nomes-temporarios";
+export function identidadeTemporaria(nome) {
+  const n = String(nome || "").replace(/\s+/g, " ").trim().slice(0, 40);
+  if (!n) return null;
+  const slug = n.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "nome";
+  return { id: `temp:${slug}`, nome: n, img: null, tipo: "npc", grupo: GRUPO_TEMPORARIOS };
+}
+export function lerNomesTemporarios(storage = globalThis.localStorage) {
+  try {
+    const l = JSON.parse(storage?.getItem(CHAVE_NOMES_TEMPORARIOS) || "[]");
+    const vistos = new Set();
+    return (Array.isArray(l) ? l : []).map(identidadeTemporaria).filter((i) => i && !vistos.has(i.id) && vistos.add(i.id)).map((i) => i.nome);
+  } catch (e) { return []; }
+}
+
 // Separadores do "Falar como": [{ rotulo, itens }] na ordem das identidades.
 // Rótulo: "Mestre", "Fichas — Hetalion", "NPCs — Frontier".
 export function gruposDeIdentidades(identidades) {
   const grupos = [];
   for (const i of identidades || []) {
-    const rotulo = i.tipo === "mestre" ? "Mestre" : i.tipo === "jogador" ? GRUPO_VOCE : i.grupo === GRUPO_MINHAS ? GRUPO_MINHAS : `${i.tipo === "npc" ? "NPCs" : "Fichas"} — ${i.grupo || SEM_REINO}`;
+    const rotulo = i.grupo === GRUPO_TEMPORARIOS ? GRUPO_TEMPORARIOS : i.tipo === "mestre" ? "Mestre" : i.tipo === "jogador" ? GRUPO_VOCE : i.grupo === GRUPO_MINHAS ? GRUPO_MINHAS : `${i.tipo === "npc" ? "NPCs" : "Fichas"} — ${i.grupo || SEM_REINO}`;
     const ultimo = grupos[grupos.length - 1];
     if (ultimo && ultimo.rotulo === rotulo) ultimo.itens.push(i);
     else grupos.push({ rotulo, itens: [i] });

@@ -853,3 +853,14 @@ it("marcacaoDoTexto: **negrito**, *itálico*, ***os dois*** (16/12)", async () =
   assert.equal(f("2 * 3 * 4")[0].italico, false);
   assert.equal(f("**")[0].texto, "**");
 });
+
+it("pedacosComImagens: links de imagem/GIF viram imagem no chat (16/12)", async () => {
+  const { pedacosComImagens: f, mensagemDeFala } = await import("./mesa.js");
+  assert.deepEqual(f("olha https://x.com/a.gif legal"), [{ texto: "olha " }, { imagem: "https://x.com/a.gif" }, { texto: " legal" }]);
+  assert.deepEqual(f("https://media.tenor.com/abc/tenor.gif"), [{ imagem: "https://media.tenor.com/abc/tenor.gif" }]);
+  assert.deepEqual(f("https://site.com/pagina"), [{ texto: "https://site.com/pagina" }]);
+  assert.deepEqual(f("http://x.com/a.png"), [{ texto: "http://x.com/a.png" }]);
+  const longa = "data:image/gif;base64," + "A".repeat(3000);
+  assert.equal(mensagemDeFala({ nome: "A" }, longa).texto, longa);
+  assert.equal(mensagemDeFala({ nome: "A" }, "x".repeat(3000)).texto.length, 2000);
+});

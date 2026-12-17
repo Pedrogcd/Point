@@ -103,6 +103,21 @@ export async function uploadImagemMesa(file) {
   return { url: data.publicUrl, width, height };
 }
 
+// 16/12 (Pedro): imagens e GIFs no chat. GIF sobe como está (redimensionar
+// num canvas mata a animação); o resto vai pelo mesmo caminho da Mesa (JPEG).
+export const LIMITE_GIF_CHAT = 8 * 1024 * 1024;
+export async function uploadImagemChat(file) {
+  if (!file || !/^image\//.test(file.type || "")) throw new Error("Não é uma imagem.");
+  if (file.type !== "image/gif") return uploadImagemMesa(file);
+  if (file.size > LIMITE_GIF_CHAT) throw new Error("GIF grande demais (máximo 8 MB).");
+  if (!supabase) return { url: await blobParaDataUrl(file) };
+  const path = `mesa/chat-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.gif`;
+  const { error } = await supabase.storage.from(BUCKET).upload(path, file, { contentType: "image/gif", upsert: false });
+  if (error) throw error;
+  const { data } = supabase.storage.from(BUCKET).getPublicUrl(path);
+  return { url: data.publicUrl };
+}
+
 function dimensoesDoBlob(blob) {
   return new Promise((resolve) => {
     const url = URL.createObjectURL(blob);

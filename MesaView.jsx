@@ -42,7 +42,7 @@ import {
   TAMANHOS_DE_TOKEN, modelosDeToken, nomeNumerado, tokenPersonalizado,
   objetoDeTexto, objetoDeArea, caminhoDaArea, FORMAS_DE_AREA, handoutsVisiveis, itensDaTabelaDeTexto, sortearTabela,
   fracaoDePv, rolarIniciativaD20, textoDaIniciativaD20, iniciativaDaFichaNaOrdem, CORES_DE_DADO, lerCorDoDado, salvarCorDoDado, corDoTextoNoDado, pingsVivos, DURACAO_PING, medirDistancia as medirDistanciaArea,
-  normalizarMostrar, cartaoPublicoPoint, resumirDescricao, tokenDerrotado, caiuAgora, idsDerrotados, tirarDerrotadosDaIniciativa, tokensNoRetangulo, moverGrupo, marcacaoDoTexto } from "./mesa.js";
+  normalizarMostrar, cartaoPublicoPoint, resumirDescricao, tokenDerrotado, caiuAgora, idsDerrotados, tirarDerrotadosDaIniciativa, tokensNoRetangulo, moverGrupo, marcacaoDoTexto, pedacosComImagens } from "./mesa.js";
 import { useBiblioteca, registrarImagem, tirarImagem, podeApagarDoSite, npcsComImagem, cartaoDoNpc, naPasta, TIPO_ARRASTO_BIBLIOTECA, lerArrastoBiblioteca, PREFIXO_NPC, idDaBiblioteca, comPvDoNpc, salvarNpc, pegarPedidoDeMostrar, temPedidoDeMostrar, EVENTO_MOSTRAR_NA_MESA, recarregarBiblioteca } from "./biblioteca.js";
 import { abrirAba } from "./trilhaLista.js";
 import { DESCRITORES, DESCRITORES_POR_ID, TIPOS_DESCRITOR } from "./data/descritores.js";
@@ -56,7 +56,7 @@ function FormaNevoa({ n, ...props }) {
   if (forma === "poligono") return <polygon points={(n.pontos || []).map((p) => p.join(",")).join(" ")} {...props} />;
   return <rect x={n.x} y={n.y} width={n.w} height={n.h} {...props} />;
 }
-import { uploadImagemMesa, removerImagemMesa } from "./imageUpload.js";
+import { uploadImagemMesa, removerImagemMesa, uploadImagemChat } from "./imageUpload.js";
 
 // Mesma paleta do app (point-amaranth-app.jsx).
 const PANEL = "#F3E9D2";
@@ -312,7 +312,20 @@ export function RolagemNaMesa({ m }) {
 // 02/12: texto de mensagem com descritores — "[Preciso 2]" vira o selo com
 // a explicação (o componente Descritor vem do app, via `ui`), e os nomes de
 // descritor soltos no texto também viram selo (TextoComDescritores).
-function TextoDaMensagem({ texto, ui, inline = [], semMarcacao = false }) {
+function TextoDaMensagem({ texto, ui, inline = [], semMarcacao = false, semImagens = false }) {
+  // 16/12: imagens e GIFs no chat (link de imagem no texto vira a imagem).
+  if (!semImagens && typeof texto === "string" && /https:\/\/|data:image\//i.test(texto)) {
+    const pedacos = pedacosComImagens(texto);
+    if (pedacos.some((p) => p.imagem)) {
+      return (
+        <>
+          {pedacos.map((p, i) => p.imagem
+            ? <ImagemNoChat key={i} url={p.imagem} />
+            : <TextoDaMensagem key={i} texto={p.texto} ui={ui} inline={inline} semMarcacao={semMarcacao} semImagens />)}
+        </>
+      );
+    }
+  }
   // 16/12: **negrito** e *itálico* (marcacaoDoTexto, mesa.js).
   if (!semMarcacao && typeof texto === "string" && texto.includes("*")) {
     const pedacos = marcacaoDoTexto(texto);
@@ -320,7 +333,7 @@ function TextoDaMensagem({ texto, ui, inline = [], semMarcacao = false }) {
       return (
         <>
           {pedacos.map((p, i) => {
-            const dentro = <TextoDaMensagem texto={p.texto} ui={ui} inline={inline} semMarcacao />;
+            const dentro = <TextoDaMensagem texto={p.texto} ui={ui} inline={inline} semMarcacao semImagens />;
             if (!p.negrito && !p.italico) return <React.Fragment key={i}>{dentro}</React.Fragment>;
             return <span key={i} data-marcacao={p.negrito && p.italico ? "ambos" : p.negrito ? "negrito" : "italico"} style={{ fontWeight: p.negrito ? 700 : undefined, fontStyle: p.italico ? "italic" : undefined }}>{dentro}</span>;
           })}
@@ -335,7 +348,7 @@ function TextoDaMensagem({ texto, ui, inline = [], semMarcacao = false }) {
       <>
         {pedacos.map((p, i) => {
           const m = /^⟦(\d+)⟧$/.exec(p);
-          return m ? <RolagemInline key={i} r={inline[Number(m[1])]} /> : <TextoDaMensagem key={i} texto={p} ui={ui} semMarcacao />;
+          return m ? <RolagemInline key={i} r={inline[Number(m[1])]} /> : <TextoDaMensagem key={i} texto={p} ui={ui} semMarcacao semImagens />;
         })}
       </>
     );
@@ -348,6 +361,18 @@ function TextoDaMensagem({ texto, ui, inline = [], semMarcacao = false }) {
         return ui?.TextoComDescritores ? <ui.TextoComDescritores key={i} texto={p} /> : <React.Fragment key={i}>{p}</React.Fragment>;
       })}
     </>
+  );
+}
+
+// 16/12: imagem/GIF dentro da mensagem; clique abre em tamanho cheio.
+function ImagemNoChat({ url }) {
+  const [quebrou, setQuebrou] = useState(false);
+  if (quebrou) return <a href={url} target="_blank" rel="noopener noreferrer" style={{ color: PURPLE, wordBreak: "break-all" }}>{url.startsWith("data:") ? "imagem" : url}</a>;
+  return (
+    <a href={url} target="_blank" rel="noopener noreferrer" data-imagem-chat style={{ display: "block", margin: "4px 0" }} onClick={(e) => { if (url.startsWith("data:")) e.preventDefault(); }}>
+      <img src={url} alt="Imagem no chat" loading="lazy" referrerPolicy="no-referrer" onError={() => setQuebrou(true)}
+        style={{ display: "block", maxWidth: "100%", maxHeight: 260, borderRadius: 8, border: `1px solid ${LINE}`, objectFit: "contain", background: "#0001" }} />
+    </a>
   );
 }
 
@@ -1367,6 +1392,25 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
     const ra = r.rolagemAtaque || {};
     const faces = ra.dice || [];
     publicar(mensagemDeRolagem(autorFicha, { faces, alvo: (r.limiar ?? 5) + 1, sucessos: ra.successes ?? 0, criticos: faces.filter((d) => d === 10).length }, { rotulo, ...opcoesMsg("") }));
+  }
+  // 16/12: imagem/GIF no chat — sobe o arquivo e manda o link como fala
+  // (TextoDaMensagem mostra a imagem). Vale pro botão, colar e arrastar.
+  const arquivoChatRef = useRef(null);
+  const [enviandoChat, setEnviandoChat] = useState(false);
+  async function enviarImagemNoChat(arquivo) {
+    if (!arquivo || !/^image\//.test(arquivo.type || "")) return;
+    if (!gm && !euValido) return;
+    setEnviandoChat(true);
+    try {
+      const { url } = await uploadImagemChat(arquivo);
+      const legenda = texto.trim() && !texto.trim().startsWith("/") ? texto.trim() : "";
+      publicar(mensagemDeFala(autor, legenda ? `${legenda}\n${url}` : url, opcoesMsg(paraAtual)));
+      if (legenda) setTexto("");
+    } catch (e) {
+      setErro(e?.message && /GIF|imagem/.test(e.message) ? e.message : "Não deu pra enviar a imagem.");
+    } finally {
+      setEnviandoChat(false);
+    }
   }
   function enviarTexto() {
     let t = texto.trim();
@@ -3834,12 +3878,27 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
                 ? `Sussurrar para ${destinos.find((d) => d.id === paraAtual)?.nome.replace(/ \((sussurro|secreto)\)$/, "")}… (só vocês veem)`
                 : `Falar como ${autor.nome}… (Enter envia, /r 5 rola, /w Nome sussurra)`}
               onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); enviarTexto(); } }}
+              onPaste={(e) => {
+                const item = [...(e.clipboardData?.items || [])].find((i) => i.kind === "file" && /^image\//.test(i.type));
+                const arq = item?.getAsFile();
+                if (arq) { e.preventDefault(); e.stopPropagation(); enviarImagemNoChat(arq); }
+              }}
+              onDragOver={(e) => { if ([...(e.dataTransfer?.items || [])].some((i) => i.kind === "file")) e.preventDefault(); }}
+              onDrop={(e) => {
+                const arq = [...(e.dataTransfer?.files || [])].find((f) => /^image\//.test(f.type));
+                if (arq) { e.preventDefault(); enviarImagemNoChat(arq); }
+              }}
               style={{ flex: 1, resize: "none", padding: "7px 9px", borderRadius: 8, border: `1px solid ${paraAtual ? PURPLE : LINE}`, background: "#fff", color: PARCHMENT, fontFamily: "'Spectral', serif", fontSize: 13.5 }}
             />
             {sistema.descritores && <button type="button" onClick={() => setSeletorChat((v) => !v)} title="Pôr um descritor na mensagem (todos veem o que ele faz)" aria-label="Descritor" aria-pressed={seletorChat}
               style={{ width: 34, height: 40, borderRadius: 8, border: `1px solid ${seletorChat ? PURPLE : LINE}`, background: seletorChat ? `${PURPLE}14` : "#fff", color: PURPLE, display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}>
               <Tag size={16} />
             </button>}
+            <input ref={arquivoChatRef} type="file" accept="image/*" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; enviarImagemNoChat(f); }} />
+            <button type="button" onClick={() => arquivoChatRef.current?.click()} disabled={enviandoChat} title="Enviar imagem ou GIF no chat (também dá pra colar ou arrastar no campo)" aria-label="Imagem no chat"
+              style={{ width: 34, height: 40, borderRadius: 8, border: `1px solid ${LINE}`, background: "#fff", color: PURPLE, display: "flex", alignItems: "center", justifyContent: "center", cursor: enviandoChat ? "wait" : "pointer", opacity: enviandoChat ? 0.6 : 1 }}>
+              {enviandoChat ? "…" : <ImagePlus size={16} />}
+            </button>
             <button type="button" onClick={enviarTexto} title="Enviar" aria-label="Enviar"
               style={{ width: 40, height: 40, borderRadius: 8, border: "none", background: PURPLE, color: PANEL, display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}>
               <Send size={17} />

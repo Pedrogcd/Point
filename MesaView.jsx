@@ -42,7 +42,7 @@ import {
   TAMANHOS_DE_TOKEN, modelosDeToken, nomeNumerado, tokenPersonalizado,
   objetoDeTexto, objetoDeArea, caminhoDaArea, FORMAS_DE_AREA, handoutsVisiveis, itensDaTabelaDeTexto, sortearTabela,
   fracaoDePv, rolarIniciativaD20, textoDaIniciativaD20, iniciativaDaFichaNaOrdem, CORES_DE_DADO, lerCorDoDado, salvarCorDoDado, corDoTextoNoDado, pingsVivos, DURACAO_PING, medirDistancia as medirDistanciaArea,
-  normalizarMostrar, cartaoPublicoPoint, resumirDescricao, tokenDerrotado, caiuAgora, idsDerrotados, tirarDerrotadosDaIniciativa, tokensNoRetangulo, moverGrupo, marcacaoDoTexto, pedacosComImagens } from "./mesa.js";
+  normalizarMostrar, cartaoPublicoPoint, resumirDescricao, tokenDerrotado, caiuAgora, idsDerrotados, tirarDerrotadosDaIniciativa, tokensNoRetangulo, moverGrupo, marcacaoDoTexto, pedacosComImagens, podeApagarMensagem } from "./mesa.js";
 import { useBiblioteca, registrarImagem, tirarImagem, podeApagarDoSite, npcsComImagem, cartaoDoNpc, naPasta, TIPO_ARRASTO_BIBLIOTECA, lerArrastoBiblioteca, PREFIXO_NPC, idDaBiblioteca, comPvDoNpc, salvarNpc, pegarPedidoDeMostrar, temPedidoDeMostrar, EVENTO_MOSTRAR_NA_MESA, recarregarBiblioteca } from "./biblioteca.js";
 import { abrirAba } from "./trilhaLista.js";
 import { DESCRITORES, DESCRITORES_POR_ID, TIPOS_DESCRITOR } from "./data/descritores.js";
@@ -683,10 +683,10 @@ function PainelTabelas({ objetos, gm, aoSalvar, aoApagar, aoFechar, aoSortear })
   );
 }
 
-function Mensagem({ m, rotuloPara, onResponder, animar, onRerrolar, ui }) {
+function Mensagem({ m, rotuloPara, onResponder, animar, onRerrolar, ui, onApagar }) {
   const sussurro = !!m.para;
   return (
-    <div style={{
+    <div data-mensagem={m.id} className="mesa-msg" style={{ position: "relative",
       display: "flex", gap: 8, padding: "7px 10px", animation: "mesaEntrada 0.25s ease",
       ...(sussurro ? { margin: "3px 8px", borderRadius: 10, border: `1.5px dashed ${PURPLE}88`, background: `${PURPLE}0D` } : {}),
     }}>
@@ -705,6 +705,12 @@ function Mensagem({ m, rotuloPara, onResponder, animar, onRerrolar, ui }) {
         <div style={{ display: "flex", alignItems: "baseline", gap: 6 }}>
           <span style={{ fontFamily: "'Cinzel', serif", fontSize: 12.5, fontWeight: 700, color: m.autor?.tipo === "mestre" ? PURPLE : PARCHMENT }}>{m.autor?.nome || "?"}</span>
           <span style={{ fontSize: 9.5, color: MUTED, fontFamily: "'IBM Plex Mono', monospace" }}>{hora(m.criado_em)}</span>
+          {onApagar && (
+            <button type="button" className="mesa-msg-apagar" onClick={onApagar} title="Apagar esta mensagem (para todos)" aria-label="Apagar mensagem"
+              style={{ marginLeft: "auto", border: "none", background: "transparent", color: MUTED, cursor: "pointer", padding: 2, display: "inline-flex", alignItems: "center" }}>
+              <Trash2 size={13} />
+            </button>
+          )}
         </div>
         {m.tipo === "rolagem" ? (
           <>
@@ -1410,6 +1416,15 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
       setErro(e?.message && /GIF|imagem/.test(e.message) ? e.message : "Não deu pra enviar a imagem.");
     } finally {
       setEnviandoChat(false);
+    }
+  }
+  // 17/12: apaga uma mensagem (e a imagem que subiu com ela, se for do chat).
+  function apagarMensagemDoChat(m) {
+    if (!window.confirm("Apagar esta mensagem do chat para todos?")) return;
+    setMensagens((l) => l.filter((x) => x.id !== m.id));
+    tentar(conexao.apagarMensagem(m.id));
+    for (const p of pedacosComImagens(m.texto)) {
+      if (p.imagem && /\/mesa\/chat-/.test(p.imagem)) removerImagemMesa(p.imagem).catch(() => {});
     }
   }
   function enviarTexto() {
@@ -3002,6 +3017,7 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
         aoRolar={(expr) => { const r = rolarExpressao(expr); if (r) publicar(mensagemDeRolagem(autor, r, { rotulo: "", ...opcoesMsg("") })); }} />
       <style>{`
         @keyframes mesaEntrada { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+        .mesa-msg-apagar { opacity: 0; transition: opacity 0.15s; } .mesa-msg:hover .mesa-msg-apagar, .mesa-msg-apagar:focus-visible { opacity: 1; } @media (hover: none) { .mesa-msg-apagar { opacity: 0.55; } }
         @keyframes mesaDado { 0% { transform: rotate(0deg) translateY(0); } 30% { transform: rotate(-14deg) translateY(-3px); } 70% { transform: rotate(12deg) translateY(1px); } 100% { transform: rotate(0deg) translateY(0); } }
         .mesa-dado:hover { transform: translateY(-1px); box-shadow: 0 2px 6px #2B211633; }
         @keyframes mesaDadoPouso { from { transform: scale(1.25); } to { transform: scale(1); } }
@@ -3836,6 +3852,7 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
           ) : mensagensVisiveis.map((m) => (
             <Mensagem key={m.id} m={m} ui={ui} animar={deveAnimarRolagem(m, { abertaEm: abertaEmRef.current })} rotuloPara={m.para ? (m.para === "mestre" && !m.autor?.jogador ? "o Mestre (só ele)" : rotuloDoDestino(m.para, jogadores)) : ""}
               onResponder={m.para ? () => responderA(m) : undefined}
+              onApagar={podeApagarMensagem(m, { gm, eu: euValido ? eu : "" }) ? () => apagarMensagemDoChat(m) : undefined}
               onRerrolar={podeRerrolar(m, { gm, eu: euValido ? eu : "" }) ? (i) => publicar(mensagemDeRerrolagem(m, i, { gm, porMestre: gm && m.autor?.tipo !== "mestre" })) : undefined} />
           ))}
         </div>

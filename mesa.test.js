@@ -864,3 +864,16 @@ it("pedacosComImagens: links de imagem/GIF viram imagem no chat (16/12)", async 
   assert.equal(mensagemDeFala({ nome: "A" }, longa).texto, longa);
   assert.equal(mensagemDeFala({ nome: "A" }, "x".repeat(3000)).texto.length, 2000);
 });
+
+it("podeApagarMensagem: Mestre apaga qualquer uma, jogador só as suas (17/12)", async () => {
+  const { podeApagarMensagem: f } = await import("./mesa.js");
+  const minha = { id: "1", autor: { nome: "K", jogador: "Ana" } };
+  const doMestre = { id: "2", autor: { nome: "Mestre", tipo: "mestre" } };
+  assert.equal(f(minha, { gm: true }), true);
+  assert.equal(f(doMestre, { gm: true }), true);
+  assert.equal(f(minha, { eu: "ana" }), true);
+  assert.equal(f(minha, { eu: "Bia" }), false);
+  assert.equal(f(doMestre, { eu: "Ana" }), false);
+  assert.equal(f(minha, {}), false);
+  assert.equal(f(null, { gm: true }), false);
+});

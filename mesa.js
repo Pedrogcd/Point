@@ -927,6 +927,11 @@ function conexaoSupabase(supabase, espaco) {
       const { error } = await supabase.from(TABELA_MENSAGENS).delete().gte("criado_em", "1970-01-01");
       if (error) throw error;
     },
+    // 17/12: apagar uma mensagem só.
+    async apagarMensagem(id) {
+      const { error } = await supabase.from(TABELA_MENSAGENS).delete().eq("id", id);
+      if (error) throw error;
+    },
     async salvarObjeto(obj) {
       const { id, tipo, ordem, ...resto } = obj;
       const { error } = await supabase.from(TABELA_OBJETOS).upsert({ id, tipo, ordem: ordem ?? 0, data: { ...resto, tipo } });
@@ -1030,6 +1035,10 @@ function conexaoLocal(espaco) {
       const ids = lerLocal(CHAVE_LOCAL_MENSAGENS).map((m) => m.id);
       gravarLocal(CHAVE_LOCAL_MENSAGENS, []);
       ids.forEach((id) => avisar({ tipo: "apagarMensagem", id }));
+    },
+    async apagarMensagem(id) {
+      gravarLocal(CHAVE_LOCAL_MENSAGENS, lerLocal(CHAVE_LOCAL_MENSAGENS).filter((m) => m.id !== id));
+      avisar({ tipo: "apagarMensagem", id });
     },
     async salvarObjeto(obj) {
       gravarLocal(CHAVE_LOCAL_OBJETOS, juntarObjeto(lerLocal(CHAVE_LOCAL_OBJETOS), obj));
@@ -1425,6 +1434,14 @@ export function podeEditarMacros(fichaId, { gm, minhas = [] }) {
 // rolagem atualizada e o registro do que mudou ({ indice, de, para }) —
 // todo mundo vê. Pode re-rolar: o Mestre (qualquer rolagem) e o jogador
 // (as rolagens que ele mesmo mandou).
+// 17/12 (Pedro): apagar uma mensagem do chat. O Mestre apaga qualquer uma;
+// o jogador, só as que ele mesmo mandou.
+export function podeApagarMensagem(m, { gm = false, eu = "" } = {}) {
+  if (!m?.id) return false;
+  if (gm) return true;
+  const meu = slugJogador(eu);
+  return !!meu && !!m.autor?.jogador && slugJogador(m.autor.jogador) === meu;
+}
 export function podeRerrolar(m, { gm = false, eu = "" } = {}) {
   if (m?.tipo !== "rolagem" || !Array.isArray(m.rolagem?.faces) || !m.rolagem.faces.length) return false;
   if (gm) return true;

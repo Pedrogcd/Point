@@ -3072,7 +3072,7 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
         @keyframes mesaRolaTotal { 0% { transform: scale(0.4); opacity: 0; } 70% { transform: scale(1.15); opacity: 1; } 100% { transform: scale(1); opacity: 1; } }
         @keyframes mesaRolaSai { from { opacity: 1; } to { opacity: 0; } }
         @keyframes mesaVez { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
-        @media (max-width: 900px) { .mesa-layout { grid-template-columns: 1fr !important; height: auto !important; padding-bottom: 72px; } .mesa-tabuleiro { height: 70vh; height: 70svh; flex: none !important; } .mesa-chat { height: 75vh; height: 75svh; } }
+        @media (max-width: 900px) { .mesa-layout { grid-template-columns: 1fr !important; height: auto !important; padding-bottom: 72px; } .mesa-tabuleiro { height: 70vh; height: 70svh; flex: none !important; } .mesa-chat { height: auto !important; min-width: 0; } .mesa-chat-lista { flex: none !important; height: 42vh; height: 42svh; min-height: 200px; } }
         @media (max-width: 640px) {
           .mesa-camadas .mesa-rotulo, .mesa-status .mesa-rotulo { display: none; }
           .mesa-camadas { padding: 4px !important; } .mesa-camadas button { padding: 6px 8px !important; }
@@ -3896,7 +3896,7 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
           <PainelTabelas objetos={objetos} gm={gm} aoSalvar={salvar} aoApagar={apagar} aoFechar={() => setPainelChat(null)}
             aoSortear={(t) => { const item = sortearTabela(t); if (item) publicar(mensagemDeFala(autor, `Tabela "${t.nome}": ${item.texto}`, opcoesMsg(paraAtual))); }} />
         )}
-        <div ref={listaRef} style={{ flex: 1, overflowY: "auto", padding: "4px 0" }} aria-live="polite">
+        <div ref={listaRef} className="mesa-chat-lista" style={{ flex: 1, overflowY: "auto", padding: "4px 0" }} aria-live="polite">
           {mensagensVisiveis.length === 0 ? (
             <div style={{ padding: 20, fontSize: 12, color: MUTED, fontStyle: "italic", textAlign: "center" }}>
               Nada por aqui ainda. Escolha quem fala no pé do chat e mande a primeira mensagem — ou role os dados.

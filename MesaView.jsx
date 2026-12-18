@@ -8,6 +8,7 @@
 // (comandos, rolagem, mensagens, objetos) e a conexão em tempo real ficam
 // em mesa.js; aqui é só a tela.
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   MousePointer2, Hand, Pencil, Eraser, ImagePlus, Map as MapIcon, Grid3x3, ZoomIn, ZoomOut, Maximize,
   Trash2, Send, Dices, Plus, Minus, Wifi, WifiOff, Crown,
@@ -855,6 +856,22 @@ function ImagemMostrada({ m, onFechar }) {
   );
 }
 
+// 18/12: no celular a ficha do token (com o quadro de ataque) abre em tela
+// cheia, fora do tabuleiro: dentro dele ficava espremida e o ataque sumia.
+const CONSULTA_TELA_ESTREITA = "(max-width: 640px)";
+function useTelaEstreita() {
+  const ler = () => { try { return window.matchMedia(CONSULTA_TELA_ESTREITA).matches; } catch (e) { return false; } };
+  const [estreita, setEstreita] = useState(ler);
+  useEffect(() => {
+    let mq;
+    try { mq = window.matchMedia(CONSULTA_TELA_ESTREITA); } catch (e) { return undefined; }
+    const aoMudar = () => setEstreita(mq.matches);
+    mq.addEventListener?.("change", aoMudar);
+    return () => mq.removeEventListener?.("change", aoMudar);
+  }, []);
+  return estreita;
+}
+
 function PopupToken({ token, personagens, npcs, gm, minhas, resolverImagem, onAbrirFicha, onFechar, PainelAtaque, onPublicarAtaque, ResumoFicha = null, controles = null, onAtualizarFicha = null, onMostrar = null, DetalheDoToken = null, acoesExtras = null }) {
   const ficha = token.fichaId ? (personagens || []).find((p) => p.id === token.fichaId) : null;
   const npc = token.npcId ? (npcs || []).find((n) => n.id === token.npcId) : null;
@@ -863,6 +880,7 @@ function PopupToken({ token, personagens, npcs, gm, minhas, resolverImagem, onAb
   // o motor do Point não roda nela.
   const efetivo = useMemo(() => (podeVerFicha && !ResumoFicha ? comGrausEfetivos(ficha).character : null), [podeVerFicha, ficha, ResumoFicha]);
   const podeAtacar = !!PainelAtaque && !!ficha && (gm || (minhas || []).includes(ficha.id));
+  const telaCheia = useTelaEstreita();
   const nome = ficha?.name || npc?.nome || token.nome || "Token";
   const img = ficha?.imageUrl ? resolverImagem(ficha.imageUrl) : npc?.img ? resolverImagem(npc.img) : token.url;
   const recurso = (rotulo, r, cor) => (r ? (
@@ -881,10 +899,14 @@ function PopupToken({ token, personagens, npcs, gm, minhas, resolverImagem, onAb
       ))}
     </div>
   );
-  return (
-    <div role="dialog" aria-label={`Ficha de ${nome}`} onPointerDown={(e) => e.stopPropagation()} onClick={onFechar}
-      style={{ position: "absolute", inset: 0, background: "#00000040", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 5 }}>
-      <div onClick={(e) => e.stopPropagation()} style={{ display: "flex", gap: 12, alignItems: "flex-start", justifyContent: "center", flexWrap: "wrap", maxWidth: "96%", maxHeight: "92%", overflowY: "auto", padding: 4 }}>
+  const dialogo = (
+    <div role="dialog" aria-label={`Ficha de ${nome}`} data-popup-token={telaCheia ? "tela-cheia" : "mesa"} onPointerDown={(e) => e.stopPropagation()} onClick={onFechar}
+      style={telaCheia
+        ? { position: "fixed", inset: 0, background: "#000000A6", zIndex: 950, overflowY: "auto", overscrollBehavior: "contain", padding: "12px 10px 90px", boxSizing: "border-box" }
+        : { position: "absolute", inset: 0, background: "#00000040", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 5 }}>
+      <div onClick={(e) => e.stopPropagation()} style={telaCheia
+        ? { display: "flex", flexDirection: "column", gap: 10, alignItems: "center", maxWidth: 520, margin: "0 auto" }
+        : { display: "flex", gap: 12, alignItems: "flex-start", justifyContent: "center", flexWrap: "wrap", maxWidth: "96%", maxHeight: "92%", overflowY: "auto", padding: 4 }}>
       <div style={{ width: "min(520px, 100%)", background: PANEL, borderRadius: 12, border: `1px solid ${LINE}`, boxShadow: "0 12px 40px #00000055", padding: 16, boxSizing: "border-box" }}>
         <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
           <span title={onMostrar && img ? "Ctrl + clique: mostrar para todos" : undefined} data-avatar-popup
@@ -953,6 +975,7 @@ function PopupToken({ token, personagens, npcs, gm, minhas, resolverImagem, onAb
       </div>
     </div>
   );
+  return telaCheia && typeof document !== "undefined" ? createPortal(dialogo, document.body) : dialogo;
 }
 
 // Ordem de turno (09/11): sem regra de rolagem (iniciativa ainda pendente
@@ -3049,7 +3072,17 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
         @keyframes mesaRolaTotal { 0% { transform: scale(0.4); opacity: 0; } 70% { transform: scale(1.15); opacity: 1; } 100% { transform: scale(1); opacity: 1; } }
         @keyframes mesaRolaSai { from { opacity: 1; } to { opacity: 0; } }
         @keyframes mesaVez { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
-        @media (max-width: 900px) { .mesa-layout { grid-template-columns: 1fr !important; height: auto !important; } .mesa-tabuleiro { height: 62vh; flex: none !important; } .mesa-chat { height: 70vh; } }
+        @media (max-width: 900px) { .mesa-layout { grid-template-columns: 1fr !important; height: auto !important; padding-bottom: 72px; } .mesa-tabuleiro { height: 70vh; height: 70svh; flex: none !important; } .mesa-chat { height: 75vh; height: 75svh; } }
+        @media (max-width: 640px) {
+          .mesa-camadas .mesa-rotulo, .mesa-status .mesa-rotulo { display: none; }
+          .mesa-camadas { padding: 4px !important; } .mesa-camadas button { padding: 6px 8px !important; }
+          .mesa-status { padding: 6px !important; left: auto !important; right: 10px; bottom: 64px !important; }
+          [data-popup-token="tela-cheia"] > div > div { width: 100% !important; }
+          .mesa-zoom-config { display: none !important; }
+          .mesa-barra-zoom { max-width: none !important; min-width: 0 !important; flex-wrap: nowrap !important; }
+          .mesa-painel-lateral { width: auto !important; right: 10px; max-height: calc(100% - 20px) !important; }
+          .mesa-chat textarea { min-width: 0; }
+        }
       `}</style>
 
       <div style={{ display: "flex", flexDirection: "column", gap: 6, minHeight: 0, minWidth: 0 }}>
@@ -3440,14 +3473,14 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
         {/* Camada ativa (Mestre) — como no Roll20: as imagens novas entram
             nela e só as dela podem ser movidas. */}
         {gm && (
-          <div className="mesa-hud" style={{ ...barraFlutuante, top: 10, right: 10, alignItems: "center" }} onPointerDown={(e) => e.stopPropagation()} role="group" aria-label="Camada ativa">
-            <span style={{ display: "flex", alignItems: "center", gap: 4, fontSize: 10.5, color: MUTED, padding: "0 6px" }}><Layers size={14} /> Camada</span>
+          <div className="mesa-hud mesa-camadas" style={{ ...barraFlutuante, top: 10, right: 10, alignItems: "center" }} onPointerDown={(e) => e.stopPropagation()} role="group" aria-label="Camada ativa">
+            <span style={{ display: "flex", alignItems: "center", gap: 4, fontSize: 10.5, color: MUTED, padding: "0 6px" }}><Layers size={14} /> <span className="mesa-rotulo">Camada</span></span>
             {CAMADAS_IMAGEM.map((c) => {
               const ativa = camadaAtiva === c.id;
               const Icone = c.id === "mapa" ? MapIcon : c.id === "gm" ? Crown : Users;
               return (
                 <button
-                  key={c.id} type="button" aria-pressed={ativa} onClick={() => setCamadaAtiva(c.id)}
+                  key={c.id} type="button" aria-pressed={ativa} aria-label={`Camada ${c.nome}`} onClick={() => setCamadaAtiva(c.id)}
                   title={c.id === "gm" ? "Camada do Mestre: só você vê" : c.id === "mapa" ? "Camada do mapa (fundo)" : "Camada dos jogadores (todos veem)"}
                   style={{
                     display: "flex", alignItems: "center", gap: 5, padding: "6px 10px", borderRadius: 7, cursor: "pointer",
@@ -3455,7 +3488,7 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
                     color: ativa ? PANEL : PARCHMENT, fontSize: 12, fontFamily: "'Spectral', serif",
                   }}
                 >
-                  <Icone size={14} /> {c.nome}
+                  <Icone size={14} /> <span className="mesa-rotulo">{c.nome}</span>
                 </button>
               );
             })}
@@ -3484,7 +3517,7 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
         {/* Zoom e grade */}
         <div className="mesa-barra-zoom mesa-hud" style={{ ...barraFlutuante, bottom: 10, right: 10, alignItems: "center", flexWrap: "wrap", justifyContent: "flex-end", maxWidth: "calc(100% - 250px)", minWidth: 180 }} onPointerDown={(e) => e.stopPropagation()}>
           {gm && config.grade && (
-            <>
+            <span className="mesa-zoom-config" style={{ display: "contents" }}>
               <BotaoFerramenta titulo="Grade menor" onClick={() => mudarConfig({ tamanhoGrade: Math.max(30, config.tamanhoGrade - 10) })}><Minus size={14} /></BotaoFerramenta>
               <span style={{ fontSize: 10.5, color: MUTED, fontFamily: "'IBM Plex Mono', monospace", minWidth: 40, textAlign: "center" }} title="Tamanho do quadrado da grade">▦ {config.tamanhoGrade}</span>
               <BotaoFerramenta titulo="Grade maior" onClick={() => mudarConfig({ tamanhoGrade: Math.min(200, config.tamanhoGrade + 10) })}><Plus size={14} /></BotaoFerramenta>
@@ -3494,10 +3527,10 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
                   style={{ width: 44, padding: "2px 4px", borderRadius: 5, border: `1px solid ${LINE}`, background: "#fff", fontSize: 11 }} />m
               </label>
               <div style={{ width: 1, alignSelf: "stretch", background: LINE, margin: "0 2px" }} />
-            </>
+            </span>
           )}
           {gm && (
-            <>
+            <span className="mesa-zoom-config" style={{ display: "contents" }}>
               <span title="Tamanho da mesa, em quadrados da grade (largura × altura)" style={{ display: "inline-flex", alignItems: "center", gap: 3, fontSize: 10.5, color: MUTED, fontFamily: "'IBM Plex Mono', monospace", padding: "0 4px" }}>
                 Mesa
                 <input type="number" min={5} max={400} step={1} aria-label="Largura da mesa (quadrados)" key={`l-${config.largura}-${config.tamanhoGrade}`}
@@ -3513,7 +3546,7 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
                   style={{ width: 46, padding: "2px 4px", borderRadius: 5, border: `1px solid ${LINE}`, background: "#fff", fontSize: 11 }} />
               </span>
               <div style={{ width: 1, alignSelf: "stretch", background: LINE, margin: "0 2px" }} />
-            </>
+            </span>
           )}
           <BotaoFerramenta titulo="Afastar" onClick={() => zoomEm(1 / 1.2)}><ZoomOut size={16} /></BotaoFerramenta>
           <span style={{ fontSize: 10.5, color: MUTED, fontFamily: "'IBM Plex Mono', monospace", minWidth: 38, textAlign: "center" }}>{Math.round(cam.zoom * 100)}%</span>
@@ -3537,7 +3570,7 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
 
         {/* Painel: colocar token */}
         {painel === "token" && (
-          <div style={{ ...barraFlutuante, top: 10, left: "calc(var(--mesa-barra-larg, 58px) + 18px)", flexDirection: "column", alignItems: "stretch", padding: 10, gap: 6, width: 280, maxHeight: "75%", overflowY: "auto" }} onPointerDown={(e) => e.stopPropagation()}>
+          <div className="mesa-painel-lateral" style={{ ...barraFlutuante, top: 10, left: "calc(var(--mesa-barra-larg, 58px) + 18px)", flexDirection: "column", alignItems: "stretch", padding: 10, gap: 6, width: 280, maxHeight: "75%", overflowY: "auto" }} onPointerDown={(e) => e.stopPropagation()}>
             <div style={{ fontFamily: "'Cinzel', serif", fontSize: 12.5, color: PURPLE, fontWeight: 700 }}>{gm ? "Colocar token de personagem" : "Colocar meu token"}</div>
             {gm ? (
               <>
@@ -3625,7 +3658,7 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
 
         {/* Painel do Mestre: jogadores e fichas atribuídas */}
         {gm && painel === "jogadores" && (
-          <div style={{ ...barraFlutuante, top: 10, left: "calc(var(--mesa-barra-larg, 58px) + 18px)", flexDirection: "column", alignItems: "stretch", padding: 10, gap: 8, width: 320, maxHeight: "75%", overflowY: "auto" }} onPointerDown={(e) => e.stopPropagation()}>
+          <div className="mesa-painel-lateral" style={{ ...barraFlutuante, top: 10, left: "calc(var(--mesa-barra-larg, 58px) + 18px)", flexDirection: "column", alignItems: "stretch", padding: 10, gap: 8, width: 320, maxHeight: "75%", overflowY: "auto" }} onPointerDown={(e) => e.stopPropagation()}>
             <div style={{ fontFamily: "'Cinzel', serif", fontSize: 12.5, color: PURPLE, fontWeight: 700 }}>Jogadores</div>
             <div style={{ fontSize: 11, color: MUTED }}>Cada jogador entra na Mesa com o nome. Dê a ele as fichas que ele controla: ele pode colocar o token, mover e abrir a ficha.</div>
             {jogadores.length === 0 && <div style={{ fontSize: 11.5, color: MUTED, fontStyle: "italic" }}>Ninguém entrou ainda.</div>}
@@ -3779,9 +3812,9 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
         )}
 
         {/* Status */}
-        <div style={{ ...barraFlutuante, bottom: 10, left: 10, alignItems: "center", gap: 6, padding: "4px 10px", fontSize: 11, color: online ? "#2F8577" : MUTED }}>
+        <div className="mesa-status" title={online ? "Ao vivo — todos veem" : status === "LOCAL" ? "Modo local (só este navegador)" : "Conectando…"} style={{ ...barraFlutuante, bottom: 10, left: 10, alignItems: "center", gap: 6, padding: "4px 10px", fontSize: 11, color: online ? "#2F8577" : MUTED }}>
           {online ? <Wifi size={13} /> : <WifiOff size={13} />}
-          {online ? "Ao vivo — todos veem" : status === "LOCAL" ? "Modo local (só este navegador)" : "Conectando…"}
+          <span className="mesa-rotulo">{online ? "Ao vivo — todos veem" : status === "LOCAL" ? "Modo local (só este navegador)" : "Conectando…"}</span>
           {enviando && <span style={{ color: BRASS }}>· enviando imagem…</span>}
         </div>
         {avisoParede && (
@@ -3953,7 +3986,7 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
             </button>
           </div>
           {d20 ? <BarraD20 onRolar={(expr, rotulo) => { const r = rolarExpressao(expr); if (r) publicar(mensagemDeRolagem(autor, r, { rotulo: rotulo || "", ...opcoesMsg(paraAtual) })); }} /> : (
-          <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 11.5, color: MUTED }}>
+          <div className="mesa-linha-rolar" style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 11.5, color: MUTED, flexWrap: "wrap" }}>
             <Dices size={16} color={BRASS} />
             <button type="button" aria-label="Menos dados" onClick={() => setQtdDados((n) => Math.max(1, n - 1))} style={passo}>−</button>
             <span style={{ minWidth: 42, textAlign: "center", fontFamily: "'IBM Plex Mono', monospace", color: PARCHMENT, fontSize: 13 }}>{qtdDados}d10</span>

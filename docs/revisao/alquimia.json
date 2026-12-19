@@ -21,7 +21,7 @@
    "texto": "Soma +1 grau em Armas de Fogo no pool de ataque (teto 3). Quando quiser, gasta 1 MP para usar os DOIS descritores da arma de fogo no ataque (curta: Veloz + Sortudo; longa: Perfurante + Sortudo; dispersão: Preciso 1 + Em área). Sem pagar, escolhe um só. Substitui o antigo \"Treino em Armas de Fogo\" para este ofício."
   },
   {
-   "nome": "Poção de Cura",
+   "nome": "Poção de Regeneração",
    "tipo": "Passiva",
    "natureza": "Suporte",
    "descritores": "—",

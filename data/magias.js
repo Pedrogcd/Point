@@ -892,7 +892,7 @@ export const CONDUITE_MAGICO = {
 export const ALQUIMIA = [
   {
     id: "pocao_de_cura",
-    nome: "Poção de Cura",
+    nome: "Poção de Regeneração",
     disciplinaId: "oficio-alquimia",
     tipoHabilidade: "Passiva",
     natureza: "Suporte",

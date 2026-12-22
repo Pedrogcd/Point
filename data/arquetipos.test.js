@@ -58,9 +58,12 @@ describe("custo e tag", () => {
 
 describe("na ficha", () => {
   const slot = (id, extra = {}) => ({ disciplinaId: id, habilidadesAtivas: [], ...extra });
-  it("+1 nas 3 fixas + escolha livre de Combate; teto 3", () => {
+  it("+1 nas 3 fixas + (22/12) +1 em todas as de Combate; teto 3", () => {
     const ch = { disciplinas: [slot("arquetipo-guerreiro-modal", { escolhaCombate: "esquiva" })], proficiencias: { combateCorpoACorpo: 3 } };
-    assert.deepEqual(bonusGrauDoPersonagem(ch).proficiencias, { combateCorpoACorpo: 1, atletismo: 1, intuicao: 1, esquiva: 1 });
+    assert.deepEqual(bonusGrauDoPersonagem(ch).proficiencias, {
+      combateCorpoACorpo: 2, desarmado: 1, armasDeFogo: 1, magiaOfensiva: 1, esquiva: 1, bloqueio: 1, fortitude: 1, vontade: 1,
+      atletismo: 1, intuicao: 1,
+    });
     assert.equal(comGrausEfetivos(ch).character.proficiencias.combateCorpoACorpo, 3); // já no teto
   });
   it("duas variações do mesmo arquétipo: gerais aparecem uma vez só (10 habilidades, não 12)", () => {

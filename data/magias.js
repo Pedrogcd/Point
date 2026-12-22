@@ -64,7 +64,7 @@ export const DISCIPLINAS_OFICIOS = [
     magiasAtivasMax: 3,
     temTelaDeMana: true,
     trocaGratisComAcao: true,
-    bonusTexto: "Escolha: +1 grau numa proficiência de Combate à escolha. Fixas: Magia Ofensiva, Magias Gerais e Política, +1 grau cada (teto 3). Passiva: Treino em todas as armas (os dois descritores de qualquer arma, mesmo com grau 0). Quem já tem Treino em armas por outra habilidade pode escolher a passiva anterior — a primeira magia lançada em um combate custa 1 MP a menos, mínimo 0 (não mecanizada: o app não acompanha início de combate).",
+    bonusTexto: "Fixas: Magia Ofensiva, Magias Gerais e Política, +1 grau cada (teto 3). Passiva: Treino em todas as armas (os dois descritores de qualquer arma, mesmo com grau 0). Quem já tem Treino em armas por outra habilidade pode escolher a passiva anterior — a primeira magia lançada em um combate custa 1 MP a menos, mínimo 0 (não mecanizada: o app não acompanha início de combate).",
     descricao: "Ex-Ofício Mágico/Evocação, renomeado. O usuário é um mago que entende código de magia.",
   },
   {
@@ -76,27 +76,27 @@ export const DISCIPLINAS_OFICIOS = [
     magiasAtivasMax: 3,
     temTelaDeMana: false,
     trocaGratisComAcao: false,
-    bonusTexto: "Escolha: +1 grau numa proficiência de Combate à escolha (teto 3). +1 MP máximo. +1d10 extra em todas as rolagens de magia (não conta como ofício mágico, não dá proficiências fixas nem passiva de ofício).",
+    bonusTexto: "+1 MP máximo. +1d10 extra em todas as rolagens de magia (não conta como ofício mágico, não dá proficiências fixas nem passiva de ofício).",
     descricao: "Magia que vem de dentro, sem estudo formal.",
   },
   {
     id: "oficio-encantamentos", nome: "Ofício Mágico: Encantamentos", tipo: "oficio-magico",
-    bonusTexto: "Escolha: +1 grau numa proficiência de Combate à escolha. Fixas: Vontade, Magias Gerais e Ofício, +1 grau cada (teto 3). Passiva: a cada descanso longo, escolhe uma proficiência qualquer (inclusive de Combate) e ganha +1 grau nela até o próximo descanso longo, teto 3 — na ficha, chips no topo das runas (troca manual; o app não tem descanso longo).",
+    bonusTexto: "Fixas: Vontade, Magias Gerais e Ofício, +1 grau cada (teto 3). Passiva: a cada descanso longo, escolhe uma proficiência qualquer (inclusive de Combate) e ganha +1 grau nela até o próximo descanso longo, teto 3 — na ficha, chips no topo das runas (troca manual; o app não tem descanso longo).",
     descricao: "Disciplina de ofício mágico. Cada encantamento quebra 1 mana e concede um descritor ao usuário (ou aos ataques dele, físicos e mágicos) enquanto ela estiver quebrada. Nomes no formato 'Encantamento: Descritor'.",
   },
   {
     id: "oficio-alquimia", nome: "Ofício Mágico: Alquimia", tipo: "oficio-magico",
-    bonusTexto: "Escolha: +1 grau numa proficiência de Combate à escolha. Fixas: Fortitude, Medicina e Ofício, +1 grau cada (teto 3). Passiva: no descanso longo, prepara qualquer habilidade de Alquimia em quantidade igual à Inteligência + 2, sem quebrar mana — na ficha, frascos abaixo da disciplina.",
+    bonusTexto: "Fixas: Fortitude, Medicina e Ofício, +1 grau cada (teto 3). Passiva: no descanso longo, prepara qualquer habilidade de Alquimia em quantidade igual à Inteligência + 2, sem quebrar mana — na ficha, frascos abaixo da disciplina.",
     descricao: "Disciplina de ofício mágico. Itens preparados que quebram mana pra existir, fora de combate — qualquer pessoa pode usá-los depois.",
   },
   {
     id: "oficio-constructo", nome: "Ofício Mágico: Constructo", tipo: "oficio-magico",
-    bonusTexto: "Escolha: +1 grau numa proficiência de Combate à escolha. Fixas: Magia Ofensiva, Tecnologia e Ofício, +1 grau cada (teto 3). Passiva: já começa com um constructo acompanhando a pessoa (à escolha), sem quebrar mana (não mecanizada: não há UI de invocar/gerenciar constructo ainda).",
+    bonusTexto: "Fixas: Magia Ofensiva, Tecnologia e Ofício, +1 grau cada (teto 3). Passiva: já começa com um constructo acompanhando a pessoa (à escolha), sem quebrar mana (não mecanizada: não há UI de invocar/gerenciar constructo ainda).",
     descricao: "Disciplina de ofício mágico. Servos/torres/armadilhas/armas/armaduras criados, que agem só quando o dono manda.",
   },
   {
     id: "oficio-invocacao", nome: "Ofício Mágico: Invocação", tipo: "oficio-magico",
-    bonusTexto: "Escolha: +1 grau numa proficiência de Combate à escolha. Fixas: Armas, Magias Gerais e Atletismo, +1 grau cada (teto 3). Passiva: armas invocadas contam como treinadas (os dois descritores do tipo mesmo sem grau na proficiência) — não mecanizada: Invocar Arma não gera ataque no app.",
+    bonusTexto: "Fixas: Armas, Magias Gerais e Atletismo, +1 grau cada (teto 3). Passiva: armas invocadas contam como treinadas (os dois descritores do tipo mesmo sem grau na proficiência) — não mecanizada: Invocar Arma não gera ataque no app.",
     descricao: "Disciplina de ofício mágico (separado de Encantamentos e Constructo em 21/10). Invoca armas espectrais e algumas magias de invocação (Chama Mágica).",
   },
 ];
@@ -160,10 +160,9 @@ export const MAX_DISCIPLINAS = 3;
 // Saíram: Tecnologia (Magias de guerra), Investigação (Encantamentos),
 // Acadêmicos (Alquimia), Liderança (Constructo), Percepção (Invocação). A
 // passiva antiga de Invocação (+1 Corpo a Corpo) saiu — Armas Corpo a
-// Corpo virou a fixa de combate dela. A escolha LIVRE de combate (+1 numa
-// proficiência de Combate à escolha, toda disciplina, Magia Inata
-// inclusive) não mora aqui: fica em slot.escolhaCombate (ver
-// escolhaCombateDoSlot, abaixo, e racasCatalogo.js:bonusGrauDoPersonagem).
+// Corpo virou a fixa de combate dela. 22/12: a escolha livre de combate
+// acabou; o bônus de Combate por número de disciplinas (+1 em todas, até
+// +3) fica em racasCatalogo.js:bonusDeCombatePorDisciplinas.
 export const BONUS_GRAU_POR_OFICIO = {
   "oficio-magias-de-guerra": [
     { tipo: "proficiencia", chave: "magiaOfensiva" },
@@ -192,7 +191,7 @@ export const BONUS_GRAU_POR_OFICIO = {
   ],
 };
 
-// Escolha livre de Combate da disciplina (24/10, seção 0.4): +1 grau numa
+// (Histórico, não usado desde 22/12.) Escolha livre de Combate da disciplina (24/10, seção 0.4): +1 grau numa
 // proficiência de Combate à escolha do jogador, guardada no próprio slot
 // (`slot.escolhaCombate`, chave de PROFICIENCIAS_LIST com categoria
 // "combate"). Vale pra toda disciplina do catálogo (os 5 ofícios e Magia

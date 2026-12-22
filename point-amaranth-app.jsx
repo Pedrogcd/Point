@@ -5240,15 +5240,16 @@ function CartaoHabilidadeArquetipo({ h, usada, gratis, podeUsar, onUsar }) {
   );
 }
 
+const TEXTO_BONUS_COMBATE_DISCIPLINAS = "+1 grau em todas as proficiências de Combate por disciplina (até +3)";
+
 // 02/12 (Pedro): no cartão da disciplina na ficha, a PASSIVA em destaque
 // (todas as disciplinas: ofícios, Magia Inata e arquétipos) e, abaixo, em
 // menos destaque, os ganhos de proficiência (+ recurso dos arquétipos).
 function partesDaDisciplina(def, slot) {
   if (!def) return null;
   const rotulo = (k) => PROFICIENCIAS_LIST.find((p) => p.key === k)?.label || k;
-  const escolha = slot?.escolhaCombate
-    ? `+1 grau em ${rotulo(slot.escolhaCombate)} (escolha de Combate)`
-    : "escolha de Combate ainda não feita";
+  // 22/12: sem escolha de Combate; cada disciplina dá +1 em todas as de Combate (até +3).
+  const escolha = TEXTO_BONUS_COMBATE_DISCIPLINAS;
   if (def.tipo === "oficio-magico") {
     const passiva = def.id === "oficio-magias-de-guerra" && slot?.passivaAnterior
       ? `Passiva (anterior): ${PASSIVA_POR_OFICIO["oficio-magias-de-guerra"].alternativa.texto}`
@@ -5497,7 +5498,7 @@ function DisciplinaSlotPicker({
   titulo, legenda, atual, excluirIds, mpAtual, spAtual, onEscolher, onEsvaziar, onToggleMagia, onConfirmarTroca, onClose,
   encantamentosAtivos, onToggleEncantamento, conduiteAtivo, onToggleConduite, itensAlquimicosAtivos, onToggleItemAlquimico,
   invocacoesAtivas, onToggleInvocacao, sensorAtivo, onToggleSensor,
-  outraFonteArmas, onTogglePassivaAnterior, onEscolherCombate,
+  outraFonteArmas, onTogglePassivaAnterior,
 }) {
   const def = atual ? getDisciplinaPorId(atual.disciplinaId) : null;
   const habilidadesAtivas = atual?.habilidadesAtivas || [];
@@ -5554,8 +5555,8 @@ function DisciplinaSlotPicker({
             <div style={{ fontSize: 14, color: PARCHMENT, lineHeight: 1.5, fontWeight: 500 }}><TextoComDescritores texto={textoPassivaOficio} /></div>
           </div>
         )}
-        {/* Proficiências da escolha (04/11): as 3 fixas e a escolha livre
-            de Combate, já mostrando o que foi escolhido. 02/12: nos ofícios
+        {/* Proficiências da escolha (04/11): as 3 fixas e (22/12) o bônus
+            de Combate por número de disciplinas. 02/12: nos ofícios
             mágicos ficam menores e neutras (o foco é a passiva, acima). */}
         <div style={ehOficio
           ? { marginTop: 8, padding: "6px 10px", borderRadius: 8, background: "transparent", border: `1px dashed ${LINE}`, fontSize: 10.5 }
@@ -5575,18 +5576,8 @@ function DisciplinaSlotPicker({
               ))}
             </div>
           )}
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-            <span style={{ fontSize: ehOficio ? 9.5 : 10.5, color: MUTED }}>{ehOficio ? "+1 grau em uma proficiência de combate à escolha:" : "Escolha livre de Combate:"}</span>
-            <select
-              style={{ ...inputStyle, width: ehOficio ? 170 : 200, ...(ehOficio ? { fontSize: 11, padding: "3px 6px" } : {}), borderColor: atual?.escolhaCombate ? PURPLE : undefined }} value={atual?.escolhaCombate || ""}
-              onChange={(e) => onEscolherCombate(e.target.value || null)}
-            >
-              <option value="">— escolher —</option>
-              {PROFICIENCIAS_LIST.filter((p) => p.categoria === "combate").map((p) => (
-                <option key={p.key} value={p.key}>{p.label}</option>
-              ))}
-            </select>
-            {!atual?.escolhaCombate && <span style={{ fontSize: 10.5, color: EMBER }}>falta escolher</span>}
+          <div data-bonus-combate-disciplinas style={{ fontSize: ehOficio ? 9.5 : 10.5, color: MUTED }}>
+            Combate: {TEXTO_BONUS_COMBATE_DISCIPLINAS}.
           </div>
         </div>
         {def && def.tipo !== TIPO_DISCIPLINA_ARQUETIPO && (
@@ -7963,7 +7954,6 @@ export function CharacterSheet({ character, onBack, onEdit, onRequestDelete, onR
             onEsvaziar={() => gravar(null)}
             outraFonteArmas={characterEfetivo.periciasOficio?.outraFonteArmas}
             onTogglePassivaAnterior={() => gravar({ ...atual, passivaAnterior: !atual?.passivaAnterior })}
-            onEscolherCombate={(chave) => gravar({ ...atual, escolhaCombate: chave })}
             onToggleMagia={(magiaId) => {
               const habilidadesAtivas = atual?.habilidadesAtivas || [];
               const novas = habilidadesAtivas.includes(magiaId) ? habilidadesAtivas.filter((m) => m !== magiaId) : [...habilidadesAtivas, magiaId];

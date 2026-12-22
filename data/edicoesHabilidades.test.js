@@ -20,11 +20,11 @@ describe("Trocas de 02/12 no JSON", () => {
       assert.equal(habDe(`arquetipo-artista-marcial-${v}`, "respiracao"), undefined);
     }
   });
-  it("Guerreiro Preciso: Golpe Rápido novo e Olho da Mente por 2 MP", () => {
+  it("Guerreiro Preciso: Golpe Rápido (hoje Golpe Duplo) e Olho da Mente (1 SP desde 22/12)", () => {
     assert.match(habDe("arquetipo-guerreiro-preciso", "golpe-rapido").texto, /Leve ou desarmado/);
     const olho = habDe("arquetipo-guerreiro-preciso", "olho-da-mente");
     assert.equal(olho.nome, "Olho da Mente");
-    assert.deepEqual(custoDaHabilidade(olho.custo), { mp: 2 });
+    assert.deepEqual(custoDaHabilidade(olho.custo), { sp: 1 });
   });
   it("fichas salvas com Respiração / Olho na Brecha migram", () => {
     const p = migrarPersonagem({ id: "t", disciplinas: [
@@ -52,7 +52,7 @@ describe("Edição de habilidades pelo app (02/12)", () => {
     assert.equal(h.nome, "Estocada Fina");
     assert.deepEqual(h.custoInfo, { mp: 3 });
     aplicarEdicoes({});
-    assert.equal(habDe("arquetipo-guerreiro-preciso", "estocada").nome, "Estocada");
+    assert.equal(habDe("arquetipo-guerreiro-preciso", "estocada").nome, "Olhos Afiados");
   });
 
   it("geral editada muda em todas as variações do arquétipo", () => {

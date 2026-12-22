@@ -68,7 +68,7 @@ import {
   listaRacas, encontrarRaca, encontrarPrincipal, encontrarSecundaria, descritoresDeSelecao,
   comGrausEfetivos, BONUS_GRAU_ESCOLHA_POR_HABILIDADE, DESCRITOR_ESCOLHA_POR_HABILIDADE, disciplinasDoPersonagem,
 } from "./racasCatalogo.js";
-import { TIPO_DISCIPLINA_ARQUETIPO, getVariacaoPorId, habilidadesDeArquetipoDoPersonagem, tagDaHabilidade, custoDaHabilidade, idDaHabilidade, BONUS_GRAU_POR_ARQUETIPO, habilidadesIniciaisDaVariacao } from "./data/arquetipos.js";
+import { TIPO_DISCIPLINA_ARQUETIPO, getVariacaoPorId, habilidadesDeArquetipoDoPersonagem, tagDaHabilidade, custoDaHabilidade, idDaHabilidade, BONUS_GRAU_POR_ARQUETIPO, habilidadesIniciaisDaVariacao, motivoDoRequisito } from "./data/arquetipos.js";
 import { senhaGmConfere, gmLiberadoNoNavegador, liberarGmComSenha, bloquearGmNoNavegador } from "./gmSenha.js";
 import { POSTURAS, maestriaDoPersonagem, estiloDaFicha, posturaAtiva, modificadoresDisponiveis, custoDoUso, trocaGratisRestante, trocarPostura, escolherModificador, alternarSegundo, aplicarEstiloNoAtaque, consumirModificadores, repeteNaFicha, CUSTO_TROCA_POSTURA, CUSTO_SEGUNDO_MODIFICADOR } from "./data/estilo.js";
 import { RUNAS, GRUPOS_RUNA, grupoDaRuna, custoDaRuna, textoDoCusto, runasEquipadasDaFicha, equiparRuna, desequiparRuna, motivoParaNaoAtivar, ativarRuna, repararRuna, resumoDasRunas, maxRunasEquipadas } from "./data/runas.js";
@@ -5226,6 +5226,7 @@ function CartaoHabilidadeArquetipo({ h, usada, gratis, podeUsar, onUsar }) {
       <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap", margin: "4px 0", fontSize: 10 }}>
         {tag && <span title={h.origem} style={{ padding: "1px 7px", borderRadius: 10, border: `1px solid ${tag.cor}`, color: tag.cor }}>{tag.label}</span>}
         {h.tag === "compartilhada" && <span style={{ color: MUTED }}>{h.origem}</span>}
+        {h.requisito && <span title={`Só desbloqueia com pelo menos ${h.requisito.disciplinas} disciplinas`} style={{ padding: "1px 7px", borderRadius: 10, border: `1px solid ${BRASS}`, color: BRASS }}>{h.requisito.rotulo || "Técnica avançada"} · {h.requisito.disciplinas}+ disciplinas</span>}
         {temDescritores && <span style={{ color: MUTED }}>Descritores: {h.descritores}</span>}
       </div>
       <div style={{ fontSize: 11, color: PARCHMENT, lineHeight: 1.45 }}><TextoComDescritores texto={h.texto} /></div>
@@ -5498,7 +5499,7 @@ function DisciplinaSlotPicker({
   titulo, legenda, atual, excluirIds, mpAtual, spAtual, onEscolher, onEsvaziar, onToggleMagia, onConfirmarTroca, onClose,
   encantamentosAtivos, onToggleEncantamento, conduiteAtivo, onToggleConduite, itensAlquimicosAtivos, onToggleItemAlquimico,
   invocacoesAtivas, onToggleInvocacao, sensorAtivo, onToggleSensor,
-  outraFonteArmas, onTogglePassivaAnterior,
+  outraFonteArmas, onTogglePassivaAnterior, numDisciplinas = 0,
 }) {
   const def = atual ? getDisciplinaPorId(atual.disciplinaId) : null;
   const habilidadesAtivas = atual?.habilidadesAtivas || [];
@@ -5606,16 +5607,18 @@ function DisciplinaSlotPicker({
                   {(v.habilidades || []).map((h) => {
                     const id = idDaHabilidade(h);
                     const tem = habilidadesAtivas.includes(id);
+                    // 22/12: Técnica avançada só desbloqueia com 2+ disciplinas.
+                    const falta = tem ? null : motivoDoRequisito(h, numDisciplinas);
                     return (
                       <div
-                        key={h.nome} role="button" tabIndex={0} aria-pressed={tem}
-                        title={tem ? "Clique pra bloquear de novo" : "Clique pra desbloquear"}
-                        onClick={() => onToggleMagia(id)}
-                        onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onToggleMagia(id); } }}
-                        style={{ position: "relative", cursor: "pointer", borderRadius: 9, outline: "none", boxShadow: tem ? `0 0 0 2px ${PURPLE}` : "none" }}
+                        key={h.nome} role="button" tabIndex={0} aria-pressed={tem} aria-disabled={!!falta}
+                        title={falta || (tem ? "Clique pra bloquear de novo" : "Clique pra desbloquear")}
+                        onClick={() => { if (!falta) onToggleMagia(id); }}
+                        onKeyDown={(e) => { if (!falta && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); onToggleMagia(id); } }}
+                        style={{ position: "relative", cursor: falta ? "not-allowed" : "pointer", borderRadius: 9, outline: "none", boxShadow: tem ? `0 0 0 2px ${PURPLE}` : "none" }}
                       >
                         <span style={{ position: "absolute", top: -7, right: 8, zIndex: 1, fontSize: 9.5, fontWeight: 700, padding: "1px 7px", borderRadius: 10, background: tem ? PURPLE : PANEL_2, color: tem ? "#fff" : MUTED, border: `1px solid ${tem ? PURPLE : LINE}` }}>
-                          {tem ? "✓ Tem" : "Bloqueada"}
+                          {tem ? "✓ Tem" : falta ? "Exige 2 disciplinas" : "Bloqueada"}
                         </span>
                         <CartaoHabilidadeArquetipo h={h} usada={!tem} />
                       </div>
@@ -7944,6 +7947,7 @@ export function CharacterSheet({ character, onBack, onEdit, onRequestDelete, onR
         }
         return (
           <DisciplinaSlotPicker
+            numDisciplinas={disciplinasDoPersonagem(character).length}
             titulo={ehExtra ? (racaInfoPicker?.secundariaNome || "Vaga de Disciplina") : `Disciplina ${disciplinaSlotAberto + 1}`}
             legenda={`${character.name} · ${ehExtra ? "encaixe extra da secundária, independente das outras 3 disciplinas" : `até ${MAX_DISCIPLINAS} disciplinas no total`}.`}
             atual={atual}

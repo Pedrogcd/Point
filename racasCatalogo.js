@@ -634,6 +634,19 @@ export function tetoGrauDoPersonagem(character) {
       if (teto > (alvo[b.chave] ?? TETO_PADRAO)) alvo[b.chave] = teto;
     }
   }
+  // 22/12: passivas de arquétipo com teto próprio (Poder teto 4, Velocidade
+  // teto 4, Força de Bárbaro teto 5), só quando desbloqueadas.
+  for (const slot of disciplinasDoPersonagem(character)) {
+    const porHabilidade = BONUS_GRAU_POR_HABILIDADE_ARQUETIPO[slot.disciplinaId] || {};
+    for (const hid of slot.habilidadesAtivas || []) {
+      for (const b of porHabilidade[hid] || []) {
+        if (!b.teto) continue;
+        const alvo = b.tipo === "atributo" ? resultado.atributos : resultado.proficiencias;
+        const teto = grauNumero(b.teto, TETO_PADRAO);
+        if (teto > (alvo[b.chave] ?? TETO_PADRAO)) alvo[b.chave] = teto;
+      }
+    }
+  }
   // Teto do bônus FIXO de raça (BONUS_GRAU_FIXO_POR_RACA) — mesmo padrão do
   // loop acima, só que por raça em vez de por habilidade.
   const fixoRaca = BONUS_GRAU_FIXO_POR_RACA[character?.raca];

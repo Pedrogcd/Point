@@ -17,7 +17,7 @@
      "Atletismo",
      "Intuição"
     ],
-    "passiva": "Começa com a habilidade Maestria de Estilo, que para o Modal custa 0 MP na primeira vez de cada turno. Pode pagar 2 MP para usá-la de novo no mesmo turno e ganhar um segundo modificador. Uma vez por cena, troca de postura de graça (as demais trocas custam 2 MP).",
+    "passiva": "Começa com a habilidade Maestria de Estilo, que para o Modal custa 0 MP na primeira vez de cada turno. Pode pagar 2 MP para usá-la de novo no mesmo turno e ganhar um segundo modificador. Uma vez por cena, troca de postura de graça (as demais trocas custam 2 MP). Inata de todo Guerreiro: com 1 MP, usa os dois descritores de uma arma.",
     "descritores": [
      "Letal",
      "Firme",
@@ -52,44 +52,73 @@
       "nota": "Pedro 09/11: só Bloqueio, +2d10"
      },
      {
-      "nome": "Postura Ofensiva",
+      "nome": "Postura de Combate",
       "tipo": "Postura",
-      "custo": "0 MP (1ª troca da cena); 2 MP nas demais",
+      "custo": "0 MP (1ª troca da cena); 1 MP nas demais",
       "descritores": "Letal",
-      "texto": "Só ativa quando você escolhe uma postura diferente da do turno anterior. Até trocar de postura: seus ataques ganham Letal; se já tiverem Letal, ganham +1d10 no ataque. Sem penalidade de defesa.",
+      "texto": "Maestria de Estilo ganha a opção Técnica: ao selecioná-la, escolhe um atributo de combate e ganha +1 nele (máximo 5) enquanto estiver nesse estilo.",
       "origem": "Única",
       "geral": false,
-      "nota": "Pedro 06/11 | Pedro 02/12: troca 0 MP na 1ª da cena, 2 MP depois (era 1 MP)"
+      "nota": "Pedro 06/11 | Pedro 02/12: troca 0 MP na 1ª da cena, 2 MP depois (era 1 MP) | Pedro 22/12 (revisão 2)",
+      "id": "postura-ofensiva"
      },
      {
       "nome": "Postura Defensiva",
       "tipo": "Postura",
       "custo": "0 MP (1ª troca da cena); 2 MP nas demais",
       "descritores": "Firme 1 | Ágil 1",
-      "texto": "Até trocar de postura: Maestria de Estilo ganha a opção Firme 1 (ao bloquear) ou Ágil 1 (ao esquivar). Se já tiver o descritor escolhido, rola +1d10 nessa defesa.",
+      "texto": "Maestria de Estilo ganha a opção Firme 1 (ao bloquear) ou Ágil 1 (ao esquivar). Se já tiver o descritor escolhido, rola +1d10 nessa defesa.",
       "origem": "Única",
       "geral": false,
-      "nota": "Pedro 06/11: Ágil 1 é descritor novo | Pedro 02/12: troca 0 MP na 1ª da cena, 2 MP depois (era 1 MP)"
+      "nota": "Pedro 06/11: Ágil 1 é descritor novo | Pedro 02/12: troca 0 MP na 1ª da cena, 2 MP depois (era 1 MP) | Pedro 22/12 (revisão 2)"
      },
      {
       "nome": "Postura Veloz",
       "tipo": "Postura",
       "custo": "0 MP (1ª troca da cena); 2 MP nas demais",
       "descritores": "Veloz",
-      "texto": "Até trocar de postura: ganha Veloz. No seu turno, precisa trocar de postura antes de agir. Se já tiver Veloz, ganha Sortudo; se já tiver Sortudo, ganha Potência de Destreza.",
+      "texto": "Até trocar de postura: ganha Veloz. No seu turno, precisa trocar de postura; essa troca custa 1 MP se não for a primeira da cena. Se já tiver Veloz, ganha Sortudo; se já tiver Sortudo, ganha Potência de Destreza.",
       "origem": "Única",
       "geral": false,
-      "nota": "Pedro 06/11 | Pedro 02/12: troca 0 MP na 1ª da cena, 2 MP depois (era 1 MP)"
+      "nota": "Pedro 06/11 | Pedro 02/12: troca 0 MP na 1ª da cena, 2 MP depois (era 1 MP) | Pedro 22/12 (revisão 2)"
      },
      {
       "nome": "Postura de Fogo",
       "tipo": "Postura",
       "custo": "0 MP (1ª troca da cena); 2 MP nas demais",
       "descritores": "Queimadura 1",
-      "texto": "Até trocar de postura: Maestria de Estilo ganha a opção Queimadura 1 nos golpes. Se o ataque com Queimadura errar o alvo, no turno seguinte você pode escolher esta mesma postura de novo, e ela conta como troca de postura para as outras habilidades.",
+      "texto": "Maestria de Estilo ganha a opção Queimadura 1 nos golpes. Se o ataque com Queimadura errar o alvo, no turno seguinte você pode escolher esta mesma postura de novo, e ela conta como troca de postura para as outras habilidades.",
       "origem": "Única",
       "geral": false,
-      "nota": "Pedro 06/11: substitui Troca Fluida | Pedro 02/12: troca 0 MP na 1ª da cena, 2 MP depois (era 1 MP)"
+      "nota": "Pedro 06/11: substitui Troca Fluida | Pedro 02/12: troca 0 MP na 1ª da cena, 2 MP depois (era 1 MP) | Pedro 22/12 (revisão 2)"
+     },
+     {
+      "nome": "Postura Avançada",
+      "tipo": "Postura",
+      "custo": "Passiva",
+      "descritores": "—",
+      "texto": "Quando escolhe o estilo da Maestria de Estilo, pode gastar 1 MP a mais para escolher dois. No próximo turno, para manter os dois estilos escolhidos, precisa gastar 1 MP de novo.",
+      "origem": "Única",
+      "geral": false,
+      "nota": "Pedro 22/12 (revisão 2)",
+      "requisito": {
+       "disciplinas": 2,
+       "rotulo": "Técnica avançada"
+      }
+     },
+     {
+      "nome": "Troca Avançada",
+      "tipo": "Postura",
+      "custo": "Passiva",
+      "descritores": "—",
+      "texto": "Quando troca de estilo na Maestria de Estilo, gasta 1 MP a menos.",
+      "origem": "Única",
+      "geral": false,
+      "nota": "Pedro 22/12 (revisão 2)",
+      "requisito": {
+       "disciplinas": 2,
+       "rotulo": "Técnica avançada"
+      }
      }
     ]
    },
@@ -104,7 +133,7 @@
      "Atletismo",
      "Intimidação"
     ],
-    "passiva": "Ataques com Pesado ou Esmagador ganham Sortudo.",
+    "passiva": "Ataques com Pesado ganham Sortudo. Inata de todo Guerreiro: com 1 MP, usa os dois descritores de uma arma.",
     "descritores": [
      "Pesado",
      "Esmagador",
@@ -139,10 +168,10 @@
       "tipo": "Passiva",
       "custo": "—",
       "descritores": "—",
-      "texto": "Armas Pesadas podem ser usadas com uma mão. Você pode optar por tirar o efeito de Pesado de uma arma pesada e fazê-la atacar normalmente.",
+      "texto": "Armas Pesadas podem ser usadas com uma mão. Você pode optar por tirar o efeito de Pesado de uma arma pesada e fazê-la atacar normalmente. E pode colocar o descritor Pesado em armas sem ele, usando as duas mãos.",
       "origem": "Única",
       "geral": false,
-      "nota": "Pedro 07/11: substitui Golpe Devastador"
+      "nota": "Pedro 07/11: substitui Golpe Devastador | Pedro 22/12 (revisão 2)"
      },
      {
       "nome": "Tudo ou Nada",
@@ -157,22 +186,50 @@
      {
       "nome": "Golpe Gigante",
       "tipo": "Ataque",
-      "custo": "1 MP",
+      "custo": "2 MP",
       "descritores": "Pesado, Em área",
       "texto": "O ataque ganha Pesado e Em área, atingindo todos na zona, sem atingir aliados (sem fogo amigo). Se o ataque já for Pesado, rola +1d10.",
       "origem": "Compartilhada com Bárbaro Poderoso",
       "geral": false,
-      "nota": "Pedro 07/11"
+      "nota": "Pedro 07/11 | Pedro 22/12 (revisão 2)"
      },
      {
       "nome": "Poder",
       "tipo": "Passiva",
       "custo": "—",
       "descritores": "—",
-      "texto": "Ganha +1 grau em Força (teto 3).",
+      "texto": "Ganha +1 grau em Força (teto 4).",
       "origem": "Única",
       "geral": false,
-      "nota": "Pedro 09/11: substitui Empurrão"
+      "nota": "Pedro 09/11: substitui Empurrão | Pedro 22/12 (revisão 2)"
+     },
+     {
+      "nome": "Golpe Bem Balanceado",
+      "tipo": "Ataque",
+      "custo": "1 SP",
+      "descritores": "—",
+      "texto": "O próximo golpe com o descritor Pesado rola com +2 Sortudos.",
+      "origem": "Única",
+      "geral": false,
+      "nota": "Pedro 22/12 (revisão 2)",
+      "requisito": {
+       "disciplinas": 2,
+       "rotulo": "Técnica avançada"
+      }
+     },
+     {
+      "nome": "Postura Poderosa",
+      "tipo": "Postura",
+      "custo": "1 SP",
+      "descritores": "—",
+      "texto": "Maestria de Estilo ganha a opção Poderoso: ao selecioná-la, os ataques com o descritor Pesado rolam como se não tivessem Pesado.",
+      "origem": "Única",
+      "geral": false,
+      "nota": "Pedro 22/12 (revisão 2)",
+      "requisito": {
+       "disciplinas": 2,
+       "rotulo": "Técnica avançada"
+      }
      }
     ]
    },
@@ -187,7 +244,7 @@
      "Percepção",
      "Atletismo"
     ],
-    "passiva": "Armas Leves podem ser usadas ignorando o descritor Leve (o ataque rola normal, com 6+ e sem o teto de ferimento). Também pode adicionar o descritor Leve a qualquer arma que não seja Pesada.",
+    "passiva": "Armas Leves podem ser usadas ignorando o descritor Leve (o ataque rola normal, com 6+ e sem o teto de ferimento). Também pode adicionar o descritor Leve a qualquer arma que não seja Pesada. Inata de todo Guerreiro: com 1 MP, usa os dois descritores de uma arma.",
     "descritores": [
      "Preciso",
      "Veloz",
@@ -219,34 +276,36 @@
       "nota": "Pedro 09/11: só Bloqueio, +2d10"
      },
      {
-      "nome": "Golpe Rápido",
+      "nome": "Golpe Duplo",
       "tipo": "Ataque",
       "custo": "2 MP",
       "descritores": "Leve",
       "texto": "Realiza dois ataques com uma arma com o descritor Leve ou desarmado. Os dois ataques são feitos com 1 grau a menos no atributo (mínimo 1).",
       "origem": "Única",
       "geral": false,
-      "nota": "Pedro 02/12: Leve ou desarmado; os dois ataques com 1 grau a menos"
+      "nota": "Pedro 02/12: Leve ou desarmado; os dois ataques com 1 grau a menos | Pedro 22/12 (revisão 2)",
+      "id": "golpe-rapido"
      },
      {
-      "nome": "Estocada",
+      "nome": "Olhos Afiados",
       "tipo": "Ataque",
       "custo": "1 MP",
-      "descritores": "Perfurante",
-      "texto": "O ataque ganha Perfurante. Se o ataque já tiver Perfurante, causa também Sangramento 1.",
+      "descritores": "Sortudo",
+      "texto": "O ataque ganha Sortudo.",
       "origem": "Única",
       "geral": false,
-      "nota": "Pedro 09/11"
+      "nota": "Pedro 09/11 | Pedro 22/12 (revisão 2)",
+      "id": "estocada"
      },
      {
       "nome": "Olho da Mente",
       "tipo": "Ataque",
-      "custo": "2 MP",
+      "custo": "1 SP",
       "descritores": "Sortudo",
-      "texto": "Até o fim do turno, todos os seus ataques ganham Sortudo, mas todo ferimento que você causar no turno é superficial. Se o ataque já tiver Sortudo, rola +1d10 no ataque.",
+      "texto": "Até o início do seu próximo turno, todo 10 no dado, nos ataques e nas defesas, é crítico: conta 2 sucessos em vez de 1.",
       "origem": "Única",
       "geral": false,
-      "nota": "Pedro 02/12: era Olho na Brecha (1 MP)"
+      "nota": "Pedro 02/12: era Olho na Brecha (1 MP) | Pedro 22/12 (revisão 2)"
      },
      {
       "nome": "Borrão",
@@ -257,6 +316,34 @@
       "origem": "Única",
       "geral": false,
       "nota": "Pedro 09/11: substitui Contragolpe"
+     },
+     {
+      "nome": "Ímpeto",
+      "tipo": "Passiva",
+      "custo": "—",
+      "descritores": "—",
+      "texto": "Ganha 1 de prioridade na iniciativa.",
+      "origem": "Única",
+      "geral": false,
+      "nota": "Pedro 22/12 (revisão 2)",
+      "requisito": {
+       "disciplinas": 2,
+       "rotulo": "Técnica avançada"
+      }
+     },
+     {
+      "nome": "Velocidade",
+      "tipo": "Passiva",
+      "custo": "—",
+      "descritores": "—",
+      "texto": "Ganha +1 grau em Destreza (teto 4).",
+      "origem": "Única",
+      "geral": false,
+      "nota": "Pedro 22/12 (revisão 2)",
+      "requisito": {
+       "disciplinas": 2,
+       "rotulo": "Técnica avançada"
+      }
      }
     ]
    }
@@ -280,7 +367,7 @@
      "Atletismo",
      "Intimidação"
     ],
-    "passiva": "Armas Pesadas podem ser usadas ignorando o descritor Pesado (o ataque rola normal). Também pode adicionar o descritor Pesado a qualquer arma que não seja Leve.",
+    "passiva": "Ataques com Pesado ganham Sortudo. Inata de todo Bárbaro: usando as duas mãos, transforma uma arma em Pesado, ou tira o descritor Pesado de uma arma que o tem.",
     "descritores": [
      "Letal",
      "Esmagador",
@@ -294,11 +381,11 @@
       "nome": "Fúria",
       "tipo": "Estado",
       "custo": "1 SP",
-      "descritores": "Pesado",
-      "texto": "Por uma cena: você ganha +1 para confirmar ataques, porém ataques contra você também ganham +1. Ganha 1 ponto de vida temporário (pontos de vida temporários não acumulam).",
+      "descritores": "Transformação",
+      "texto": "Por uma cena: você ganha +1 para confirmar ataques, porém ataques contra você também ganham +1. Ganha 1 ponto de vida temporário (pontos de vida temporários não acumulam). A habilidade funciona até perder o ponto de vida temporário.",
       "origem": "Geral do arquétipo",
       "geral": true,
-      "nota": ""
+      "nota": " | Pedro 22/12 (revisão 2)"
      },
      {
       "nome": "Resistir à Dor",
@@ -325,30 +412,58 @@
       "tipo": "Ataque",
       "custo": "1 MP",
       "descritores": "Perfurante",
-      "texto": "O ataque ganha Perfurante. Se o ataque já tiver Perfurante, rola +1d10 no ataque.",
+      "texto": "O ataque ganha Sangramento N, sendo N a quantidade de sucessos do ataque.",
       "origem": "Única",
       "geral": false,
-      "nota": ""
+      "nota": " | Pedro 22/12 (revisão 2)"
      },
      {
       "nome": "Golpe Gigante",
       "tipo": "Ataque",
-      "custo": "1 MP",
+      "custo": "2 MP",
       "descritores": "Pesado, Em área",
       "texto": "O ataque ganha Pesado e Em área, atingindo todos na zona, sem atingir aliados (sem fogo amigo). Se o ataque já for Pesado, rola +1d10.",
       "origem": "Compartilhada com Guerreiro Poder",
       "geral": false,
-      "nota": "Pedro 13/11: no lugar do Rugido"
+      "nota": "Pedro 13/11: no lugar do Rugido | Pedro 22/12 (revisão 2)"
      },
      {
-      "nome": "Fúria Total",
-      "tipo": "Estado",
-      "custo": "1 SP",
-      "descritores": "Letal, Esmagador 1",
-      "texto": "Exige Fúria ativa. Por uma cena, +1 dado em todo ataque; a defesa fica sem dados de Destreza.",
+      "nome": "Alma de Sangue",
+      "tipo": "Reação",
+      "custo": "1 PV",
+      "descritores": "—",
+      "texto": "Ao atacar, pode gastar 1 PV para ganhar 1 SP.",
       "origem": "Única",
       "geral": false,
-      "nota": ""
+      "nota": "Pedro 22/12 (revisão 2)"
+     },
+     {
+      "nome": "Fúria Inabalada",
+      "tipo": "Passiva",
+      "custo": "—",
+      "descritores": "—",
+      "texto": "O bônus da Fúria não acaba quando perde o ponto de vida temporário.",
+      "origem": "Única",
+      "geral": false,
+      "nota": "Pedro 22/12 (revisão 2)",
+      "requisito": {
+       "disciplinas": 2,
+       "rotulo": "Técnica avançada"
+      }
+     },
+     {
+      "nome": "Força de Bárbaro",
+      "tipo": "Passiva",
+      "custo": "—",
+      "descritores": "—",
+      "texto": "Ganha +1 grau em Força (teto 5).",
+      "origem": "Única",
+      "geral": false,
+      "nota": "Pedro 22/12 (revisão 2)",
+      "requisito": {
+       "disciplinas": 2,
+       "rotulo": "Técnica avançada"
+      }
      }
     ]
    },
@@ -363,7 +478,7 @@
      "Sobrevivência",
      "Percepção"
     ],
-    "passiva": "Ao causar o primeiro ferimento da cena, ganha Letal até o fim dela. Se o ataque já tiver Letal, ganha Perfurante. Se o ataque possuir Letal e Perfurante, causa Sangramento 1.",
+    "passiva": "Ao causar o primeiro ferimento da cena, ganha Letal até o fim dela. Se o ataque já tiver Letal, ganha Perfurante. Se o ataque possuir Letal e Perfurante, causa Sangramento 1. Inata de todo Bárbaro: usando as duas mãos, transforma uma arma em Pesado, ou tira o descritor Pesado de uma arma que o tem.",
     "descritores": [
      "Letal",
      "Drenante",
@@ -377,11 +492,11 @@
       "nome": "Fúria",
       "tipo": "Estado",
       "custo": "1 SP",
-      "descritores": "Pesado",
-      "texto": "Por uma cena: você ganha +1 para confirmar ataques, porém ataques contra você também ganham +1. Ganha 1 ponto de vida temporário (pontos de vida temporários não acumulam).",
+      "descritores": "Transformação",
+      "texto": "Por uma cena: você ganha +1 para confirmar ataques, porém ataques contra você também ganham +1. Ganha 1 ponto de vida temporário (pontos de vida temporários não acumulam). A habilidade funciona até perder o ponto de vida temporário.",
       "origem": "Geral do arquétipo",
       "geral": true,
-      "nota": ""
+      "nota": " | Pedro 22/12 (revisão 2)"
      },
      {
       "nome": "Resistir à Dor",
@@ -446,7 +561,7 @@
      "Atletismo",
      "Sobrevivência"
     ],
-    "passiva": "Uma vez por dia, pode começar um combate já com 1 ponto de vida temporário. Enquanto tiver pontos de vida temporários, pode usar a Fúria sem gastar SP.",
+    "passiva": "Uma vez por dia, pode começar um combate já com 1 ponto de vida temporário. Enquanto tiver pontos de vida temporários, pode usar a Fúria sem gastar SP. Inata de todo Bárbaro: usando as duas mãos, transforma uma arma em Pesado, ou tira o descritor Pesado de uma arma que o tem.",
     "descritores": [
      "Resistente",
      "Firme",
@@ -460,11 +575,11 @@
       "nome": "Fúria",
       "tipo": "Estado",
       "custo": "1 SP",
-      "descritores": "Pesado",
-      "texto": "Por uma cena: você ganha +1 para confirmar ataques, porém ataques contra você também ganham +1. Ganha 1 ponto de vida temporário (pontos de vida temporários não acumulam).",
+      "descritores": "Transformação",
+      "texto": "Por uma cena: você ganha +1 para confirmar ataques, porém ataques contra você também ganham +1. Ganha 1 ponto de vida temporário (pontos de vida temporários não acumulam). A habilidade funciona até perder o ponto de vida temporário.",
       "origem": "Geral do arquétipo",
       "geral": true,
-      "nota": ""
+      "nota": " | Pedro 22/12 (revisão 2)"
      },
      {
       "nome": "Resistir à Dor",

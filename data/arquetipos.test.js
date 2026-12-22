@@ -17,7 +17,8 @@ describe("dados (data/arquetipos.json)", () => {
     for (const a of ARQUETIPOS) {
       assert.equal(a.variacoes.length, 3, a.arquetipo);
       for (const v of a.variacoes) {
-        assert.equal(v.habilidades.length, 6, v.variacao);
+        // 22/12: Guerreiro e Bárbaro Poderoso ganharam Técnicas avançadas (8).
+        assert.ok(v.habilidades.length >= 6, v.variacao);
         assert.equal(v.habilidades.filter((h) => h.geral).length, 2, v.variacao);
       }
     }
@@ -68,13 +69,13 @@ describe("na ficha", () => {
   });
   it("duas variações do mesmo arquétipo: gerais aparecem uma vez só (10 habilidades, não 12)", () => {
     const hs = habilidadesDeArquetipoDoPersonagem([slot("arquetipo-guerreiro-modal"), slot("arquetipo-guerreiro-poder")], { todas: true });
-    assert.equal(hs.length, 10);
+    assert.equal(hs.length, 14);
     assert.equal(hs.filter((h) => h.nome === "Guarda Alta").length, 1);
   });
   it("04/11: começa sem nenhuma habilidade; só as desbloqueadas aparecem", () => {
     assert.equal(habilidadesDeArquetipoDoPersonagem([slot("arquetipo-guerreiro-modal")]).length, 0);
-    const hs = habilidadesDeArquetipoDoPersonagem([slot("arquetipo-guerreiro-modal", { habilidadesAtivas: [idDaHabilidade({ nome: "Postura Ofensiva" }), idDaHabilidade({ nome: "Guarda Alta" })] })]);
-    assert.deepEqual(hs.map((h) => h.nome).sort(), ["Guarda Alta", "Postura Ofensiva"]);
+    const hs = habilidadesDeArquetipoDoPersonagem([slot("arquetipo-guerreiro-modal", { habilidadesAtivas: ["postura-ofensiva", idDaHabilidade({ nome: "Guarda Alta" })] })]);
+    assert.deepEqual(hs.map((h) => h.nome).sort(), ["Guarda Alta", "Postura de Combate"]);
   });
   it("04/11: geral desbloqueada numa variação vale pra outra do mesmo arquétipo (uma vez só)", () => {
     const hs = habilidadesDeArquetipoDoPersonagem([
@@ -86,7 +87,7 @@ describe("na ficha", () => {
   it("04/11: a migração não corta as habilidades desbloqueadas em 3 (vai até as 6)", () => {
     const ids = getVariacaoPorId("arquetipo-guerreiro-modal").habilidades.map(idDaHabilidade);
     const m = migrarPersonagem({ id: "x", name: "X", disciplinas: [slot("arquetipo-guerreiro-modal", { habilidadesAtivas: ids }), null, null] });
-    assert.equal(m.disciplinas[0].habilidadesAtivas.length, 6);
+    assert.equal(m.disciplinas[0].habilidadesAtivas.length, ids.length);
   });
   it("slot de arquétipo sobrevive à migração da ficha", () => {
     const m = migrarPersonagem({ id: "x", name: "X", disciplinas: [slot("arquetipo-ladino-gatuno", { escolhaCombate: "esquiva" }), null, null] });
@@ -143,10 +144,10 @@ describe("09/11, 3ª e 4ª rodadas", async () => {
     // 26/11: a passiva tem as duas partes (PV temporário 1x por dia E Fúria sem SP com PV temporário).
     const passiva = m.getVariacaoPorId("arquetipo-barbaro-inabalavel").passiva;
     assert.match(passiva, /^Uma vez por dia, pode começar um combate já com 1 ponto de vida temporário\./);
-    assert.match(passiva, /Enquanto tiver pontos de vida temporários, pode usar a Fúria sem gastar SP\.$/);
+    assert.match(passiva, /Enquanto tiver pontos de vida temporários, pode usar a Fúria sem gastar SP\./);
   });
   it("Guerreiro Poder: passiva Poder dá +1 Força", () => {
-    assert.deepEqual(m.BONUS_GRAU_POR_HABILIDADE_ARQUETIPO["arquetipo-guerreiro-poder"].poder, [{ tipo: "atributo", chave: "forca" }]);
+    assert.deepEqual(m.BONUS_GRAU_POR_HABILIDADE_ARQUETIPO["arquetipo-guerreiro-poder"].poder, [{ tipo: "atributo", chave: "forca", teto: 4 }]);
     assert.ok(m.getVariacaoPorId("arquetipo-guerreiro-poder").habilidades.some((h) => h.nome === "Poder"));
   });
 });
@@ -155,8 +156,9 @@ describe("Bárbaro: Poderoso e Selvagem (13/11)", async () => {
   const m = await import("./arquetipos.js");
   it("Poderoso: passiva de armas Pesadas, Golpe Gigante no lugar do Rugido", () => {
     const v = m.getVariacaoPorId("arquetipo-barbaro-poderoso");
-    assert.match(v.passiva, /ignorando o descritor Pesado/);
-    assert.deepEqual(v.habilidades.map((h) => h.nome), ["Fúria", "Resistir à Dor", "Tudo ou Nada", "Brutalidade", "Golpe Gigante", "Fúria Total"]);
+    assert.match(v.passiva, /^Ataques com Pesado ganham Sortudo\./);
+    assert.match(v.passiva, /Inata de todo Bárbaro: usando as duas mãos, transforma uma arma em Pesado/);
+    assert.deepEqual(v.habilidades.map((h) => h.nome), ["Fúria", "Resistir à Dor", "Tudo ou Nada", "Brutalidade", "Golpe Gigante", "Alma de Sangue", "Fúria Inabalada", "Força de Bárbaro"]);
     assert.equal(m.getVariacaoPorId("arquetipo-barbaro-furia"), null);
   });
   it("Selvagem: fixas Desarmado, Sobrevivência e Percepção; 3 habilidades a definir sem custo", () => {
@@ -185,5 +187,33 @@ describe("Bárbaro Inabalável (26/11)", async () => {
     assert.doesNotMatch(h("Contra-Atacar a Dor").texto, /Esmagador/);
     assert.deepEqual(m.custoDaHabilidade(h("Pele de Pedra").custo), { mp: 2, porCena: true });
     assert.match(h("Pele de Pedra").texto, /os dois ganha 2/);
+  });
+});
+
+describe("22/12: revisão 2 de Guerreiro e Bárbaro Poderoso", async () => {
+  const m = await import("./arquetipos.js");
+  const hab = (v, nome) => m.getVariacaoPorId(v).habilidades.find((h) => h.nome === nome);
+  it("renomeadas mantêm o id salvo nas fichas", () => {
+    assert.equal(m.idDaHabilidade(hab("arquetipo-guerreiro-modal", "Postura de Combate")), "postura-ofensiva");
+    assert.equal(m.idDaHabilidade(hab("arquetipo-guerreiro-preciso", "Golpe Duplo")), "golpe-rapido");
+    assert.equal(m.idDaHabilidade(hab("arquetipo-guerreiro-preciso", "Olhos Afiados")), "estocada");
+  });
+  it("custos novos e Fúria Total removida", () => {
+    assert.equal(hab("arquetipo-guerreiro-poder", "Golpe Gigante").custo, "2 MP");
+    assert.equal(hab("arquetipo-barbaro-poderoso", "Golpe Gigante").custo, "2 MP");
+    assert.deepEqual(m.custoDaHabilidade(hab("arquetipo-guerreiro-preciso", "Olho da Mente").custo), { sp: 1 });
+    assert.equal(hab("arquetipo-barbaro-poderoso", "Fúria Total"), undefined);
+    assert.equal(hab("arquetipo-barbaro-poderoso", "Fúria").descritores, "Transformação");
+  });
+  it("Técnica avançada exige 2 disciplinas", () => {
+    const v = hab("arquetipo-guerreiro-preciso", "Velocidade");
+    assert.match(m.motivoDoRequisito(v, 1), /exige pelo menos 2 disciplinas/);
+    assert.equal(m.motivoDoRequisito(v, 2), null);
+    assert.equal(m.motivoDoRequisito(hab("arquetipo-guerreiro-preciso", "Borrão"), 1), null);
+    const avancadas = ["Postura Avançada", "Troca Avançada"].map((n) => hab("arquetipo-guerreiro-modal", n))
+      .concat(["Golpe Bem Balanceado", "Postura Poderosa"].map((n) => hab("arquetipo-guerreiro-poder", n)))
+      .concat(["Ímpeto", "Velocidade"].map((n) => hab("arquetipo-guerreiro-preciso", n)))
+      .concat(["Fúria Inabalada", "Força de Bárbaro"].map((n) => hab("arquetipo-barbaro-poderoso", n)));
+    for (const h of avancadas) assert.equal(h.requisito?.disciplinas, 2, h?.nome);
   });
 });

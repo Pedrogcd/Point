@@ -184,8 +184,20 @@ export function idAtualDaVariacao(id) {
 // — Guerreiro Poder, "Poder": +1 grau em Força (teto 3, o padrão de
 // racasCatalogo.js:comGrausEfetivos).
 export const BONUS_GRAU_POR_HABILIDADE_ARQUETIPO = {
-  "arquetipo-guerreiro-poder": { poder: [{ tipo: "atributo", chave: "forca" }] },
+  "arquetipo-guerreiro-poder": { poder: [{ tipo: "atributo", chave: "forca", teto: 4 }] },
+  // 22/12 (Pedro, revisão 2): Poder passa a teto 4; Velocidade (Preciso) e
+  // Força de Bárbaro (Bárbaro Poderoso) são Técnicas avançadas.
+  "arquetipo-guerreiro-preciso": { velocidade: [{ tipo: "atributo", chave: "destreza", teto: 4 }] },
+  "arquetipo-barbaro-poderoso": { "forca-de-barbaro": [{ tipo: "atributo", chave: "forca", teto: 5 }] },
 };
+
+// 22/12 (Pedro, revisão 2): "Técnica avançada" — habilidade que só pode ser
+// desbloqueada por quem tem pelo menos N disciplinas (h.requisito.disciplinas).
+export function motivoDoRequisito(h, numDisciplinas) {
+  const n = Number(h?.requisito?.disciplinas) || 0;
+  if (!n || (Number(numDisciplinas) || 0) >= n) return null;
+  return `${h.requisito.rotulo || "Técnica avançada"}: exige pelo menos ${n} disciplinas`;
+}
 
 // Habilidades das disciplinas de arquétipo do personagem (lista de slots
 // já resolvida, ver racasCatalogo.js:disciplinasDoPersonagem), na ordem dos

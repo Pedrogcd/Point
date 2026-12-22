@@ -76,13 +76,13 @@ describe("Mesa de estilo (02/12, seção 5)", () => {
     const res = resolveAtaque({ attacker: {}, defender: alvo, totalDiceAtaque: 1, descritoresAtaque: perf.descritores, totalDiceDefesaManual: 0 });
     assert.equal(res.resistente, false);
   });
-  it("Postura Ofensiva: ataque ganha Letal; se já tem Letal, +1d10 (e Letal do modificador repete)", () => {
+  it("22/12: Postura de Combate (antiga Ofensiva, mesmo id) não dá mais Letal sozinha", () => {
     const m = maestriaDoPersonagem(modal());
-    const c = ficha({ estilo: { postura: "postura-ofensiva", modificadores: ["letal"] } });
-    assert.equal(repeteNaFicha("letal", c, m, []), true);
+    const c = ficha({ estilo: { postura: "postura-ofensiva" } });
+    assert.equal(repeteNaFicha("letal", c, m, []), false);
     const r = aplicarEstiloNoAtaque(c, m, []);
-    assert.ok(r.descritores.includes("letal") && r.descritores.includes("sangramento_1"), JSON.stringify(r));
-    assert.equal(aplicarEstiloNoAtaque(ficha({ estilo: { postura: "postura-ofensiva" } }), m, ["letal"]).dadosExtras, 1);
+    assert.ok(!r.descritores.includes("letal"), JSON.stringify(r));
+    assert.equal(aplicarEstiloNoAtaque(c, m, ["letal"]).dadosExtras, 0);
   });
   it("Postura Veloz dá Veloz ao personagem (Sortudo se já tem Veloz)", () => {
     const m = maestriaDoPersonagem(modal());

@@ -1111,11 +1111,18 @@ describe("Resistente só até o 1º agravante da cena (05/11)", () => {
 });
 
 describe("Guerreiro Poder — passiva Poder (09/11)", () => {
-  it("+1 grau em Força quando desbloqueada, teto 3", () => {
+  it("+1 grau em Força quando desbloqueada, teto 4 (22/12)", () => {
     const base = { id: "x", name: "X", atributosGerais: { forca: 1 }, proficiencias: {}, disciplinas: [{ disciplinaId: "arquetipo-guerreiro-poder", habilidadesAtivas: ["poder"] }] };
     assert.equal(comGrausEfetivos(base).character.atributosGerais.forca, 2);
     assert.equal(comGrausEfetivos({ ...base, disciplinas: [{ disciplinaId: "arquetipo-guerreiro-poder", habilidadesAtivas: [] }] }).character.atributosGerais.forca, 1);
-    assert.equal(comGrausEfetivos({ ...base, atributosGerais: { forca: 3 } }).character.atributosGerais.forca, 3);
+    assert.equal(comGrausEfetivos({ ...base, atributosGerais: { forca: 3 } }).character.atributosGerais.forca, 4);
+    assert.equal(comGrausEfetivos({ ...base, atributosGerais: { forca: 4 } }).character.atributosGerais.forca, 4);
+  });
+  it("22/12: Velocidade (Preciso) teto 4 em Destreza; Força de Bárbaro teto 5", () => {
+    const vel = { id: "v", name: "V", atributosGerais: { destreza: 3 }, proficiencias: {}, disciplinas: [{ disciplinaId: "arquetipo-guerreiro-preciso", habilidadesAtivas: ["velocidade"] }] };
+    assert.equal(comGrausEfetivos(vel).character.atributosGerais.destreza, 4);
+    const fb = { id: "b", name: "B", atributosGerais: { forca: 4 }, proficiencias: {}, disciplinas: [{ disciplinaId: "arquetipo-barbaro-poderoso", habilidadesAtivas: ["forca-de-barbaro"] }] };
+    assert.equal(comGrausEfetivos(fb).character.atributosGerais.forca, 5);
   });
 });
 

@@ -4,7 +4,7 @@
 //   - trocar de postura (só Guerreiro Modal): 0 MP na 1ª troca da cena,
 //     2 MP nas demais (o app não desconta: o jogador reduz o MP); só as
 //     posturas desbloqueadas; trocar limpa o modificador escolhido;
-//   - os descritores da postura entram sozinhos: Ofensiva dá Letal aos
+//   - os descritores da postura entram sozinhos: (até 22/12 a Ofensiva dava Letal aos
 //     ataques (se o ataque já tem Letal, +1d10); Veloz dá Veloz ao
 //     personagem (se já tem Veloz, Sortudo; se já tem Sortudo, Potente
 //     Destreza);
@@ -32,7 +32,10 @@ export const CUSTO_SEGUNDO_MODIFICADOR = 2;
 
 export const POSTURAS = [
   { id: null, nome: "Sem postura", cor: "#6B5D45", extras: [] },
-  { id: "postura-ofensiva", nome: "Ofensiva", cor: "#A83A2E", extras: [] },
+  // 22/12 (Pedro, revisão 2): a Ofensiva virou Postura de Combate (mesmo id,
+  // para não perder o desbloqueio): não dá mais Letal sozinha; a opção
+  // Técnica (+1 num atributo de combate) ainda não é automática.
+  { id: "postura-ofensiva", nome: "de Combate", cor: "#A83A2E", extras: [] },
   { id: "postura-defensiva", nome: "Defensiva", cor: "#4A6B96", extras: ["firme_1", "agil_1"] },
   { id: "postura-veloz", nome: "Veloz", cor: "#2F8577", extras: ["veloz"] },
   { id: "postura-de-fogo", nome: "de Fogo", cor: "#A9762C", extras: ["queimadura_1"] },
@@ -148,10 +151,6 @@ export function aplicarEstiloNoAtaque(character, maestria, descritores = []) {
   let dadosExtras = 0;
   const linhas = [];
   const p = posturaAtiva(character, maestria);
-  if (p?.id === "postura-ofensiva") {
-    if (lista.some((d) => base(d) === "letal")) { dadosExtras += 1; linhas.push("Postura Ofensiva: o ataque já tem Letal, +1d10"); }
-    else { lista.push("letal"); linhas.push("Postura Ofensiva: + Letal"); }
-  }
   let sangramento = 0;
   const temNaPostura = (b) => b === "veloz" && p?.id === "postura-veloz";
   for (const m of maestria ? estiloDaFicha(character).modificadores : []) {
@@ -206,7 +205,6 @@ export function repeteNaFicha(token, character, maestria, descritoresArma = []) 
   const b = base(token);
   const p = posturaAtiva(character, maestria);
   if ((descritoresArma || []).some((d) => base(d) === b)) return true;
-  if (b === "letal" && p?.id === "postura-ofensiva") return true;
   if (b === "veloz" && p?.id === "postura-veloz") return true;
   return false;
 }

@@ -18,8 +18,8 @@ describe("dados (data/arquetipos.json)", () => {
       assert.equal(a.variacoes.length, 3, a.arquetipo);
       for (const v of a.variacoes) {
         // 22/12: Guerreiro e Bárbaro Poderoso ganharam Técnicas avançadas (8).
-        assert.ok(v.habilidades.length >= 6, v.variacao);
-        assert.equal(v.habilidades.filter((h) => h.geral).length, 2, v.variacao);
+        assert.ok(v.habilidades.filter((h) => !h.inata).length >= 6, v.variacao);
+        assert.equal(v.habilidades.filter((h) => h.geral && !h.inata).length, 2, v.variacao);
       }
     }
   });
@@ -69,20 +69,21 @@ describe("na ficha", () => {
   });
   it("duas variações do mesmo arquétipo: gerais aparecem uma vez só (10 habilidades, não 12)", () => {
     const hs = habilidadesDeArquetipoDoPersonagem([slot("arquetipo-guerreiro-modal"), slot("arquetipo-guerreiro-poder")], { todas: true });
-    assert.equal(hs.length, 14);
+    assert.equal(hs.length, 15); // + a inata do Guerreiro, uma vez só
     assert.equal(hs.filter((h) => h.nome === "Guarda Alta").length, 1);
   });
   it("04/11: começa sem nenhuma habilidade; só as desbloqueadas aparecem", () => {
-    assert.equal(habilidadesDeArquetipoDoPersonagem([slot("arquetipo-guerreiro-modal")]).length, 0);
+    // 22/12: só a inata do arquétipo já vem.
+    assert.deepEqual(habilidadesDeArquetipoDoPersonagem([slot("arquetipo-guerreiro-modal")]).map((h) => h.nome), ["Domínio das Armas"]);
     const hs = habilidadesDeArquetipoDoPersonagem([slot("arquetipo-guerreiro-modal", { habilidadesAtivas: ["postura-ofensiva", idDaHabilidade({ nome: "Guarda Alta" })] })]);
-    assert.deepEqual(hs.map((h) => h.nome).sort(), ["Guarda Alta", "Postura de Combate"]);
+    assert.deepEqual(hs.map((h) => h.nome).sort(), ["Domínio das Armas", "Guarda Alta", "Postura de Combate"]);
   });
   it("04/11: geral desbloqueada numa variação vale pra outra do mesmo arquétipo (uma vez só)", () => {
     const hs = habilidadesDeArquetipoDoPersonagem([
       slot("arquetipo-guerreiro-modal", { habilidadesAtivas: [idDaHabilidade({ nome: "Guarda Alta" })] }),
       slot("arquetipo-guerreiro-poder"),
     ]);
-    assert.deepEqual(hs.map((h) => h.nome), ["Guarda Alta"]);
+    assert.deepEqual(hs.map((h) => h.nome), ["Domínio das Armas", "Guarda Alta"]);
   });
   it("04/11: a migração não corta as habilidades desbloqueadas em 3 (vai até as 6)", () => {
     const ids = getVariacaoPorId("arquetipo-guerreiro-modal").habilidades.map(idDaHabilidade);
@@ -157,8 +158,8 @@ describe("Bárbaro: Poderoso e Selvagem (13/11)", async () => {
   it("Poderoso: passiva de armas Pesadas, Golpe Gigante no lugar do Rugido", () => {
     const v = m.getVariacaoPorId("arquetipo-barbaro-poderoso");
     assert.match(v.passiva, /^Ataques com Pesado ganham Sortudo\./);
-    assert.match(v.passiva, /Inata de todo Bárbaro: usando as duas mãos, transforma uma arma em Pesado/);
-    assert.deepEqual(v.habilidades.map((h) => h.nome), ["Fúria", "Resistir à Dor", "Tudo ou Nada", "Brutalidade", "Golpe Gigante", "Alma de Sangue", "Fúria Inabalada", "Força de Bárbaro"]);
+    assert.equal(v.passiva, "Ataques com Pesado ganham Sortudo.");
+    assert.deepEqual(v.habilidades.map((h) => h.nome), ["Braço Pesado", "Fúria", "Resistir à Dor", "Tudo ou Nada", "Brutalidade", "Golpe Gigante", "Alma de Sangue", "Fúria Inabalada", "Força de Bárbaro"]);
     assert.equal(m.getVariacaoPorId("arquetipo-barbaro-furia"), null);
   });
   it("Selvagem: fixas Desarmado, Sobrevivência e Percepção; 3 habilidades a definir sem custo", () => {
@@ -215,5 +216,19 @@ describe("22/12: revisão 2 de Guerreiro e Bárbaro Poderoso", async () => {
       .concat(["Ímpeto", "Velocidade"].map((n) => hab("arquetipo-guerreiro-preciso", n)))
       .concat(["Fúria Inabalada", "Força de Bárbaro"].map((n) => hab("arquetipo-barbaro-poderoso", n)));
     for (const h of avancadas) assert.equal(h.requisito?.disciplinas, 2, h?.nome);
+  });
+});
+
+describe("22/12: inata do arquétipo", async () => {
+  const m = await import("./arquetipos.js");
+  it("toda variação do Guerreiro e do Bárbaro já vem com a inata, sem desbloquear", () => {
+    for (const id of ["arquetipo-guerreiro-modal", "arquetipo-guerreiro-poder", "arquetipo-guerreiro-preciso", "arquetipo-barbaro-poderoso", "arquetipo-barbaro-selvagem", "arquetipo-barbaro-inabalavel"]) {
+      const hs = m.habilidadesDeArquetipoDoPersonagem([{ disciplinaId: id, habilidadesAtivas: [] }]);
+      assert.equal(hs.length, 1, id);
+      assert.equal(hs[0].tag, "inata");
+      assert.equal(hs[0].desbloqueada, true);
+    }
+    assert.deepEqual(m.custoDaHabilidade(m.getVariacaoPorId("arquetipo-guerreiro-modal").habilidades[0].custo), { mp: 1 });
+    assert.equal(m.habilidadesDeArquetipoDoPersonagem([{ disciplinaId: "arquetipo-ladino-gatuno", habilidadesAtivas: [] }]).length, 0);
   });
 });

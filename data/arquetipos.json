@@ -17,7 +17,7 @@
      "Atletismo",
      "Intuição"
     ],
-    "passiva": "Começa com a habilidade Maestria de Estilo, que para o Modal custa 0 MP na primeira vez de cada turno. Pode pagar 2 MP para usá-la de novo no mesmo turno e ganhar um segundo modificador. Uma vez por cena, troca de postura de graça (as demais trocas custam 2 MP). Inata de todo Guerreiro: com 1 MP, usa os dois descritores de uma arma.",
+    "passiva": "Começa com a habilidade Maestria de Estilo, que para o Modal custa 0 MP na primeira vez de cada turno. Pode pagar 2 MP para usá-la de novo no mesmo turno e ganhar um segundo modificador. Uma vez por cena, troca de postura de graça (as demais trocas custam 2 MP).",
     "descritores": [
      "Letal",
      "Firme",
@@ -133,7 +133,7 @@
      "Atletismo",
      "Intimidação"
     ],
-    "passiva": "Ataques com Pesado ganham Sortudo. Inata de todo Guerreiro: com 1 MP, usa os dois descritores de uma arma.",
+    "passiva": "Ataques com Pesado ganham Sortudo.",
     "descritores": [
      "Pesado",
      "Esmagador",
@@ -244,7 +244,7 @@
      "Percepção",
      "Atletismo"
     ],
-    "passiva": "Armas Leves podem ser usadas ignorando o descritor Leve (o ataque rola normal, com 6+ e sem o teto de ferimento). Também pode adicionar o descritor Leve a qualquer arma que não seja Pesada. Inata de todo Guerreiro: com 1 MP, usa os dois descritores de uma arma.",
+    "passiva": "Armas Leves podem ser usadas ignorando o descritor Leve (o ataque rola normal, com 6+ e sem o teto de ferimento). Também pode adicionar o descritor Leve a qualquer arma que não seja Pesada.",
     "descritores": [
      "Preciso",
      "Veloz",
@@ -347,7 +347,15 @@
      }
     ]
    }
-  ]
+  ],
+  "inata": {
+   "nome": "Domínio das Armas",
+   "tipo": "Suporte",
+   "custo": "1 MP",
+   "descritores": "—",
+   "texto": "Usa os dois descritores de uma arma no mesmo ataque.",
+   "nota": "Pedro 22/12 (revisão 2): inata de todo Guerreiro; nome provisório"
+  }
  },
  {
   "arquetipo": "Bárbaro",
@@ -367,7 +375,7 @@
      "Atletismo",
      "Intimidação"
     ],
-    "passiva": "Ataques com Pesado ganham Sortudo. Inata de todo Bárbaro: usando as duas mãos, transforma uma arma em Pesado, ou tira o descritor Pesado de uma arma que o tem.",
+    "passiva": "Ataques com Pesado ganham Sortudo.",
     "descritores": [
      "Letal",
      "Esmagador",
@@ -478,7 +486,7 @@
      "Sobrevivência",
      "Percepção"
     ],
-    "passiva": "Ao causar o primeiro ferimento da cena, ganha Letal até o fim dela. Se o ataque já tiver Letal, ganha Perfurante. Se o ataque possuir Letal e Perfurante, causa Sangramento 1. Inata de todo Bárbaro: usando as duas mãos, transforma uma arma em Pesado, ou tira o descritor Pesado de uma arma que o tem.",
+    "passiva": "Ao causar o primeiro ferimento da cena, ganha Letal até o fim dela. Se o ataque já tiver Letal, ganha Perfurante. Se o ataque possuir Letal e Perfurante, causa Sangramento 1.",
     "descritores": [
      "Letal",
      "Drenante",
@@ -561,7 +569,7 @@
      "Atletismo",
      "Sobrevivência"
     ],
-    "passiva": "Uma vez por dia, pode começar um combate já com 1 ponto de vida temporário. Enquanto tiver pontos de vida temporários, pode usar a Fúria sem gastar SP. Inata de todo Bárbaro: usando as duas mãos, transforma uma arma em Pesado, ou tira o descritor Pesado de uma arma que o tem.",
+    "passiva": "Uma vez por dia, pode começar um combate já com 1 ponto de vida temporário. Enquanto tiver pontos de vida temporários, pode usar a Fúria sem gastar SP.",
     "descritores": [
      "Resistente",
      "Firme",
@@ -633,7 +641,15 @@
      }
     ]
    }
-  ]
+  ],
+  "inata": {
+   "nome": "Braço Pesado",
+   "tipo": "Utilidade",
+   "custo": "—",
+   "descritores": "Pesado",
+   "texto": "Usando as duas mãos, transforma uma arma em Pesado, ou tira o descritor Pesado de uma arma que o tem.",
+   "nota": "Pedro 22/12 (revisão 2): inata de todo Bárbaro; nome provisório"
+  }
  },
  {
   "arquetipo": "Guerreiro Arcano",

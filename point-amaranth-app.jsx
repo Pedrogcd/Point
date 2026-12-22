@@ -5209,6 +5209,7 @@ function AttackCard({ atk, onClick, selected, character }) {
 // botão que desconta o custo (MP/SP) ou marca "usada na cena" (1x por cena).
 // Nenhum efeito de combate é aplicado: só custo e uso.
 const TAG_HABILIDADE_ARQUETIPO = {
+  inata: { label: "Inata", cor: EMBER },
   geral: { label: "Geral", cor: PURPLE },
   unica: { label: "Única", cor: BRASS },
   compartilhada: { label: "Compartilhada", cor: "#2F8577" },
@@ -5601,11 +5602,18 @@ function DisciplinaSlotPicker({
                     as que o personagem já tem; dá pra desbloquear mais depois.
                     Fica em slot.habilidadesAtivas (sem limite de 3). */}
                 <div style={{ fontSize: 10.5, color: PURPLE, fontWeight: 600, margin: "12px 0 6px" }}>
-                  Habilidades desbloqueadas ({habilidadesAtivas.filter((id) => (v.habilidades || []).some((h) => idDaHabilidade(h) === id)).length} de {(v.habilidades || []).length}) — clique nas que o personagem já tem
+                  Habilidades desbloqueadas ({habilidadesAtivas.filter((id) => (v.habilidades || []).some((h) => !h.inata && idDaHabilidade(h) === id)).length} de {(v.habilidades || []).filter((h) => !h.inata).length}) — clique nas que o personagem já tem (a inata já vem)
                 </div>
                 <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
                   {(v.habilidades || []).map((h) => {
                     const id = idDaHabilidade(h);
+                    // 22/12: a inata do arquétipo já vem, sem clicar.
+                    if (h.inata) return (
+                      <div key={h.nome} title="Inata do arquétipo: já vem com a disciplina" style={{ position: "relative", borderRadius: 9, boxShadow: `0 0 0 2px ${EMBER}` }}>
+                        <span style={{ position: "absolute", top: -7, right: 8, zIndex: 1, fontSize: 9.5, fontWeight: 700, padding: "1px 7px", borderRadius: 10, background: EMBER, color: "#fff", border: `1px solid ${EMBER}` }}>Inata · sempre ativa</span>
+                        <CartaoHabilidadeArquetipo h={h} usada={false} />
+                      </div>
+                    );
                     const tem = habilidadesAtivas.includes(id);
                     // 22/12: Técnica avançada só desbloqueia com 2+ disciplinas.
                     const falta = tem ? null : motivoDoRequisito(h, numDisciplinas);

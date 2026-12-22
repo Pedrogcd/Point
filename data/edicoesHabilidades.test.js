@@ -48,7 +48,7 @@ describe("Edição de habilidades pelo app (02/12)", () => {
   it("renomear e mudar custo vale na ficha sem perder o desbloqueio", () => {
     const ed = editarCampo(editarCampo({}, "arq:arquetipo-guerreiro-preciso:estocada", "nome", "Estocada Fina"), "arq:arquetipo-guerreiro-preciso:estocada", "custo", "3 MP");
     aplicarEdicoes(ed);
-    const [h] = habilidadesDeArquetipoDoPersonagem([{ disciplinaId: "arquetipo-guerreiro-preciso", habilidadesAtivas: ["estocada"] }]);
+    const h = habilidadesDeArquetipoDoPersonagem([{ disciplinaId: "arquetipo-guerreiro-preciso", habilidadesAtivas: ["estocada"] }]).find((x) => !x.inata);
     assert.equal(h.nome, "Estocada Fina");
     assert.deepEqual(h.custoInfo, { mp: 3 });
     aplicarEdicoes({});

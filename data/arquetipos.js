@@ -20,8 +20,15 @@ export const ARQUETIPOS = ARQUETIPOS_DATA;
 // 02/12 (edição pelo app, data/edicoesHabilidades.js): o id de cada
 // habilidade é fixado aqui, a partir do nome do JSON, pra que renomear pelo
 // app não mude o id salvo em slot.habilidadesAtivas.
+// 22/12 (Pedro): habilidade inata do arquétipo (a.inata no JSON) — toda
+// variação já começa com ela, sem desbloquear. Entra como a primeira
+// habilidade de cada variação (geral + inata), então aparece nos cartões, no
+// seletor e na edição pelo app como uma geral comum.
 for (const a of ARQUETIPOS) {
   for (const v of a.variacoes || []) {
+    if (a.inata && !(v.habilidades || []).some((h) => h.inata)) {
+      v.habilidades = [{ ...a.inata, origem: "Inata do arquétipo", geral: true, inata: true }, ...(v.habilidades || [])];
+    }
     for (const h of v.habilidades || []) {
       if (!h.id) h.id = slug(h.nome);
     }
@@ -118,6 +125,7 @@ export function custoDaHabilidade(custo) {
 
 // "geral" | "compartilhada" | "unica" — a tag do cartão.
 export function tagDaHabilidade(h) {
+  if (h.inata) return "inata";
   if (h.geral) return "geral";
   if (/^compartilhada/i.test(h.origem || "")) return "compartilhada";
   return "unica";
@@ -226,7 +234,7 @@ export function habilidadesDeArquetipoDoPersonagem(slots, { todas = false } = {}
     for (const h of v.habilidades || []) {
       const chave = h.geral ? `${slug(v.arquetipo)}:${idDaHabilidade(h)}` : `${slot.disciplinaId}:${idDaHabilidade(h)}`;
       if (vistas.has(chave)) continue;
-      const desbloqueada = h.geral ? geraisDesbloqueadas.has(chave) : (slot.habilidadesAtivas || []).includes(idDaHabilidade(h));
+      const desbloqueada = h.inata ? true : h.geral ? geraisDesbloqueadas.has(chave) : (slot.habilidadesAtivas || []).includes(idDaHabilidade(h));
       if (!desbloqueada && !todas) continue;
       vistas.add(chave);
       out.push({ ...h, chave, desbloqueada, arquetipo: v.arquetipo, variacao: v.variacao, disciplinaId: slot.disciplinaId, tag: tagDaHabilidade(h), custoInfo: custoDaHabilidade(h.custo) });

@@ -5,6 +5,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Skull, Plus, Search, X as XIcon, Copy, Trash2, MapPin, Pencil, Camera, Dices, BookOpen, Table2, EyeOff, Minus } from "lucide-react";
 import { C } from "./tema.js";
+import AreasNaMesa from "./AreasNaMesa.jsx";
 import { CHAVE_DOS_LORES } from "../gmSenha.js";
 import { uploadPortrait } from "../imageUpload.js";
 import { HIERARQUIAS, ARQUETIPOS, TIPOS, TAMANHOS, ATRIBUTOS, PROTECOES, CATEGORIAS, TIPOS_DE_ATAQUE, TIPOS_DE_DANO, ND_MAX, HABILIDADES_PADRAO,
@@ -102,6 +103,7 @@ export function FichaDaAmeaca({ a, rolar = null, tokenId = null, onRecarga = nul
                 <span style={{ display: "flex", gap: 6, alignItems: "baseline", flexWrap: "wrap" }}>
                   <span style={{ flex: "1 1 200px" }}>
                     <strong>{h.recarga ? "[RECARGA] " : ""}{h.nome}</strong>{h.ataque ? ` (${h.ataque.tipo})` : ""}{h.ataque ? `: ${resumoDoAtaque(h)}.` : ""}{h.texto ? ` ${h.texto}` : ""}
+                    <AreasNaMesa texto={`${h.ataque ? resumoDoAtaque(h) : ""} ${h.texto || ""}`} nome={`${a.nome}: ${h.nome}`} />
                   </span>
                   {rolar && h.ataque && <span style={{ display: "inline-flex", gap: 4 }}>
                     <button type="button" aria-label={`Rolar ataque: ${h.nome}`} style={bt} onClick={() => rolar(expressaoDoAtaque(h), `${a.nome}: ${h.nome} (${h.ataque.tipo} vs ${h.ataque.vs})`)}>ataque</button>

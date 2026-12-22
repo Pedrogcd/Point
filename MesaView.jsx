@@ -18,6 +18,7 @@ import {
   Type, Triangle, BookOpen, ListOrdered, MapPin, Images, History, BrickWall, Castle, DoorOpen, DoorClosed, Sparkles,
 } from "lucide-react";
 import CamadaDeEfeitos from "./FxMesa.jsx";
+import { areaComTamanho } from "./areaNaMesa.js";
 import { ELEMENTOS_FX, ELEMENTOS_FX_POR_ID, FORMAS_FX, FORMAS_FX_POR_ID, TIPO_EFEITO, normalizarEfeitoFx, duracaoDoEfeito, objetoDeEfeito, auraDoToken, efeitosFixosDoPlano } from "./fxMesa.js";
 import { paredesDaCena, segmentosQueBloqueiam, movimentoBloqueado, encaixarNoCanto, paredeNoPonto, meioDaPorta, novaParede, TIPO_PAREDE, poligonoDeVisao, centroDoToken, gradeDaMesa, celulasNaVisao, codificarCelulas, decodificarCelulas, caminhoDasCelulas, idDoExplorado } from "./paredes.js";
 import { objetosDaMansao, PREFIXO_MANSAO, planosDaMansao } from "./mapasMansao.js";
@@ -1221,7 +1222,7 @@ function BarraDePlanos({ gm, cenas, cenaAtual, cenaJogadores, objetos, jogadores
   );
 }
 
-export default function MesaView({ gm, personagens, npcs, resolverImagem, supabase, onAbrirFicha, onAtualizarFicha, aoPassarTurno = null, aoFimDoCombate = null, iniciativaDe = null, Descritor = null, TextoComDescritores = null, PainelAtaque = null, sistema = SISTEMA_POINT, ResumoFicha = null, cartaoPublico = cartaoPublicoPoint, companheirosDe = null, DetalheDoToken = null, pedidoDeToken = null, aoAtenderPedido = null }) {
+export default function MesaView({ gm, personagens, npcs, resolverImagem, supabase, onAbrirFicha, onAtualizarFicha, aoPassarTurno = null, aoFimDoCombate = null, iniciativaDe = null, Descritor = null, TextoComDescritores = null, PainelAtaque = null, sistema = SISTEMA_POINT, ResumoFicha = null, cartaoPublico = cartaoPublicoPoint, companheirosDe = null, DetalheDoToken = null, pedidoDeToken = null, aoAtenderPedido = null, pedidoDeArea = null, aoAtenderPedidoDeArea = null }) {
   // 07/12: a mesma Mesa serve ao Point (3d10 por sucessos) e ao Dance of the
   // Dead (Skyfall, d20) — `sistema` (mesa.js) escolhe o banco, os dados, as
   // condições e se há descritores do Point.
@@ -1968,6 +1969,22 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
   // 07/12 (estilo Roll20): texto, área de efeito, ping, Diário e Tabelas.
   const [formaArea, setFormaArea] = useState("circulo");
   const [areaAtual, setAreaAtual] = useState(null); // { x, y, x2, y2 }
+  // 22/12: área pedida por uma habilidade da ficha — forma e tamanho fixos.
+  const [areaFixa, setAreaFixa] = useState(null); // { forma, metros, rotulo, nome }
+  useEffect(() => {
+    if (!pedidoDeArea) return;
+    setFormaArea(pedidoDeArea.forma);
+    setAreaFixa(pedidoDeArea);
+    setFerramenta("area");
+    aoAtenderPedidoDeArea?.();
+  }, [pedidoDeArea]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Trocar de ferramenta desiste da área pedida (não na montagem: o pedido
+  // pode chegar junto com a Mesa abrindo).
+  const ferramentaAntesRef = useRef(ferramenta);
+  useEffect(() => {
+    if (ferramentaAntesRef.current === "area" && ferramenta !== "area") setAreaFixa(null);
+    ferramentaAntesRef.current = ferramenta;
+  }, [ferramenta]);
   // 22/12: ferramenta de efeitos animados (só onde o sistema liga: DoD).
   const comEfeitos = !!sistema.efeitos;
   const [fxElemento, setFxElemento] = useState("fogo");
@@ -2324,8 +2341,8 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
     }
     if (ferramenta === "area" && ev.button === 0) {
       ev.currentTarget.setPointerCapture(ev.pointerId);
-      const [x, y] = config.grade ? centroDoQuadrado(paraMundo(ev), config.tamanhoGrade) : paraMundo(ev);
-      setAreaAtual({ x, y, x2: x, y2: y });
+      const [x, y] = areaFixa ? centroOuPonto(paraMundo(ev)) : config.grade ? centroDoQuadrado(paraMundo(ev), config.tamanhoGrade) : paraMundo(ev);
+      setAreaAtual(areaFixa ? areaComTamanho(areaFixa, [x, y], [x + 1, y], config) : { x, y, x2: x, y2: y });
       gestoRef.current = { tipo: "area" };
       return;
     }
@@ -2494,7 +2511,7 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
     if (!g) return;
     if (g.tipo === "area") {
       const [x2, y2] = paraMundo(ev);
-      setAreaAtual((a) => (a ? { ...a, x2, y2 } : a));
+      setAreaAtual((a) => (!a ? a : areaFixa ? areaComTamanho(areaFixa, [a.x, a.y], [x2, y2], config) : { ...a, x2, y2 }));
       return;
     }
     if (g.tipo === "efeito") {
@@ -2555,6 +2572,7 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
       const a = areaAtual;
       setAreaAtual(null);
       if (a) { const o = objetoDeArea({ id: novoId("a"), forma: formaArea, ...a, cor, ordem: proximaOrdem() }); if (o) salvar(o); }
+      if (areaFixa) { setAreaFixa(null); setFerramenta("mover"); }
       return;
     }
     if (g.tipo === "caixa") {
@@ -3522,7 +3540,7 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
             {ferramenta === "area" && (
               <>
                 {FORMAS_DE_AREA.map((f) => (
-                  <button key={f.id} type="button" aria-pressed={formaArea === f.id} onClick={() => setFormaArea(f.id)}
+                  <button key={f.id} type="button" aria-pressed={formaArea === f.id} onClick={() => { setFormaArea(f.id); setAreaFixa(null); }}
                     style={{ padding: "3px 8px", borderRadius: 6, cursor: "pointer", fontSize: 11.5, border: `1px solid ${formaArea === f.id ? PURPLE : LINE}`, background: formaArea === f.id ? `${PURPLE}1A` : "transparent", color: PARCHMENT }}>{f.nome}</button>
                 ))}
                 <div style={{ width: 1, alignSelf: "stretch", background: LINE }} />
@@ -3682,6 +3700,12 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
           <div style={{ position: "absolute", top: 10, left: "calc(var(--mesa-barra-larg, 58px) + 18px)", zIndex: 20 }} onPointerDown={(e) => e.stopPropagation()}>
             <SeletorDeDescritor titulo="Descritor na mesa: escolha e clique no lugar" onFechar={() => setPainel(null)}
               onEscolher={(d, n) => { setDescritorPendente({ descritorId: d.id, n }); setFerramenta("descritor"); setPainel(null); }} />
+          </div>
+        )}
+        {ferramenta === "area" && areaFixa && (
+          <div data-area-fixa={areaFixa.rotulo} style={{ position: "absolute", top: 56, left: "50%", transform: "translateX(-50%)", zIndex: 20, background: PANEL, border: `1px solid ${PURPLE}`, borderRadius: 8, padding: "5px 10px", fontSize: 12, color: PURPLE, display: "flex", alignItems: "center", gap: 8, maxWidth: "calc(100% - 24px)" }} onPointerDown={(e) => e.stopPropagation()}>
+            <span>{areaFixa.nome ? <strong>{areaFixa.nome}: </strong> : null}{areaFixa.rotulo.toLowerCase()}. Clique na origem (no seu token, para sair dele) e arraste para apontar.</span>
+            <button type="button" onClick={() => { setAreaFixa(null); setFerramenta("mover"); }} style={{ border: "none", background: "transparent", cursor: "pointer", color: MUTED }} aria-label="Cancelar área"><XIcon size={14} /></button>
           </div>
         )}
         {ferramenta === "descritor" && descritorPendente && (

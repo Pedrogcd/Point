@@ -5,6 +5,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Plus, Trash2, Dices, ArrowLeft, Heart, Flame, Moon, Sparkles, Shield, ScrollText, Feather, Swords, Wand2, Pencil, Check, Camera, BookOpen, Minus, Search, FileDown, X, GripHorizontal, Maximize2, ChevronDown, ChevronRight } from "lucide-react";
 import AreasNaMesa from "./AreasNaMesa.jsx";
+import { elementoDaHabilidade } from "../areaNaMesa.js";
 import {
   ATRIBUTOS, PERICIAS, LEGADOS, MALDICOES, CLASSES, TRILHAS, NIVEL_MIN, NIVEL_MAX, ATRIBUTO_MIN, ATRIBUTO_MAX, CATARSE_MAX,
   ESCOLHAS_DE_PROFICIENCIA, pedidosDaHabilidade, magiaServeNoPedido, bonusDeProficiencia, protecao, tipoDoDano, reducaoTotal, bonusDeReducao, deslocamentoTotal, iniciativaDaFicha, pvMaximo, peMaximo, pvAtual, peAtual, grauNaPericia, bonusDaPericia, expressaoDoTeste, atributoBase, aumentosDoAtributo, ehAumentoDeAtributo, periciasAutomaticas, idiomasAutomaticos, sincronizarAptidoes, vagasDeInteligencia, escolhasDaInteligencia, equipamentoAutomatico, ATRIBUTO_MAX_COM_AUMENTO, protecoesAutomaticas, armasAutomaticas,
@@ -1133,6 +1134,8 @@ function CartaoHabilidade({ f, h, muda, rolarNoChat, falarNoChat, gm, vantagem, 
   const auto = modsAutomaticas(f, h);
   const [escolhidas, setMods] = useState([]);
   const mods = [...auto, ...escolhidas.filter((x) => !auto.includes(x))];
+  // 22/12: elemento do efeito animado que sai junto com "Criar na Mesa".
+  const elementoFx = elementoDaHabilidade(h, { heranca: f.heranca, modsMarcadas: (h.modificacoes || []).filter((m) => mods.includes(m.id)) });
   const lista = f.habilidades || [];
   const salvarH = (nova) => { const { _nova, ...limpa } = nova; muda({ habilidades: lista.map((x) => (x.id === h.id ? limpa : x)) }); setEditando(false); };
   const usos = usosDaHabilidade(f, h);
@@ -1190,12 +1193,12 @@ function CartaoHabilidade({ f, h, muda, rolarNoChat, falarNoChat, gm, vantagem, 
           {[["alcance", "Alcance"], ["alvo", "Alvo"], ["duracao", "Duração"], ["ataqueTexto", "Ataque"], ["gatilho", "Gatilho"], ["acerto", "Acerto"], ["erro", "Erro"]].some(([k]) => h[k]) && (
             <div style={{ display: "grid", gap: "2px 12px", gridTemplateColumns: "repeat(auto-fit, minmax(min(180px, 100%), 1fr))", marginTop: 4, fontFamily: fX, fontSize: 13, color: C.osso }}>
               {[["alcance", "Alcance"], ["alvo", "Alvo"], ["duracao", "Duração"], ["ataqueTexto", "Ataque"], ["gatilho", "Gatilho"], ["acerto", "Acerto"], ["erro", "Erro"]].filter(([k]) => h[k]).map(([k, t]) => (
-                <div key={k}><strong style={{ fontFamily: fM, fontSize: 10.5, color: C.ossoSuave, letterSpacing: 0.5 }}>{t.toUpperCase()}:</strong> {h[k]}<AreasNaMesa texto={h[k]} nome={h.nome} /></div>
+                <div key={k}><strong style={{ fontFamily: fM, fontSize: 10.5, color: C.ossoSuave, letterSpacing: 0.5 }}>{t.toUpperCase()}:</strong> {h[k]}<AreasNaMesa texto={h[k]} nome={h.nome} elemento={elementoFx} /></div>
               ))}
             </div>
           )}
-          {h.efeito && <div style={{ fontFamily: fX, fontSize: 13.5, color: C.ossoSuave, marginTop: 4, whiteSpace: "pre-wrap" }}><strong style={{ fontFamily: fM, fontSize: 10.5, letterSpacing: 0.5 }}>EFEITO:</strong> {h.efeito}<AreasNaMesa texto={h.efeito} nome={h.nome} /></div>}
-          {h.especial && <div style={{ fontFamily: fX, fontSize: 13, color: C.ossoSuave, marginTop: 2 }}><strong style={{ fontFamily: fM, fontSize: 10.5, letterSpacing: 0.5 }}>ESPECIAL:</strong> {h.especial}<AreasNaMesa texto={h.especial} nome={h.nome} /></div>}
+          {h.efeito && <div style={{ fontFamily: fX, fontSize: 13.5, color: C.ossoSuave, marginTop: 4, whiteSpace: "pre-wrap" }}><strong style={{ fontFamily: fM, fontSize: 10.5, letterSpacing: 0.5 }}>EFEITO:</strong> {h.efeito}<AreasNaMesa texto={h.efeito} nome={h.nome} elemento={elementoFx} /></div>}
+          {h.especial && <div style={{ fontFamily: fX, fontSize: 13, color: C.ossoSuave, marginTop: 2 }}><strong style={{ fontFamily: fM, fontSize: 10.5, letterSpacing: 0.5 }}>ESPECIAL:</strong> {h.especial}<AreasNaMesa texto={h.especial} nome={h.nome} elemento={elementoFx} /></div>}
           {usos && (
             <div data-usos={`${usos.restantes}/${usos.max}`} role="group" aria-label={`Usos de ${h.nome}`} style={{ display: "flex", gap: 4, alignItems: "center", flexWrap: "wrap", marginTop: 5, fontFamily: fM, fontSize: 11 }}>
               <span style={{ color: usos.restantes ? C.ossoSuave : C.vermelho }}>Usos {usos.restantes}/{usos.max} {usos.rotulo}:</span>
@@ -1249,7 +1252,7 @@ function CartaoHabilidade({ f, h, muda, rolarNoChat, falarNoChat, gm, vantagem, 
                 const custo = m.camada ? `[${m.camada.toUpperCase()}] grátis com a camada` : m.ampliar && !m.catarse ? `Ampliar ${m.ampliar}+ · automático` : m.catarse ? `+${m.catarse} catarse` : `+${m.custo || 0} PE`;
                 const tipo = m.tipo && !m.camada && !(m.ampliar && !m.catarse) ? ` [${m.tipo}]` : "";
                 const nomeProprio = m.nome && !/^(\+|\[|Ampliar )/.test(m.nome) && m.nome !== "Modificação" ? m.nome : "";
-                const texto = <span>{nomeProprio && <><strong>{nomeProprio}</strong> </>}<strong style={{ fontFamily: fM, fontSize: 11, color: cor }}>{custo}{tipo}</strong> {m.efeito}<AreasNaMesa texto={m.efeito} nome={`${h.nome}${nomeProprio ? ` (${nomeProprio})` : ""}`} /></span>;
+                const texto = <span>{nomeProprio && <><strong>{nomeProprio}</strong> </>}<strong style={{ fontFamily: fM, fontSize: 11, color: cor }}>{custo}{tipo}</strong> {m.efeito}<AreasNaMesa texto={m.efeito} nome={`${h.nome}${nomeProprio ? ` (${nomeProprio})` : ""}`} elemento={elementoFx} /></span>;
                 if (m.ampliar && !m.catarse) return <div key={m.id} data-mod={m.id} style={{ fontFamily: fX, fontSize: 13, color: C.osso, paddingLeft: 22 }}>{texto}</div>;
                 if (m.repetivel) return (
                   <div key={m.id} data-mod={m.id} style={{ fontFamily: fX, fontSize: 13, color: C.osso, display: "flex", gap: 6, alignItems: "baseline" }}>
@@ -2050,6 +2053,7 @@ function Combate({ f, fichas, muda, rolar, passarTurno }) {
 // 12/12: detalhe de uma habilidade em texto (índice da Face e pop-up).
 const CAMPOS_DO_DETALHE = [["alcance", "Alcance"], ["alvo", "Alvo"], ["duracao", "Duração"], ["ataqueTexto", "Ataque"], ["gatilho", "Gatilho"], ["acerto", "Acerto"], ["erro", "Erro"]];
 function DetalheDaHabilidade({ f, h }) {
+  const elementoFx = elementoDaHabilidade(h, { heranca: f.heranca });
   const t = (rot, txt) => <div><strong style={{ fontFamily: fM, fontSize: 10.5, letterSpacing: 0.5, color: C.ossoSuave }}>{rot}:</strong> {txt}</div>;
   const atk = h.ataque && dadosValidos(h.ataque.dano) ? `${sinal(bonusDeAtaque(f, h.ataque))} · dano ${expressaoDoDano(f, h.ataque) || "—"}${h.ataque.tipoDano ? ` ${String(h.ataque.tipoDano).toLowerCase()}` : ""}` : h.ataque ? sinal(bonusDeAtaque(f, h.ataque)) : "";
   return (
@@ -2062,14 +2066,14 @@ function DetalheDaHabilidade({ f, h }) {
         {h.de && <span>· de {h.de}</span>}
       </div>
       {h.descritores && <div style={{ fontFamily: fM, fontSize: 10.5, color: C.ossoSuave, letterSpacing: 1 }}>{String(h.descritores).toUpperCase()}</div>}
-      {CAMPOS_DO_DETALHE.filter(([k]) => h[k]).map(([k, rot]) => <React.Fragment key={k}>{t(rot.toUpperCase(), <>{h[k]}<AreasNaMesa texto={h[k]} nome={h.nome} /></>)}</React.Fragment>)}
+      {CAMPOS_DO_DETALHE.filter(([k]) => h[k]).map(([k, rot]) => <React.Fragment key={k}>{t(rot.toUpperCase(), <>{h[k]}<AreasNaMesa texto={h[k]} nome={h.nome} elemento={elementoFx} /></>)}</React.Fragment>)}
       {atk && t("ROLAGEM", atk)}
-      {h.efeito && <div style={{ whiteSpace: "pre-wrap" }}>{t("EFEITO", <>{h.efeito}<AreasNaMesa texto={h.efeito} nome={h.nome} /></>)}</div>}
-      {h.especial && t("ESPECIAL", <>{h.especial}<AreasNaMesa texto={h.especial} nome={h.nome} /></>)}
+      {h.efeito && <div style={{ whiteSpace: "pre-wrap" }}>{t("EFEITO", <>{h.efeito}<AreasNaMesa texto={h.efeito} nome={h.nome} elemento={elementoFx} /></>)}</div>}
+      {h.especial && t("ESPECIAL", <>{h.especial}<AreasNaMesa texto={h.especial} nome={h.nome} elemento={elementoFx} /></>)}
       {(h.modificacoes || []).length > 0 && (
         <div style={{ display: "grid", gap: 2 }}>
           <strong style={{ fontFamily: fM, fontSize: 10.5, letterSpacing: 0.5, color: C.ossoSuave }}>MODIFICAÇÕES:</strong>
-          {h.modificacoes.map((m) => <div key={m.id || m.nome} style={{ paddingLeft: 10 }}>• <span style={{ fontFamily: fM, fontSize: 11, color: C.vela }}>{m.nome}{m.tipo && !String(m.nome || "").includes(m.tipo) ? ` [${m.tipo}]` : ""}</span> {m.efeito}<AreasNaMesa texto={m.efeito} nome={h.nome} /></div>)}
+          {h.modificacoes.map((m) => <div key={m.id || m.nome} style={{ paddingLeft: 10 }}>• <span style={{ fontFamily: fM, fontSize: 11, color: C.vela }}>{m.nome}{m.tipo && !String(m.nome || "").includes(m.tipo) ? ` [${m.tipo}]` : ""}</span> {m.efeito}<AreasNaMesa texto={m.efeito} nome={h.nome} elemento={elementoFx} /></div>)}
         </div>
       )}
       {!h.efeito && !h.especial && !CAMPOS_DO_DETALHE.some(([k]) => h[k]) && <div style={{ fontStyle: "italic", color: C.ossoSuave }}>Sem descrição.</div>}

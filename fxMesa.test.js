@@ -5,7 +5,7 @@ import { TIPOS_DO_TABULEIRO, SISTEMA_DOD, SISTEMA_POINT, objetosDaCena } from ".
 
 test("fx: 10 elementos e 4 formas; só o DoD liga os efeitos", () => {
   assert.equal(ELEMENTOS_FX.length, 10);
-  assert.deepEqual(FORMAS_FX.map((f) => f.id), ["pontual", "projetil", "area", "aura"]);
+  assert.deepEqual(FORMAS_FX.filter((f) => !f.oculta).map((f) => f.id), ["pontual", "projetil", "area", "aura"]);
   assert.equal(SISTEMA_DOD.efeitos, true);
   assert.ok(!SISTEMA_POINT.efeitos);
   assert.ok(TIPOS_DO_TABULEIRO.includes("efeito"));
@@ -60,4 +60,18 @@ test("fx: explosão some depois da duração; projétil dura o voo + a explosão
   const longe = { id: "p", forma: "projetil", elemento: "fogo", x: 0, y: 0, x2: 70 * 9, y2: 0 };
   assert.equal(tempoDeVoo(longe, 70), 1000);
   assert.equal(duracaoDoEfeito(longe, 70), 2500);
+});
+
+test("fx: rajada enche cone, linha, círculo e quadrado e some no fim", () => {
+  assert.equal(normalizarEfeitoFx({ id: "r", forma: "rajada", elemento: "fogo", x: 0, y: 0, x2: 140, y2: 0 }), null);
+  for (const area of ["cone", "linha", "circulo", "quadrado"]) {
+    const ef = normalizarEfeitoFx({ id: `r-${area}`, forma: "rajada", area, elemento: "raio", x: 0, y: 0, x2: 140, y2: 0, g: 70 });
+    assert.equal(ef.area, area);
+    const a = desenhosDoEfeito({ ...ef, t0: 0 }, 500, 70);
+    assert.ok(a.length > 10, area);
+    for (const d of a.filter((d) => d.k === "c" && d.cor !== "none")) {
+      assert.ok(d.x > -150 && d.x < 300 && d.y > -200 && d.y < 200, `${area} dentro`);
+    }
+    assert.equal(desenhosDoEfeito({ ...ef, t0: 0 }, duracaoDoEfeito(ef) + 50, 70).length, 0);
+  }
 });

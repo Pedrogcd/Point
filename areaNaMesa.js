@@ -28,9 +28,9 @@ export function areasNoTexto(texto) {
   return saida;
 }
 
-export function pedirAreaNaMesa(area, nome = "") {
+export function pedirAreaNaMesa(area, nome = "", elemento = null) {
   if (typeof window === "undefined" || !area) return;
-  window.dispatchEvent(new CustomEvent(EVENTO_AREA_NA_MESA, { detail: { forma: area.forma, metros: area.metros, rotulo: area.rotulo, nome: String(nome || "").slice(0, 60) } }));
+  window.dispatchEvent(new CustomEvent(EVENTO_AREA_NA_MESA, { detail: { forma: area.forma, metros: area.metros, rotulo: area.rotulo, nome: String(nome || "").slice(0, 60), elemento: elemento || null } }));
 }
 
 // Pontos da área (como a ferramenta de área guarda: origem + ponto) com o
@@ -44,4 +44,55 @@ export function areaComTamanho({ forma, metros }, origem, alvo, { tamanhoGrade =
   if (forma === "quadrado") return { x, y, x2: x + (dx >= 0 ? L : -L), y2: y + (dy >= 0 ? L : -L) };
   const d = Math.hypot(dx, dy);
   return { x, y, x2: x + (dx / d) * L, y2: y + (dy / d) * L };
+}
+
+// ---- Elemento do efeito animado (22/12) ------------------------------
+// Pedro: Escamas vermelhas = fogo, azuis = raio, brancas = gelo, verdes =
+// ácido, pretas = sombra. Lido do tipo de dano (ÍGNEO, GÉLIDO…) e, quando a
+// habilidade diz "do tipo da sua herança", da cor da herança da ficha.
+const semAcento = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+const TIPOS_PARA_ELEMENTO = [
+  [/\bigneo\b|\bfogo\b|\bchamas?\b/, "fogo"],
+  [/\bgelido\b|\bgelo\b|\bfrio\b/, "gelo"],
+  [/\beletrico\b|\brelampago\b|\btrovejante\b|\btrovao\b/, "raio"],
+  [/\bacido\b|\bvenenoso\b|\bveneno\b/, "acido"],
+  [/\bnecrotico\b|\bsombras?\b|\btrevas\b/, "sombra"],
+  [/\bradiante\b|\bsagrado\b|\bcura\b/, "sagrado"],
+  [/\bpsiquico\b|\benergetico\b|\barcano\b/, "arcano"],
+];
+const CORES_PARA_ELEMENTO = [[/vermelh/, "fogo"], [/azu/, "raio"], [/branc/, "gelo"], [/verde/, "acido"], [/pret/, "sombra"]];
+
+// Primeiro tipo de dano citado no texto (na ordem em que aparece).
+export function elementoDoTexto(texto) {
+  const t = semAcento(texto);
+  let melhor = null;
+  for (const [re, el] of TIPOS_PARA_ELEMENTO) {
+    const m = t.match(re);
+    if (m && (melhor === null || m.index < melhor.i)) melhor = { i: m.index, el };
+  }
+  return melhor ? melhor.el : null;
+}
+export function elementoDaHeranca(heranca) {
+  const t = semAcento(heranca);
+  if (!t) return null;
+  const cor = CORES_PARA_ELEMENTO.find(([re]) => re.test(t));
+  return cor ? cor[1] : elementoDoTexto(t);
+}
+
+// Elemento de uma habilidade: modificações marcadas > tipo do dano >
+// herança (se o dano é "da sua herança") > descritores e texto.
+export function elementoDaHabilidade(h, { heranca = "", modsMarcadas = [] } = {}) {
+  if (!h) return null;
+  for (const m of modsMarcadas) {
+    const el = elementoDoTexto(`${m?.nome || ""} ${m?.efeito || ""}`);
+    if (el) return el;
+  }
+  const doTipo = elementoDoTexto(h.ataque?.tipoDano);
+  if (doTipo) return doTipo;
+  const tudo = [h.acerto, h.efeito, h.especial, h.alvo, h.texto].filter(Boolean).join(" ");
+  if (/heran[cç]a/i.test(tudo)) {
+    const daHeranca = elementoDaHeranca(heranca);
+    if (daHeranca) return daHeranca;
+  }
+  return elementoDoTexto(`${h.descritores || ""} ${tudo}`);
 }

@@ -2572,6 +2572,8 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
       const a = areaAtual;
       setAreaAtual(null);
       if (a) { const o = objetoDeArea({ id: novoId("a"), forma: formaArea, ...a, cor, ordem: proximaOrdem() }); if (o) salvar(o); }
+      // 22/12: a área pedida pela habilidade solta junto o efeito do elemento.
+      if (a && areaFixa?.elemento && comEfeitos) lancarEfeito({ forma: "rajada", area: formaArea, elemento: areaFixa.elemento, x: a.x, y: a.y, x2: a.x2, y2: a.y2, g: config.tamanhoGrade });
       if (areaFixa) { setAreaFixa(null); setFerramenta("mover"); }
       return;
     }
@@ -3516,7 +3518,7 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
           const botao = (ativo) => ({ padding: "3px 8px", borderRadius: 6, cursor: "pointer", fontSize: 11.5, border: `1px solid ${ativo ? PURPLE : LINE}`, background: ativo ? `${PURPLE}1A` : "transparent", color: PARCHMENT, display: "inline-flex", alignItems: "center", gap: 5 });
           return (
             <div data-fx-paleta="1" style={{ ...barraFlutuante, zIndex: 3, top: 10, left: "calc(var(--mesa-barra-larg, 58px) + 18px)", alignItems: "center", padding: "6px 8px", gap: 6, flexWrap: "wrap", maxWidth: "calc(100% - var(--mesa-barra-larg, 58px) - 36px)" }} onPointerDown={(e) => e.stopPropagation()}>
-              {FORMAS_FX.filter((f) => gm || !f.persistente).map((f) => (
+              {FORMAS_FX.filter((f) => !f.oculta && (gm || !f.persistente)).map((f) => (
                 <button key={f.id} type="button" title={f.dica} aria-pressed={fxForma === f.id} onClick={() => setFxForma(f.id)} style={botao(fxForma === f.id)}>{f.nome}</button>
               ))}
               <div style={{ width: 1, alignSelf: "stretch", background: LINE }} />
@@ -3704,7 +3706,7 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
         )}
         {ferramenta === "area" && areaFixa && (
           <div data-area-fixa={areaFixa.rotulo} style={{ position: "absolute", top: 56, left: "50%", transform: "translateX(-50%)", zIndex: 20, background: PANEL, border: `1px solid ${PURPLE}`, borderRadius: 8, padding: "5px 10px", fontSize: 12, color: PURPLE, display: "flex", alignItems: "center", gap: 8, maxWidth: "calc(100% - 24px)" }} onPointerDown={(e) => e.stopPropagation()}>
-            <span>{areaFixa.nome ? <strong>{areaFixa.nome}: </strong> : null}{areaFixa.rotulo.toLowerCase()}. Clique na origem (no seu token, para sair dele) e arraste para apontar.</span>
+            <span>{areaFixa.nome ? <strong>{areaFixa.nome}: </strong> : null}{areaFixa.rotulo.toLowerCase()}{areaFixa.elemento && comEfeitos ? ` com efeito de ${(ELEMENTOS_FX_POR_ID[areaFixa.elemento]?.nome || "").toLowerCase()}` : ""}. Clique na origem (no seu token, para sair dele) e arraste para apontar.</span>
             <button type="button" onClick={() => { setAreaFixa(null); setFerramenta("mover"); }} style={{ border: "none", background: "transparent", cursor: "pointer", color: MUTED }} aria-label="Cancelar área"><XIcon size={14} /></button>
           </div>
         )}

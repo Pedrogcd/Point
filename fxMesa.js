@@ -35,12 +35,17 @@ export const FORMAS_FX = [
   { id: "projetil", nome: "Projétil", dica: "Arraste da origem até o alvo", persistente: false },
   { id: "area", nome: "Área", dica: "Arraste do centro até a borda; fica no mapa até você apagar", persistente: true },
   { id: "aura", nome: "Aura", dica: "Clique num token; clique de novo para tirar", persistente: true },
+  // 22/12: rajada que enche uma área de habilidade (cone, linha, círculo,
+  // quadrado) — sai junto com o "Criar na Mesa"; não fica na paleta.
+  { id: "rajada", nome: "Rajada", dica: "", persistente: false, oculta: true },
 ];
 export const FORMAS_FX_POR_ID = Object.fromEntries(FORMAS_FX.map((f) => [f.id, f]));
 
 const DURACAO_EXPLOSAO = 1500; // ms
 const VELOCIDADE_PROJETIL = 9; // quadrados por segundo
 const DURACAO_RAIO = 650;
+const DURACAO_RAJADA = 1900;
+export const AREAS_DA_RAJADA = ["cone", "linha", "circulo", "quadrado"];
 
 // Tempo de voo de um projétil (ms), pela distância em quadrados.
 export function tempoDeVoo(ef, g = 70) {
@@ -51,6 +56,7 @@ export function tempoDeVoo(ef, g = 70) {
 // Quanto tempo um efeito que passa fica na tela (ms).
 export function duracaoDoEfeito(ef, g = 70) {
   if (ef.forma === "projetil") return tempoDeVoo(ef, g) + DURACAO_EXPLOSAO;
+  if (ef.forma === "rajada") return DURACAO_RAJADA;
   return DURACAO_EXPLOSAO;
 }
 
@@ -63,7 +69,12 @@ export function normalizarEfeitoFx(p) {
   const elemento = ELEMENTOS_FX_POR_ID[p.elemento] ? p.elemento : null;
   if (!forma || !elemento || !p.id) return null;
   const ef = { id: String(p.id).slice(0, 40), forma, elemento, x: num(p.x), y: num(p.y), cena: p.cena || null, autor: String(p.autor || "").slice(0, 40) };
-  if (forma === "projetil") { ef.x2 = num(p.x2, ef.x); ef.y2 = num(p.y2, ef.y); }
+  if (forma === "projetil" || forma === "rajada") { ef.x2 = num(p.x2, ef.x); ef.y2 = num(p.y2, ef.y); }
+  if (forma === "rajada") {
+    if (!AREAS_DA_RAJADA.includes(p.area)) return null;
+    ef.area = p.area;
+    ef.g = num(p.g, 70);
+  }
   return ef;
 }
 
@@ -268,6 +279,71 @@ function explosao(el, semente, x, y, a, g, lista, n = 34, escala = 1) {
   }
 }
 
+// Um ponto ao acaso dentro da área da habilidade (a mesma geometria da
+// ferramenta de área da Mesa) e a distância dele até a origem (0 a 1).
+function pontoNaArea(ef, rnd, g) {
+  const { x, y, x2, y2 } = ef;
+  const L = Math.max(1, Math.hypot(x2 - x, y2 - y));
+  const ang = Math.atan2(y2 - y, x2 - x);
+  if (ef.area === "circulo") {
+    const d = Math.sqrt(rnd()) * L;
+    const t = rnd() * Math.PI * 2;
+    return { px: x + Math.cos(t) * d, py: y + Math.sin(t) * d, f: d / L, dir: t };
+  }
+  if (ef.area === "cone") {
+    const d = Math.sqrt(rnd()) * L;
+    const t = ang + (rnd() - 0.5) * (Math.PI / 2);
+    return { px: x + Math.cos(t) * d, py: y + Math.sin(t) * d, f: d / L, dir: t };
+  }
+  if (ef.area === "quadrado") {
+    const lado = Math.max(Math.abs(x2 - x), Math.abs(y2 - y));
+    const sx = x2 >= x ? 1 : -1;
+    const sy = y2 >= y ? 1 : -1;
+    const u = rnd();
+    const v = rnd();
+    return { px: x + sx * u * lado, py: y + sy * v * lado, f: Math.max(u, v), dir: Math.atan2(sy * v, sx * u) };
+  }
+  // linha: um quadrado de largura
+  const d = rnd() * L;
+  const lado = (rnd() - 0.5) * g;
+  return { px: x + Math.cos(ang) * d - Math.sin(ang) * lado, py: y + Math.sin(ang) * d + Math.cos(ang) * lado, f: d / L, dir: ang };
+}
+
+// Rajada: uma onda que sai da origem e enche a área; cada partícula nasce
+// quando a frente da onda passa por ela e corre um pouco na mesma direção.
+function pontosDaRajada(el, ef, semente, a, g, lista) {
+  if (a < 0 || a > DURACAO_RAJADA / 1000) return;
+  const L = Math.hypot(ef.x2 - ef.x, ef.y2 - ef.y);
+  const tamanho = ef.area === "linha" ? (L * g) / (g * g) : ef.area === "circulo" ? Math.PI * (L / g) ** 2 : ef.area === "cone" ? (Math.PI / 4) * (L / g) ** 2 : (L / g) ** 2 * 2;
+  const n = Math.round(Math.min(110, Math.max(30, tamanho * 9)));
+  const onda = 0.45; // s para a frente da onda chegar na borda
+  const fa = a / (DURACAO_RAJADA / 1000);
+  if (el.brilho) {
+    const meio = ef.area === "circulo" ? [ef.x, ef.y] : [(ef.x + ef.x2) / 2, (ef.y + ef.y2) / 2];
+    lista.push({ k: "brilho", x: meio[0], y: meio[1], r: Math.max(g, L * (ef.area === "circulo" ? 1.1 : 0.7)), cor: el.brilho, o: Math.max(0, 0.55 * (1 - fa * 1.3)) });
+  }
+  for (let i = 0; i < n; i++) {
+    const rnd = sorteio(semente, 300 + i);
+    const p = pontoNaArea(ef, rnd, g);
+    const nasce = p.f * onda + rnd() * 0.15;
+    const vida = 0.7 + rnd() * 0.7;
+    const ai = a - nasce;
+    if (ai < 0 || ai > vida) continue;
+    const empurra = (1 - Math.exp(-3 * ai)) / 3 * g * (0.8 + rnd());
+    const m = movimento(el, rnd, ai, vida, g, false);
+    const d = desenho(el, p.px + Math.cos(p.dir) * empurra + m.dx, p.py + Math.sin(p.dir) * empurra + m.dy, m, 1);
+    if (d) lista.push(d);
+  }
+  if (el.id === "raio" && a < 1) {
+    const quadro = Math.floor(a * 1000 / 70);
+    for (let i = 0; i < 3; i++) {
+      const rnd = sorteio(semente, 900 + i, quadro);
+      const p = pontoNaArea(ef, rnd, g);
+      lista.push({ k: "l", d: caminhoDeRaio(ef.x, ef.y, p.px, p.py, semente + i, quadro, g * 0.7), x: 0, y: 0, giro: 0, cor: i ? el.cores[2] : "#FFFFFF", o: 0.9 * (1 - a), w: Math.max(1.5, g * 0.05) });
+    }
+  }
+}
+
 // Tudo o que um efeito desenha no instante `agora` (ms). `t0` = quando
 // começou (efeitos que passam); os que ficam rodam em laço.
 export function desenhosDoEfeito(ef, agora, g = 70) {
@@ -277,6 +353,10 @@ export function desenhosDoEfeito(ef, agora, g = 70) {
   const lista = [];
   if (ef.forma === "pontual") {
     explosao(el, semente, ef.x, ef.y, (agora - (ef.t0 || 0)) / 1000, g, lista);
+    return lista;
+  }
+  if (ef.forma === "rajada") {
+    pontosDaRajada(el, ef, semente, (agora - (ef.t0 || 0)) / 1000, ef.g || g, lista);
     return lista;
   }
   if (ef.forma === "projetil") {

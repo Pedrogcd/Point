@@ -6783,6 +6783,8 @@ export function CharacterSheet({ character, onBack, onEdit, onRequestDelete, onR
       // 05/11: a marca "já sofreu o 1º agravante da cena" (que desliga o
       // Resistente, ver racasCatalogo.js:comGrausEfetivos) volta a zero.
       agravanteNaCena: false,
+      // 22/12 (Pedro): as cargas guardadas (Carga N) duram até o fim da cena.
+      cargas: 0,
     });
   }
 
@@ -8923,7 +8925,7 @@ function CargasGuardadas({ character, onUpdateCharacter }) {
   const bt = { fontSize: 11, padding: "1px 8px", borderRadius: 6, border: `1px solid ${LINE}`, background: "transparent", color: MUTED, cursor: "pointer" };
   return (
     <div data-cargas-guardadas={n} style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap", fontSize: 11, color: n ? "#5C86B0" : MUTED, fontFamily: "'IBM Plex Mono', monospace", margin: "0 0 8px" }}>
-      <span>Cargas: {n}{n ? ` (+1 nos próximos ${n} dado${n === 1 ? "" : "s"})` : ""}</span>
+      <span>Cargas: {n}{n ? ` (+1 nos próximos ${n} dado${n === 1 ? "" : "s"}, até o fim da cena)` : ""}</span>
       {onUpdateCharacter && <>
         <button type="button" aria-label="Tirar uma carga" style={bt} onClick={() => mudar(n - 1)} disabled={!n}>−</button>
         <button type="button" aria-label="Pôr uma carga" style={bt} onClick={() => mudar(n + 1)}>+</button>

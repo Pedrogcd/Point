@@ -11,7 +11,7 @@ import MesaView, { CampoConta } from "./MesaView.jsx";
 import { SISTEMA_DOD, resumirDescricao } from "./mesa.js";
 import { supabase } from "./supabaseClient.js";
 import { senhaGmConfere, gmLiberadoNoNavegador, liberarGmComSenha, bloquearGmNoNavegador } from "./gmSenha.js";
-import FichasDod, { useFichasDod, Ficha as FichaDod, EVENTO_POR_COMPANHEIRO } from "./dod/FichasDod.jsx";
+import FichasDod, { useFichasDod, Ficha as FichaDod, EVENTO_POR_COMPANHEIRO, usarHabilidade, motivoDoUso } from "./dod/FichasDod.jsx";
 import { companheirosParaMesa, feraPorId, cargasAtuais, cargasDoCompanheiro, feraAjustada, ajustesDoCompanheiro } from "./dod/companheiros.js";
 import { invocacoesParaMesa, cargasDaInvocacao, cargasMaxDaInvocacao } from "./dod/invocacoes.js";
 import { FichaDaFera, CargasDoCompanheiro, FichaDaInvocacao } from "./dod/Companheiro.jsx";
@@ -427,6 +427,18 @@ export default function DodApp({ onTrocarSite }) {
             companheirosDe={(id) => { const f = dadosFichas.fichas.find((x) => x.id === id); return f ? [...companheirosParaMesa(f), ...invocacoesParaMesa(f)] : []; }}
             DetalheDoToken={DetalheDoToken} pedidoDeToken={pedidoCompanheiro} aoAtenderPedido={() => setPedidoCompanheiro(null)}
             pedidoDeArea={pedidoArea} aoAtenderPedidoDeArea={() => setPedidoArea(null)}
+            aoAcaoDaMensagem={async (dados, botao) => {
+              // 22/12: "Usar" / "Só rolar" da habilidade posta na Mesa.
+              const f = dadosFichas.fichas.find((x) => x.id === dados.fichaId);
+              const h = f && (f.habilidades || []).find((x) => x.id === dados.habilidadeId);
+              if (!h) { window.alert("Não achei essa habilidade na ficha (foi apagada?)."); return false; }
+              const mods = Array.isArray(dados.mods) ? dados.mods.filter((id) => (h.modificacoes || []).some((m) => m.id === id)) : [];
+              const cobrar = botao === "usar";
+              const motivo = cobrar ? motivoDoUso(f, h, mods) : null;
+              if (motivo) { window.alert(motivo); return false; }
+              await usarHabilidade({ f, h, mods, rolarNoChat: dadosFichas.rolarNoChat, falarNoChat: dadosFichas.falarNoChat, gm: modo === "gm", muda: (p) => dadosFichas.salvar({ ...f, ...p }), cobrar });
+              return true;
+            }}
             onAtualizarFicha={(id, patch) => { const f = dadosFichas.fichas.find((x) => x.id === id); if (f) dadosFichas.salvar({ ...f, ...patch }); }}
             aoPassarTurno={({ sai, entra }) => dadosFichas.fichas.forEach((f) => { const situacoes = expirarEfeitos(f, { sai, entra }); const usosGastos = sai === f.id ? usosAposTurno(f) : null; if (situacoes || usosGastos) dadosFichas.salvar({ ...f, ...(situacoes ? { situacoes } : {}), ...(usosGastos ? { usosGastos } : {}) }); })}
             aoFimDoCombate={() => dadosFichas.fichas.map((f) => { const r = fimDaCena(f); if (!r) return null; dadosFichas.salvar({ ...f, situacoes: r.situacoes }); return { nome: f.nome || "Ficha", efeitos: r.nomes }; }).filter(Boolean)}

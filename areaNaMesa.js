@@ -28,9 +28,9 @@ export function areasNoTexto(texto) {
   return saida;
 }
 
-export function pedirAreaNaMesa(area, nome = "", elemento = null) {
+export function pedirAreaNaMesa(area, nome = "", elemento = null, acao = null) {
   if (typeof window === "undefined" || !area) return;
-  window.dispatchEvent(new CustomEvent(EVENTO_AREA_NA_MESA, { detail: { forma: area.forma, metros: area.metros, rotulo: area.rotulo, nome: String(nome || "").slice(0, 60), elemento: elemento || null } }));
+  window.dispatchEvent(new CustomEvent(EVENTO_AREA_NA_MESA, { detail: { forma: area.forma, metros: area.metros, rotulo: area.rotulo, nome: String(nome || "").slice(0, 60), elemento: elemento || null, acao: acao || null } }));
 }
 
 // Pontos da área (como a ferramenta de área guarda: origem + ponto) com o

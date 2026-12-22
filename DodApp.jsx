@@ -25,6 +25,7 @@ import GestaoDeMusica, { coresGestaoDod } from "./GestaoDeMusica.jsx";
 import GestaoDeBiblioteca from "./GestaoDeBiblioteca.jsx";
 import { useBiblioteca, npcsParaMesa } from "./biblioteca.js";
 import AmeacasDod, { useAmeacas, FichaDaAmeaca, EVENTO_POR_AMEACA } from "./dod/AmeacasDod.jsx";
+import { EVENTO_AREA_NA_MESA } from "./areaNaMesa.js";
 import { pedidoParaMesa, marcarRecarga } from "./dod/ameacas.js";
 import { EVENTO_ABRIR_ABA } from "./trilhaLista.js";
 
@@ -353,13 +354,17 @@ export default function DodApp({ onTrocarSite }) {
   const [modo, setModoState] = useState(lerModoDod);
   // 14/12: "Pôr na Mesa" do companheiro animal (vem da ficha).
   const [pedidoCompanheiro, setPedidoCompanheiro] = useState(null);
+  // 22/12: "Criar na Mesa" da área de uma habilidade (vem da ficha).
+  const [pedidoArea, setPedidoArea] = useState(null);
   useEffect(() => {
     const pedir = (e) => { if (e.detail) { setPedidoCompanheiro(e.detail); setAba("mesa"); window.scrollTo(0, 0); } };
     // 15/12: "Pôr no mapa" das ameaças (aba Ameaças): N tokens numerados.
     const pedirAmeaca = (e) => { if (e.detail?.ameaca) { setPedidoCompanheiro(pedidoParaMesa(e.detail.ameaca, e.detail.quantidade)); setAba("mesa"); window.scrollTo(0, 0); } };
+    const pedirArea = (e) => { if (e.detail?.forma) { setPedidoArea({ ...e.detail, t: Date.now() }); setFichaPopupId(null); setAba("mesa"); window.scrollTo(0, 0); } };
     window.addEventListener(EVENTO_POR_COMPANHEIRO, pedir);
     window.addEventListener(EVENTO_POR_AMEACA, pedirAmeaca);
-    return () => { window.removeEventListener(EVENTO_POR_COMPANHEIRO, pedir); window.removeEventListener(EVENTO_POR_AMEACA, pedirAmeaca); };
+    window.addEventListener(EVENTO_AREA_NA_MESA, pedirArea);
+    return () => { window.removeEventListener(EVENTO_POR_COMPANHEIRO, pedir); window.removeEventListener(EVENTO_POR_AMEACA, pedirAmeaca); window.removeEventListener(EVENTO_AREA_NA_MESA, pedirArea); };
   }, []);
   const ameacas = useAmeacas(supabase, modo === "gm");
   const DetalheDoToken = useMemo(() => detalheDoCompanheiro(dadosFichas.fichas, dadosFichas.salvar, ameacas, dadosFichas.rolarNoChat), [dadosFichas.fichas, dadosFichas.salvar, ameacas, dadosFichas.rolarNoChat]);
@@ -421,6 +426,7 @@ export default function DodApp({ onTrocarSite }) {
             ResumoFicha={ResumoFichaDod} onAbrirFicha={(id) => setFichaPopupId(id)}
             companheirosDe={(id) => { const f = dadosFichas.fichas.find((x) => x.id === id); return f ? [...companheirosParaMesa(f), ...invocacoesParaMesa(f)] : []; }}
             DetalheDoToken={DetalheDoToken} pedidoDeToken={pedidoCompanheiro} aoAtenderPedido={() => setPedidoCompanheiro(null)}
+            pedidoDeArea={pedidoArea} aoAtenderPedidoDeArea={() => setPedidoArea(null)}
             onAtualizarFicha={(id, patch) => { const f = dadosFichas.fichas.find((x) => x.id === id); if (f) dadosFichas.salvar({ ...f, ...patch }); }}
             aoPassarTurno={({ sai, entra }) => dadosFichas.fichas.forEach((f) => { const situacoes = expirarEfeitos(f, { sai, entra }); const usosGastos = sai === f.id ? usosAposTurno(f) : null; if (situacoes || usosGastos) dadosFichas.salvar({ ...f, ...(situacoes ? { situacoes } : {}), ...(usosGastos ? { usosGastos } : {}) }); })}
             aoFimDoCombate={() => dadosFichas.fichas.map((f) => { const r = fimDaCena(f); if (!r) return null; dadosFichas.salvar({ ...f, situacoes: r.situacoes }); return { nome: f.nome || "Ficha", efeitos: r.nomes }; }).filter(Boolean)}

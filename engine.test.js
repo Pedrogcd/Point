@@ -20,7 +20,7 @@ import {
   resolveAtaqueEmArea, descritoresEfetivosDoAtaque, grauSangramento, ferimentosDoAtaque,
   grauQueimadura, resolveQueimadura, LIMIAR_QUEIMADURA, LIMIAR_QUEIMADURA_BLINDADO,
   grauDescritorNumerico, grauPreciso, grauEsmagador, grauEnvenenamento, grauCarga,
-  LIMIAR_ENVENENAMENTO, resolveEnvenenamento, resolveSangramento, resolveCarga, resolveDrenante,
+  LIMIAR_ENVENENAMENTO, resolveEnvenenamento, resolveSangramento, resolveCarga, aplicarCargasNaRolagem, cargasDepoisDaRolagem, resolveDrenante,
   grauFirme, grauAgil, grauSelado, grauLento, quebrarSP, repararSP,
   aplicarAzarado, fontesDoDescritor, sortudoDoAtacante, diceRecuperacaoMana,
 } from "./engine.js";
@@ -750,45 +750,25 @@ describe("resolveEnvenenamento", () => {
   });
 });
 
-describe("resolveCarga", () => {
+describe("Carga (regra de 22/12: +1 nos próximos N dados de quem usa)", () => {
   it("sem o descritor Carga, devolve null", () => {
-    const r = resolveCarga({ defender: makeCharacter(), descritoresAtaque: ["letal"], sucessosLiquidosAtaque: 1, cargasAtuais: 0 });
-    assert.equal(r, null);
+    assert.equal(resolveCarga({ descritoresAtaque: ["letal"] }), null);
   });
-  it("sem sucesso líquido no ataque principal, devolve null", () => {
-    const r = resolveCarga({ defender: makeCharacter(), descritoresAtaque: ["carga_2"], sucessosLiquidosAtaque: 0, cargasAtuais: 0 });
-    assert.equal(r, null);
+  it("Carga N dá N cargas a quem usa, acertando ou não; fontes somam", () => {
+    assert.deepEqual(resolveCarga({ descritoresAtaque: ["carga_2"] }), { grauAtaque: 2, cargasGanhas: 2 });
+    assert.equal(resolveCarga({ descritoresAtaque: ["carga_2", "carga_1"] }).cargasGanhas, 3);
   });
-  it("cada sucesso líquido do ataque principal vira 1 carga — sem dado extra nenhum", () => {
-    const r = resolveCarga({ defender: makeCharacter(), descritoresAtaque: ["carga_3"], sucessosLiquidosAtaque: 2, cargasAtuais: 0 });
-    assert.equal(r.cargasAntes, 0);
-    assert.equal(r.cargasAdicionadas, 2);
-    assert.equal(r.cargasDepois, 2);
-    assert.equal(r.descarregou, false);
+  it("cada carga soma +1 num dos primeiros dados; 10 é o teto e o crítico segue natural", () => {
+    const r = aplicarCargasNaRolagem({ dice: [5, 9, 10, 3], successes: 1, criticos: 1 }, 5, 3);
+    assert.deepEqual(r.dice, [6, 10, 10, 3]);
+    assert.equal(r.successes, 3);
+    assert.equal(r.criticos, 1);
+    assert.equal(r.cargasUsadas, 3);
   });
-  it("ao chegar no N do ataque que carregou, descarrega: N dados a 6+, sem defesa", (t) => {
-    const defender = makeCharacter(); // Vigor E, grau cheio 1
-    mockDice(t, [7, 1]); // descarga de carga_2: 7 sucesso, 1 não
-    const r = resolveCarga({ defender, descritoresAtaque: ["carga_2"], sucessosLiquidosAtaque: 2, cargasAtuais: 0 });
-    assert.equal(r.descarregou, true);
-    assert.equal(r.cargasDepois, 0); // zera ao descarregar
-    assert.equal(r.descarga.dados, 2);
-    assert.equal(r.descarga.sucessos, 1);
-    assert.equal(r.descarga.tipoFerimento, "agravante"); // 1 >= Vigor grau cheio 1
-    assert.equal(r.descarga.feridas, 1);
-  });
-  it("cargas de ataques anteriores somam até bater o N do ataque atual", (t) => {
-    mockDice(t, [1, 1]); // descarga de carga_2 (2 dados, sem sucesso)
-    const r = resolveCarga({ defender: makeCharacter(), descritoresAtaque: ["carga_2"], sucessosLiquidosAtaque: 1, cargasAtuais: 1 });
-    assert.equal(r.cargasAntes, 1);
-    assert.equal(r.cargasAdicionadas, 1);
-    assert.equal(r.descarregou, true); // 1+1 = 2 >= grau 2
-  });
-  it("Letal/Resistente do ataque que descarrega valem na descarga, igual no ataque normal", (t) => {
-    const defender = withAttrs(makeCharacter(), { vigor: "D" }); // grau cheio 2, Letal -> necessário 1
-    mockDice(t, [7]); // 1 sucesso na descarga
-    const r = resolveCarga({ defender, descritoresAtaque: ["carga_1", "letal"], sucessosLiquidosAtaque: 1, cargasAtuais: 0 });
-    assert.equal(r.descarga.tipoFerimento, "agravante"); // 1 >= (2-1)
+  it("mais cargas que dados: sobra para a próxima rolagem", () => {
+    const r = aplicarCargasNaRolagem({ dice: [1], successes: 0 }, 5, 3);
+    assert.equal(r.cargasUsadas, 1);
+    assert.equal(cargasDepoisDaRolagem(3, r.cargasUsadas, 0), 2);
   });
 });
 
@@ -1463,14 +1443,15 @@ describe("resolveAtaque", () => {
     });
     assert.deepEqual(r.drenante, { aplicou: true, manaRoubadaDoAlvo: 1, manaRecuperadaPeloAtacante: 1 });
   });
-  it("Carga: wired e passa cargasAtuais/cargasDepois corretamente", (t) => {
-    mockDice(t, [7, /*defesa*/ 1, 1, /*descarga carga_1*/ 10]);
+  it("Carga: as cargas guardadas entram no ataque e as do ataque ficam para depois", (t) => {
+    mockDice(t, [5, /*defesa*/ 1, 1]);
     const r = resolveAtaque({
       attacker: makeCharacter(), defender: makeCharacter(), totalDiceAtaque: 1,
-      descritoresAtaque: ["carga_1"], defesaAtributo: "vigor", cargasAtuais: 0,
+      descritoresAtaque: ["carga_2"], defesaAtributo: "vigor", cargasDoAtacante: 1,
     });
-    assert.equal(r.carga.descarregou, true); // 1 sucesso líquido >= carga_1
-    assert.equal(r.carga.cargasDepois, 0);
+    assert.deepEqual(r.rolagemAtaque.dice, [6]); // 5 + 1 da carga guardada
+    assert.equal(r.rolagemAtaque.successes, 1);
+    assert.deepEqual(r.carga, { cargasAntes: 1, cargasUsadas: 1, cargasGanhas: 2, cargasDepois: 2 });
   });
   it("Envenenamento: wired e respeita limiteAtual/feridasAtuais passados", (t) => {
     mockDice(t, [7, /*defesa*/ 1, 1, /*envenenamento_1*/ 10]);

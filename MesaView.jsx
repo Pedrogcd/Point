@@ -989,7 +989,7 @@ function PopupToken({ token, personagens, npcs, gm, minhas, resolverImagem, onAb
       {/* 02/12: quadro de ataque ao lado (Mestre, ou o jogador dono da ficha). */}
       {podeAtacar && (
         <div aria-label={`Ataque de ${nome}`} style={{ width: "min(330px, 100%)", background: PANEL, borderRadius: 12, border: `1px solid ${LINE}`, boxShadow: "0 12px 40px #00000055", padding: 14, boxSizing: "border-box" }}>
-          <PainelAtaque character={ficha} onPublicar={(r, rotulo) => onPublicarAtaque?.(ficha, r, rotulo)} />
+          <PainelAtaque character={ficha} onPublicar={(r, rotulo) => onPublicarAtaque?.(ficha, r, rotulo)} onAtualizar={onAtualizarFicha ? (patch) => onAtualizarFicha(ficha.id, patch) : null} />
         </div>
       )}
       </div>

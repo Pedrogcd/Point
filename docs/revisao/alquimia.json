@@ -180,7 +180,7 @@
    "descritores": "Magia, Em área, Carga 2",
    "custoPreparo": "Cota da passiva (0) ou 1 mana quebrada",
    "ferimentos": "— (só Carga)",
-   "texto": "Explode na zona alvo. Rola o ataque; cada sucesso líquido deixa 1 carga em cada alvo atingido. Ao chegar a 2 cargas, o alvo descarrega um ataque extra de 2 dados. Aliados na zona também são atingidos."
+   "texto": "Explode na zona alvo e rola o ataque contra cada alvo atingido. Quem lança ganha Carga 2 (+1 nos próximos 2 dados que rolar). Aliados na zona também são atingidos."
   },
   {
    "nome": "Sensor",

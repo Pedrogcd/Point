@@ -2,7 +2,7 @@ import { describe, it, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import {
   aplicarEdicoes, editarCampo, restaurarChave, normalizarEdicoes,
-  catalogoDeHabilidadesEditaveis, valorOriginal,
+  catalogoDeHabilidadesEditaveis, definicaoDoCampo, valorOriginal,
 } from "./edicoesHabilidades.js";
 import { getVariacaoPorId, habilidadesDeArquetipoDoPersonagem, custoDaHabilidade } from "./arquetipos.js";
 import { getMagiaPorId, getDisciplinaPorId } from "./magias.js";
@@ -39,10 +39,11 @@ describe("Trocas de 02/12 no JSON", () => {
 describe("Edição de habilidades pelo app (02/12)", () => {
   afterEach(() => aplicarEdicoes({}));
 
-  it("catálogo tem os 8 arquétipos e o Mago", () => {
+  it("catálogo tem os 8 arquétipos, o Mago e as Raças (22/12)", () => {
     const c = catalogoDeHabilidadesEditaveis();
-    assert.equal(c.length, 9);
-    assert.equal(c.at(-1).grupo, "Mago");
+    assert.equal(c.length, 10);
+    assert.equal(c.at(-2).grupo, "Mago");
+    assert.equal(c.at(-1).grupo, "Raças");
   });
 
   it("renomear e mudar custo vale na ficha sem perder o desbloqueio", () => {
@@ -74,5 +75,18 @@ describe("Edição de habilidades pelo app (02/12)", () => {
       "item:bombardeio_de_mana": { custoMp: "abc" },
     }), {});
     assert.deepEqual(restaurarChave({ a: { nome: "x" } }, "a"), {});
+  });
+});
+
+describe("22/12: habilidades raciais na aba Habilidades", () => {
+  afterEach(() => aplicarEdicoes({}));
+  it("as 6 raças entram com principais e secundárias, e a edição chega na ficha", async () => {
+    const { encontrarRaca, encontrarPrincipal } = await import("../racasCatalogo.js");
+    const g = catalogoDeHabilidadesEditaveis().find((x) => x.grupo === "Raças");
+    assert.equal(g.variacoes.length, 6);
+    assert.equal(g.variacoes.reduce((n, v) => n + v.habilidades.length, 0), 48);
+    aplicarEdicoes(editarCampo({}, "raca:humano:mana-concentrada", "efeito", "Texto novo."));
+    assert.equal(encontrarPrincipal(encontrarRaca("humano"), "mana-concentrada").efeito, "Texto novo.");
+    assert.equal(definicaoDoCampo("descricao", "raca:humano:mana-concentrada").rotulo, "Descrição");
   });
 });

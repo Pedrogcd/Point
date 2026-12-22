@@ -13,6 +13,7 @@
 // o id de cada habilidade no carregamento), então renomear não perde o
 // desbloqueio salvo nas fichas.
 import { ARQUETIPOS, idDaHabilidade, idDaVariacao, remontarTextosDasDisciplinasDeArquetipo } from "./arquetipos.js";
+import CATALOGO_RACAS_JSON from "../catalogo-racas.json" with { type: "json" };
 import { MAGIAS, ENCANTAMENTOS, ALQUIMIA, CONSTRUCTO, INVOCACAO, PASSIVA_POR_OFICIO, DISCIPLINAS_OFICIOS } from "./magias.js";
 
 export const CHAVE_EDICOES_HABILIDADES = "point-habilidades-edicoes";
@@ -44,8 +45,13 @@ const CAMPOS = {
   efeito: { rotulo: "Efeito", tipo: "textoLongo" },
   descricao: { rotulo: "Efeito", tipo: "textoLongo" },
 };
-export function definicaoDoCampo(campo) {
-  return CAMPOS[campo] || { rotulo: campo, tipo: "texto" };
+// 22/12: rótulo próprio de um campo numa chave (raças: "descricao" é a
+// descrição da habilidade, não o efeito).
+const ROTULOS_POR_PREFIXO = { raca: { descricao: "Descrição" } };
+export function definicaoDoCampo(campo, chave = "") {
+  const base = CAMPOS[campo] || { rotulo: campo, tipo: "texto" };
+  const rot = ROTULOS_POR_PREFIXO[String(chave).split(":")[0]]?.[campo];
+  return rot ? { ...base, rotulo: rot } : base;
 }
 
 // Registro: chave -> { campos, alvos: [objetos], originais: [{campo: valor}] }.
@@ -125,6 +131,25 @@ const LISTAS_MAGO = [
   }
   if (porDisciplina.get("")?.length) variacoes.push({ id: "magias-gerais", nome: "Magias sem disciplina", chavePassiva: null, alvoPassiva: null, habilidades: porDisciplina.get("") });
   CATALOGO.push({ grupo: "Mago", gerais: [], variacoes });
+}
+
+// 22/12 (Pedro): habilidades raciais na mesma aba — cada raça com as
+// habilidades principais e secundárias (catalogo-racas.json). O objeto é o
+// mesmo que racasCatalogo.js usa, então a edição vale na ficha.
+{
+  const variacoes = [];
+  for (const r of CATALOGO_RACAS_JSON.racas || []) {
+    const habilidades = [];
+    for (const [lista, rotulo] of [[r.principais, r.principalNome || "Principal"], [r.secundarias, r.secundariaNome || "Secundária"]]) {
+      for (const h of lista || []) {
+        const chave = `raca:${r.id}:${h.id}`;
+        registrar(chave, ["nome", "descricao", "efeito"].filter((c) => typeof h[c] === "string"), h);
+        habilidades.push({ chave, alvo: h, tag: rotulo });
+      }
+    }
+    variacoes.push({ id: `raca-${r.id}`, nome: r.nome, chavePassiva: null, alvoPassiva: null, habilidades });
+  }
+  CATALOGO.push({ grupo: "Raças", rotuloDasVariacoes: "raça(s)", semPrefixo: true, gerais: [], variacoes });
 }
 
 export function catalogoDeHabilidadesEditaveis() {

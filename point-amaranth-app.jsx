@@ -12879,7 +12879,7 @@ function AbilityCatalogCard({ ability }) {
    e valem no app inteiro, inclusive na ficha.
 ----------------------------------------------------------------*/
 function CampoDeHabilidade({ chave, campo, valor, gm, onSalvar }) {
-  const def = definicaoDoCampo(campo);
+  const def = definicaoDoCampo(campo, chave);
   const [rascunho, setRascunho] = useState(valor ?? "");
   useEffect(() => { setRascunho(valor ?? ""); }, [valor]);
   const original = valorOriginal(chave, campo);
@@ -12940,7 +12940,7 @@ function EditorDeHabilidades({ gm, edicoes, onMudar }) {
   const totalEditadas = Object.keys(edicoes).length;
   return (
     <div>
-      <h2 style={{ fontFamily: "'Cinzel', serif", fontSize: 18, color: PARCHMENT, margin: "4px 0 6px" }}>Disciplinas e habilidades</h2>
+      <h2 style={{ fontFamily: "'Cinzel', serif", fontSize: 18, color: PARCHMENT, margin: "4px 0 6px" }}>Disciplinas, raças e habilidades</h2>
       <p style={{ fontSize: 12.5, color: MUTED, margin: "0 0 12px", lineHeight: 1.5 }}>
         {gm
           ? "Edite nome, custo e efeitos. A mudança vale no app inteiro (fichas, seletor de disciplinas e rolagens) assim que o campo perde o foco. Custos no formato \"2 MP\", \"1 SP\", \"1x por cena\" ou \"1 SP (1x por cena)\" continuam sendo descontados na ficha."
@@ -12959,7 +12959,7 @@ function EditorDeHabilidades({ gm, edicoes, onMudar }) {
             <summary style={{ cursor: "pointer", fontFamily: "'Cinzel', serif", fontSize: 15, color: PARCHMENT, padding: "6px 0" }}>
               {g.grupo}
               <span style={{ fontSize: 11, color: MUTED, fontFamily: "'IBM Plex Mono', monospace", marginLeft: 8 }}>
-                {g.variacoes.length} disciplina(s){editadasNoGrupo ? ` · ${editadasNoGrupo} editada(s)` : ""}
+                {g.variacoes.length} {g.rotuloDasVariacoes || "disciplina(s)"}{editadasNoGrupo ? ` · ${editadasNoGrupo} editada(s)` : ""}
               </span>
             </summary>
             {gerais.length > 0 && (
@@ -12970,7 +12970,7 @@ function EditorDeHabilidades({ gm, edicoes, onMudar }) {
             )}
             {variacoes.map((v) => (
               <div key={v.id} style={{ marginTop: 12 }}>
-                <div style={{ fontSize: 13, color: PURPLE, fontWeight: 700, margin: "4px 0 6px" }}>{g.grupo}: {v.nome}</div>
+                <div style={{ fontSize: 13, color: PURPLE, fontWeight: 700, margin: "4px 0 6px" }}>{g.semPrefixo ? v.nome : `${g.grupo}: ${v.nome}`}</div>
                 {v.alvoPassiva && (v.mostraPassiva || !termo) && (
                   <CartaoDeHabilidadeEditavel chave={v.chavePassiva} alvo={v.alvoPassiva} titulo="Passiva" gm={gm} edicoes={edicoes} onMudar={onMudar} />
                 )}

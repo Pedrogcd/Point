@@ -20,7 +20,7 @@ import {
   resolveAtaqueEmArea, descritoresEfetivosDoAtaque, grauSangramento, ferimentosDoAtaque,
   grauQueimadura, resolveQueimadura, LIMIAR_QUEIMADURA, LIMIAR_QUEIMADURA_BLINDADO,
   grauDescritorNumerico, grauPreciso, grauEsmagador, grauEnvenenamento, grauCarga,
-  LIMIAR_ENVENENAMENTO, resolveEnvenenamento, resolveSangramento, resolveCarga, aplicarCargasNaRolagem, cargasDepoisDaRolagem, resolveDrenante,
+  LIMIAR_ENVENENAMENTO, resolveEnvenenamento, resolveSangramento, resolveCarga, grauResistente, grauLetal, aplicarCargasNaRolagem, cargasDepoisDaRolagem, resolveDrenante,
   grauFirme, grauAgil, grauSelado, grauLento, quebrarSP, repararSP,
   aplicarAzarado, fontesDoDescritor, sortudoDoAtacante, diceRecuperacaoMana,
 } from "./engine.js";
@@ -1822,5 +1822,21 @@ describe("comRecursosCalculados (16/12)", () => {
     assert.equal(r.hp.max, computeMaxHP(c));
     assert.equal(r.hp.current, r.hp.max);
     assert.equal(comRecursosCalculados(null), null);
+  });
+});
+
+describe("Resistente +N e Letal +N acumulam (22/12, revisão 4)", () => {
+  it("grau: o descritor vale 1 e cada +N soma por cima", () => {
+    assert.equal(grauResistente(["resistente"]), 1);
+    assert.equal(grauResistente(["resistente", "resistente_mais_1"]), 2);
+    assert.equal(grauResistente(["resistente_mais_1"]), 1);
+    assert.equal(grauLetal(["letal", "letal_mais_1"]), 2);
+  });
+  it("Vigor necessário = Vigor + Resistente − Letal (mínimo 1)", () => {
+    assert.equal(determinarFerimento({ sucessosLiquidos: 3, vigorGrauCheio: 1, resistente: 2 }), "agravante");
+    assert.equal(determinarFerimento({ sucessosLiquidos: 2, vigorGrauCheio: 1, resistente: 2 }), "superficial");
+    assert.equal(determinarFerimento({ sucessosLiquidos: 1, vigorGrauCheio: 3, letal: 2 }), "agravante");
+    assert.equal(determinarFerimento({ sucessosLiquidos: 1, vigorGrauCheio: 2, letal: 1, resistente: 1 }), "superficial");
+    assert.equal(determinarFerimento({ sucessosLiquidos: 2, vigorGrauCheio: 2, letal: true, resistente: true }), "agravante");
   });
 });

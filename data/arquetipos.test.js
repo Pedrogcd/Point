@@ -162,13 +162,16 @@ describe("Bárbaro: Poderoso e Selvagem (13/11)", async () => {
     assert.deepEqual(v.habilidades.map((h) => h.nome), ["Braço Pesado", "Fúria", "Resistir à Dor", "Tudo ou Nada", "Brutalidade", "Golpe Gigante", "Alma de Sangue", "Fúria Inabalada", "Força de Bárbaro"]);
     assert.equal(m.getVariacaoPorId("arquetipo-barbaro-furia"), null);
   });
-  it("Selvagem: fixas Desarmado, Sobrevivência e Percepção; 3 habilidades a definir sem custo", () => {
+  it("Selvagem: fixas Desarmado, Sobrevivência e Percepção; habilidades da revisão 4 (22/12)", () => {
     const v = m.getVariacaoPorId("arquetipo-barbaro-selvagem");
     assert.deepEqual(m.BONUS_GRAU_POR_ARQUETIPO["arquetipo-barbaro-selvagem"].map((b) => b.chave), ["desarmado", "sobrevivencia", "percepcao"]);
-    for (const n of ["Garras Selvagens", "Couro Selvagem", "Forma Bestial"]) {
-      const h = v.habilidades.find((x) => x.nome === n);
-      assert.deepEqual(m.custoDaHabilidade(h.custo), {}, n);
-    }
+    const nomes = v.habilidades.filter((h) => !h.geral).map((h) => h.nome);
+    assert.deepEqual(nomes, ["Sede de Mana", "Garras Selvagens", "Corpo Selvagem", "Forma Bestial", "Fúria Instintiva", "Fúria por Sangue"]);
+    const hab = (n) => v.habilidades.find((x) => x.nome === n);
+    assert.equal(m.idDaHabilidade(hab("Sede de Mana")), "mordida-selvagem");
+    assert.equal(m.idDaHabilidade(hab("Corpo Selvagem")), "couro-selvagem");
+    assert.deepEqual(m.custoDaHabilidade(hab("Forma Bestial").custo), { mp: 2 });
+    assert.equal(hab("Fúria por Sangue").requisito.disciplinas, 2);
   });
   it("ids antigos apontam para os novos", () => {
     assert.equal(m.idAtualDaVariacao("arquetipo-barbaro-furia"), "arquetipo-barbaro-poderoso");
@@ -187,7 +190,11 @@ describe("Bárbaro Inabalável (26/11)", async () => {
     assert.deepEqual(m.custoDaHabilidade(h("Contra-Atacar a Dor").custo), { sp: 1 });
     assert.doesNotMatch(h("Contra-Atacar a Dor").texto, /Esmagador/);
     assert.deepEqual(m.custoDaHabilidade(h("Pele de Pedra").custo), { mp: 2, porCena: true });
-    assert.match(h("Pele de Pedra").texto, /os dois ganha 2/);
+    assert.doesNotMatch(h("Pele de Pedra").texto, /os dois ganha 2/); // revisão 4 (22/12)
+    assert.match(h("Grito de Resistência").texto, /Resistente \+1/);
+    assert.equal(h("Inabalável").custo, "Passiva");
+    assert.ok(h("Vigor").requisito && h("Fúria Resistente").requisito);
+    assert.deepEqual(m.BONUS_GRAU_POR_HABILIDADE_ARQUETIPO["arquetipo-barbaro-inabalavel"].vigor, [{ tipo: "atributo", chave: "vigor", teto: 5 }]);
   });
 });
 

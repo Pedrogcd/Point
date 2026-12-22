@@ -64,7 +64,7 @@
       "tipo": "Ataque",
       "status": "Definido",
       "resumo": "O Vigor do alvo conta −1 para o agravante.",
-      "regra": "Reduz em 1 o Vigor necessário para o ferimento ser agravante (mínimo 1). Letal e Resistente se anulam.",
+      "regra": "Reduz em 1 o Vigor necessário para o ferimento ser agravante (mínimo 1). Letal e Resistente se anulam nível a nível. Letal +N (com o \"+\" na frente, 22/12/2026) soma N por cima do Letal que já houver (ex.: Letal e Letal +1 = Vigor −2).",
       "usadoEm": "Torrente Mágica, lâminas, Agressividade Oni, Leonino, Lobo",
       "linkEmTextoLivre": true
     },
@@ -162,10 +162,11 @@
       "temN": false,
       "tipo": "Defesa",
       "status": "Definido",
-      "resumo": "Seu Vigor conta +1 para o agravante.",
-      "regra": "Para decidir se o ferimento é agravante, o Vigor do defensor conta como +1 (vale para qualquer comparação com o Vigor, inclusive a Queimadura). Não acumula nem muda HP ou dados. Letal e Resistente se anulam.",
+      "resumo": "Seu Vigor conta +1 para o agravante; Resistente +N acumula.",
+      "regra": "Para decidir se o ferimento é agravante, o Vigor do defensor conta como +1 (vale para qualquer comparação com o Vigor, inclusive a Queimadura). Desde 22/12/2026 o bônus não acaba mais no primeiro ferimento agravante da cena. Resistente sem \"+\" não acumula; Resistente +N (com o \"+\" na frente) soma N por cima (ex.: Resistente e Resistente +1 = Vigor +2). Letal e Resistente se anulam nível a nível. Não muda HP nem dados.",
       "usadoEm": "Humanos, Niosh, Reptiliano, Goethiano, armaduras",
-      "linkEmTextoLivre": false
+      "linkEmTextoLivre": false,
+      "acumulo": "nao-acumula (o +N soma)"
     },
     {
       "id": "firme",

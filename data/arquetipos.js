@@ -197,6 +197,8 @@ export const BONUS_GRAU_POR_HABILIDADE_ARQUETIPO = {
   // Força de Bárbaro (Bárbaro Poderoso) são Técnicas avançadas.
   "arquetipo-guerreiro-preciso": { velocidade: [{ tipo: "atributo", chave: "destreza", teto: 4 }] },
   "arquetipo-barbaro-poderoso": { "forca-de-barbaro": [{ tipo: "atributo", chave: "forca", teto: 5 }] },
+  // 22/12 (revisão 4): Vigor (Bárbaro Inabalável), Técnica avançada.
+  "arquetipo-barbaro-inabalavel": { vigor: [{ tipo: "atributo", chave: "vigor", teto: 5 }] },
 };
 
 // 22/12 (Pedro, revisão 2): "Técnica avançada" — habilidade que só pode ser

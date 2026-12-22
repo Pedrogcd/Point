@@ -1328,7 +1328,8 @@ export function podeVerVida(o, { gm, minhas = [] }) {
 // ---- Animação de dados (09/11) ---------------------------------------
 // Só anima rolagem nova (chegou depois que a Mesa abriu e é recente).
 export function deveAnimarRolagem(msg, { abertaEm, agora = Date.now(), janela = 8000 }) {
-  if (!msg?.rolagem) return false;
+  // 22/12: mensagem de habilidade (botões de rolar) não é rolagem.
+  if (!msg?.rolagem || msg.rolagem.acao) return false;
   const t = Date.parse(msg.criado_em);
   if (!Number.isFinite(t)) return !!msg._pendente;
   return t >= abertaEm - 1000 && agora - t < janela;

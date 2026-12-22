@@ -50,3 +50,15 @@ test("elemento: Sopro Dracônico segue a escama marcada, senão a herança", () 
   assert.equal(elementoDaHabilidade({ nome: "Bola", ataque: { tipoDano: "Ígneo" } }), "fogo");
   assert.equal(elementoDaHabilidade({ nome: "Golpe", ataque: { tipoDano: "Cortante" } }), null);
 });
+
+test("chat: descrição da habilidade com as modificações marcadas", async () => {
+  const { textoDaHabilidadeNoChat } = await import("./dod/skyfall.js");
+  const { deveAnimarRolagem } = await import("./mesa.js");
+  const sopro = HABILIDADES_DE_LEGADO.find((h) => h.nome === "Sopro Dracônico");
+  const verm = (sopro.modificacoes || []).find((m) => /vermelhas/.test(m.efeito));
+  const t = textoDaHabilidadeNoChat(sopro, [verm.id]);
+  assert.match(t, /^\*\*Sopro Dracônico\*\* \(Habilidade · 3 PE\)/);
+  assert.match(t, /Alvo: criaturas num cone de 3 m/);
+  assert.match(t, /Modificações: Escamas vermelhas: ÍGNEO/);
+  assert.equal(deveAnimarRolagem({ criado_em: new Date().toISOString(), rolagem: { acao: "habilidade" } }, { abertaEm: 0 }), false);
+});

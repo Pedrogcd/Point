@@ -882,3 +882,19 @@ export function textoDoUso(hab, modIds = []) {
   const camada = hab?.tipo === "magia" && hab.camada ? ` (${hab.camada})` : "";
   return `usa ${hab?.nome || "habilidade"}${camada} — ${c.total} PE${c.catarse ? ` + ${c.catarse} catarse` : ""}${mods.length ? ` · ${mods.join(", ")}` : ""}${hab?.efeito ? `: ${hab.efeito}` : ""}`;
 }
+
+// 22/12 (Pedro): descrição da habilidade que vai para o chat quando a área
+// dela é posta na Mesa (com as modificações marcadas no cartão).
+export function textoDaHabilidadeNoChat(hab, modIds = []) {
+  if (!hab) return "";
+  const c = custoTotal(hab, modIds);
+  const tipo = hab.tipo === "magia" ? `Magia${hab.camada ? ` · ${hab.camada}` : ""}` : "Habilidade";
+  const linhas = [`**${hab.nome || "Habilidade"}** (${tipo} · ${c.total} PE${c.catarse ? ` + ${c.catarse} catarse` : ""})`];
+  const campos = [["Alcance", hab.alcance], ["Alvo", hab.alvo], ["Duração", hab.duracao], ["Ataque", hab.ataqueTexto], ["Acerto", hab.acerto], ["Erro", hab.erro], ["Efeito", hab.efeito], ["Especial", hab.especial]];
+  for (const [rot, v] of campos) if (v) linhas.push(`${rot}: ${v}`);
+  const vezes = {};
+  modsEscolhidas(hab, modIds).forEach((m) => { vezes[m.id] = (vezes[m.id] || 0) + 1; });
+  const mods = (hab.modificacoes || []).filter((m) => vezes[m.id]);
+  if (mods.length) linhas.push(`Modificações: ${mods.map((m) => `${m.efeito || m.nome}${vezes[m.id] > 1 ? ` (×${vezes[m.id]})` : ""}`).join(" · ")}`);
+  return linhas.join("\n").slice(0, 1900);
+}

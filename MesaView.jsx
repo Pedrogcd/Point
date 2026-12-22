@@ -690,7 +690,8 @@ function PainelTabelas({ objetos, gm, aoSalvar, aoApagar, aoFechar, aoSortear })
   );
 }
 
-function Mensagem({ m, rotuloPara, onResponder, animar, onRerrolar, ui, onApagar }) {
+function Mensagem({ m, rotuloPara, onResponder, animar, onRerrolar, ui, onApagar, onAcao = null }) {
+  const [acaoFeita, setAcaoFeita] = useState(false);
   const sussurro = !!m.para;
   return (
     <div data-mensagem={m.id} className="mesa-msg" style={{ position: "relative",
@@ -733,6 +734,22 @@ function Mensagem({ m, rotuloPara, onResponder, animar, onRerrolar, ui, onApagar
             {m.tipo === "emote" && <strong>{m.autor?.nome} </strong>}
             {m.tipo === "ooc" && <span style={{ fontFamily: "'IBM Plex Mono', monospace", fontSize: 10.5 }}>(OOC) </span>}
             <TextoDaMensagem texto={m.texto} ui={ui} inline={m.rolagem?.inline || []} />
+          </div>
+        )}
+        {/* 22/12: habilidade posta na Mesa — rola pela ficha, daqui do chat. */}
+        {onAcao && m.rolagem?.acao === "habilidade" && (
+          <div data-acao-habilidade={m.rolagem.habilidadeId} style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 5 }}>
+            <button type="button" disabled={acaoFeita} onClick={async () => { setAcaoFeita(true); const ok = await onAcao("usar"); if (ok === false) setAcaoFeita(false); }}
+              title="Gasta os PE na ficha e rola acerto e dano, como o botão Usar da ficha"
+              style={{ padding: "3px 10px", borderRadius: 6, cursor: acaoFeita ? "default" : "pointer", fontSize: 11.5, fontWeight: 700, border: `1px solid ${BRASS}`, background: acaoFeita ? "transparent" : BRASS, color: acaoFeita ? MUTED : "#fff", display: "inline-flex", alignItems: "center", gap: 4 }}>
+              <Dices size={13} /> {acaoFeita ? "Usada" : `Usar (${m.rolagem.custo ?? 0} PE)`}
+            </button>
+            {m.rolagem.temDados !== false && (
+              <button type="button" onClick={() => onAcao("rolar")} title="Rola os dados sem gastar PE (se já pagou pela ficha)"
+                style={{ padding: "3px 10px", borderRadius: 6, cursor: "pointer", fontSize: 11.5, border: `1px solid ${BRASS}`, background: "transparent", color: BRASS, display: "inline-flex", alignItems: "center", gap: 4 }}>
+                <Dices size={13} /> Só rolar
+              </button>
+            )}
           </div>
         )}
       </div>
@@ -1222,7 +1239,7 @@ function BarraDePlanos({ gm, cenas, cenaAtual, cenaJogadores, objetos, jogadores
   );
 }
 
-export default function MesaView({ gm, personagens, npcs, resolverImagem, supabase, onAbrirFicha, onAtualizarFicha, aoPassarTurno = null, aoFimDoCombate = null, iniciativaDe = null, Descritor = null, TextoComDescritores = null, PainelAtaque = null, sistema = SISTEMA_POINT, ResumoFicha = null, cartaoPublico = cartaoPublicoPoint, companheirosDe = null, DetalheDoToken = null, pedidoDeToken = null, aoAtenderPedido = null, pedidoDeArea = null, aoAtenderPedidoDeArea = null }) {
+export default function MesaView({ gm, personagens, npcs, resolverImagem, supabase, onAbrirFicha, onAtualizarFicha, aoPassarTurno = null, aoFimDoCombate = null, iniciativaDe = null, Descritor = null, TextoComDescritores = null, PainelAtaque = null, sistema = SISTEMA_POINT, ResumoFicha = null, cartaoPublico = cartaoPublicoPoint, companheirosDe = null, DetalheDoToken = null, pedidoDeToken = null, aoAtenderPedido = null, pedidoDeArea = null, aoAtenderPedidoDeArea = null, aoAcaoDaMensagem = null }) {
   // 07/12: a mesma Mesa serve ao Point (3d10 por sucessos) e ao Dance of the
   // Dead (Skyfall, d20) — `sistema` (mesa.js) escolhe o banco, os dados, as
   // condições e se há descritores do Point.
@@ -1658,7 +1675,7 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
   const ultimaMsgId = mensagensVisiveis.length ? mensagensVisiveis[mensagensVisiveis.length - 1].id : "";
   useEffect(() => {
     const vistos = dadosVistosRef.current;
-    const novos = mensagensVisiveis.filter((m) => m.rolagem && !vistos.has(m.id));
+    const novos = mensagensVisiveis.filter((m) => m.rolagem && !m.rolagem.acao && !vistos.has(m.id));
     novos.forEach((m) => vistos.add(m.id));
     if (semMovimento()) return undefined;
     const animar = novos.filter((m) => deveAnimarRolagem(m, { abertaEm: abertaEmRef.current }));
@@ -2574,6 +2591,12 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
       if (a) { const o = objetoDeArea({ id: novoId("a"), forma: formaArea, ...a, cor, ordem: proximaOrdem() }); if (o) salvar(o); }
       // 22/12: a área pedida pela habilidade solta junto o efeito do elemento.
       if (a && areaFixa?.elemento && comEfeitos) lancarEfeito({ forma: "rajada", area: formaArea, elemento: areaFixa.elemento, x: a.x, y: a.y, x2: a.x2, y2: a.y2, g: config.tamanhoGrade });
+      // 22/12: e a descrição da habilidade vai ao chat, com os botões de rolar.
+      const acao = areaFixa?.acao;
+      if (a && acao?.descricao) {
+        const { autor: autorAcao, descricao, ...dados } = acao;
+        publicar(mensagemDeFala(autorAcao, descricao, { ...opcoesMsg(""), tipo: "desc", rolagem: { acao: "habilidade", ...dados } }));
+      }
       if (areaFixa) { setAreaFixa(null); setFerramenta("mover"); }
       return;
     }
@@ -4054,6 +4077,7 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
             <Mensagem key={m.id} m={m} ui={ui} animar={deveAnimarRolagem(m, { abertaEm: abertaEmRef.current })} rotuloPara={m.para ? (m.para === "mestre" && !m.autor?.jogador ? "o Mestre (só ele)" : rotuloDoDestino(m.para, jogadores)) : ""}
               onResponder={m.para ? () => responderA(m) : undefined}
               onApagar={podeApagarMensagem(m, { gm, eu: euValido ? eu : "" }) ? () => apagarMensagemDoChat(m) : undefined}
+              onAcao={aoAcaoDaMensagem && m.rolagem?.acao === "habilidade" && (gm || minhas.includes(m.rolagem.fichaId)) ? (botao) => aoAcaoDaMensagem(m.rolagem, botao) : null}
               onRerrolar={podeRerrolar(m, { gm, eu: euValido ? eu : "" }) ? (i) => publicar(mensagemDeRerrolagem(m, i, { gm, porMestre: gm && m.autor?.tipo !== "mestre" })) : undefined} />
           ))}
         </div>

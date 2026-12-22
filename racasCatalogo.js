@@ -3,7 +3,7 @@
 // migração de fichas antigas (personagens.js); testadas em racasCatalogo.test.js.
 import catalogo from "./catalogo-racas.json" with { type: "json" };
 import { PROFICIENCIAS_LIST, grauNumero } from "./engine.js";
-import { DISCIPLINAS, getDisciplinaPorId, descritoresDeEncantamentosAtivos, descritoresDeInvocacoesAtivas, BONUS_GRAU_POR_OFICIO, escolhaCombateDoSlot, getProficienciaDeOficioPorId, periciasDeOficio, periciaDeOficioCobreArmadura } from "./data/magias.js";
+import { DISCIPLINAS, getDisciplinaPorId, descritoresDeEncantamentosAtivos, descritoresDeInvocacoesAtivas, BONUS_GRAU_POR_OFICIO, getProficienciaDeOficioPorId, periciasDeOficio, periciaDeOficioCobreArmadura } from "./data/magias.js";
 import { BONUS_GRAU_POR_ARQUETIPO, BONUS_GRAU_POR_HABILIDADE_ARQUETIPO } from "./data/arquetipos.js";
 import { maestriaDoPersonagem, descritoresDaPostura } from "./data/estilo.js";
 import { descritoresDeEquipamentoDefensivo, penalidadeDefesaSemPericiaDoPersonagem, bonusDefesaDeEquipamento } from "./data/armaduras.js";
@@ -515,6 +515,14 @@ export function temEncaixeExtraDeDisciplina(character) {
   return secundaria?.disciplina === true;
 }
 
+// 22/12: bônus de Combate das disciplinas — +1 por disciplina com
+// disciplina escolhida, teto 3 (ver bonusGrauDoPersonagem).
+export const TETO_BONUS_COMBATE_DISCIPLINAS = 3;
+export function bonusDeCombatePorDisciplinas(character) {
+  const n = disciplinasDoPersonagem(character).filter((s) => s?.disciplinaId && getDisciplinaPorId(s.disciplinaId)).length;
+  return Math.min(TETO_BONUS_COMBATE_DISCIPLINAS, n);
+}
+
 export function disciplinasDoPersonagem(character) {
   const normais = (character?.disciplinas || []).filter(Boolean);
   const extra = temEncaixeExtraDeDisciplina(character) ? character?.disciplinaExtraHumano : null;
@@ -751,12 +759,15 @@ export function bonusGrauDoPersonagem(character) {
       }
     }
   }
-  // 24/10 (docs/ATUALIZACAO_24-10.md seção 0.4): toda disciplina (ofícios e
-  // Magia Inata) dá +1 grau numa proficiência de Combate à escolha do
-  // jogador, guardada em slot.escolhaCombate. Soma com o resto, teto C.
-  for (const slot of disciplinasDoPersonagem(character)) {
-    const chave = escolhaCombateDoSlot(slot, CHAVES_COMBATE);
-    if (chave) resultado.proficiencias[chave] = (resultado.proficiencias[chave] || 0) + 1;
+  // 22/12 (Pedro): acabou a escolha livre de Combate por disciplina. Agora
+  // cada disciplina dá +1 grau em TODAS as proficiências de Combate: 1
+  // disciplina = +1, 2 = +2, 3 ou mais = +3 (o bônus das disciplinas tem
+  // teto 3). Soma com o resto e o grau final continua com teto 3 em
+  // comGrausEfetivos; passar de 3 só com habilidade específica.
+  // slot.escolhaCombate antigo fica salvo na ficha, mas não é mais lido.
+  const bonusCombate = bonusDeCombatePorDisciplinas(character);
+  if (bonusCombate) {
+    for (const chave of CHAVES_COMBATE) resultado.proficiencias[chave] = (resultado.proficiencias[chave] || 0) + bonusCombate;
   }
   return resultado;
 }

@@ -6,7 +6,7 @@
 //     data/magias.js:DISCIPLINAS (ocupa 1 slot de disciplina; somada lá);
 //   - BONUS_GRAU_POR_ARQUETIPO: as 3 fixas (fixaCombate + outrasFixas),
 //     traduzidas de nome pra chave de engine.js:PROFICIENCIAS_LIST — o +1
-//     grau, a escolha livre de Combate e o teto 3 são aplicados em
+//     grau, o bônus de Combate por disciplina e o teto 3 são aplicados em
 //     racasCatalogo.js:bonusGrauDoPersonagem, igual aos ofícios;
 //   - as habilidades do personagem pra exibir na ficha (cartões), com as
 //     gerais do arquétipo uma vez só quando há duas variações dele, e o
@@ -52,7 +52,7 @@ function fixasDaVariacao(v) {
 }
 
 function bonusTextoDaVariacao(v) {
-  return `Escolha: +1 grau numa proficiência de Combate à escolha. Fixas: ${fixasDaVariacao(v).join(", ")}, +1 grau cada (teto 3). Recurso: ${v.recurso}. Passiva: ${v.passiva}`;
+  return `Fixas: ${fixasDaVariacao(v).join(", ")}, +1 grau cada (teto 3). Recurso: ${v.recurso}. Passiva: ${v.passiva}`;
 }
 
 export const DISCIPLINAS_ARQUETIPO = ARQUETIPOS.flatMap((a) => (a.variacoes || []).map((v) => ({

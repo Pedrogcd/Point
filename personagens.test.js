@@ -472,10 +472,10 @@ describe("migrarPersonagem — proficiências de combate 24/10 (docs/ATUALIZACAO
     const m = migrarPersonagem(base({ disciplinas: [{ disciplinaId: "oficio-encantamentos", habilidadesAtivas: [] }, { disciplinaId: "oficio-alquimia", habilidadesAtivas: [] }, null] }));
     assert.equal(m.proficiencias.magiaOfensiva, 2);
   });
-  it("Magias de guerra + Conduíte (2 ofícios antigos): fixa +1 e Conduíte +1 já cobrem -> base F, efetivo D", () => {
+  it("Magias de guerra + Conduíte (2 ofícios antigos): fixa +1, Conduíte +1 e (22/12) +1 de Combate -> base F, efetivo 3", () => {
     const m = migrarPersonagem(base({ conduiteAtivo: true, disciplinas: [{ disciplinaId: "oficio-magias-de-guerra", habilidadesAtivas: [] }, null, null] }));
     assert.equal(m.proficiencias.magiaOfensiva, 0);
-    assert.equal(comGrausEfetivos(m).character.proficiencias.magiaOfensiva, 2);
+    assert.equal(comGrausEfetivos(m).character.proficiencias.magiaOfensiva, 3);
   });
   it("sem ofício nenhum: Magia Ofensiva F", () => {
     assert.equal(migrarPersonagem(base()).proficiencias.magiaOfensiva, 0);

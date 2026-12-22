@@ -6,12 +6,20 @@ import {
   CATALOGO_RACAS, BONUS_GRAU_POR_HABILIDADE, BONUS_GRAU_ESCOLHA_POR_HABILIDADE,
   DESCRITOR_ESCOLHA_POR_HABILIDADE, BONUS_OFICIO_EXTRA_POR_HABILIDADE,
   descritorEscolhidoDoPersonagem,
-  bonusGrauDoPersonagem, grauComBonus, comGrausEfetivos,
+  bonusGrauDoPersonagem, grauComBonus, comGrausEfetivos, CHAVES_COMBATE, bonusDeCombatePorDisciplinas,
   oficiosExtrasDoPersonagem, tetoGrauDoPersonagem,
   disciplinasDoPersonagem, oficiosMagicosDoPersonagem, temMagiaInataDoPersonagem, magiasAtivasDoPersonagem,
   temEncaixeExtraDeDisciplina, descritoresDeTransformacaoAtiva,
 } from "./racasCatalogo.js";
 import { computeMaxSP } from "./engine.js";
+
+// 22/12: cada disciplina dá +1 em todas as proficiências de Combate (até +3).
+function comCombate(n, extra = {}) {
+  const out = {};
+  for (const k of CHAVES_COMBATE) out[k] = n;
+  for (const [k, v] of Object.entries(extra)) out[k] = (out[k] || 0) + v;
+  return out;
+}
 
 describe("racasCatalogo — lookups", () => {
   it("lista as 6 raças do catálogo", () => {
@@ -305,7 +313,7 @@ describe("racasCatalogo — bonusGrauDoPersonagem", () => {
 
   it("24/10: Magias de guerra dá +1 em Magia Ofensiva, Magias Gerais e Política (Tecnologia saiu)", () => {
     const bonus = bonusGrauDoPersonagem({ disciplinas: [{ disciplinaId: "oficio-magias-de-guerra", habilidadesAtivas: [] }] });
-    assert.deepEqual(bonus, { proficiencias: { magiaOfensiva: 1, magiasGerais: 1, politica: 1 }, atributos: {} });
+    assert.deepEqual(bonus, { proficiencias: comCombate(1, { magiaOfensiva: 1, magiasGerais: 1, politica: 1 }), atributos: {} });
   });
 
   it("24/10: Encantamentos/Alquimia/Constructo dão 3 fixas cada (uma de Combate) — e somam entre si até o teto", () => {
@@ -320,33 +328,50 @@ describe("racasCatalogo — bonusGrauDoPersonagem", () => {
     // Medicina, Ofício. Constructo: Magia Ofensiva, Tecnologia, Ofício.
     // "Ofício" se repete nos 3 ofícios -> soma 3.
     assert.deepEqual(bonus, {
-      proficiencias: { vontade: 1, magiasGerais: 1, fortitude: 1, medicina: 1, magiaOfensiva: 1, tecnologia: 1, oficio: 3 },
+      proficiencias: comCombate(3, { vontade: 1, magiasGerais: 1, fortitude: 1, medicina: 1, magiaOfensiva: 1, tecnologia: 1, oficio: 3 }),
       atributos: {},
     });
   });
 
   it("24/10: Invocação dá Armas, Magias Gerais e Atletismo (Percepção e a passiva +1 Corpo a Corpo saíram)", () => {
     const bonus = bonusGrauDoPersonagem({ disciplinas: [{ disciplinaId: "oficio-invocacao", habilidadesAtivas: [] }] });
-    assert.deepEqual(bonus, { proficiencias: { combateCorpoACorpo: 1, magiasGerais: 1, atletismo: 1 }, atributos: {} });
+    assert.deepEqual(bonus, { proficiencias: comCombate(1, { combateCorpoACorpo: 1, magiasGerais: 1, atletismo: 1 }), atributos: {} });
   });
 
-  it("Magia Inata não dá fixas; sem escolha de Combate feita, nenhum bônus", () => {
+  it("Magia Inata não dá fixas; só o +1 de Combate da disciplina", () => {
     const bonus = bonusGrauDoPersonagem({ disciplinas: [{ disciplinaId: "magia-inata", habilidadesAtivas: [] }] });
-    assert.deepEqual(bonus, { proficiencias: {}, atributos: {} });
+    assert.deepEqual(bonus, { proficiencias: comCombate(1), atributos: {} });
   });
 
-  it("24/10: escolha livre de Combate (+1) em qualquer disciplina, Magia Inata inclusive; soma com as fixas", () => {
+  it("22/12: 2 disciplinas = +2 em todas as de Combate; escolhaCombate antigo é ignorado; soma com as fixas", () => {
     const bonus = bonusGrauDoPersonagem({ disciplinas: [
       { disciplinaId: "magia-inata", habilidadesAtivas: [], escolhaCombate: "esquiva" },
       { disciplinaId: "oficio-magias-de-guerra", habilidadesAtivas: [], escolhaCombate: "magiaOfensiva" },
     ] });
-    assert.equal(bonus.proficiencias.esquiva, 1);
-    assert.equal(bonus.proficiencias.magiaOfensiva, 2); // fixa + escolha
+    assert.equal(bonus.proficiencias.esquiva, 2);
+    assert.equal(bonus.proficiencias.bloqueio, 2);
+    assert.equal(bonus.proficiencias.magiaOfensiva, 3); // fixa + 2
+    assert.equal(bonus.proficiencias.atletismo, undefined); // só Combate
   });
 
-  it("24/10: escolha de Combate inválida (proficiência geral) é ignorada", () => {
-    const bonus = bonusGrauDoPersonagem({ disciplinas: [{ disciplinaId: "magia-inata", habilidadesAtivas: [], escolhaCombate: "atletismo" }] });
-    assert.deepEqual(bonus, { proficiencias: {}, atributos: {} });
+  it("22/12: bônus de Combate por disciplinas: 0, 1, 2, 3 e teto 3 (vaga extra do Humano conta)", () => {
+    const d = (id) => ({ disciplinaId: id, habilidadesAtivas: [] });
+    assert.equal(bonusDeCombatePorDisciplinas({}), 0);
+    assert.equal(bonusDeCombatePorDisciplinas({ disciplinas: [null, null, null] }), 0);
+    assert.equal(bonusDeCombatePorDisciplinas({ disciplinas: [d("magia-inata"), null, null] }), 1);
+    assert.equal(bonusDeCombatePorDisciplinas({ disciplinas: [d("magia-inata"), d("oficio-alquimia"), null] }), 2);
+    assert.equal(bonusDeCombatePorDisciplinas({ disciplinas: [d("magia-inata"), d("oficio-alquimia"), d("arquetipo-guerreiro-modal")] }), 3);
+    assert.equal(bonusDeCombatePorDisciplinas({ disciplinas: [d("magia-inata"), d("oficio-alquimia"), d("arquetipo-guerreiro-modal"), d("oficio-constructo")] }), 3);
+    assert.equal(bonusDeCombatePorDisciplinas({ disciplinas: [d("nao-existe")] }), 0);
+  });
+
+  it("22/12: o grau final de Combate continua com teto 3", () => {
+    const d = (id) => ({ disciplinaId: id, habilidadesAtivas: [] });
+    const ch = { proficiencias: { esquiva: 2 }, disciplinas: [d("magia-inata"), d("oficio-alquimia"), d("oficio-constructo")] };
+    const ef = comGrausEfetivos(ch).character.proficiencias;
+    assert.equal(ef.esquiva, 3);
+    assert.equal(ef.bloqueio, 3);
+    assert.equal(ef.atletismo || 0, 0);
   });
 
   it("Leonino (ningen) dá +1 em Investigação", () => {
@@ -1097,11 +1122,12 @@ describe("Guerreiro Poder — passiva Poder (09/11)", () => {
 describe("Alquimia — Proficiência em Armas de Fogo (02/12)", () => {
   it("+1 grau em Armas de Fogo quando equipada no slot de Alquimia, teto 3", () => {
     const base = { id: "a", name: "A", atributosGerais: {}, proficiencias: { armasDeFogo: 1 }, disciplinas: [{ disciplinaId: "oficio-alquimia", habilidadesAtivas: ["proficiencia_armas_de_fogo"] }] };
-    assert.equal(comGrausEfetivos(base).character.proficiencias.armasDeFogo, 2);
-    assert.equal(comGrausEfetivos({ ...base, disciplinas: [{ disciplinaId: "oficio-alquimia", habilidadesAtivas: [] }] }).character.proficiencias.armasDeFogo, 1);
+    // 22/12: base 1 + habilidade 1 + 1 de Combate da disciplina
+    assert.equal(comGrausEfetivos(base).character.proficiencias.armasDeFogo, 3);
+    assert.equal(comGrausEfetivos({ ...base, disciplinas: [{ disciplinaId: "oficio-alquimia", habilidadesAtivas: [] }] }).character.proficiencias.armasDeFogo, 2);
     assert.equal(comGrausEfetivos({ ...base, proficiencias: { armasDeFogo: 3 } }).character.proficiencias.armasDeFogo, 3);
     // só vale no slot do ofício dono
-    assert.equal(comGrausEfetivos({ ...base, disciplinas: [{ disciplinaId: "oficio-encantamentos", habilidadesAtivas: ["proficiencia_armas_de_fogo"] }] }).character.proficiencias.armasDeFogo, 1);
+    assert.equal(comGrausEfetivos({ ...base, disciplinas: [{ disciplinaId: "oficio-encantamentos", habilidadesAtivas: ["proficiencia_armas_de_fogo"] }] }).character.proficiencias.armasDeFogo, 2);
   });
 });
 

@@ -15,8 +15,10 @@ import {
   CloudFog, Cloud, CloudOff, Eye, Square, Circle, Pentagon, Magnet, Undo2, Check, X as XIcon, Users, Layers,
   UserPlus, UserRound, ExternalLink, Lock, Reply, ScrollText, Flag, PencilLine,
   Copy, EyeOff, Focus, ChevronLeft, ChevronRight, Ruler, Swords, SkipForward, SkipBack, Tag,
-  Type, Triangle, BookOpen, ListOrdered, MapPin, Images, History, BrickWall, Castle, DoorOpen, DoorClosed,
+  Type, Triangle, BookOpen, ListOrdered, MapPin, Images, History, BrickWall, Castle, DoorOpen, DoorClosed, Sparkles,
 } from "lucide-react";
+import CamadaDeEfeitos from "./FxMesa.jsx";
+import { ELEMENTOS_FX, ELEMENTOS_FX_POR_ID, FORMAS_FX, FORMAS_FX_POR_ID, TIPO_EFEITO, normalizarEfeitoFx, duracaoDoEfeito, objetoDeEfeito, auraDoToken, efeitosFixosDoPlano } from "./fxMesa.js";
 import { paredesDaCena, segmentosQueBloqueiam, movimentoBloqueado, encaixarNoCanto, paredeNoPonto, meioDaPorta, novaParede, TIPO_PAREDE, poligonoDeVisao, centroDoToken, gradeDaMesa, celulasNaVisao, codificarCelulas, decodificarCelulas, caminhoDasCelulas, idDoExplorado } from "./paredes.js";
 import { objetosDaMansao, PREFIXO_MANSAO, planosDaMansao } from "./mapasMansao.js";
 
@@ -1233,6 +1235,9 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
   const conexao = useMemo(() => criarConexaoMesa(supabase, sistema.espaco), [supabase, sistema.espaco]);
   // 07/12: pings (Alt + clique, ou a ferramenta de ping) — efêmeros.
   const [pings, setPings] = useState([]);
+  // 22/12: efeitos animados que passam (explosão, projétil) — efêmeros.
+  const [efeitosVoo, setEfeitosVoo] = useState([]);
+  const receberEfeitoRef = useRef(null);
   // 09/12 (estilo Roll20): Ctrl + clique num token ou imagem mostra ela
   // grande para todos; cada um fecha a sua clicando fora.
   const [mostrando, setMostrando] = useState(null);
@@ -1272,6 +1277,7 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
       aoStatus: (s) => setStatus(s),
       aoReconectar: () => recarregar(),
       aoPing: (p) => setPings((l) => (l.some((x) => x.id && x.id === p.id) ? l : [...pingsVivos(l), { ...p, t: Date.now() }])),
+      aoEfeito: (p) => receberEfeitoRef.current?.(p),
       // (no modo local o canal devolve o que esta aba mesma enviou: não conta duas vezes)
       aoMostrar: (m) => { setMostrando(m); if (gmRef.current && !meusMostrarRef.current.has(m.id)) registrarRef.current?.(m); },
     });
@@ -1962,6 +1968,12 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
   // 07/12 (estilo Roll20): texto, área de efeito, ping, Diário e Tabelas.
   const [formaArea, setFormaArea] = useState("circulo");
   const [areaAtual, setAreaAtual] = useState(null); // { x, y, x2, y2 }
+  // 22/12: ferramenta de efeitos animados (só onde o sistema liga: DoD).
+  const comEfeitos = !!sistema.efeitos;
+  const [fxElemento, setFxElemento] = useState("fogo");
+  const [fxFormaEscolhida, setFxForma] = useState("pontual");
+  const fxForma = !gm && FORMAS_FX_POR_ID[fxFormaEscolhida]?.persistente ? "pontual" : fxFormaEscolhida;
+  const [fxAtual, setFxAtual] = useState(null); // arraste: { x, y, x2, y2 }
   const [painelChat, setPainelChat] = useState(null); // null | "diario" | "tabelas"
   const [buscaToken, setBuscaToken] = useState("");
   // 08/12: token personalizado (NPC/monstro) do Mestre.
@@ -2142,6 +2154,8 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
     tentar(conexao.salvarObjeto(obj));
   }
   function apagar(id) {
+    // 22/12: a aura presa a um token apagado vai junto.
+    objetos.filter((o) => o.tipo === TIPO_EFEITO && o.tokenId === id).forEach((o) => { setObjetos((l) => tirarObjeto(l, o.id)); tentar(conexao.apagarObjeto(o.id)); });
     setObjetos((l) => tirarObjeto(l, id));
     if (selecionadoId === id) setSelecionadoId(null);
     tentar(conexao.apagarObjeto(id));
@@ -2228,6 +2242,66 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
     if (gm) registrarMostrada(m, { fichaId: p?.id || null, npcId: n?.id || null });
     tentar(conexao.enviarMostrar(m));
   }
+  // 22/12: efeitos. Os que passam vão pelo broadcast; os que ficam são objetos.
+  function mostrarEfeito(ef) {
+    const g = config.tamanhoGrade;
+    setEfeitosVoo((l) => (l.some((x) => x.id === ef.id) ? l : [...l, { ...ef, t0: Date.now() }]));
+    setTimeout(() => setEfeitosVoo((l) => l.filter((x) => x.id !== ef.id)), duracaoDoEfeito(ef, g) + 200);
+  }
+  receberEfeitoRef.current = (p) => { const ef = normalizarEfeitoFx(p); if (ef) mostrarEfeito(ef); };
+  function lancarEfeito(dados) {
+    const ef = normalizarEfeitoFx({ id: novoId("fx"), elemento: fxElemento, cena: cenaAtual, autor: gm ? "Mestre" : (euValido ? eu : ""), ...dados });
+    if (!ef) return;
+    mostrarEfeito(ef);
+    tentar(conexao.enviarEfeito ? conexao.enviarEfeito(ef) : Promise.resolve());
+  }
+  function tokenNoPonto([x, y]) {
+    for (let i = tokens.length - 1; i >= 0; i--) {
+      const t = tokens[i];
+      if (x >= t.x && x <= t.x + t.w && y >= t.y && y <= t.y + t.h) return t;
+    }
+    return null;
+  }
+  function centroOuPonto(p) {
+    const t = tokenNoPonto(p);
+    if (t) return [t.x + t.w / 2, t.y + t.h / 2];
+    return config.grade ? centroDoQuadrado(p, config.tamanhoGrade) : p;
+  }
+  function apertarEfeito(ev) {
+    const p = paraMundo(ev);
+    if (fxForma === "aura") {
+      if (!gm) return;
+      const t = tokenNoPonto(p);
+      if (!t) return;
+      const ja = auraDoToken(objetos, t.id, fxElemento);
+      if (ja) { apagar(ja.id); return; }
+      const o = objetoDeEfeito({ id: novoId("fx"), forma: "aura", elemento: fxElemento, tokenId: t.id, ordem: proximaOrdem() });
+      if (o) salvar(o);
+      return;
+    }
+    const [x, y] = centroOuPonto(p);
+    if (fxForma === "pontual") { lancarEfeito({ forma: "pontual", x, y }); return; }
+    ev.currentTarget.setPointerCapture?.(ev.pointerId);
+    setFxAtual({ x, y, x2: x, y2: y });
+    gestoRef.current = { tipo: "efeito" };
+  }
+  function soltarEfeito() {
+    const a = fxAtual;
+    setFxAtual(null);
+    if (!a) return;
+    const g = config.tamanhoGrade;
+    const dist = Math.hypot(a.x2 - a.x, a.y2 - a.y);
+    if (fxForma === "projetil") {
+      if (dist < g * 0.5) { lancarEfeito({ forma: "pontual", x: a.x, y: a.y }); return; }
+      const [x2, y2] = centroOuPonto([a.x2, a.y2]);
+      lancarEfeito({ forma: "projetil", x: a.x, y: a.y, x2, y2 });
+      return;
+    }
+    if (fxForma === "area" && gm) {
+      const o = objetoDeEfeito({ id: novoId("fx"), forma: "area", elemento: fxElemento, x: a.x, y: a.y, r: Math.max(g * 0.5, dist), ordem: proximaOrdem() });
+      if (o) salvar(o);
+    }
+  }
   function mandarPing(x, y) {
     const p = { id: novoId("p"), x, y, cena: cenaAtual, cor: gm ? PURPLE : BRASS, autor: gm ? "Mestre" : (euValido ? eu : ""), t: Date.now() };
     setPings((l) => [...pingsVivos(l), p]);
@@ -2240,6 +2314,7 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
       mandarPing(x, y);
       return;
     }
+    if (comEfeitos && ferramenta === "efeito" && ev.button === 0) { apertarEfeito(ev); return; }
     if (ferramenta === "texto" && ev.button === 0) {
       const [x, y] = paraMundo(ev);
       const t = window.prompt("Texto no tabuleiro:");
@@ -2422,6 +2497,11 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
       setAreaAtual((a) => (a ? { ...a, x2, y2 } : a));
       return;
     }
+    if (g.tipo === "efeito") {
+      const [x2, y2] = paraMundo(ev);
+      setFxAtual((a) => (a ? { ...a, x2, y2 } : a));
+      return;
+    }
     if (g.tipo === "moverArea") {
       const [x, y] = paraMundo(ev);
       const dx = x - g.inicio[0];
@@ -2470,6 +2550,7 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
     const g = gestoRef.current;
     gestoRef.current = null;
     if (!g) return;
+    if (g.tipo === "efeito") { soltarEfeito(); return; }
     if (g.tipo === "area") {
       const a = areaAtual;
       setAreaAtual(null);
@@ -2911,7 +2992,7 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
   }
 
   const viewBox = `${cam.x} ${cam.y} ${Math.max(1, tamanho.w) / cam.zoom} ${Math.max(1, tamanho.h) / cam.zoom}`;
-  const cursor = ferramenta === "texto" ? "text" : ferramenta === "area" || ferramenta === "ping" ? "crosshair" : ferramenta === "regua" || ferramenta === "lapis" || ferramenta === "nevoa" || ferramenta === "revelar" || ferramenta === "parede" ? "crosshair" : ferramenta === "mao" ? (gestoRef.current ? "grabbing" : "grab") : ferramenta === "borracha" ? "crosshair" : "default";
+  const cursor = ferramenta === "texto" ? "text" : ferramenta === "area" || ferramenta === "ping" || ferramenta === "efeito" ? "crosshair" : ferramenta === "regua" || ferramenta === "lapis" || ferramenta === "nevoa" || ferramenta === "revelar" || ferramenta === "parede" ? "crosshair" : ferramenta === "mao" ? (gestoRef.current ? "grabbing" : "grab") : ferramenta === "borracha" ? "crosshair" : "default";
   const online = status === "SUBSCRIBED";
 
   function desenharImagem(o) {
@@ -3271,6 +3352,23 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
                 areaRef.current.setPointerCapture?.(ev.pointerId);
               }}>{t.texto}</text>
           ))}
+          {/* 22/12: efeitos animados (abaixo da visão e da névoa: o jogador não vê o que está escondido) */}
+          {comEfeitos && (
+            <CamadaDeEfeitos
+              efeitos={[...efeitosFixosDoPlano(objetosCena), ...efeitosVoo.filter((e) => (e.cena || CENA_PRINCIPAL) === cenaAtual)]}
+              g={config.tamanhoGrade} apagavel={gm && (ferramenta === "borracha" || (ferramenta === "efeito" && fxForma === "area"))} onApagar={apagar} />
+          )}
+          {comEfeitos && fxAtual && (() => {
+            const el = ELEMENTOS_FX_POR_ID[fxElemento];
+            const r = Math.hypot(fxAtual.x2 - fxAtual.x, fxAtual.y2 - fxAtual.y);
+            return (
+              <g pointerEvents="none" data-fx-previa={fxForma}>
+                {fxForma === "area"
+                  ? <circle cx={fxAtual.x} cy={fxAtual.y} r={Math.max(config.tamanhoGrade * 0.5, r)} fill={`${el.cores[2]}22`} stroke={el.cores[2]} strokeWidth={2 / cam.zoom} strokeDasharray={`${8 / cam.zoom} ${5 / cam.zoom}`} />
+                  : <line x1={fxAtual.x} y1={fxAtual.y} x2={fxAtual.x2} y2={fxAtual.y2} stroke={el.cores[2]} strokeWidth={3 / cam.zoom} strokeDasharray={`${8 / cam.zoom} ${5 / cam.zoom}`} />}
+              </g>
+            );
+          })()}
           {/* 15/12: visão dinâmica do jogador (plano com paredes) */}
           {!gm && paredes.length > 0 && (
             <>
@@ -3371,6 +3469,7 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
           <BotaoFerramenta titulo="Texto: clique no tabuleiro pra escrever (a borracha apaga)" ativo={ferramenta === "texto"} onClick={() => setFerramenta("texto")}><Type size={18} /></BotaoFerramenta>
           <BotaoFerramenta titulo="Área de efeito: arraste do centro/origem (círculo, cone, linha, quadrado)" ativo={ferramenta === "area"} onClick={() => setFerramenta("area")}><Triangle size={18} /></BotaoFerramenta>
           <BotaoFerramenta titulo="Ping: clique pra marcar um ponto pra todos (ou Alt + clique em qualquer ferramenta)" ativo={ferramenta === "ping"} onClick={() => setFerramenta("ping")}><MapPin size={18} /></BotaoFerramenta>
+          {comEfeitos && <BotaoFerramenta titulo="Efeitos animados: fogo, gelo, raio… (explosão, projétil; o Mestre também põe áreas e auras)" ativo={ferramenta === "efeito"} onClick={() => setFerramenta("efeito")}><Sparkles size={18} /></BotaoFerramenta>}
           <div style={{ height: 1, flexShrink: 0, background: LINE, margin: "3px 4px" }} />
           <BotaoFerramenta titulo={gm ? "Colocar token de personagem" : "Colocar meu token (ficha ou avatar)"} ativo={painel === "token"} onClick={() => setPainel(painel === "token" ? null : "token")}><UserPlus size={18} /></BotaoFerramenta>
           {gm && sistema.descritores && <BotaoFerramenta titulo="Pôr um descritor na mesa (os jogadores clicam pra ver o que ele faz)" ativo={painel === "descritor" || ferramenta === "descritor"} onClick={() => setPainel(painel === "descritor" ? null : "descritor")}><Tag size={18} /></BotaoFerramenta>}
@@ -3392,6 +3491,30 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
           )}
           <input ref={arquivoRef} type="file" accept="image/*" style={{ display: "none" }} onChange={aoEscolherArquivo} />
         </div>
+
+        {/* 22/12: paleta dos efeitos */}
+        {comEfeitos && ferramenta === "efeito" && (() => {
+          const fixos = objetosCena.filter((o) => o.tipo === TIPO_EFEITO);
+          const botao = (ativo) => ({ padding: "3px 8px", borderRadius: 6, cursor: "pointer", fontSize: 11.5, border: `1px solid ${ativo ? PURPLE : LINE}`, background: ativo ? `${PURPLE}1A` : "transparent", color: PARCHMENT, display: "inline-flex", alignItems: "center", gap: 5 });
+          return (
+            <div data-fx-paleta="1" style={{ ...barraFlutuante, zIndex: 3, top: 10, left: "calc(var(--mesa-barra-larg, 58px) + 18px)", alignItems: "center", padding: "6px 8px", gap: 6, flexWrap: "wrap", maxWidth: "calc(100% - var(--mesa-barra-larg, 58px) - 36px)" }} onPointerDown={(e) => e.stopPropagation()}>
+              {FORMAS_FX.filter((f) => gm || !f.persistente).map((f) => (
+                <button key={f.id} type="button" title={f.dica} aria-pressed={fxForma === f.id} onClick={() => setFxForma(f.id)} style={botao(fxForma === f.id)}>{f.nome}</button>
+              ))}
+              <div style={{ width: 1, alignSelf: "stretch", background: LINE }} />
+              {ELEMENTOS_FX.map((e) => (
+                <button key={e.id} type="button" title={e.nome} aria-label={e.nome} aria-pressed={fxElemento === e.id} onClick={() => setFxElemento(e.id)}
+                  style={{ width: 24, height: 24, padding: 0, borderRadius: "50%", cursor: "pointer", background: `radial-gradient(circle at 40% 35%, ${e.cores[0]}, ${e.cores[1]} 45%, ${e.cores[2]} 75%, ${e.cores[3]})`, border: fxElemento === e.id ? `3px solid ${PURPLE}` : `1px solid ${LINE}` }} />
+              ))}
+              <span style={{ fontSize: 11.5, color: PARCHMENT, fontWeight: 600 }}>{ELEMENTOS_FX_POR_ID[fxElemento]?.nome}</span>
+              <span style={{ fontSize: 11, color: MUTED }}>{FORMAS_FX_POR_ID[fxForma]?.dica}{gm && fxForma === "area" ? " · clique numa área para apagar" : ""}</span>
+              {gm && fixos.length > 0 && (
+                <button type="button" onClick={() => { if (window.confirm(`Apagar os ${fixos.length} efeitos fixos deste plano (áreas e auras)?`)) fixos.forEach((o) => apagar(o.id)); }}
+                  style={{ ...botao(false), color: EMBER, borderColor: EMBER }}>Apagar efeitos fixos ({fixos.length})</button>
+              )}
+            </div>
+          );
+        })()}
 
         {/* Paleta do lápis */}
         {(ferramenta === "lapis" || ferramenta === "texto" || ferramenta === "area") && (

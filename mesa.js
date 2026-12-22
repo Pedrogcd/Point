@@ -972,14 +972,19 @@ function conexaoSupabase(supabase, espaco) {
     async enviarPing(ping) {
       if (canalAtual) await canalAtual.send({ type: "broadcast", event: "ping", payload: ping });
     },
+    // 22/12: efeito animado que passa (explosão, projétil) — efêmero, como o ping.
+    async enviarEfeito(ef) {
+      if (canalAtual) await canalAtual.send({ type: "broadcast", event: "efeito", payload: ef });
+    },
     // 09/12: Ctrl + clique mostra uma imagem a todos (efêmero, como o ping).
     async enviarMostrar(m) {
       if (canalAtual) await canalAtual.send({ type: "broadcast", event: "mostrar", payload: m });
     },
-    assinar({ aoMensagem, aoApagarMensagem, aoObjeto, aoApagarObjeto, aoStatus, aoReconectar, aoPing, aoMostrar }) {
+    assinar({ aoMensagem, aoApagarMensagem, aoObjeto, aoApagarObjeto, aoStatus, aoReconectar, aoPing, aoMostrar, aoEfeito }) {
       const canal = supabase
         .channel(espaco.canal, { config: { broadcast: { self: false } } })
         .on("broadcast", { event: "ping" }, ({ payload }) => { if (payload) aoPing?.(payload); })
+        .on("broadcast", { event: "efeito" }, ({ payload }) => { if (payload) aoEfeito?.(payload); })
         .on("broadcast", { event: "mostrar" }, ({ payload }) => { const m = normalizarMostrar(payload); if (m) aoMostrar?.(m); })
         .on("postgres_changes", { event: "*", schema: "public", table: TABELA_MENSAGENS }, (payload) => {
           if (payload.eventType === "DELETE") { if (payload.old?.id) aoApagarMensagem?.(payload.old.id); }
@@ -1072,8 +1077,9 @@ function conexaoLocal(espaco) {
       avisar({ tipo: "apagarObjeto", id });
     },
     async enviarPing(ping) { avisar({ tipo: "ping", ping }); },
+    async enviarEfeito(ef) { avisar({ tipo: "efeito", ef }); },
     async enviarMostrar(m) { avisar({ tipo: "mostrar", m }); },
-    assinar({ aoMensagem, aoApagarMensagem, aoObjeto, aoApagarObjeto, aoStatus, aoPing, aoMostrar }) {
+    assinar({ aoMensagem, aoApagarMensagem, aoObjeto, aoApagarObjeto, aoStatus, aoPing, aoMostrar, aoEfeito }) {
       aoStatus?.("LOCAL");
       if (!temCanal) return () => {};
       const canal = new BroadcastChannel(espaco.canal);
@@ -1084,6 +1090,7 @@ function conexaoLocal(espaco) {
         else if (ev.tipo === "objeto") aoObjeto?.(ev.obj);
         else if (ev.tipo === "apagarObjeto") aoApagarObjeto?.(ev.id);
         else if (ev.tipo === "ping") aoPing?.(ev.ping);
+        else if (ev.tipo === "efeito") aoEfeito?.(ev.ef);
         else if (ev.tipo === "mostrar") { const m = normalizarMostrar(ev.m); if (m) aoMostrar?.(m); }
       };
       canal.addEventListener("message", ouvir);
@@ -1101,7 +1108,7 @@ function conexaoLocal(espaco) {
 export const CENA_PRINCIPAL = "principal";
 // 07/12: "texto" (ferramenta de texto) e "area" (área de efeito) também
 // são do plano.
-export const TIPOS_DO_TABULEIRO = ["imagem", "traco", "nevoa", "revelado", "config", "descritor", "texto", "area", "parede", "explorado"];
+export const TIPOS_DO_TABULEIRO = ["imagem", "traco", "nevoa", "revelado", "config", "descritor", "texto", "area", "parede", "explorado", "efeito"];
 export function cenaDoObjeto(o) {
   return o?.cena || CENA_PRINCIPAL;
 }
@@ -1624,7 +1631,7 @@ export function pingsVivos(pings, agora = Date.now()) {
 
 // Sistemas de mesa: Point (3d10 por sucessos) e DoD (Skyfall, d20).
 export const SISTEMA_POINT = { id: "point", dados: "sucesso", condicoes: CONDICOES, descritores: true, espaco: ESPACO_POINT, prefixo: "point-mesa" };
-export const SISTEMA_DOD = { id: "dod", dados: "d20", condicoes: CONDICOES_SKYFALL, descritores: false, espaco: ESPACO_DOD, prefixo: "dod-mesa" };
+export const SISTEMA_DOD = { id: "dod", dados: "d20", condicoes: CONDICOES_SKYFALL, descritores: false, espaco: ESPACO_DOD, prefixo: "dod-mesa", efeitos: true };
 
 
 // ---- Tokens personalizados (08/12) -----------------------------------

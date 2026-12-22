@@ -1185,7 +1185,7 @@ export const ALQUIMIA = [
     feridas: 0,
     superficial: false,
     emArea: true,
-    efeito: "Explode na zona alvo. Rola o ataque; cada sucesso líquido deixa 1 carga em cada alvo atingido. Ao chegar a 2 cargas, o alvo descarrega um ataque extra de 2 dados. Aliados na zona também são atingidos.",
+    efeito: "Explode na zona alvo e rola o ataque contra cada alvo atingido. Quem lança ganha Carga 2 (+1 nos próximos 2 dados que rolar). Aliados na zona também são atingidos.",
   },
 ];
 
@@ -1285,8 +1285,8 @@ export const CONSTRUCTO = [
     custoManaQuebrada: 2,
     descritoresConcedidos: ["magia", "carga_2"],
     integridade: 2,
-    funcoes: ["Disparo carregado: ataque mágico que deixa Carga 2.", "Ponto de conjuração: magias do dono lançadas a partir dela custam 1 MP a menos."],
-    magiaUnica: "Corrente Elétrica (2 MP): atinge dois alvos na zona, ambos recebem Carga 1.",
+    funcoes: ["Disparo carregado: ataque mágico com Carga 2 (o dono ganha +1 nos próximos 2 dados).", "Ponto de conjuração: magias do dono lançadas a partir dela custam 1 MP a menos."],
+    magiaUnica: "Corrente Elétrica (2 MP): atinge dois alvos na zona, com Carga 1.",
   },
 ];
 

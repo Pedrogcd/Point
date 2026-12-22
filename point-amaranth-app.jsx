@@ -30,6 +30,7 @@ import {
   diceAtaqueFisico, diceAtaqueMagico, diceBaseMagica, extraDeManaMagica, aplicarFerimentos,
   contagemOficiosMagicos, diceRecuperacaoMana,
   descritoresEfetivosDoAtaque, LIMIAR_SUCESSO, LIMIAR_BLINDADO, resolveAtaqueEmArea,
+  aplicarCargasNaRolagem, cargasDepoisDaRolagem,
 } from "./engine.js";
 import {
   MAGIAS, getMagiaPorId, DISCIPLINAS, getDisciplinaPorId, nomeDaDisciplina, MAX_DISCIPLINAS, BONUS_GRAU_POR_OFICIO, ENCANTAMENTOS, getEncantamentoPorId,
@@ -6644,7 +6645,9 @@ export function CharacterSheet({ character, onBack, onEdit, onRequestDelete, onR
   // lastRoll && (...)}`) e duracaoRolagem (rolagemAnimada.js).
   function roll() {
     if (rolling || animatingIndex !== null) return;
-    const result = rollSuccessDice(totalDice, successThreshold);
+    // 22/12 (Carga): cargas guardadas dão +1 nos primeiros dados do teste.
+    const result = aplicarCargasNaRolagem(rollSuccessDice(totalDice, successThreshold), successThreshold, character.cargas);
+    if (result.cargasUsadas && onUpdateCharacter) onUpdateCharacter(character.id, { cargas: cargasDepoisDaRolagem(character.cargas, result.cargasUsadas, 0) });
     setLastRoll(result);
     if (reducedMotion) {
       setHistory((h) => [{ ...result, attr: rollAttr, prof: rollProf, id: Date.now() }, ...h].slice(0, 6));
@@ -6681,14 +6684,15 @@ export function CharacterSheet({ character, onBack, onEdit, onRequestDelete, onR
     const totalDiceAtaque = diceAtaqueFisico(characterEfetivo, ataqueAtributo, ataqueProf, 0) + (ataqueDadosExtras || 0) + estilo.dadosExtras;
     // descritoresEfetivosDoAtaque soma a Queimadura concedida pelo PERSONAGEM
     // (Encantamento Flamejante, 19/10) às características escolhidas aqui.
-    consumirEstilo();
     const r = resolveAtaque({
       attacker: characterEfetivo, defender: ataqueAlvoSintetico,
       totalDiceAtaque, descritoresAtaque: descritoresEfetivosDoAtaque(characterEfetivo, { descritores: estilo.descritores }),
       feridas: 1, superficial: false,
       totalDiceDefesaManual: ataqueDadosDefesa,
       defesaAtributo: ataqueTipoDefesa === "esquiva" ? "destreza" : ataqueTipoDefesa === "bloqueio" ? "forca" : undefined,
+      cargasDoAtacante: character.cargas || 0,
     });
+    consumirEstilo(r.carga ? { cargas: r.carga.cargasDepois } : null);
     setAtaqueResult(r);
     const atkNome = `${ATRIBUTOS_GERAIS_LIST.find((a) => a.key === ataqueAtributo)?.label || ataqueAtributo} + ${PROFICIENCIAS_LIST.find((p) => p.key === ataqueProf)?.label || ataqueProf}`;
     setAtaqueHistory((h) => [{ ...r, atkNome, id: Date.now() }, ...h].slice(0, 6));
@@ -6724,6 +6728,7 @@ export function CharacterSheet({ character, onBack, onEdit, onRequestDelete, onR
         totalDiceAtaque, descritoresAtaque: descritoresEfetivosDoAtaque(characterEfetivo, { ...magiaSelecionada, descritores: estilo.descritores }),
         feridas: magiaSelecionada.feridas || 1, superficial: !!magiaSelecionada.superficial,
         limiarOverride: limiarMagia, totalDiceDefesaManual: ataqueDadosDefesa,
+        cargasDoAtacante: character.cargas || 0,
       });
     }
     const rolagemRecuperacao = rollSuccessDice(diceRecuperacaoMana(characterEfetivo, manaGasta), LIMIAR_SUCESSO);
@@ -6734,6 +6739,7 @@ export function CharacterSheet({ character, onBack, onEdit, onRequestDelete, onR
     const mpAtual = character.mp || { current: 0, max: 3 };
     onUpdateCharacter(character.id, {
       ...(estiloConsumido || {}),
+      ...(resultadoAtaque?.carga ? { cargas: resultadoAtaque.carga.cargasDepois } : {}),
       mp: {
         ...mpAtual,
         current: Math.max(0, mpAtual.current - manaGasta),
@@ -7392,6 +7398,7 @@ export function CharacterSheet({ character, onBack, onEdit, onRequestDelete, onR
                   {" "}Sucesso se dado &gt; {successThreshold} (padrão: bate 6 = sucesso; um 10 natural sempre conta).
                 </div>
 
+                <CargasGuardadas character={character} onUpdateCharacter={onUpdateCharacter} />
                 <Btn
                   variant="primary" onClick={roll} disabled={rolling || animatingIndex !== null}
                   style={{ width: "100%", justifyContent: "center", padding: "10px 16px", fontSize: 13.5 }}
@@ -7448,6 +7455,7 @@ export function CharacterSheet({ character, onBack, onEdit, onRequestDelete, onR
                           {lastRoll.successes} sucesso{lastRoll.successes === 1 ? "" : "s"} · {attrLabel} + {profLabel}
                           {lastRoll.criticos > 0 && ` · ${lastRoll.criticos} crítico${lastRoll.criticos > 1 ? "s" : ""}`}
                           {lastRoll.superSucesso && " · SUPER SUCESSO"}
+                          {lastRoll.cargasUsadas > 0 && ` · Carga: +1 em ${lastRoll.cargasUsadas} dado${lastRoll.cargasUsadas === 1 ? "" : "s"}`}
                         </div>
                         <div style={{ fontFamily: "'Cinzel', serif", fontSize: 28, color: BRASS_BRIGHT, fontWeight: 700 }}>{lastRoll.successes}</div>
                         <div style={{ fontSize: 9.5, color: MUTED, fontStyle: "italic", marginTop: 2 }}>
@@ -7549,6 +7557,7 @@ export function CharacterSheet({ character, onBack, onEdit, onRequestDelete, onR
                   Sucessos líquidos = sucessos do ataque − sucessos da defesa (mínimo 0). Preciso N tira N dados de quem esquiva; Esmagador N, de quem bloqueia. Agravante se sucessos líquidos ≥ Vigor do alvo (grau cheio, Letal reduz em 1); senão, superficial.
                 </div>
 
+                <CargasGuardadas character={character} onUpdateCharacter={onUpdateCharacter} />
                 <Btn variant="primary" onClick={rollAtaque} style={{ width: "100%", justifyContent: "center", padding: "10px 16px", fontSize: 13.5 }}>
                   <Swords size={15} /> Rolar ataque
                 </Btn>
@@ -7639,6 +7648,7 @@ export function CharacterSheet({ character, onBack, onEdit, onRequestDelete, onR
                   Mana atual: {manaAtual}/{computeMaxMana(character)}{manaInsuficiente ? " — mana insuficiente pra conjurar" : ""}. Usa o mesmo alvo sintético da aba Ataque.
                 </div>
 
+                <CargasGuardadas character={character} onUpdateCharacter={onUpdateCharacter} />
                 <Btn variant="primary" onClick={castMagia} disabled={manaInsuficiente || magiaSelecionada?.placeholder} style={{ width: "100%", justifyContent: "center", padding: "10px 16px", fontSize: 13.5 }}>
                   <Sparkles size={15} /> Conjurar
                 </Btn>
@@ -8897,7 +8907,32 @@ function AnimatedDiceRow({ dice, limiar, sortudoAplicado, sortudoAplicados, azar
 // ataque igual ao modo Ataque da ficha (Atributo + Proficiência + extras +
 // características, contra um alvo sintético). Mesmo motor (resolveAtaque),
 // com os graus efetivos. `onPublicar(r, rotulo)` manda o resultado pro chat.
-export function PainelAtaqueRapido({ character, onPublicar }) {
+// 22/12 (Pedro): Carga N dá +1 nos próximos N dados de quem usa. Linha
+// do resultado e quadrinho das cargas guardadas na ficha.
+export function textoDaCarga(carga) {
+  if (!carga) return "";
+  const partes = [];
+  if (carga.cargasUsadas) partes.push(`+1 em ${carga.cargasUsadas} dado${carga.cargasUsadas === 1 ? "" : "s"} desta rolagem`);
+  if (carga.cargasGanhas) partes.push(`ganhou ${carga.cargasGanhas} carga${carga.cargasGanhas === 1 ? "" : "s"}`);
+  return `Carga: ${partes.join(", ")} (guardadas: ${carga.cargasDepois})`;
+}
+
+function CargasGuardadas({ character, onUpdateCharacter }) {
+  const n = Math.max(0, Number(character?.cargas) || 0);
+  const mudar = (v) => onUpdateCharacter?.(character.id, { cargas: Math.max(0, v) });
+  const bt = { fontSize: 11, padding: "1px 8px", borderRadius: 6, border: `1px solid ${LINE}`, background: "transparent", color: MUTED, cursor: "pointer" };
+  return (
+    <div data-cargas-guardadas={n} style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap", fontSize: 11, color: n ? "#5C86B0" : MUTED, fontFamily: "'IBM Plex Mono', monospace", margin: "0 0 8px" }}>
+      <span>Cargas: {n}{n ? ` (+1 nos próximos ${n} dado${n === 1 ? "" : "s"})` : ""}</span>
+      {onUpdateCharacter && <>
+        <button type="button" aria-label="Tirar uma carga" style={bt} onClick={() => mudar(n - 1)} disabled={!n}>−</button>
+        <button type="button" aria-label="Pôr uma carga" style={bt} onClick={() => mudar(n + 1)}>+</button>
+      </>}
+    </div>
+  );
+}
+
+export function PainelAtaqueRapido({ character, onPublicar, onAtualizar = null }) {
   const efetivo = useMemo(() => comGrausEfetivos(character).character, [character]);
   const [atributo, setAtributo] = useState("destreza");
   const [prof, setProf] = useState("combateCorpoACorpo");
@@ -8919,7 +8954,9 @@ export function PainelAtaqueRapido({ character, onPublicar }) {
       feridas: 1, superficial: false,
       totalDiceDefesaManual: dadosDefesa,
       defesaAtributo: tipoDefesa === "esquiva" ? "destreza" : tipoDefesa === "bloqueio" ? "forca" : undefined,
+      cargasDoAtacante: onAtualizar ? (character.cargas || 0) : 0,
     });
+    if (r.carga && onAtualizar) onAtualizar({ cargas: r.carga.cargasDepois });
     setResultado(r);
     const conta = `${ATRIBUTOS_GERAIS_LIST.find((a) => a.key === atributo)?.label} + ${PROFICIENCIAS_LIST.find((p) => p.key === prof)?.label}${extras ? ` + ${extras}d10` : ""}`;
     const nomesCaracs = caracs.map((id) => `[${DESCRITOR_INFO[id]?.label || id}]`).join(" ");
@@ -9078,9 +9115,7 @@ function AttackResultPanel({ result, emptyMessage = "Escolha um ataque à esquer
           )}
           {carga && (
             <div style={{ marginTop: 6, fontSize: 11, color: "#5C86B0", fontFamily: "'IBM Plex Mono', monospace" }}>
-              {carga.descarregou
-                ? `Carga: descarregou! ${carga.descarga.dados}d10, ${carga.descarga.sucessos} sucesso${carga.descarga.sucessos === 1 ? "" : "s"}, ${carga.descarga.tipoFerimento ? `ferimento ${carga.descarga.tipoFerimento === "agravante" ? "AGRAVANTE" : "superficial"} ×${carga.descarga.feridas}` : "sem ferimento"}`
-                : `Carga: ${carga.cargasAntes} → ${carga.cargasDepois} (precisa de ${carga.grauAtaque} pra descarregar)`}
+              {textoDaCarga(carga)}
             </div>
           )}
           {drenante && (

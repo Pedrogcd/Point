@@ -107,8 +107,8 @@
       "temN": true,
       "tipo": "Efeito extra",
       "status": "Definido",
-      "resumo": "Cada sucesso líquido deixa 1 carga; ao chegar a N descarrega.",
-      "regra": "Cada sucesso líquido do ataque deixa 1 carga no alvo. Quando as cargas chegam a N (o N do ataque que acabou de carregar), descarrega: N dados extras (6+, sem defesa), cada sucesso é 1 ferimento, agravante se os sucessos forem iguais ou maiores que o Vigor. As cargas zeram e persistem até a descarga ou o descanso longo.",
+      "resumo": "Quem usa ganha N cargas: +1 nos próximos N dados que rolar.",
+      "regra": "Quem usa um ataque ou habilidade com Carga N ganha N cargas. Cada carga dá +1 em um dos próximos dados que essa pessoa rolar, a partir da rolagem seguinte. Carga de fontes diferentes soma os N. Regra de 22/12/2026, substitui a carga no alvo com descarga.",
       "usadoEm": "Descarga Elétrica, Encantamento Elétrico, Bomba Elétrica, Torre Elétrica",
       "linkEmTextoLivre": true
     },

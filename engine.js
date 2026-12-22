@@ -1373,41 +1373,35 @@ export function resolveEnvenenamento({ defender, descritoresAtaque = [], sucesso
   };
 }
 
-// Descritor "Carga N" (21/10, docs/ATUALIZACAO_21-10.md seção 5 + planilha,
-// aba "Descritores novos"): NÃO rola dados próprios na aplicação — cada
-// SUCESSO LÍQUIDO do ataque principal (o mesmo `sucessosLiquidosAtaque` que
-// vira ferimento) deixa 1 carga no alvo (estado persistido, ver
-// character.cargas). Quando as cargas (já somando as desta aplicação)
-// chegam ao N do ataque que ACABOU de carregar (não a um N diferente de
-// uma carga anterior), descarrega: N dados extras a 6+, SEM rolagem de
-// defesa, cada sucesso = 1 ferimento (agravante se >= Vigor do alvo, grau
-// cheio; Letal/Resistente do MESMO ataque que descarregou valem, mesma
-// fórmula de determinarFerimento). As cargas voltam a 0 ao descarregar (ou
-// ficam no alvo até lá / até o descanso longo). "Quem pôs a última carga
-// faz a descarga" (texto do Pedro) já é automático aqui: quem chama
-// resolveCarga é sempre o atacante do golpe que disparou o gatilho.
-export function resolveCarga({ defender, descritoresAtaque = [], sucessosLiquidosAtaque, cargasAtuais = 0 }) {
+// Descritor "Carga N" — regra nova de 22/12/2026 (Pedro), substitui a de
+// 21/10 (cargas no alvo + descarga). Quem usa um ataque/habilidade com
+// Carga N ganha N cargas; cada carga dá +1 num dos PRÓXIMOS dados que essa
+// pessoa rolar (a partir da rolagem seguinte, nunca a própria). Fontes
+// diferentes somam (grauCarga). As cargas guardadas ficam em
+// character.cargas.
+// Devolve null se o ataque não tem Carga.
+export function resolveCarga({ descritoresAtaque = [] } = {}) {
   const grau = grauCarga(descritoresAtaque);
-  if (grau <= 0 || !sucessosLiquidosAtaque || sucessosLiquidosAtaque < 1) return null;
-  const cargasDepoisDeAcumular = cargasAtuais + sucessosLiquidosAtaque;
-  if (cargasDepoisDeAcumular < grau) {
-    return {
-      grauAtaque: grau, cargasAntes: cargasAtuais, cargasAdicionadas: sucessosLiquidosAtaque,
-      cargasDepois: cargasDepoisDeAcumular, descarregou: false, descarga: null,
-    };
-  }
-  const rolagem = rollSuccessDice(grau, LIMIAR_SUCESSO);
-  const letal = descritoresAtaque.includes("letal");
-  const resistente = temDescritor(defender, "resistente");
-  const vigorGrauCheio = grauNumero(getAttrGrade(defender, "vigor"));
-  const tipoFerimento = determinarFerimento({
-    sucessosLiquidos: rolagem.successes, vigorGrauCheio, letal, resistente, superficialForcado: false,
-  });
-  return {
-    grauAtaque: grau, cargasAntes: cargasAtuais, cargasAdicionadas: sucessosLiquidosAtaque,
-    cargasDepois: 0, descarregou: true,
-    descarga: { dados: grau, rolagem, sucessos: rolagem.successes, tipoFerimento, feridas: tipoFerimento ? rolagem.successes : 0 },
-  };
+  if (grau <= 0) return null;
+  return { grauAtaque: grau, cargasGanhas: grau };
+}
+
+// Aplica as cargas guardadas numa rolagem já feita: +1 nos primeiros
+// `cargas` dados (na ordem rolada), um por carga. O dado mostrado fica no
+// máximo 10; crítico continua sendo só o 10 natural. Devolve a rolagem
+// recontada e quantas cargas foram gastas.
+export function aplicarCargasNaRolagem(resultado, limiar, cargas = 0) {
+  const n = Math.max(0, Math.floor(Number(cargas) || 0));
+  if (!n || !resultado?.dice?.length) return { ...resultado, cargasUsadas: 0 };
+  const usadas = Math.min(n, resultado.dice.length);
+  const dice = resultado.dice.map((d, i) => (i < usadas ? Math.min(10, d + 1) : d));
+  const successes = dice.filter((d) => d === 10 || d > limiar).length;
+  return { ...resultado, dice, dadosAntesDaCarga: resultado.dice, successes, superSucesso: successes >= 3, cargasUsadas: usadas };
+}
+
+// Cargas depois de uma rolagem: gasta as usadas e soma as ganhas agora.
+export function cargasDepoisDaRolagem(cargasAntes = 0, usadas = 0, ganhas = 0) {
+  return Math.max(0, (Number(cargasAntes) || 0) - (Number(usadas) || 0)) + (Number(ganhas) || 0);
 }
 
 // Descritor "Drenante" (21/10, docs/ATUALIZACAO_21-10.md seção 5): com >=1
@@ -1449,10 +1443,18 @@ export function resolveDrenante({ defender, descritoresAtaque = [], sucessosLiqu
 // limiarAtaque (Blindado/Perfurante) e usa o valor direto. `totalDiceDefesaManual`
 // repassa pra resolveRolagemDefesa (ver lá) — usado pela aba "Ataque", que
 // trocou "atributo de defesa + grau" por um número direto de dados.
+// Resumo da Carga de um ataque: cargas antes, usadas nesta rolagem, ganhas
+// e depois. null quando nada muda (sem cargas e sem Carga no ataque).
+function cargaDoAtaque(descritoresAtaque, cargasAntes = 0, usadas = 0) {
+  const ganhas = resolveCarga({ descritoresAtaque })?.cargasGanhas || 0;
+  if (!ganhas && !usadas) return null;
+  return { cargasAntes: cargasAntes || 0, cargasUsadas: usadas || 0, cargasGanhas: ganhas, cargasDepois: cargasDepoisDaRolagem(cargasAntes, usadas, ganhas) };
+}
+
 export function resolveAtaque({
   attacker, defender, tipoAtaque, totalDiceAtaque, descritoresAtaque = [], defesaAtributo,
   feridas = 1, superficial = false, limiarOverride, totalDiceDefesaManual,
-  cargasAtuais = 0, envenenamentoLimiteAtual = 0, envenenamentoFeridasAtuais = 0,
+  cargasDoAtacante = 0, envenenamentoLimiteAtual = 0, envenenamentoFeridasAtuais = 0,
   sangramentoLimiteAtual = 0, sangramentoFeridasAtuais = 0,
 }) {
   const limiar = limiarOverride != null ? limiarOverride : limiarAtaque({ atacante: attacker, defensor: defender, descritoresAtaque });
@@ -1467,6 +1469,8 @@ export function resolveAtaque({
   if (temDescritor(defender, "azarado")) {
     rolagemAtaque = aplicarAzarado(rolagemAtaque, limiar, fontesDoDescritor(defender, "azarado"));
   }
+  // 22/12: cargas guardadas de quem ataca dão +1 nos primeiros dados.
+  rolagemAtaque = aplicarCargasNaRolagem(rolagemAtaque, limiar, cargasDoAtacante);
   const rolagemDefesa = resolveRolagemDefesa({ defensor: defender, defesaAtributo, descritoresAtaque, ehMagia, totalDiceManual: totalDiceDefesaManual });
   const sucessosLiquidos = Math.max(0, rolagemAtaque.successes - rolagemDefesa.successes);
   const letal = descritoresAtaque.includes("letal");
@@ -1484,7 +1488,7 @@ export function resolveAtaque({
     descritoresAtaque, sucessosLiquidosAtaque: sucessosLiquidos,
     limiteAtual: sangramentoLimiteAtual, feridasAtuais: sangramentoFeridasAtuais,
   });
-  const carga = resolveCarga({ defender, descritoresAtaque, sucessosLiquidosAtaque: sucessosLiquidos, cargasAtuais });
+  const carga = cargaDoAtaque(descritoresAtaque, cargasDoAtacante, rolagemAtaque.cargasUsadas);
   const drenante = resolveDrenante({ defender, descritoresAtaque, sucessosLiquidosAtaque: sucessosLiquidos });
   return {
     limiar, rolagemAtaque, rolagemDefesa, sucessosLiquidos, letal, resistente,
@@ -1503,12 +1507,12 @@ export function resolveAtaque({
 // cada um (default: pede o mesmo pra todos via `defesaAtributo`).
 export function resolveAtaqueEmArea({
   attacker, defenders, tipoAtaque, totalDiceAtaque, descritoresAtaque = [], defesaAtributo, defesaAtributoPorDefensor,
-  feridas = 1, superficial = false, cargasAtuaisPorDefensor,
+  feridas = 1, superficial = false, cargasDoAtacante = 0,
 }) {
   const ehMagia = descritoresAtaque.includes("magia");
   // Mesma regra de resolveAtaque: sortudo_fisico só ativa fora de magia.
   const temSortudoAtacante = sortudoDoAtacante(attacker, descritoresAtaque, ehMagia);
-  const rolagemAtaqueBase = rolarComSortudo(totalDiceAtaque, LIMIAR_SUCESSO, temSortudoAtacante);
+  const rolagemAtaqueBase = aplicarCargasNaRolagem(rolarComSortudo(totalDiceAtaque, LIMIAR_SUCESSO, temSortudoAtacante), LIMIAR_SUCESSO, cargasDoAtacante);
   const resultados = (defenders || []).map((defender) => {
     const limiar = limiarAtaque({ atacante: attacker, defensor: defender, descritoresAtaque });
     const sucessosAtaque = rolagemAtaqueBase.dice.filter((d) => d === 10 || d > limiar).length;
@@ -1520,13 +1524,11 @@ export function resolveAtaqueEmArea({
     const vigorGrauCheio = grauNumero(getAttrGrade(defender, "vigor"));
     const tipoFerimento = determinarFerimento({ sucessosLiquidos, vigorGrauCheio, letal, resistente, superficialForcado: superficial });
     const queimadura = resolveQueimadura({ attacker, defender, descritoresAtaque, sucessosLiquidosAtaque: sucessosLiquidos });
-    const cargasAtuais = cargasAtuaisPorDefensor ? cargasAtuaisPorDefensor(defender) : 0;
-    const carga = resolveCarga({ defender, descritoresAtaque, sucessosLiquidosAtaque: sucessosLiquidos, cargasAtuais });
     const drenante = resolveDrenante({ defender, descritoresAtaque, sucessosLiquidosAtaque: sucessosLiquidos });
     return {
       defender, limiar, sucessosAtaque, rolagemDefesa, sucessosLiquidos, letal, resistente,
-      tipoFerimento, ...ferimentosDoAtaque(tipoFerimento, feridas, descritoresAtaque), queimadura, carga, drenante,
+      tipoFerimento, ...ferimentosDoAtaque(tipoFerimento, feridas, descritoresAtaque), queimadura, drenante,
     };
   });
-  return { rolagemAtaqueBase, resultados };
+  return { rolagemAtaqueBase, resultados, carga: cargaDoAtaque(descritoresAtaque, cargasDoAtacante, rolagemAtaqueBase.cargasUsadas) };
 }

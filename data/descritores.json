@@ -146,7 +146,7 @@
       "tipo": "Efeito extra",
       "status": "Definido",
       "resumo": "Quem usa ganha N cargas: +1 nos próximos N dados que rolar.",
-      "regra": "Quem usa um ataque ou habilidade com Carga N ganha N cargas. Cada carga dá +1 em um dos próximos dados que essa pessoa rolar, a partir da rolagem seguinte (um dado por carga, na ordem rolada; o dado fica no máximo 10 e o crítico continua sendo só o 10 natural). Carga de fontes diferentes soma os N. Regra de 22/12/2026, substitui a carga no alvo com descarga.",
+      "regra": "Quem usa um ataque ou habilidade com Carga N ganha N cargas. Cada carga dá +1 em um dos próximos dados que essa pessoa rolar, a partir da rolagem seguinte (um dado por carga, na ordem rolada; o dado fica no máximo 10 e o crítico continua sendo só o 10 natural). Carga de fontes diferentes soma os N. As cargas guardadas duram até o fim da cena. Regra de 22/12/2026, substitui a carga no alvo com descarga.",
       "usadoEm": "Descarga Elétrica, Encantamento: Carga 2, Bomba Elétrica, Torre Elétrica",
       "linkEmTextoLivre": true,
       "acumulo": "soma"

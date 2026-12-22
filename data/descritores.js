@@ -58,6 +58,9 @@ export function resolverDescritorToken(token) {
     const d = DESCRITORES_POR_ID[ALIAS_BASE[token]];
     return d ? { descritor: d, n: null } : null;
   }
+  // 22/12: "<nome>_mais_N" = "<Nome> +N" (acumula por cima).
+  const mm = /^(.+)_mais_(\d+)$/.exec(token);
+  if (mm && ALIAS_BASE[mm[1]] && DESCRITORES_POR_ID[ALIAS_BASE[mm[1]]]) return { descritor: DESCRITORES_POR_ID[ALIAS_BASE[mm[1]]], n: Number(mm[2]), mais: true };
   const m = /^(.+)_(\d+)$/.exec(token);
   if (m) {
     const base = ALIAS_BASE[m[1]];
@@ -70,7 +73,7 @@ export function resolverDescritorToken(token) {
 // Nome pra exibir um token (com o N, se houver) — "preciso_2" -> "Preciso 2".
 export function nomeDoToken(token) {
   const resolvido = resolverDescritorToken(token);
-  if (resolvido) return resolvido.n != null ? `${resolvido.descritor.nome} ${resolvido.n}` : resolvido.descritor.nome;
+  if (resolvido) return resolvido.n != null ? `${resolvido.descritor.nome} ${resolvido.mais ? "+" : ""}${resolvido.n}` : resolvido.descritor.nome;
   if (DESCRITORES_INTERNOS[token]) return DESCRITORES_INTERNOS[token].label;
   return token;
 }

@@ -486,7 +486,7 @@
      "Sobrevivência",
      "Percepção"
     ],
-    "passiva": "Ao causar o primeiro ferimento da cena, ganha Letal até o fim dela. Se o ataque já tiver Letal, ganha Perfurante. Se o ataque possuir Letal e Perfurante, causa Sangramento 1.",
+    "passiva": "Até causar o primeiro ferimento da cena, ganha Letal +1 (soma com outros Letal que tiver: a ferida é confirmada como se o alvo tivesse −2 de Vigor). Ao causar o primeiro ferimento da cena, ganha Sortudo na defesa até o fim da cena.",
     "descritores": [
      "Letal",
      "Drenante",
@@ -494,7 +494,7 @@
      "Sangramento"
     ],
     "fraqueza": "Precisa começar a ferir; fraco contra alvos que ele não alcança.",
-    "notaPedro": "Pedro 13/11: proposta de 09/11 aprovada (antes Bárbaro Sanguinário); Garras Selvagens, Couro Selvagem e Forma Bestial a definir",
+    "notaPedro": "Pedro 13/11: proposta de 09/11 aprovada (antes Bárbaro Sanguinário); Pedro 22/12 (revisão 4): habilidades definidas",
     "habilidades": [
      {
       "nome": "Fúria",
@@ -517,44 +517,74 @@
       "nota": "Pedro 09/11: custa 1 SP, além de 1x por cena"
      },
      {
-      "nome": "Mordida Selvagem",
+      "id": "mordida-selvagem",
+      "nome": "Sede de Mana",
       "tipo": "Ataque",
       "custo": "1 MP",
       "descritores": "Drenante",
-      "texto": "O ataque ganha Drenante: recupera 1 MP ao causar ferimento. Se já tiver Drenante, recupera 2 MP em vez de 1.",
+      "texto": "O ataque ganha Drenante: recupera 1 MP ao causar ferimento. Se já tiver Drenante, recupera 2 MP em vez de 1. Se estiver em Fúria, o Drenante vale no contato (sucesso de ataque igual ao da defesa).",
       "origem": "Única",
       "geral": false,
-      "nota": ""
+      "nota": "Pedro 22/12 (revisão 4)"
      },
      {
       "nome": "Garras Selvagens",
-      "tipo": "A definir",
-      "custo": "a definir",
-      "descritores": "—",
-      "texto": "Em definição pelo Pedro.",
+      "tipo": "Ataque",
+      "custo": "2 MP (1 MP se já feriu na cena)",
+      "descritores": "Perfurante",
+      "texto": "Passiva: em Fúria, os ataques desarmados ganham Perfurante. Gastando 2 MP, o ataque ganha +1d10; o custo cai para 1 MP se já tiver causado ferimento na cena.",
       "origem": "Única",
       "geral": false,
-      "nota": "Pedro 13/11: nova, a definir"
+      "nota": "Pedro 22/12 (revisão 4)"
      },
      {
-      "nome": "Couro Selvagem",
-      "tipo": "A definir",
-      "custo": "a definir",
-      "descritores": "—",
-      "texto": "Em definição pelo Pedro.",
+      "id": "couro-selvagem",
+      "nome": "Corpo Selvagem",
+      "tipo": "Passiva",
+      "custo": "—",
+      "descritores": "Blindado",
+      "texto": "Em Fúria, ganha Blindado. No primeiro turno de uma cena, +1d10 no ataque e na defesa.",
       "origem": "Única",
       "geral": false,
-      "nota": "Pedro 13/11: nova, a definir"
+      "nota": "Pedro 22/12 (revisão 4)"
      },
      {
       "nome": "Forma Bestial",
       "tipo": "A definir",
-      "custo": "a definir",
+      "custo": "2 MP",
       "descritores": "—",
-      "texto": "Em definição pelo Pedro.",
+      "texto": "Ao entrar em Fúria, pode gastar 2 MP para ganhar Potente Força e Potente Destreza e −1d10 em testes mentais, até o fim da Fúria.",
       "origem": "Única",
       "geral": false,
-      "nota": "Pedro 13/11: nova, a definir"
+      "nota": "Pedro 22/12 (revisão 4)"
+     },
+     {
+      "nome": "Fúria Instintiva",
+      "tipo": "Passiva",
+      "custo": "—",
+      "descritores": "—",
+      "texto": "No primeiro turno de uma cena, pode entrar em Fúria sem gastar 1 SP e ganha Prioridade 1 até causar dano.",
+      "origem": "Única",
+      "geral": false,
+      "nota": "Pedro 22/12 (revisão 4)",
+      "requisito": {
+       "disciplinas": 2,
+       "rotulo": "Técnica avançada"
+      }
+     },
+     {
+      "nome": "Fúria por Sangue",
+      "tipo": "Ataque",
+      "custo": "2 MP",
+      "descritores": "Carga",
+      "texto": "Ao causar dano, entra em Fúria de graça. Se já estiver em Fúria ao causar dano, ganha Carga N, sendo N a quantidade de sucessos do ataque.",
+      "origem": "Única",
+      "geral": false,
+      "nota": "Pedro 22/12 (revisão 4)",
+      "requisito": {
+       "disciplinas": 2,
+       "rotulo": "Técnica avançada"
+      }
      }
     ]
    },
@@ -604,20 +634,20 @@
       "tipo": "Defesa",
       "custo": "2 MP (1x por cena)",
       "descritores": "Resistente, Firme 1",
-      "texto": "Ganha Resistente e Firme 1 por uma cena. Quem já tiver Resistente ou Firme ganha, em troca, 1 ponto de vida temporário; quem já tiver os dois ganha 2.",
+      "texto": "Ganha Resistente e Firme 1 por uma cena. Quem já tiver Resistente ou Firme ganha 1 ponto de vida temporário.",
       "origem": "Única",
       "geral": false,
-      "nota": "Pedro 26/11: 2 MP, 1x por cena, nova redundância"
+      "nota": "Pedro 22/12 (revisão 4)"
      },
      {
       "nome": "Grito de Resistência",
       "tipo": "Suporte",
       "custo": "1 MP",
       "descritores": "Resistente",
-      "texto": "Você ou um aliado na zona ganha Resistente por uma cena. Quem já tiver Resistente ganha, em troca, 1 ponto de vida temporário.",
+      "texto": "Você ou um aliado na zona ganha Resistente +1 até o fim do seu próximo turno.",
       "origem": "Única",
       "geral": false,
-      "nota": ""
+      "nota": "Pedro 22/12 (revisão 4)"
      },
      {
       "nome": "Contra-Atacar a Dor",
@@ -632,12 +662,40 @@
      {
       "nome": "Inabalável",
       "tipo": "Defesa",
-      "custo": "1 MP",
-      "descritores": "Selado 1",
-      "texto": "Não pode ser movido nem derrubado contra a vontade e ganha Selado 1 contra o próximo ataque. Se já tiver Selado, rola +1d10 na defesa.",
+      "custo": "Passiva",
+      "descritores": "Selado +1",
+      "texto": "Em Fúria, ganha Selado +1 e não pode ser movido nem derrubado contra a vontade.",
       "origem": "Única",
       "geral": false,
-      "nota": "Pedro 26/11: renomeada (antes Inamovível)"
+      "nota": "Pedro 22/12 (revisão 4)"
+     },
+     {
+      "nome": "Vigor",
+      "tipo": "Passiva",
+      "custo": "—",
+      "descritores": "—",
+      "texto": "Ganha +1 grau em Vigor (teto 5).",
+      "origem": "Única",
+      "geral": false,
+      "nota": "Pedro 22/12 (revisão 4)",
+      "requisito": {
+       "disciplinas": 2,
+       "rotulo": "Técnica avançada"
+      }
+     },
+     {
+      "nome": "Fúria Resistente",
+      "tipo": "Ataque",
+      "custo": "Passiva",
+      "descritores": "Blindado",
+      "texto": "Ao entrar em Fúria, ganha Blindado que não pode ser ignorado. Se já tiver Blindado, ganha +1 grau nas proficiências Bloqueio, Fortitude e Vontade (teto 5).",
+      "origem": "Única",
+      "geral": false,
+      "nota": "Pedro 22/12 (revisão 4)",
+      "requisito": {
+       "disciplinas": 2,
+       "rotulo": "Técnica avançada"
+      }
      }
     ]
    }

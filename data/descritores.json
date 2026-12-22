@@ -66,7 +66,7 @@
       "tipo": "Ataque",
       "status": "Definido",
       "resumo": "O Vigor do alvo conta −1 para o agravante.",
-      "regra": "Reduz em 1 o Vigor necessário para o ferimento ser agravante (mínimo 1). Letal e Resistente se anulam. Redundância (05/11): se o ataque já tem Letal e uma habilidade ou a raça dá Letal de novo, o ataque causa também Sangramento 1 (teto de Sangramento 2 por ataque vindo de Letal repetido).",
+      "regra": "Reduz em 1 o Vigor necessário para o ferimento ser agravante (mínimo 1). Letal e Resistente se anulam nível a nível. Letal +N (com o \"+\" na frente, 22/12/2026) soma N por cima do Letal que já houver (ex.: Letal e Letal +1 = Vigor −2). Redundância (05/11): se o ataque já tem Letal e uma habilidade ou a raça dá Letal de novo, o ataque causa também Sangramento 1 (teto de Sangramento 2 por ataque vindo de Letal repetido).",
       "usadoEm": "Torrente Mágica, Shin-kay, Katalão, Encantamento: Letal, lâminas, Agressividade Oni, Leonino, Lobo",
       "linkEmTextoLivre": true
     },
@@ -202,11 +202,11 @@
       "temN": false,
       "tipo": "Defesa",
       "status": "Definido",
-      "resumo": "Seu Vigor conta +1 para o agravante, até o 1º agravante da cena.",
-      "regra": "Para decidir se o ferimento é agravante, o Vigor do defensor conta como +1 (vale para qualquer comparação com o Vigor, inclusive a Queimadura), mas só até o primeiro ferimento agravante que ele sofrer na cena; depois o bônus acaba até a cena seguinte (05/11; na ficha, marca \"1º agravante da cena\", zerada no Fim de cena). Não acumula nem muda HP ou dados. Letal e Resistente se anulam.",
+      "resumo": "Seu Vigor conta +1 para o agravante; Resistente +N acumula.",
+      "regra": "Para decidir se o ferimento é agravante, o Vigor do defensor conta como +1 (vale para qualquer comparação com o Vigor, inclusive a Queimadura). Desde 22/12/2026 o bônus não acaba mais no primeiro ferimento agravante da cena. Resistente sem \"+\" não acumula; Resistente +N (com o \"+\" na frente) soma N por cima (ex.: Resistente e Resistente +1 = Vigor +2). Letal e Resistente se anulam nível a nível. Não muda HP nem dados.",
       "usadoEm": "Encantamento: Resistente, Elixir de Vigor, Humanos, Niosh, Reptiliano, Goethiano, armaduras",
       "linkEmTextoLivre": true,
-      "acumulo": "nao-acumula"
+      "acumulo": "nao-acumula (o +N soma)"
     },
     {
       "id": "firme",

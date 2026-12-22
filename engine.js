@@ -907,17 +907,27 @@ export function sortudoDoAtacante(attacker, descritoresAtaque = [], ehMagia = fa
 // aqui, mesmo tratamento de Firme/Selado por serem a mesma categoria de
 // descritor defensivo de armadura com N, mesmo sem entrar explicitamente na
 // lista do documento — decisão minha, ver relatório final).
+// 22/12/2026 (Pedro, revisão 4): descritor com "+" na frente acumula —
+// token `<nome>_mais_N` ("Resistente +1", "Letal +1") soma N por cima do
+// que já houver, qualquer que seja o modo do descritor.
 export function grauDescritorNumerico(descritores, nome, modo = "soma") {
   const ds = descritores || [];
   const regexN = new RegExp(`^${nome}_(\\d+)$`);
+  const regexMais = new RegExp(`^${nome}_mais_(\\d+)$`);
+  let mais = 0;
   const ocorrencias = ds.reduce((lista, d) => {
     if (d === nome) return [...lista, 1];
+    const mm = regexMais.exec(d);
+    if (mm) { mais += parseInt(mm[1], 10); return lista; }
     const m = regexN.exec(d);
     return m ? [...lista, parseInt(m[1], 10)] : lista;
   }, []);
-  if (ocorrencias.length === 0) return 0;
-  return modo === "maior" ? Math.max(...ocorrencias) : ocorrencias.reduce((a, b) => a + b, 0);
+  const base = ocorrencias.length === 0 ? 0 : (modo === "maior" ? Math.max(...ocorrencias) : ocorrencias.reduce((a, b) => a + b, 0));
+  return base + mais;
 }
+// Resistente e Letal (22/12): nível = 1 se tiver o descritor, mais os "+N".
+export function grauResistente(descritores) { return grauDescritorNumerico(descritores, "resistente", "maior"); }
+export function grauLetal(descritores) { return grauDescritorNumerico(descritores, "letal", "maior"); }
 export function grauQueimadura(descritores) { return grauDescritorNumerico(descritores, "queimadura", "soma"); }
 export function grauPreciso(descritores) { return grauDescritorNumerico(descritores, "preciso", "maior"); }
 export function grauEsmagador(descritores) { return grauDescritorNumerico(descritores, "esmagador", "maior"); }
@@ -1237,13 +1247,16 @@ export function ferimentosDoAtaque(tipoFerimento, feridas, descritoresAtaque = [
     : { feridas, agravantes: 0, superficiais: feridas };
 }
 
+// `letal`/`resistente` aceitam booleano (nível 1) ou o nível somado
+// (22/12: Resistente +N e Letal +N acumulam). Um anula o outro nível a
+// nível: Vigor necessário = Vigor + Resistente − Letal (mínimo 1).
 export function determinarFerimento({ sucessosLiquidos, vigorGrauCheio, letal, resistente, superficialForcado }) {
   if (sucessosLiquidos <= 0) return null;
   if (superficialForcado) return "superficial";
+  const nivel = (v) => (v === true ? 1 : Math.max(0, Number(v) || 0));
   const vigorBase = vigorGrauCheio ?? 1;
-  let vigorNecessario = vigorBase;
-  if (letal && !resistente) vigorNecessario = Math.max(1, vigorBase - 1);
-  else if (resistente && !letal) vigorNecessario = vigorBase + 1;
+  const saldo = nivel(resistente) - nivel(letal);
+  const vigorNecessario = saldo >= 0 ? vigorBase + saldo : Math.max(1, vigorBase + saldo);
   return sucessosLiquidos >= vigorNecessario ? "agravante" : "superficial";
 }
 
@@ -1299,8 +1312,8 @@ export function resolveQueimadura({ attacker, defender, descritoresAtaque = [], 
     ? LIMIAR_QUEIMADURA
     : (temDescritor(defender, "blindado") ? LIMIAR_QUEIMADURA_BLINDADO : LIMIAR_QUEIMADURA);
   const rolagem = rollSuccessDice(grau, limiar);
-  const letal = descritoresAtaque.includes("letal");
-  const resistente = temDescritor(defender, "resistente");
+  const letal = grauLetal(descritoresAtaque);
+  const resistente = grauResistente(defender?.descritores);
   const vigorGrauCheio = grauNumero(getAttrGrade(defender, "vigor"));
   const tipoFerimento = determinarFerimento({
     sucessosLiquidos: rolagem.successes, vigorGrauCheio, letal, resistente, superficialForcado: false,
@@ -1473,10 +1486,10 @@ export function resolveAtaque({
   rolagemAtaque = aplicarCargasNaRolagem(rolagemAtaque, limiar, cargasDoAtacante);
   const rolagemDefesa = resolveRolagemDefesa({ defensor: defender, defesaAtributo, descritoresAtaque, ehMagia, totalDiceManual: totalDiceDefesaManual });
   const sucessosLiquidos = Math.max(0, rolagemAtaque.successes - rolagemDefesa.successes);
-  const letal = descritoresAtaque.includes("letal");
+  const letal = grauLetal(descritoresAtaque);
   // 02/12 (Maestria de Estilo): Perfurante repetido ignora também Resistente
   // (marcador interno ignora_resistente, ver data/estilo.js).
-  const resistente = temDescritor(defender, "resistente") && !descritoresAtaque.includes("ignora_resistente");
+  const resistente = descritoresAtaque.includes("ignora_resistente") ? 0 : grauResistente(defender?.descritores);
   const vigorGrauCheio = grauNumero(getAttrGrade(defender, "vigor"));
   const tipoFerimento = determinarFerimento({ sucessosLiquidos, vigorGrauCheio, letal, resistente, superficialForcado: superficial });
   const queimadura = resolveQueimadura({ attacker, defender, descritoresAtaque, sucessosLiquidosAtaque: sucessosLiquidos });
@@ -1491,7 +1504,7 @@ export function resolveAtaque({
   const carga = cargaDoAtaque(descritoresAtaque, cargasDoAtacante, rolagemAtaque.cargasUsadas);
   const drenante = resolveDrenante({ defender, descritoresAtaque, sucessosLiquidosAtaque: sucessosLiquidos });
   return {
-    limiar, rolagemAtaque, rolagemDefesa, sucessosLiquidos, letal, resistente,
+    limiar, rolagemAtaque, rolagemDefesa, sucessosLiquidos, letal: letal > 0, resistente: resistente > 0, nivelLetal: letal, nivelResistente: resistente,
     tipoFerimento, ...ferimentosDoAtaque(tipoFerimento, feridas, descritoresAtaque), queimadura, envenenamento, sangramento, carga, drenante,
   };
 }
@@ -1519,14 +1532,14 @@ export function resolveAtaqueEmArea({
     const atributoDefesa = defesaAtributoPorDefensor ? defesaAtributoPorDefensor(defender) : defesaAtributo;
     const rolagemDefesa = resolveRolagemDefesa({ defensor: defender, defesaAtributo: atributoDefesa, descritoresAtaque, ehMagia });
     const sucessosLiquidos = Math.max(0, sucessosAtaque - rolagemDefesa.successes);
-    const letal = descritoresAtaque.includes("letal");
-    const resistente = temDescritor(defender, "resistente");
+    const letal = grauLetal(descritoresAtaque);
+    const resistente = grauResistente(defender?.descritores);
     const vigorGrauCheio = grauNumero(getAttrGrade(defender, "vigor"));
     const tipoFerimento = determinarFerimento({ sucessosLiquidos, vigorGrauCheio, letal, resistente, superficialForcado: superficial });
     const queimadura = resolveQueimadura({ attacker, defender, descritoresAtaque, sucessosLiquidosAtaque: sucessosLiquidos });
     const drenante = resolveDrenante({ defender, descritoresAtaque, sucessosLiquidosAtaque: sucessosLiquidos });
     return {
-      defender, limiar, sucessosAtaque, rolagemDefesa, sucessosLiquidos, letal, resistente,
+      defender, limiar, sucessosAtaque, rolagemDefesa, sucessosLiquidos, letal: letal > 0, resistente: resistente > 0, nivelLetal: letal, nivelResistente: resistente,
       tipoFerimento, ...ferimentosDoAtaque(tipoFerimento, feridas, descritoresAtaque), queimadura, drenante,
     };
   });

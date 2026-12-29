@@ -4,6 +4,8 @@ description: Mesa das Entrevistadoras. Tamma e Vientra conversam por turnos e gr
 
 Tema: $ARGUMENTS
 
+Se o tema for "registre minhas respostas", não faça turnos: siga só a seção "Respostas", abaixo, e pare.
+
 Você é o orquestrador; não fale como as personagens. Chame os subagentes tamma e vientra, em turnos alternados começando pela Tamma.
 
 Onde fica cada arquivo, dentro da pasta "Mesa das Entrevistadoras":

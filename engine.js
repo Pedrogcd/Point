@@ -972,6 +972,15 @@ export function grauLento(descritores) { return grauDescritorNumerico(descritore
 // ferimento superficial do ataque se os sucessos líquidos do ataque forem
 // menores que N. O agravante continua valendo. Vale o maior N entre fontes.
 export function grauSuperBlindado(descritores) { return grauDescritorNumerico(descritores, "super_blindado", "maior"); }
+// 29/12 (Pedro: "anula todos"): com o ataque abaixo de N, também some o
+// superficial de Queimadura, Envenenamento e Sangramento do mesmo ataque.
+export function superBlindadoNosExtras(extra, sucessosLiquidos, n) {
+  if (!extra || !n || sucessosLiquidos >= n) return extra;
+  if ("aplicouFerimento" in extra) {
+    return extra.aplicouFerimento ? { ...extra, aplicouFerimento: false, feridasDepois: extra.feridasAntes, superBlindado: true } : extra;
+  }
+  return extra.tipoFerimento === "superficial" ? { ...extra, tipoFerimento: null, feridas: 0, superBlindado: true } : extra;
+}
 export function aplicarSuperBlindado(ferimentos, sucessosLiquidos, n) {
   if (!n || sucessosLiquidos >= n || !ferimentos.superficiais) return { ...ferimentos, superBlindadoIgnorou: 0 };
   const ignorou = ferimentos.superficiais;
@@ -1570,20 +1579,21 @@ export function resolveAtaque({
   const resistente = descritoresAtaque.includes("ignora_resistente") ? 0 : grauResistente(defender?.descritores);
   const vigorGrauCheio = grauNumero(getAttrGrade(defender, "vigor"));
   const tipoFerimento = determinarFerimento({ sucessosLiquidos, vigorGrauCheio, letal, resistente, superficialForcado: superficial });
-  const queimadura = resolveQueimadura({ attacker, defender, descritoresAtaque, sucessosLiquidosAtaque: sucessosLiquidos });
-  const envenenamento = resolveEnvenenamento({
+  const superBlindado = grauSuperBlindado(defender?.descritores);
+  const queimadura = superBlindadoNosExtras(resolveQueimadura({ attacker, defender, descritoresAtaque, sucessosLiquidosAtaque: sucessosLiquidos }), sucessosLiquidos, superBlindado);
+  const envenenamento = superBlindadoNosExtras(resolveEnvenenamento({
     defender, descritoresAtaque, sucessosLiquidosAtaque: sucessosLiquidos,
     limiteAtual: envenenamentoLimiteAtual, feridasAtuais: envenenamentoFeridasAtuais,
-  });
-  const sangramento = resolveSangramento({
+  }), sucessosLiquidos, superBlindado);
+  const sangramento = superBlindadoNosExtras(resolveSangramento({
     descritoresAtaque, sucessosLiquidosAtaque: sucessosLiquidos,
     limiteAtual: sangramentoLimiteAtual, feridasAtuais: sangramentoFeridasAtuais,
-  });
+  }), sucessosLiquidos, superBlindado);
   const carga = cargaDoAtaque(descritoresAtaque, cargasDoAtacante, rolagemAtaque.cargasUsadas);
   const drenante = resolveDrenante({ defender, descritoresAtaque, sucessosLiquidosAtaque: sucessosLiquidos });
   return {
     limiar, dadoFurtivo, vantagem, rolagemAtaque, rolagemDefesa, sucessosLiquidos, letal: letal > 0, resistente: resistente > 0, nivelLetal: letal, nivelResistente: resistente,
-    tipoFerimento, ...aplicarSuperBlindado({ tipoFerimento, ...ferimentosDoAtaque(tipoFerimento, feridas, descritoresAtaque) }, sucessosLiquidos, grauSuperBlindado(defender?.descritores)), queimadura, envenenamento, sangramento, carga, drenante,
+    tipoFerimento, ...aplicarSuperBlindado({ tipoFerimento, ...ferimentosDoAtaque(tipoFerimento, feridas, descritoresAtaque) }, sucessosLiquidos, superBlindado), queimadura, envenenamento, sangramento, carga, drenante,
   };
 }
 
@@ -1617,7 +1627,7 @@ export function resolveAtaqueEmArea({
     const resistente = grauResistente(defender?.descritores);
     const vigorGrauCheio = grauNumero(getAttrGrade(defender, "vigor"));
     const tipoFerimento = determinarFerimento({ sucessosLiquidos, vigorGrauCheio, letal, resistente, superficialForcado: superficial });
-    const queimadura = resolveQueimadura({ attacker, defender, descritoresAtaque, sucessosLiquidosAtaque: sucessosLiquidos });
+    const queimadura = superBlindadoNosExtras(resolveQueimadura({ attacker, defender, descritoresAtaque, sucessosLiquidosAtaque: sucessosLiquidos }), sucessosLiquidos, grauSuperBlindado(defender?.descritores));
     const drenante = resolveDrenante({ defender, descritoresAtaque, sucessosLiquidosAtaque: sucessosLiquidos });
     return {
       defender, limiar, sucessosAtaque, rolagemDefesa, sucessosLiquidos, letal: letal > 0, resistente: resistente > 0, nivelLetal: letal, nivelResistente: resistente,

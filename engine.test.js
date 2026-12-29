@@ -1938,3 +1938,18 @@ describe("Super Blindado N (29/12)", async () => {
     assert.equal(grauSuperBlindado(["blindado"]), 0);
   });
 });
+
+describe("Super Blindado anula todos os superficiais (29/12)", async () => {
+  const { superBlindadoNosExtras } = await import("./engine.js");
+  it("tira o superficial de Envenenamento/Sangramento e de Queimadura", () => {
+    const ven = superBlindadoNosExtras({ aplicouFerimento: true, feridasAntes: 0, feridasDepois: 1 }, 2, 3);
+    assert.deepEqual([ven.aplicouFerimento, ven.feridasDepois, ven.superBlindado], [false, 0, true]);
+    const q = superBlindadoNosExtras({ tipoFerimento: "superficial", feridas: 2 }, 1, 3);
+    assert.deepEqual([q.tipoFerimento, q.feridas], [null, 0]);
+  });
+  it("não mexe no agravante nem com ataque de N sucessos ou mais", () => {
+    assert.equal(superBlindadoNosExtras({ tipoFerimento: "agravante", feridas: 2 }, 1, 3).feridas, 2);
+    assert.equal(superBlindadoNosExtras({ aplicouFerimento: true, feridasAntes: 0, feridasDepois: 1 }, 3, 3).aplicouFerimento, true);
+    assert.equal(superBlindadoNosExtras(null, 1, 3), null);
+  });
+});

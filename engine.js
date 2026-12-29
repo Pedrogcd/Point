@@ -854,12 +854,12 @@ export function rolarComSortudo(totalDice, limiar, temSortudo) {
 // de aplicar os dois descritores em sequência.
 // 15/12/2026: Azarado N re-rola os N primeiros sucessos (cada dado uma vez).
 // 29/12/2026 (Pedro), substitui a regra acima: o Azarado só re-rola o
-// sucesso que superou o limite em até 2 — com sucesso em 6+, re-rola o 7 e
-// o 8 (o 6, o 9 e o 10 ficam). Azarado N pega os N primeiros desses. Dado
+// sucesso "por pouco" — com sucesso em 6+, re-rola o 6 ou o 7 (o 8, o 9 e o
+// 10 ficam; Pedro trocou de 7/8 para 6/7 no mesmo dia). Azarado N pega os N primeiros desses. Dado
 // re-rolado não é re-rolado de novo: o próximo Azarado passa ao próximo
 // dado. Sortudo e Azarado se cancelam (ver cancelarSortudoAzarado).
 export function dadoAlvoDoAzarado(d, limiar) {
-  return d === limiar + 2 || d === limiar + 3;
+  return d === limiar + 1 || d === limiar + 2;
 }
 export function cancelarSortudoAzarado(sortudo = 0, azarado = 0) {
   const s = Math.max(0, Number(sortudo) || 0), a = Math.max(0, Number(azarado) || 0);

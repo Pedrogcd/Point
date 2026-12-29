@@ -62,7 +62,7 @@ export function rolarDados(dados, alvo = ALVO_PADRAO, aleatorio = Math.random) {
 // Os descritores escritos na mensagem (ex.: "[Sortudo]", "[Lento 1]") mudam
 // a rolagem de d10 do chat, como no motor da ficha:
 // - Sortudo N: re-rola os N primeiros 1 ou 2. Azarado N: re-rola os N
-//   primeiros sucessos que superaram o alvo em até 2 (alvo 6: o 7 e o 8) e
+//   primeiros sucessos por pouco (alvo 6: o 6 ou o 7) e
 //   fica com o novo. Acumulam e se cancelam um por um (29/12).
 // - Lento N, Preciso N, Esmagador N: N dados a menos (Preciso/Esmagador:
 //   marcar só quando o alvo tem Ágil/Firme, regra de 29/12).
@@ -124,7 +124,7 @@ export function rolarComModificadores(dados, alvo = ALVO_PADRAO, mods = [], alea
     }
   };
   rerrolar(p.sortudo, (d) => d === 1 || d === 2, "Sortudo");
-  rerrolar(p.azarado, (d) => d === p.alvo + 1 || d === p.alvo + 2, "Azarado");
+  rerrolar(p.azarado, (d) => d === p.alvo || d === p.alvo + 1, "Azarado");
   return {
     faces, alvo: p.alvo, sucessos: contaSucessos(faces, p.alvo) + p.garantidos + p.bonus, criticos: faces.filter((d) => d === 10).length,
     garantidos: p.garantidos, bonus: p.bonus, trocas, mods: p.notas, dadosBase: p.dadosBase,

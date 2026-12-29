@@ -461,12 +461,12 @@
           "icone": "neutro",
           "cor": null,
           "descricao": "Mistura-se ao terreno natural.",
-          "efeito": "+1 grau em Furtividade e em Sobrevivência. Ganha a habilidade Ocultar Presença (a mesma inata do Ladino): como ação bônus, rola 3d10 (Destreza ou Manipulação) + Furtividade para ganhar o estado Furtivo. Ao atacar com o descritor Furtivo, o ataque rola 1d10 a mais. Quem começa o combate escondido ganha o descritor Veloz na primeira rodada (etiqueta de prioridade, ainda sem efeito no motor — iniciativa não existe).",
+          "efeito": "+1 grau em Furtividade e em Sobrevivência. Ganha a habilidade Ocultar Presença (a mesma inata do Ladino): como ação bônus, rola 3d10 (Destreza ou Manipulação) + Furtividade para ganhar o estado Oculto. Ao atacar com o descritor Oculto, o ataque rola 1d10 a mais. Quem começa o combate escondido ganha o descritor Veloz na primeira rodada (etiqueta de prioridade, ainda sem efeito no motor — iniciativa não existe).",
           "bonus": [
             "Furtividade +1 grau",
             "Sobrevivência +1 grau",
             "Ocultar Presença",
-            "Ataque Furtivo +1d10"
+            "Ataque Oculto +1d10"
           ],
           "descritores": [
             "furtivo_ataque_extra"

@@ -70,7 +70,7 @@ import {
   listaRacas, encontrarRaca, encontrarPrincipal, encontrarSecundaria, descritoresDeSelecao,
   comGrausEfetivos, BONUS_GRAU_ESCOLHA_POR_HABILIDADE, DESCRITOR_ESCOLHA_POR_HABILIDADE, disciplinasDoPersonagem,
 } from "./racasCatalogo.js";
-import { TIPO_DISCIPLINA_ARQUETIPO, getVariacaoPorId, habilidadesDeArquetipoDoPersonagem, tagDaHabilidade, custoDaHabilidade, idDaHabilidade, BONUS_GRAU_POR_ARQUETIPO, habilidadesIniciaisDaVariacao, motivoDoRequisito } from "./data/arquetipos.js";
+import { TIPO_DISCIPLINA_ARQUETIPO, getVariacaoPorId, habilidadesDeArquetipoDoPersonagem, tagDaHabilidade, custoDaHabilidade, custoDoCombo, idDaHabilidade, BONUS_GRAU_POR_ARQUETIPO, habilidadesIniciaisDaVariacao, motivoDoRequisito } from "./data/arquetipos.js";
 import { senhaGmConfere, gmLiberadoNoNavegador, liberarGmComSenha, bloquearGmNoNavegador } from "./gmSenha.js";
 import { POSTURAS, maestriaDoPersonagem, estiloDaFicha, posturaAtiva, modificadoresDisponiveis, custoDoUso, trocaGratisRestante, trocarPostura, escolherModificador, alternarSegundo, aplicarEstiloNoAtaque, consumirModificadores, repeteNaFicha, CUSTO_TROCA_POSTURA, CUSTO_SEGUNDO_MODIFICADOR } from "./data/estilo.js";
 import { RUNAS, GRUPOS_RUNA, grupoDaRuna, custoDaRuna, textoDoCusto, runasEquipadasDaFicha, equiparRuna, desequiparRuna, motivoParaNaoAtivar, ativarRuna, repararRuna, resumoDasRunas, maxRunasEquipadas } from "./data/runas.js";
@@ -5216,14 +5216,17 @@ const TAG_HABILIDADE_ARQUETIPO = {
   unica: { label: "Única", cor: BRASS },
   compartilhada: { label: "Compartilhada", cor: "#2F8577" },
 };
-function CartaoHabilidadeArquetipo({ h, usada, gratis, podeUsar, onUsar }) {
+function CartaoHabilidadeArquetipo({ h, usada, gratis, podeUsar, onUsar, noCombo, onCombo }) {
   const tag = TAG_HABILIDADE_ARQUETIPO[h.tag || tagDaHabilidade(h)];
   const custo = h.custoInfo || custoDaHabilidade(h.custo);
   const temDescritores = h.descritores && h.descritores !== "—";
   return (
     <div style={{ padding: 10, borderRadius: 8, background: usada ? "#00000018" : "#00000008", border: `1px solid ${LINE}`, opacity: usada ? 0.7 : 1 }}>
       <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
-        <span style={{ fontSize: 12.5, fontWeight: 700, color: PARCHMENT }}>{h.nome}</span>
+        <span style={{ fontSize: 12.5, fontWeight: 700, color: PARCHMENT }}>
+          {onCombo && <input type="checkbox" aria-label={`Pôr ${h.nome} no combo`} checked={!!noCombo} onChange={onCombo} style={{ marginRight: 6 }} />}
+          {h.nome}
+        </span>
         <span style={{ fontSize: 10, fontFamily: "'IBM Plex Mono', monospace", color: MUTED }}>{h.tipo} · {h.custo}</span>
       </div>
       <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap", margin: "4px 0", fontSize: 10 }}>
@@ -6580,6 +6583,8 @@ export function CharacterSheet({ character, onBack, onEdit, onRequestDelete, onR
   // é a "Vaga de Disciplina" do Humano (nesse caso o clique na caixa da
   // secundária já abre o disciplinaSlotAberto="extra" de cima).
   const [habilidadeRacaAberta, setHabilidadeRacaAberta] = useState(null);
+  // 29/12 (Pedro): combo de habilidades de arquétipo (chaves escolhidas).
+  const [comboSel, setComboSel] = useState(null);
   // Índice do espaço de habilidade aberto na tabela de 3 caixas (null = fechado).
   const [slotAberto, setSlotAberto] = useState(null);
   const habilidadesFicha = character.habilidadesFicha || { ativas: [], especial: [], racial: [], passivas: [], extras: [] };
@@ -6675,7 +6680,14 @@ export function CharacterSheet({ character, onBack, onEdit, onRequestDelete, onR
   }
   // 29/12 (Pedro): quem está Oculto (Ocultar Presença) ataca com o
   // descritor Oculto, e o ataque encerra o estado.
-  const comFurtivo = (ds = []) => (character.furtivo && !ds.includes("furtivo") ? [...ds, "furtivo"] : ds);
+  // 29/12 (Pedro, Assassino): o primeiro ataque Oculto da cena tem
+  // vantagem (rola duas vezes, fica com a melhor). O Sumiço reseta.
+  const vantagemDoAssassino = !!character.furtivo && ehAssassino(character) && !(character.usosCena || {})[USO_VANTAGEM_ASSASSINO];
+  const comFurtivo = (ds = []) => {
+    const comOculto = character.furtivo && !ds.includes("furtivo") ? [...ds, "furtivo"] : ds;
+    return vantagemDoAssassino && !comOculto.includes("vantagem") ? [...comOculto, "vantagem"] : comOculto;
+  };
+  const patchVantagemAssassino = () => (vantagemDoAssassino ? { usosCena: { ...(character.usosCena || {}), [USO_VANTAGEM_ASSASSINO]: true } } : {});
   function rollAtaque() {
     const estilo = aplicarEstiloNoAtaque(character, maestriaDaFicha, ataqueCaracteristicas);
     const totalDiceAtaque = diceAtaqueFisico(characterEfetivo, ataqueAtributo, ataqueProf, 0) + (ataqueDadosExtras || 0) + estilo.dadosExtras;
@@ -6690,7 +6702,7 @@ export function CharacterSheet({ character, onBack, onEdit, onRequestDelete, onR
       cargasDoAtacante: character.cargas || 0,
     });
     // 29/12: atacar encerra o Oculto.
-    const patchAtaque = { ...(r.carga ? { cargas: r.carga.cargasDepois } : {}), ...(character.furtivo ? { furtivo: null } : {}) };
+    const patchAtaque = { ...(r.carga ? { cargas: r.carga.cargasDepois } : {}), ...(character.furtivo ? { furtivo: null } : {}), ...patchVantagemAssassino() };
     consumirEstilo(Object.keys(patchAtaque).length ? patchAtaque : null);
     setAtaqueResult(r);
     const atkNome = `${ATRIBUTOS_GERAIS_LIST.find((a) => a.key === ataqueAtributo)?.label || ataqueAtributo} + ${PROFICIENCIAS_LIST.find((p) => p.key === ataqueProf)?.label || ataqueProf}`;
@@ -6739,7 +6751,7 @@ export function CharacterSheet({ character, onBack, onEdit, onRequestDelete, onR
     onUpdateCharacter(character.id, {
       ...(estiloConsumido || {}),
       ...(resultadoAtaque?.carga ? { cargas: resultadoAtaque.carga.cargasDepois } : {}),
-      ...(resultadoAtaque && character.furtivo ? { furtivo: null } : {}),
+      ...(resultadoAtaque && character.furtivo ? { furtivo: null, ...patchVantagemAssassino() } : {}),
       mp: {
         ...mpAtual,
         current: Math.max(0, mpAtual.current - manaGasta),
@@ -7849,6 +7861,30 @@ export function CharacterSheet({ character, onBack, onEdit, onRequestDelete, onR
               onUpdateCharacter(character.id, { sp: { ...character.sp, current: spAtual - c.sp } });
             }
           }
+          // 29/12 (Pedro): combo — custo efetivo de cada uma (1ª vez grátis
+          // vale 0 MP) e o custo do combo pelas regras de custoDoCombo.
+          const custoAgora = (h) => (h.custoInfo.primeiraGratis && gratisAgora(h) ? { mp: 0, primeiraGratis: h.custoInfo.primeiraGratis } : h.custoInfo);
+          const noCombo = comboSel ? habilidades.filter((h) => comboSel.includes(h.chave)) : [];
+          const combo = comboSel ? custoDoCombo(noCombo, custoAgora) : null;
+          const comboUsadoNaCena = noCombo.some((h) => h.custoInfo.porCena && usos[h.chave]);
+          const podeCombo = !!combo?.ok && !comboUsadoNaCena && mpAtual >= combo.mp && spAtual >= combo.sp;
+          function usarCombo() {
+            if (!onUpdateCharacter || !podeCombo) return;
+            const novosUsosCena = { ...usos };
+            const novosUsosTurno = { ...usosTurno };
+            for (const h of noCombo) {
+              if (h.custoInfo.porCena) novosUsosCena[h.chave] = true;
+              if (h.custoInfo.primeiraGratis === "cena") novosUsosCena[h.chave] = true;
+              if (h.custoInfo.primeiraGratis === "turno") novosUsosTurno[h.chave] = true;
+            }
+            onUpdateCharacter(character.id, {
+              ...(combo.mp ? { mp: { ...character.mp, current: mpAtual - combo.mp } } : {}),
+              ...(combo.sp ? { sp: { ...character.sp, current: spAtual - combo.sp } } : {}),
+              usosCena: novosUsosCena, usosTurno: novosUsosTurno,
+            });
+            setComboSel(null);
+          }
+          const alternarNoCombo = (h) => setComboSel((sel) => (sel || []).includes(h.chave) ? sel.filter((k) => k !== h.chave) : [...(sel || []), h.chave]);
           const maestriaFicha = maestriaDoPersonagem(slotsArquetipo);
           return (
             <div style={{ marginTop: 14 }}>
@@ -7859,11 +7895,25 @@ export function CharacterSheet({ character, onBack, onEdit, onRequestDelete, onR
                 </div>
               )}
               <div style={{ fontSize: 10.5, color: PURPLE, margin: "0 0 6px", fontWeight: 600 }}>
-                Habilidades de arquétipo — "Usar" só desconta o custo (MP/SP) ou marca o uso na cena; o efeito é aplicado na mesa. SP gasto e usos "1x por cena" voltam no "Fim de cena".
+                Habilidades de arquétipo — "Usar" só desconta o custo (MP/SP) ou marca o uso na cena; o efeito é aplicado na mesa. SP gasto e usos "1x por cena" voltam no "Fim de cena". Combo: habilidades do mesmo tipo juntas pagam a maior mana +1 MP por habilidade a mais; com uma de SP, paga o SP e +1 MP por habilidade de mana.
               </div>
               <div style={{ fontSize: 10.5, color: MUTED, margin: "0 0 6px" }}>
                 {habilidades.length} de {totalPossivel} desbloqueadas — pra desbloquear mais, clique na disciplina e marque as habilidades que o personagem já tem.
               </div>
+              {onUpdateCharacter && (
+                <div data-combo style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", margin: "0 0 8px", fontSize: 11 }}>
+                  <Btn onClick={() => setComboSel(comboSel ? null : [])} style={{ fontSize: 10.5, padding: "3px 10px" }}>{comboSel ? "Cancelar combo" : "Combo"}</Btn>
+                  {comboSel && (
+                    <>
+                      <span style={{ color: MUTED }}>
+                        {noCombo.length === 0 ? "Marque as habilidades do mesmo tipo (Ataque, Defesa ou Status)." : combo.ok ? `${noCombo.map((h) => h.nome).join(" + ")}: ${[combo.sp ? `${combo.sp} SP` : "", combo.mp ? `${combo.mp} MP` : ""].filter(Boolean).join(" + ") || "0 MP"}` : combo.motivo}
+                        {comboUsadoNaCena ? " Uma delas já foi usada nesta cena." : ""}
+                      </span>
+                      <Btn onClick={usarCombo} disabled={!podeCombo} style={{ fontSize: 10.5, padding: "3px 10px" }}>Usar combo</Btn>
+                    </>
+                  )}
+                </div>
+              )}
               <div style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: 8 }}>
                 {habilidades.map((h) => {
                   const c = h.custoInfo;
@@ -7872,7 +7922,9 @@ export function CharacterSheet({ character, onBack, onEdit, onRequestDelete, onR
                   const podeUsar = !!onUpdateCharacter && (c.porCena && comCusto
                     ? !usos[h.chave] && (c.mp ? mpAtual >= c.mp : spAtual >= c.sp)
                     : (c.porCena || gratis || (c.mp ? mpAtual >= c.mp : c.sp ? spAtual >= c.sp : true)));
-                  return <CartaoHabilidadeArquetipo key={h.chave} h={h} usada={!!c.porCena && !!usos[h.chave]} gratis={gratis} podeUsar={podeUsar} onUsar={c.porCena || c.mp || c.sp ? () => usar(h) : undefined} />;
+                  const entraNoCombo = !!(c.mp || c.sp || c.primeiraGratis);
+                  return <CartaoHabilidadeArquetipo key={h.chave} h={h} usada={!!c.porCena && !!usos[h.chave]} gratis={gratis} podeUsar={podeUsar} onUsar={c.porCena || c.mp || c.sp ? () => usar(h) : undefined}
+                    noCombo={comboSel && entraNoCombo ? comboSel.includes(h.chave) : undefined} onCombo={comboSel && entraNoCombo ? () => alternarNoCombo(h) : undefined} />;
                 })}
               </div>
             </div>
@@ -8906,6 +8958,15 @@ export function textoDaCarga(carga) {
 // normal (Destreza ou Manipulação + Furtividade) ou 3d10 fixo. Grava
 // character.furtivo = { sucessos }; acaba ao atacar (automático), no "Fim de
 // cena" ou no botão "Sair do Oculto" (se expôs ou foi localizado).
+// 29/12/2026 (Pedro): passiva do Assassino — o primeiro ataque Oculto da
+// cena tem vantagem. O uso fica em usosCena (zerado no "Fim de cena") e o
+// Sumiço o libera de novo.
+const USO_VANTAGEM_ASSASSINO = "vantagemAssassino";
+const ID_ASSASSINO = "arquetipo-ladino-assassino";
+function ehAssassino(character) {
+  return disciplinasDoPersonagem(character).some((sl) => sl?.disciplinaId === ID_ASSASSINO);
+}
+
 function OcultarPresenca({ character, characterEfetivo, onUpdateCharacter }) {
   const [modo, setModo] = useState("destreza");
   const [ultimo, setUltimo] = useState(null);
@@ -8921,6 +8982,18 @@ function OcultarPresenca({ character, characterEfetivo, onUpdateCharacter }) {
     const r = resolveOcultarPresenca(characterEfetivo, modo);
     setUltimo(r);
     onUpdateCharacter?.(character.id, { furtivo: { sucessos: r.sucessos }, usosTurno: { ...(character.usosTurno || {}), acaoBonus: true } });
+  }
+  // 29/12 (Pedro): Sumiço (Assassino, 1 SP) gasta a ação (não a bônus),
+  // testa com vantagem e reseta a passiva do Assassino.
+  const temSumico = habs.some((h) => h.chave === "sumico" || h.nome === "Sumiço");
+  const spAtual = character.sp?.current ?? 0;
+  function sumico() {
+    if (spAtual < 1) return;
+    const r = resolveOcultarPresenca(characterEfetivo, modo, undefined, { vantagem: true });
+    setUltimo(r);
+    const usos = { ...(character.usosCena || {}) };
+    delete usos[USO_VANTAGEM_ASSASSINO];
+    onUpdateCharacter?.(character.id, { furtivo: { sucessos: r.sucessos }, sp: { ...character.sp, current: spAtual - 1 }, usosCena: usos });
   }
   return (
     <div data-ocultar-presenca style={{ border: `1px solid ${LINE}`, borderRadius: 8, padding: "8px 10px", margin: "0 0 10px", fontSize: 12 }}>
@@ -8938,10 +9011,11 @@ function OcultarPresenca({ character, characterEfetivo, onUpdateCharacter }) {
             <option value="custom">Custom: 3d10</option>
           </select>
           {onUpdateCharacter && <button type="button" style={bt} onClick={ocultar} disabled={bonusUsada} title={bonusUsada ? "A ação bônus deste turno já foi usada" : undefined}>Ocultar</button>}
+          {onUpdateCharacter && temSumico && <button type="button" data-sumico style={bt} onClick={sumico} disabled={spAtual < 1} title="Sumiço: 1 SP, gasta a ação, testa com vantagem e reseta a passiva do Assassino">Sumiço (1 SP, com vantagem)</button>}
           {bonusUsada && <span style={{ color: MUTED }}>Ação bônus já usada neste turno.</span>}
         </div>
       )}
-      {ultimo && <div style={{ color: MUTED, marginTop: 4, fontFamily: "'IBM Plex Mono', monospace" }}>Rolou {ultimo.totalDice}d10 [{ultimo.rolagem.dice.join(", ")}]: {ultimo.sucessos} sucesso{ultimo.sucessos === 1 ? "" : "s"}.</div>}
+      {ultimo && <div style={{ color: MUTED, marginTop: 4, fontFamily: "'IBM Plex Mono', monospace" }}>Rolou {ultimo.totalDice}d10 [{ultimo.rolagem.dice.join(", ")}]: {ultimo.sucessos} sucesso{ultimo.sucessos === 1 ? "" : "s"}.{ultimo.vantagem ? ` Com vantagem: a outra rolagem [${ultimo.vantagem.descartada.dice.join(", ")}] deu ${ultimo.vantagem.descartada.successes}.` : ""}</div>}
     </div>
   );
 }
@@ -9073,7 +9147,7 @@ function AttackResultPanel({ result, emptyMessage = "Escolha um ataque à esquer
       </div>
     );
   }
-  const { rolagemAtaque, rolagemDefesa, sucessosLiquidos, tipoFerimento, feridas, limiar, letal, queimadura, envenenamento, sangramento, carga, drenante } = result;
+  const { rolagemAtaque, rolagemDefesa, sucessosLiquidos, tipoFerimento, feridas, limiar, letal, queimadura, envenenamento, sangramento, carga, drenante, vantagem } = result;
   const tudoRevelado = ataqueRevelado && defesaRevelado;
   return (
     <>
@@ -9085,6 +9159,11 @@ function AttackResultPanel({ result, emptyMessage = "Escolha um ataque à esquer
         {tudoRevelado && (
           <div style={{ fontSize: 11.5, color: BRASS, fontFamily: "'IBM Plex Mono', monospace", marginTop: 4 }}>
             {rolagemAtaque.successes} sucesso{rolagemAtaque.successes === 1 ? "" : "s"}{rolagemAtaque.criticos > 0 ? ` · ${rolagemAtaque.criticos} crítico${rolagemAtaque.criticos > 1 ? "s" : ""}` : ""}{letal ? " · Letal" : ""}
+          </div>
+        )}
+        {tudoRevelado && vantagem && (
+          <div data-vantagem style={{ fontSize: 10.5, color: MUTED, fontFamily: "'IBM Plex Mono', monospace", marginTop: 2 }}>
+            Vantagem: rolou duas vezes e ficou com a melhor (a outra deu {vantagem.descartada.successes} sucesso{vantagem.descartada.successes === 1 ? "" : "s"}: {vantagem.descartada.dice.join(" ")})
           </div>
         )}
       </div>

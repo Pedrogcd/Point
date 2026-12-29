@@ -1484,10 +1484,23 @@ export function dadosDoOcultarPresenca(character, modo = "destreza") {
   const atr = modo === "manipulacao" ? "manipulacao" : "destreza";
   return grauNumero(character?.atributosGerais?.[atr] ?? 1) + grauNumero(character?.proficiencias?.furtividade ?? 1);
 }
-export function resolveOcultarPresenca(character, modo = "destreza", limiar = LIMIAR_SUCESSO) {
+export function resolveOcultarPresenca(character, modo = "destreza", limiar = LIMIAR_SUCESSO, { vantagem: comV = false } = {}) {
   const totalDice = dadosDoOcultarPresenca(character, modo);
-  const rolagem = rollSuccessDice(totalDice, limiar);
-  return { modo, totalDice, rolagem, sucessos: rolagem.successes };
+  // 29/12 (Sumiço do Assassino): o teste pode ser feito com vantagem.
+  const { rolagem, vantagem } = comVantagem(() => rollSuccessDice(totalDice, limiar), comV ? ["vantagem"] : []);
+  return { modo, totalDice, rolagem, sucessos: rolagem.successes, vantagem };
+}
+
+// 29/12/2026 (Pedro): Vantagem = rolar duas vezes e ficar com o resultado
+// melhor (mais sucessos). `rolar` faz uma rolagem completa; sem o
+// descritor "vantagem", rola uma vez só. Devolve a rolagem escolhida e,
+// com vantagem, a descartada.
+export function comVantagem(rolar, descritores = []) {
+  const primeira = rolar();
+  if (!descritores.includes("vantagem")) return { rolagem: primeira, vantagem: null };
+  const segunda = rolar();
+  const fica = segunda.successes > primeira.successes ? segunda : primeira;
+  return { rolagem: fica, vantagem: { descartada: fica === primeira ? segunda : primeira } };
 }
 export function temOcultarPresenca(character, habilidadesDeArquetipo = []) {
   return character?.habilidadeSecundaria === "camuflagem-animal"
@@ -1531,13 +1544,15 @@ export function resolveAtaque({
     temDescritor(defender, "azarado") ? fontesDoDescritor(defender, "azarado") : 0,
   );
   const dadoFurtivo = dadoExtraFurtivo(attacker, descritoresAtaque);
-  let rolagemAtaque = rolarComSortudo(totalDiceAtaque + dadoFurtivo, limiar, sorteLiquida.sortudo);
-  // Azarado (descritor do DEFENSOR) mexe na rolagem do ATACANTE.
-  if (sorteLiquida.azarado) {
-    rolagemAtaque = aplicarAzarado(rolagemAtaque, limiar, sorteLiquida.azarado);
-  }
-  // 22/12: cargas guardadas de quem ataca dão +1 nos primeiros dados.
-  rolagemAtaque = aplicarCargasNaRolagem(rolagemAtaque, limiar, cargasDoAtacante);
+  const rolarUmaVez = () => {
+    let rol = rolarComSortudo(totalDiceAtaque + dadoFurtivo, limiar, sorteLiquida.sortudo);
+    // Azarado (descritor do DEFENSOR) mexe na rolagem do ATACANTE.
+    if (sorteLiquida.azarado) rol = aplicarAzarado(rol, limiar, sorteLiquida.azarado);
+    // 22/12: cargas guardadas de quem ataca dão +1 nos primeiros dados.
+    return aplicarCargasNaRolagem(rol, limiar, cargasDoAtacante);
+  };
+  // 29/12 (Pedro): Vantagem rola o ataque duas vezes e fica com a melhor.
+  const { rolagem: rolagemAtaque, vantagem } = comVantagem(rolarUmaVez, descritoresAtaque);
   const rolagemDefesa = resolveRolagemDefesa({ defensor: defender, defesaAtributo, descritoresAtaque, ehMagia, totalDiceManual: totalDiceDefesaManual });
   const sucessosLiquidos = Math.max(0, rolagemAtaque.successes - rolagemDefesa.successes);
   const letal = grauLetal(descritoresAtaque);
@@ -1558,7 +1573,7 @@ export function resolveAtaque({
   const carga = cargaDoAtaque(descritoresAtaque, cargasDoAtacante, rolagemAtaque.cargasUsadas);
   const drenante = resolveDrenante({ defender, descritoresAtaque, sucessosLiquidosAtaque: sucessosLiquidos });
   return {
-    limiar, dadoFurtivo, rolagemAtaque, rolagemDefesa, sucessosLiquidos, letal: letal > 0, resistente: resistente > 0, nivelLetal: letal, nivelResistente: resistente,
+    limiar, dadoFurtivo, vantagem, rolagemAtaque, rolagemDefesa, sucessosLiquidos, letal: letal > 0, resistente: resistente > 0, nivelLetal: letal, nivelResistente: resistente,
     tipoFerimento, ...ferimentosDoAtaque(tipoFerimento, feridas, descritoresAtaque), queimadura, envenenamento, sangramento, carga, drenante,
   };
 }
@@ -1579,7 +1594,10 @@ export function resolveAtaqueEmArea({
   const ehMagia = descritoresAtaque.includes("magia");
   // Mesma regra de resolveAtaque: sortudo_fisico só ativa fora de magia.
   const temSortudoAtacante = sortudoDoAtacante(attacker, descritoresAtaque, ehMagia);
-  const rolagemAtaqueBase = aplicarCargasNaRolagem(rolarComSortudo(totalDiceAtaque + dadoExtraFurtivo(attacker, descritoresAtaque), LIMIAR_SUCESSO, temSortudoAtacante), LIMIAR_SUCESSO, cargasDoAtacante);
+  const { rolagem: rolagemAtaqueBase, vantagem } = comVantagem(
+    () => aplicarCargasNaRolagem(rolarComSortudo(totalDiceAtaque + dadoExtraFurtivo(attacker, descritoresAtaque), LIMIAR_SUCESSO, temSortudoAtacante), LIMIAR_SUCESSO, cargasDoAtacante),
+    descritoresAtaque,
+  );
   const resultados = (defenders || []).map((defender) => {
     const limiar = limiarAtaque({ atacante: attacker, defensor: defender, descritoresAtaque });
     const sucessosAtaque = rolagemAtaqueBase.dice.filter((d) => d === 10 || d > limiar).length;
@@ -1597,5 +1615,5 @@ export function resolveAtaqueEmArea({
       tipoFerimento, ...ferimentosDoAtaque(tipoFerimento, feridas, descritoresAtaque), queimadura, drenante,
     };
   });
-  return { rolagemAtaqueBase, resultados, carga: cargaDoAtaque(descritoresAtaque, cargasDoAtacante, rolagemAtaqueBase.cargasUsadas) };
+  return { rolagemAtaqueBase, vantagem, resultados, carga: cargaDoAtaque(descritoresAtaque, cargasDoAtacante, rolagemAtaqueBase.cargasUsadas) };
 }

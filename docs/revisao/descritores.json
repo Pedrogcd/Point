@@ -332,6 +332,17 @@
       "regra": "Estado de quem usou Ocultar Presença (inata do Ladino; também do Ningen com Camuflagem Animal). Garante furtividade em cenas interpretativas: para localizar quem está Oculto é preciso um teste de Perspicácia + Percepção com pelo menos tantos sucessos quanto o Ocultar Presença teve. Oculto também dá bônus em certas habilidades. Ao atacar com o descritor Oculto: +1d10 com o Ataque Oculto (geral do Ladino) e +1d10 com a Camuflagem Animal (Ningen); os dois somam (29/12/2026).",
       "usadoEm": "Ocultar Presença (inata do Ladino), Ataque Oculto (Ladino), Camuflagem Animal (Ningen)",
       "linkEmTextoLivre": true
+    },
+    {
+      "id": "vantagem",
+      "nome": "Vantagem",
+      "temN": false,
+      "tipo": "Condição",
+      "status": "Definido",
+      "resumo": "Rola duas vezes e fica com o resultado melhor (mais sucessos).",
+      "regra": "Quem tem vantagem rola o ataque (ou o teste) duas vezes e fica com o resultado melhor, o de mais sucessos (29/12/2026). Usado na passiva do Ladino Assassino (primeiro ataque Oculto da cena) e no Sumiço.",
+      "usadoEm": "Passiva do Assassino, Sumiço (Ladino Assassino)",
+      "linkEmTextoLivre": true
     }
   ]
 }

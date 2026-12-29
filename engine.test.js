@@ -19,7 +19,7 @@ import {
   resolveRolagemDefesa, determinarFerimento, aplicarFerimentos, resolveAtaque,
   resolveAtaqueEmArea, descritoresEfetivosDoAtaque, grauSangramento, ferimentosDoAtaque,
   grauQueimadura, resolveQueimadura, LIMIAR_QUEIMADURA, LIMIAR_QUEIMADURA_BLINDADO,
-  grauDescritorNumerico, grauPreciso, grauEsmagador, descontoDePrecisoEsmagador, dadoExtraFurtivo, dadosDoOcultarPresenca, resolveOcultarPresenca, temOcultarPresenca, grauEnvenenamento, grauCarga,
+  grauDescritorNumerico, grauPreciso, grauEsmagador, descontoDePrecisoEsmagador, dadoExtraFurtivo, comVantagem, dadosDoOcultarPresenca, resolveOcultarPresenca, temOcultarPresenca, grauEnvenenamento, grauCarga,
   LIMIAR_ENVENENAMENTO, resolveEnvenenamento, resolveSangramento, resolveCarga, grauResistente, grauLetal, aplicarCargasNaRolagem, cargasDepoisDaRolagem, resolveDrenante,
   grauFirme, grauAgil, grauSelado, grauLento, quebrarSP, repararSP,
   aplicarAzarado, cancelarSortudoAzarado, fontesDoDescritor, sortudoDoAtacante, diceRecuperacaoMana,
@@ -1898,5 +1898,26 @@ describe("Azarado novo no ataque (29/12)", () => {
     const r = resolveAtaque({ attacker: withDescritores(makeCharacter(), ["sortudo"]), defender: withDescritores(makeCharacter(), ["azarado"]), totalDiceAtaque: 3, defesaAtributo: "vigor" });
     assert.deepEqual(r.rolagemAtaque.dice, [1, 7, 2]);
     assert.equal(r.rolagemAtaque.sortudoAplicado, null);
+  });
+});
+
+describe("Vantagem (29/12): rola duas vezes e fica com a melhor", () => {
+  it("sem o descritor rola uma vez só", () => {
+    let n = 0;
+    const r = comVantagem(() => ({ successes: ++n }), []);
+    assert.equal(n, 1);
+    assert.equal(r.vantagem, null);
+  });
+  it("com vantagem fica com a rolagem de mais sucessos", () => {
+    const rolagens = [{ successes: 1, dice: [7] }, { successes: 3, dice: [9, 9, 9] }];
+    const r = comVantagem(() => rolagens.shift(), ["vantagem"]);
+    assert.equal(r.rolagem.successes, 3);
+    assert.equal(r.vantagem.descartada.successes, 1);
+  });
+  it("no ataque: rola o pool duas vezes", (t) => {
+    mockDice(t, [1, 1, /*segunda*/ 9, 9, /*defesa*/ ...Array(20).fill(1)]);
+    const r = resolveAtaque({ attacker: makeCharacter(), defender: makeCharacter(), totalDiceAtaque: 2, descritoresAtaque: ["vantagem"], defesaAtributo: "vigor", totalDiceDefesaManual: 1 });
+    assert.equal(r.rolagemAtaque.successes, 2);
+    assert.equal(r.vantagem.descartada.successes, 0);
   });
 });

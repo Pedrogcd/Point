@@ -24,7 +24,7 @@ const ALIAS_BASE = {
   campo_de_mana: "campo-de-mana", potente_forca: "potente-forca",
   potente_destreza: "potente-destreza", potente_oficio_magico: "potente-oficio",
   sortudo: "sortudo", azarado: "azarado", reabastecer: "reabastecer",
-  veloz: "veloz", lento: "lento", atrasada: "atrasada", continuo: "continuo", furtivo: "furtivo", oculto: "furtivo",
+  veloz: "veloz", lento: "lento", atrasada: "atrasada", continuo: "continuo", furtivo: "furtivo", oculto: "furtivo", vantagem: "vantagem",
 };
 
 // Marcadores de PERSONAGEM que não são descritores do glossário — mecanismos

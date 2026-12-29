@@ -123,6 +123,29 @@ export function custoDaHabilidade(custo) {
   return {};
 }
 
+// 29/12/2026 (Pedro): COMBO. Habilidades do mesmo tipo (Ataque, Defesa ou
+// Status) podem ser usadas juntas:
+// - só de MP: paga a maior mana + 1 MP por habilidade além da primeira
+//   (1, 2 e 2 MP juntas = 2 + 2 = 4 MP);
+// - com habilidade de SP: paga o SP dela, e cada habilidade de MP combada
+//   custa só +1 MP, qualquer que seja o custo dela (1 SP + 1 MP).
+// Só entram habilidades que custam MP ou SP (passivas e "1x por cena" sem
+// custo ficam de fora). `custoAgora(h)` devolve o custo efetivo de cada uma
+// (ex.: 0 MP quando é a 1ª vez grátis da Maestria de Estilo).
+export function custoDoCombo(habilidades = [], custoAgora = (h) => h.custoInfo || custoDaHabilidade(h.custo)) {
+  const lista = habilidades.filter(Boolean);
+  if (lista.length < 2) return { ok: false, motivo: "Escolha pelo menos duas habilidades." };
+  const semCusto = lista.find((h) => { const c = custoAgora(h); return !c.mp && !c.sp && !c.primeiraGratis; });
+  if (semCusto) return { ok: false, motivo: `${semCusto.nome} não tem custo de MP ou SP e não entra em combo.` };
+  const tipos = [...new Set(lista.map((h) => h.tipo))];
+  if (tipos.length > 1) return { ok: false, motivo: `Só combam habilidades do mesmo tipo (aqui há ${tipos.join(" e ")}).` };
+  const custos = lista.map((h) => custoAgora(h));
+  const sp = custos.reduce((t, c) => t + (c.sp || 0), 0);
+  const deMp = custos.filter((c) => !c.sp);
+  const mp = sp > 0 ? deMp.length : Math.max(...deMp.map((c) => c.mp || 0)) + (deMp.length - 1);
+  return { ok: true, tipo: tipos[0], mp, sp };
+}
+
 // "geral" | "compartilhada" | "unica" — a tag do cartão.
 export function tagDaHabilidade(h) {
   if (h.inata) return "inata";

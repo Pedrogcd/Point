@@ -33,7 +33,7 @@
     "habilidades": [
      {
       "nome": "Maestria de Estilo",
-      "tipo": "Suporte",
+      "tipo": "Ataque",
       "custo": "0 MP (1ª vez do turno); 2 MP para repetir",
       "descritores": "Letal | Preciso 1 | Perfurante | Esmagador 1",
       "texto": "Escolhe 1 desses descritores para o próximo ataque: Letal, Preciso 1, Perfurante ou Esmagador 1. Se o ataque já tiver o descritor escolhido, em vez do bônus normal ele causa Sangramento 1 (Letal, Preciso 1 e Esmagador 1) ou ignora também Resistente (Perfurante). O Sangramento vindo de redundância soma com outros e tem teto de 2 por ataque. Para o Modal: custa 0 MP na primeira vez de cada turno e 2 MP para usar de novo no mesmo turno, ganhando um segundo modificador. A lista cresce conforme a postura ativa: Postura Defensiva (Firme 1 ou Ágil 1), Postura Veloz (Veloz) e Postura de Fogo (Queimadura 1).",
@@ -53,7 +53,7 @@
      },
      {
       "nome": "Postura de Combate",
-      "tipo": "Postura",
+      "tipo": "Ataque",
       "custo": "0 MP (1ª troca da cena); 1 MP nas demais",
       "descritores": "Letal",
       "texto": "Maestria de Estilo ganha a opção Técnica: ao selecioná-la, escolhe um atributo de combate e ganha +1 nele (máximo 5) enquanto estiver nesse estilo.",
@@ -64,7 +64,7 @@
      },
      {
       "nome": "Postura Defensiva",
-      "tipo": "Postura",
+      "tipo": "Defesa",
       "custo": "0 MP (1ª troca da cena); 2 MP nas demais",
       "descritores": "Firme 1 | Ágil 1",
       "texto": "Maestria de Estilo ganha a opção Firme 1 (ao bloquear) ou Ágil 1 (ao esquivar). Se já tiver o descritor escolhido, rola +1d10 nessa defesa.",
@@ -74,7 +74,7 @@
      },
      {
       "nome": "Postura Veloz",
-      "tipo": "Postura",
+      "tipo": "Status",
       "custo": "0 MP (1ª troca da cena); 2 MP nas demais",
       "descritores": "Veloz",
       "texto": "Até trocar de postura: ganha Veloz. No seu turno, precisa trocar de postura; essa troca custa 1 MP se não for a primeira da cena. Se já tiver Veloz, ganha Sortudo; se já tiver Sortudo, ganha Potência de Destreza.",
@@ -84,7 +84,7 @@
      },
      {
       "nome": "Postura de Fogo",
-      "tipo": "Postura",
+      "tipo": "Ataque",
       "custo": "0 MP (1ª troca da cena); 2 MP nas demais",
       "descritores": "Queimadura 1",
       "texto": "Maestria de Estilo ganha a opção Queimadura 1 nos golpes. Se o ataque com Queimadura errar o alvo, no turno seguinte você pode escolher esta mesma postura de novo, e ela conta como troca de postura para as outras habilidades.",
@@ -94,7 +94,7 @@
      },
      {
       "nome": "Postura Avançada",
-      "tipo": "Postura",
+      "tipo": "Ataque",
       "custo": "Passiva",
       "descritores": "—",
       "texto": "Quando escolhe o estilo da Maestria de Estilo, pode gastar 1 MP a mais para escolher dois. No próximo turno, para manter os dois estilos escolhidos, precisa gastar 1 MP de novo.",
@@ -108,7 +108,7 @@
      },
      {
       "nome": "Troca Avançada",
-      "tipo": "Postura",
+      "tipo": "Ataque",
       "custo": "Passiva",
       "descritores": "—",
       "texto": "Quando troca de estilo na Maestria de Estilo, gasta 1 MP a menos.",
@@ -145,7 +145,7 @@
     "habilidades": [
      {
       "nome": "Maestria de Estilo",
-      "tipo": "Suporte",
+      "tipo": "Ataque",
       "custo": "0 MP (1ª vez da cena); depois 1 MP",
       "descritores": "Letal | Preciso 1 | Perfurante | Esmagador 1",
       "texto": "Escolhe 1 desses descritores para o próximo ataque: Letal, Preciso 1, Perfurante ou Esmagador 1. Se o ataque já tiver o descritor escolhido, em vez do bônus normal ele causa Sangramento 1 (Letal, Preciso 1 e Esmagador 1) ou ignora também Resistente (Perfurante). O Sangramento vindo de redundância soma com outros e tem teto de 2 por ataque. Custa 0 MP na primeira vez da cena e 1 MP nas seguintes.",
@@ -165,7 +165,7 @@
      },
      {
       "nome": "Mãos Fortes",
-      "tipo": "Passiva",
+      "tipo": "Ataque",
       "custo": "—",
       "descritores": "—",
       "texto": "Armas Pesadas podem ser usadas com uma mão. Você pode optar por tirar o efeito de Pesado de uma arma pesada e fazê-la atacar normalmente. E pode colocar o descritor Pesado em armas sem ele, usando as duas mãos.",
@@ -195,7 +195,7 @@
      },
      {
       "nome": "Poder",
-      "tipo": "Passiva",
+      "tipo": "Status",
       "custo": "—",
       "descritores": "—",
       "texto": "Ganha +1 grau em Força (teto 4).",
@@ -219,7 +219,7 @@
      },
      {
       "nome": "Postura Poderosa",
-      "tipo": "Postura",
+      "tipo": "Ataque",
       "custo": "1 SP",
       "descritores": "—",
       "texto": "Maestria de Estilo ganha a opção Poderoso: ao selecioná-la, os ataques com o descritor Pesado rolam como se não tivessem Pesado.",
@@ -257,7 +257,7 @@
     "habilidades": [
      {
       "nome": "Maestria de Estilo",
-      "tipo": "Suporte",
+      "tipo": "Ataque",
       "custo": "0 MP (1ª vez da cena); depois 1 MP",
       "descritores": "Letal | Preciso 1 | Perfurante | Esmagador 1",
       "texto": "Escolhe 1 desses descritores para o próximo ataque: Letal, Preciso 1, Perfurante ou Esmagador 1. Se o ataque já tiver o descritor escolhido, em vez do bônus normal ele causa Sangramento 1 (Letal, Preciso 1 e Esmagador 1) ou ignora também Resistente (Perfurante). O Sangramento vindo de redundância soma com outros e tem teto de 2 por ataque. Custa 0 MP na primeira vez da cena e 1 MP nas seguintes.",
@@ -299,7 +299,7 @@
      },
      {
       "nome": "Olho da Mente",
-      "tipo": "Ataque",
+      "tipo": "Status",
       "custo": "1 SP",
       "descritores": "Sortudo",
       "texto": "Até o início do seu próximo turno, todo 10 no dado, nos ataques e nas defesas, é crítico: conta 2 sucessos em vez de 1.",
@@ -319,7 +319,7 @@
      },
      {
       "nome": "Ímpeto",
-      "tipo": "Passiva",
+      "tipo": "Status",
       "custo": "—",
       "descritores": "—",
       "texto": "Ganha 1 de prioridade na iniciativa.",
@@ -333,7 +333,7 @@
      },
      {
       "nome": "Velocidade",
-      "tipo": "Passiva",
+      "tipo": "Status",
       "custo": "—",
       "descritores": "—",
       "texto": "Ganha +1 grau em Destreza (teto 4).",
@@ -350,7 +350,7 @@
   ],
   "inata": {
    "nome": "Domínio das Armas",
-   "tipo": "Suporte",
+   "tipo": "Ataque",
    "custo": "1 MP",
    "descritores": "—",
    "texto": "Usa os dois descritores de uma arma no mesmo ataque.",
@@ -387,7 +387,7 @@
     "habilidades": [
      {
       "nome": "Fúria",
-      "tipo": "Estado",
+      "tipo": "Status",
       "custo": "1 SP",
       "descritores": "Transformação",
       "texto": "Por uma cena: você ganha +1 para confirmar ataques, porém ataques contra você também ganham +1. Ganha 1 ponto de vida temporário (pontos de vida temporários não acumulam). A habilidade funciona até perder o ponto de vida temporário.",
@@ -397,7 +397,7 @@
      },
      {
       "nome": "Resistir à Dor",
-      "tipo": "Reação",
+      "tipo": "Defesa",
       "custo": "1 SP (1x por cena)",
       "descritores": "—",
       "texto": "Uma vez por cena, faça um teste de Vigor + Fortitude. Com 1 sucesso, o primeiro ferimento agravante que receber vira superficial.",
@@ -437,7 +437,7 @@
      },
      {
       "nome": "Alma de Sangue",
-      "tipo": "Reação",
+      "tipo": "Ataque",
       "custo": "1 PV",
       "descritores": "—",
       "texto": "Ao atacar, pode gastar 1 PV para ganhar 1 SP.",
@@ -447,7 +447,7 @@
      },
      {
       "nome": "Fúria Inabalada",
-      "tipo": "Passiva",
+      "tipo": "Status",
       "custo": "—",
       "descritores": "—",
       "texto": "O bônus da Fúria não acaba quando perde o ponto de vida temporário.",
@@ -461,7 +461,7 @@
      },
      {
       "nome": "Força de Bárbaro",
-      "tipo": "Passiva",
+      "tipo": "Status",
       "custo": "—",
       "descritores": "—",
       "texto": "Ganha +1 grau em Força (teto 5).",
@@ -498,7 +498,7 @@
     "habilidades": [
      {
       "nome": "Fúria",
-      "tipo": "Estado",
+      "tipo": "Status",
       "custo": "1 SP",
       "descritores": "Transformação",
       "texto": "Por uma cena: você ganha +1 para confirmar ataques, porém ataques contra você também ganham +1. Ganha 1 ponto de vida temporário (pontos de vida temporários não acumulam). A habilidade funciona até perder o ponto de vida temporário.",
@@ -508,7 +508,7 @@
      },
      {
       "nome": "Resistir à Dor",
-      "tipo": "Reação",
+      "tipo": "Defesa",
       "custo": "1 SP (1x por cena)",
       "descritores": "—",
       "texto": "Uma vez por cena, faça um teste de Vigor + Fortitude. Com 1 sucesso, o primeiro ferimento agravante que receber vira superficial.",
@@ -540,7 +540,7 @@
      {
       "id": "couro-selvagem",
       "nome": "Corpo Selvagem",
-      "tipo": "Passiva",
+      "tipo": "Status",
       "custo": "—",
       "descritores": "Blindado",
       "texto": "Em Fúria, ganha Blindado. No primeiro turno de uma cena, +1d10 no ataque e na defesa.",
@@ -550,7 +550,7 @@
      },
      {
       "nome": "Forma Bestial",
-      "tipo": "A definir",
+      "tipo": "Status",
       "custo": "2 MP",
       "descritores": "—",
       "texto": "Ao entrar em Fúria, pode gastar 2 MP para ganhar Potente Força e Potente Destreza e −1d10 em testes mentais, até o fim da Fúria.",
@@ -560,7 +560,7 @@
      },
      {
       "nome": "Fúria Instintiva",
-      "tipo": "Passiva",
+      "tipo": "Status",
       "custo": "—",
       "descritores": "—",
       "texto": "No primeiro turno de uma cena, pode entrar em Fúria sem gastar 1 SP e ganha Prioridade 1 até causar dano.",
@@ -611,7 +611,7 @@
     "habilidades": [
      {
       "nome": "Fúria",
-      "tipo": "Estado",
+      "tipo": "Status",
       "custo": "1 SP",
       "descritores": "Transformação",
       "texto": "Por uma cena: você ganha +1 para confirmar ataques, porém ataques contra você também ganham +1. Ganha 1 ponto de vida temporário (pontos de vida temporários não acumulam). A habilidade funciona até perder o ponto de vida temporário.",
@@ -621,7 +621,7 @@
      },
      {
       "nome": "Resistir à Dor",
-      "tipo": "Reação",
+      "tipo": "Defesa",
       "custo": "1 SP (1x por cena)",
       "descritores": "—",
       "texto": "Uma vez por cena, faça um teste de Vigor + Fortitude. Com 1 sucesso, o primeiro ferimento agravante que receber vira superficial.",
@@ -641,7 +641,7 @@
      },
      {
       "nome": "Grito de Resistência",
-      "tipo": "Suporte",
+      "tipo": "Defesa",
       "custo": "1 MP",
       "descritores": "Resistente",
       "texto": "Você ou um aliado na zona ganha Resistente +1 até o fim do seu próximo turno.",
@@ -651,7 +651,7 @@
      },
      {
       "nome": "Contra-Atacar a Dor",
-      "tipo": "Reação",
+      "tipo": "Ataque",
       "custo": "1 SP",
       "descritores": "—",
       "texto": "Ao sofrer um ferimento agravante, faz um ataque normal imediato.",
@@ -671,7 +671,7 @@
      },
      {
       "nome": "Vigor",
-      "tipo": "Passiva",
+      "tipo": "Status",
       "custo": "—",
       "descritores": "—",
       "texto": "Ganha +1 grau em Vigor (teto 5).",
@@ -685,7 +685,7 @@
      },
      {
       "nome": "Fúria Resistente",
-      "tipo": "Ataque",
+      "tipo": "Defesa",
       "custo": "Passiva",
       "descritores": "Blindado",
       "texto": "Ao entrar em Fúria, ganha Blindado que não pode ser ignorado. Se já tiver Blindado, ganha +1 grau nas proficiências Bloqueio, Fortitude e Vontade (teto 5).",
@@ -702,7 +702,7 @@
   ],
   "inata": {
    "nome": "Braço Pesado",
-   "tipo": "Utilidade",
+   "tipo": "Ataque",
    "custo": "—",
    "descritores": "Pesado",
    "texto": "Usando as duas mãos, transforma uma arma em Pesado, ou tira o descritor Pesado de uma arma que o tem.",
@@ -748,7 +748,7 @@
      },
      {
       "nome": "Pacto Arcano",
-      "tipo": "Estado",
+      "tipo": "Status",
       "custo": "1x por cena",
       "descritores": "Letal | Preciso 1 | Firme 1",
       "texto": "Escolhe um por cena: Vingança (Letal contra quem feriu um aliado), Justiça (Preciso 1) ou Proteção (Firme 1 nos aliados na zona). Vingança: se já tiver Letal, causa também Sangramento 1. Justiça: se já tiver Preciso, ele sobe +1. Proteção: quem já tiver Firme rola +1d10 ao bloquear.",
@@ -768,7 +768,7 @@
      },
      {
       "nome": "Arma Encantada",
-      "tipo": "Suporte",
+      "tipo": "Ataque",
       "custo": "1 MP",
       "descritores": "Letal",
       "texto": "Sua arma ganha Letal por uma cena. Se a arma já tem Letal, seus ataques causam também Sangramento 1.",
@@ -778,7 +778,7 @@
      },
      {
       "nome": "Escudo de Mana",
-      "tipo": "Reação",
+      "tipo": "Defesa",
       "custo": "1 MP",
       "descritores": "Campo de Mana",
       "texto": "Você ou um aliado na zona ganha Campo de Mana (um só por pessoa). Quem já tiver Campo de Mana ganha, em troca, 1 ponto de vida temporário.",
@@ -788,7 +788,7 @@
      },
      {
       "nome": "Aura Flamejante",
-      "tipo": "Estado",
+      "tipo": "Ataque",
       "custo": "1 MP",
       "descritores": "Queimadura 1",
       "texto": "Por uma cena, seus ataques físicos ganham Queimadura 1.",
@@ -831,7 +831,7 @@
      },
      {
       "nome": "Pacto Arcano",
-      "tipo": "Estado",
+      "tipo": "Status",
       "custo": "1x por cena",
       "descritores": "Letal | Preciso 1 | Firme 1",
       "texto": "Escolhe um por cena: Vingança (Letal contra quem feriu um aliado), Justiça (Preciso 1) ou Proteção (Firme 1 nos aliados na zona). Vingança: se já tiver Letal, causa também Sangramento 1. Justiça: se já tiver Preciso, ele sobe +1. Proteção: quem já tiver Firme rola +1d10 ao bloquear.",
@@ -841,7 +841,7 @@
      },
      {
       "nome": "Aura de Proteção",
-      "tipo": "Estado",
+      "tipo": "Defesa",
       "custo": "1 MP",
       "descritores": "Firme 1",
       "texto": "Por uma cena, você e aliados na sua zona bloqueiam com Firme 1. Uma aura por vez. Quem já tiver Firme rola +1d10 ao bloquear.",
@@ -851,7 +851,7 @@
      },
      {
       "nome": "Véu Protetor",
-      "tipo": "Reação",
+      "tipo": "Defesa",
       "custo": "1 MP",
       "descritores": "Resistente",
       "texto": "Aliado na zona ganha Resistente contra o próximo ataque. Quem já tiver Resistente ganha, em troca, 1 ponto de vida temporário.",
@@ -871,7 +871,7 @@
      },
      {
       "nome": "Sacrifício",
-      "tipo": "Reação",
+      "tipo": "Defesa",
       "custo": "1 MP",
       "descritores": "—",
       "texto": "Recebe no lugar do aliado o primeiro ferimento agravante da cena.",
@@ -913,7 +913,7 @@
      },
      {
       "nome": "Pacto Arcano",
-      "tipo": "Estado",
+      "tipo": "Status",
       "custo": "1x por cena",
       "descritores": "Letal | Preciso 1 | Firme 1",
       "texto": "Escolhe um por cena: Vingança (Letal contra quem feriu um aliado), Justiça (Preciso 1) ou Proteção (Firme 1 nos aliados na zona). Vingança: se já tiver Letal, causa também Sangramento 1. Justiça: se já tiver Preciso, ele sobe +1. Proteção: quem já tiver Firme rola +1d10 ao bloquear.",
@@ -943,7 +943,7 @@
      },
      {
       "nome": "Última Runa",
-      "tipo": "Reação",
+      "tipo": "Ataque",
       "custo": "1x por cena",
       "descritores": "—",
       "texto": "Ao cair, faz um último ataque contra quem o derrubou.",
@@ -953,7 +953,7 @@
      },
      {
       "nome": "Marca Rúnica",
-      "tipo": "Estado",
+      "tipo": "Ataque",
       "custo": "1 MP",
       "descritores": "Letal",
       "texto": "Marca um alvo que feriu você ou um aliado; seus ataques contra ele ganham Letal até o fim da cena. Se já tiver Letal, causa também Sangramento 1 no alvo marcado.",
@@ -1006,7 +1006,7 @@
      },
      {
       "nome": "Passos Ocultos",
-      "tipo": "—",
+      "tipo": "Status",
       "custo": "1 SP",
       "descritores": "—",
       "texto": "Ao definir iniciativa, pode rolar Ocultar Presença na etapa de iniciativa.",
@@ -1017,7 +1017,7 @@
      },
      {
       "nome": "Sangue Contínuo",
-      "tipo": "Passiva",
+      "tipo": "Ataque",
       "custo": "—",
       "descritores": "Sangramento",
       "texto": "Se o alvo de um ataque seu já possui um dano agravante, seu ataque ganha Sangramento +1.",
@@ -1027,7 +1027,7 @@
      },
      {
       "nome": "Lâmina Sangrenta",
-      "tipo": "Suporte",
+      "tipo": "Ataque",
       "custo": "2 MP",
       "descritores": "Sangramento",
       "texto": "Ao tirar críticos no ataque, seu ataque ganha Sangramento +N, onde N é a quantidade de críticos. Se fez o ataque em estado Oculto, ganha mais Sangramento +1.",
@@ -1037,7 +1037,7 @@
      },
      {
       "nome": "Primeiro Sangue",
-      "tipo": "Passiva",
+      "tipo": "Ataque",
       "custo": "—",
       "descritores": "Letal",
       "texto": "Se o alvo de um ataque seu não tiver nenhum dano agravante, seu ataque ganha Letal +1.",
@@ -1047,7 +1047,7 @@
      },
      {
       "nome": "Sumiço",
-      "tipo": "Suporte",
+      "tipo": "Status",
       "custo": "1 SP",
       "descritores": "—",
       "texto": "Gasta a ação e testa para ficar Oculto com vantagem, desde que haja onde se esconder. Também reseta a passiva do Assassino.",
@@ -1090,7 +1090,7 @@
      },
      {
       "nome": "Passos Ocultos",
-      "tipo": "—",
+      "tipo": "Status",
       "custo": "1 SP",
       "descritores": "—",
       "texto": "Ao definir iniciativa, pode rolar Ocultar Presença na etapa de iniciativa.",
@@ -1101,7 +1101,7 @@
      },
      {
       "nome": "Truque Sujo",
-      "tipo": "Ataque",
+      "tipo": "Status",
       "custo": "1 MP",
       "descritores": "Azarado",
       "texto": "Jogar areia ou fingir fraqueza: o alvo fica Azarado na próxima defesa. Se o alvo já estiver Azarado, ele rola 1 dado a menos no próximo teste.",
@@ -1111,7 +1111,7 @@
      },
      {
       "nome": "Isca",
-      "tipo": "Suporte",
+      "tipo": "Defesa",
       "custo": "1 MP",
       "descritores": "—",
       "texto": "Um alvo ataca um falso alvo em vez de você (teste de Malandragem vs Perspicácia).",
@@ -1121,7 +1121,7 @@
      },
      {
       "nome": "Mão Leve",
-      "tipo": "Suporte",
+      "tipo": "Status",
       "custo": "1 MP",
       "descritores": "—",
       "texto": "Rouba ou desarma um item do alvo no meio da luta.",
@@ -1131,7 +1131,7 @@
      },
      {
       "nome": "Zombaria",
-      "tipo": "Suporte",
+      "tipo": "Status",
       "custo": "1 MP",
       "descritores": "Azarado, Lento",
       "texto": "Inimigo que falha na Resolução fica Azarado e Lento 1. Se o alvo já estiver Azarado, ele rola 1 dado a menos no próximo teste.",
@@ -1184,7 +1184,7 @@
      },
      {
       "nome": "Passos Ocultos",
-      "tipo": "—",
+      "tipo": "Status",
       "custo": "1 SP",
       "descritores": "—",
       "texto": "Ao definir iniciativa, pode rolar Ocultar Presença na etapa de iniciativa.",
@@ -1195,7 +1195,7 @@
      },
      {
       "nome": "Arrombar",
-      "tipo": "Utilidade",
+      "tipo": "Status",
       "custo": "1 MP",
       "descritores": "—",
       "texto": "Abre fechaduras ou cofres sem teste, se tiver tempo.",
@@ -1205,7 +1205,7 @@
      },
      {
       "nome": "Fuga Rápida",
-      "tipo": "Reação",
+      "tipo": "Defesa",
       "custo": "1x por cena",
       "descritores": "Veloz",
       "texto": "Sai da zona sem ser atacado de volta.",
@@ -1215,7 +1215,7 @@
      },
      {
       "nome": "Furto Oportuno",
-      "tipo": "Suporte",
+      "tipo": "Status",
       "custo": "1 MP",
       "descritores": "—",
       "texto": "Pega um item de um alvo que ela não esteja vigiando, sem teste.",
@@ -1225,7 +1225,7 @@
      },
      {
       "nome": "Pé Ante Pé",
-      "tipo": "Estado",
+      "tipo": "Status",
       "custo": "1 MP",
       "descritores": "—",
       "texto": "Ganha +1 dado em Furtividade e Roubo pela cena.",
@@ -1235,7 +1235,7 @@
      },
      {
       "nome": "Lâmina Envenenada",
-      "tipo": "Suporte",
+      "tipo": "Ataque",
       "custo": "2 MP",
       "descritores": "Envenenamento 1",
       "texto": "Sua arma ganha Envenenamento +1 durante a cena. Pode ser usada mais de uma vez por cena, mas apenas uma vez por turno.",
@@ -1248,7 +1248,7 @@
   ],
   "inata": {
    "nome": "Ocultar Presença",
-   "tipo": "Utilidade",
+   "tipo": "Status",
    "custo": "—",
    "descritores": "Oculto",
    "texto": "Como ação bônus, rola 3d10 (Destreza ou Manipulação) + Furtividade para ganhar o estado Oculto. Garante furtividade em cenas interpretativas: para localizar o usuário é preciso Perspicácia + Percepção com pelo menos tantos sucessos quanto o Ocultar Presença teve. Oculto também dá bônus em certas habilidades.",
@@ -1284,7 +1284,7 @@
     "habilidades": [
      {
       "nome": "Marca da Presa",
-      "tipo": "Estado",
+      "tipo": "Ataque",
       "custo": "1 MP",
       "descritores": "Preciso 1",
       "texto": "Marca um alvo até o fim da cena; ataques contra ele ganham Preciso 1. Se já tiver Preciso, ele sobe +1.",
@@ -1294,7 +1294,7 @@
      },
      {
       "nome": "Rastrear",
-      "tipo": "Utilidade",
+      "tipo": "Status",
       "custo": "1 MP",
       "descritores": "—",
       "texto": "Segue o rastro da presa marcada; sabe em que zona ela está.",
@@ -1334,7 +1334,7 @@
      },
      {
       "nome": "Cobertura",
-      "tipo": "Reação",
+      "tipo": "Defesa",
       "custo": "1x por cena",
       "descritores": "—",
       "texto": "Aliado que está na linha de tiro ganha +1 dado de defesa.",
@@ -1366,7 +1366,7 @@
     "habilidades": [
      {
       "nome": "Marca da Presa",
-      "tipo": "Estado",
+      "tipo": "Ataque",
       "custo": "1 MP",
       "descritores": "Preciso 1",
       "texto": "Marca um alvo até o fim da cena; ataques contra ele ganham Preciso 1. Se já tiver Preciso, ele sobe +1.",
@@ -1376,7 +1376,7 @@
      },
      {
       "nome": "Rastrear",
-      "tipo": "Utilidade",
+      "tipo": "Status",
       "custo": "1 MP",
       "descritores": "—",
       "texto": "Segue o rastro da presa marcada; sabe em que zona ela está.",
@@ -1396,7 +1396,7 @@
      },
      {
       "nome": "Companheiro de Caça",
-      "tipo": "Suporte",
+      "tipo": "Status",
       "custo": "1x por cena",
       "descritores": "—",
       "texto": "Um animal ajuda: +1 dado em Percepção e Sobrevivência.",
@@ -1416,7 +1416,7 @@
      },
      {
       "nome": "Perseguir",
-      "tipo": "Suporte",
+      "tipo": "Status",
       "custo": "1 MP",
       "descritores": "Veloz",
       "texto": "Muda de zona atrás da presa marcada sem ser atacado de volta.",
@@ -1449,7 +1449,7 @@
     "habilidades": [
      {
       "nome": "Marca da Presa",
-      "tipo": "Estado",
+      "tipo": "Ataque",
       "custo": "1 MP",
       "descritores": "Preciso 1",
       "texto": "Marca um alvo até o fim da cena; ataques contra ele ganham Preciso 1. Se já tiver Preciso, ele sobe +1.",
@@ -1459,7 +1459,7 @@
      },
      {
       "nome": "Rastrear",
-      "tipo": "Utilidade",
+      "tipo": "Status",
       "custo": "1 MP",
       "descritores": "—",
       "texto": "Segue o rastro da presa marcada; sabe em que zona ela está.",
@@ -1469,7 +1469,7 @@
      },
      {
       "nome": "Armadilha de Caça",
-      "tipo": "Armadilha",
+      "tipo": "Status",
       "custo": "1x por cena",
       "descritores": "Lento 1",
       "texto": "Prepara uma zona: o primeiro inimigo que entra fica Lento 1.",
@@ -1479,7 +1479,7 @@
      },
      {
       "nome": "Armadilha Venenosa",
-      "tipo": "Armadilha",
+      "tipo": "Status",
       "custo": "1 MP",
       "descritores": "Envenenamento 2",
       "texto": "Primeiro inimigo que entra na zona fica com Envenenamento 2.",
@@ -1489,7 +1489,7 @@
      },
      {
       "nome": "Armadilha Explosiva",
-      "tipo": "Armadilha",
+      "tipo": "Ataque",
       "custo": "1 MP",
       "descritores": "Em área",
       "texto": "Quem entra na zona leva um ataque em área.",
@@ -1499,7 +1499,7 @@
      },
      {
       "nome": "Rede",
-      "tipo": "Armadilha",
+      "tipo": "Status",
       "custo": "1 MP",
       "descritores": "Azarado, Lento",
       "texto": "Inimigo preso fica Lento e Azarado até se soltar (teste de Atletismo). Se o alvo já estiver Azarado, ele rola 1 dado a menos no próximo teste.",
@@ -1540,7 +1540,7 @@
     "habilidades": [
      {
       "nome": "Inspirar",
-      "tipo": "Suporte",
+      "tipo": "Status",
       "custo": "1 MP",
       "descritores": "Sortudo",
       "texto": "Aliado na zona ganha Sortudo por uma cena. Se o aliado já tem Sortudo, rola +1d10 no primeiro teste da cena.",
@@ -1550,7 +1550,7 @@
      },
      {
       "nome": "Grito de Guerra",
-      "tipo": "Suporte",
+      "tipo": "Status",
       "custo": "1 MP",
       "descritores": "Veloz",
       "texto": "Aliados na zona ganham Veloz (etiqueta). Quem já tiver Veloz rola +1d10 no primeiro ataque.",
@@ -1560,7 +1560,7 @@
      },
      {
       "nome": "Ordem Tática",
-      "tipo": "Suporte",
+      "tipo": "Status",
       "custo": "1 MP",
       "descritores": "Veloz",
       "texto": "Um aliado age antes (etiqueta Veloz) neste turno. Se o aliado já tem Veloz, rola +1d10 nesse ataque.",
@@ -1570,7 +1570,7 @@
      },
      {
       "nome": "Ponto Fraco",
-      "tipo": "Suporte",
+      "tipo": "Ataque",
       "custo": "1 MP",
       "descritores": "Preciso 1",
       "texto": "Aliados que atacam o alvo marcado ganham Preciso 1. Quem já tiver Preciso vê ele subir +1.",
@@ -1580,7 +1580,7 @@
      },
      {
       "nome": "Reagrupar",
-      "tipo": "Suporte",
+      "tipo": "Status",
       "custo": "1 MP",
       "descritores": "—",
       "texto": "Aliados na zona mudam de zona sem ataque de oportunidade.",
@@ -1590,7 +1590,7 @@
      },
      {
       "nome": "Plano de Contingência",
-      "tipo": "Suporte",
+      "tipo": "Status",
       "custo": "1x por cena",
       "descritores": "—",
       "texto": "Um aliado na zona repete um teste que acabou de falhar.",
@@ -1622,7 +1622,7 @@
     "habilidades": [
      {
       "nome": "Inspirar",
-      "tipo": "Suporte",
+      "tipo": "Status",
       "custo": "1 MP",
       "descritores": "Sortudo",
       "texto": "Aliado na zona ganha Sortudo por uma cena. Se o aliado já tem Sortudo, rola +1d10 no primeiro teste da cena.",
@@ -1632,7 +1632,7 @@
      },
      {
       "nome": "Grito de Guerra",
-      "tipo": "Suporte",
+      "tipo": "Status",
       "custo": "1 MP",
       "descritores": "Veloz",
       "texto": "Aliados na zona ganham Veloz (etiqueta). Quem já tiver Veloz rola +1d10 no primeiro ataque.",
@@ -1642,7 +1642,7 @@
      },
      {
       "nome": "Canção de Descanso",
-      "tipo": "Suporte",
+      "tipo": "Status",
       "custo": "1x por cena",
       "descritores": "—",
       "texto": "Aliado na zona recupera 1 MP.",
@@ -1652,7 +1652,7 @@
      },
      {
       "nome": "Hino de Resistência",
-      "tipo": "Suporte",
+      "tipo": "Defesa",
       "custo": "1 MP",
       "descritores": "Resistente",
       "texto": "Um aliado ganha Resistente por uma cena. Quem já tiver Resistente ganha, em troca, 1 ponto de vida temporário.",
@@ -1662,7 +1662,7 @@
      },
      {
       "nome": "Voz Calmante",
-      "tipo": "Suporte",
+      "tipo": "Status",
       "custo": "1 MP",
       "descritores": "—",
       "texto": "Remove Azarado ou medo de um aliado na zona.",
@@ -1672,7 +1672,7 @@
      },
      {
       "nome": "Balada de Heróis",
-      "tipo": "Suporte",
+      "tipo": "Status",
       "custo": "1 SP",
       "descritores": "Sortudo",
       "texto": "Aliados na zona ganham +1 dado no primeiro teste da cena. Quem já tiver Sortudo ganha +2 dados em vez de +1.",
@@ -1704,7 +1704,7 @@
     "habilidades": [
      {
       "nome": "Inspirar",
-      "tipo": "Suporte",
+      "tipo": "Status",
       "custo": "1 MP",
       "descritores": "Sortudo",
       "texto": "Aliado na zona ganha Sortudo por uma cena. Se o aliado já tem Sortudo, rola +1d10 no primeiro teste da cena.",
@@ -1714,7 +1714,7 @@
      },
      {
       "nome": "Grito de Guerra",
-      "tipo": "Suporte",
+      "tipo": "Status",
       "custo": "1 MP",
       "descritores": "Veloz",
       "texto": "Aliados na zona ganham Veloz (etiqueta). Quem já tiver Veloz rola +1d10 no primeiro ataque.",
@@ -1724,7 +1724,7 @@
      },
      {
       "nome": "Palavras Duras",
-      "tipo": "Ataque",
+      "tipo": "Status",
       "custo": "1 MP",
       "descritores": "Azarado",
       "texto": "Inimigo fica Azarado no próximo teste (Intimidação vs Resolução). Se o alvo já estiver Azarado, ele rola 1 dado a menos no próximo teste.",
@@ -1734,7 +1734,7 @@
      },
      {
       "nome": "Ordem Imperiosa",
-      "tipo": "Suporte",
+      "tipo": "Status",
       "custo": "1 MP",
       "descritores": "—",
       "texto": "Inimigo que falhar na Resolução perde a ação (uma vez por inimigo).",
@@ -1744,7 +1744,7 @@
      },
      {
       "nome": "Medo Coletivo",
-      "tipo": "Suporte",
+      "tipo": "Status",
       "custo": "1 SP",
       "descritores": "Lento 1",
       "texto": "Todos os inimigos na zona ficam Lentos 1 por uma cena.",
@@ -1795,7 +1795,7 @@
     "habilidades": [
      {
       "nome": "Proteger",
-      "tipo": "Reação",
+      "tipo": "Defesa",
       "custo": "1x por cena",
       "descritores": "—",
       "texto": "Assume o ataque dirigido a um aliado na zona.",
@@ -1845,7 +1845,7 @@
      },
      {
       "nome": "Aura de Proteção",
-      "tipo": "Estado",
+      "tipo": "Defesa",
       "custo": "1 MP",
       "descritores": "Firme 1",
       "texto": "Por uma cena, você e aliados na sua zona bloqueiam com Firme 1. Uma aura por vez. Quem já tiver Firme rola +1d10 ao bloquear.",
@@ -1877,7 +1877,7 @@
     "habilidades": [
      {
       "nome": "Proteger",
-      "tipo": "Reação",
+      "tipo": "Defesa",
       "custo": "1x por cena",
       "descritores": "—",
       "texto": "Assume o ataque dirigido a um aliado na zona.",
@@ -1897,7 +1897,7 @@
      },
      {
       "nome": "Cobrir Retirada",
-      "tipo": "Suporte",
+      "tipo": "Defesa",
       "custo": "1 MP",
       "descritores": "—",
       "texto": "Aliado sai da zona sem ser atacado enquanto você segura.",
@@ -1907,7 +1907,7 @@
      },
      {
       "nome": "Vigilância",
-      "tipo": "Suporte",
+      "tipo": "Status",
       "custo": "1 MP",
       "descritores": "—",
       "texto": "Aliados na zona não podem ser surpreendidos pela cena.",
@@ -1917,7 +1917,7 @@
      },
      {
       "nome": "Último Escudo",
-      "tipo": "Reação",
+      "tipo": "Defesa",
       "custo": "1x por cena",
       "descritores": "Resistente",
       "texto": "Quando um aliado cai, você ganha Resistente e +1 dado de defesa. Quem já tiver Resistente ganha, em troca, 1 ponto de vida temporário.",
@@ -1927,7 +1927,7 @@
      },
      {
       "nome": "Interceptar",
-      "tipo": "Reação",
+      "tipo": "Defesa",
       "custo": "1 MP",
       "descritores": "—",
       "texto": "Move-se para a zona de um aliado atacado e assume o ataque.",
@@ -1959,7 +1959,7 @@
     "habilidades": [
      {
       "nome": "Proteger",
-      "tipo": "Reação",
+      "tipo": "Defesa",
       "custo": "1x por cena",
       "descritores": "—",
       "texto": "Assume o ataque dirigido a um aliado na zona.",
@@ -1979,7 +1979,7 @@
      },
      {
       "nome": "Provocar",
-      "tipo": "Suporte",
+      "tipo": "Status",
       "custo": "1 MP",
       "descritores": "Azarado",
       "texto": "Inimigos na zona ficam Azarados se atacarem alguém que não seja você.",
@@ -1989,7 +1989,7 @@
      },
      {
       "nome": "Desafio",
-      "tipo": "Suporte",
+      "tipo": "Status",
       "custo": "1 MP",
       "descritores": "—",
       "texto": "Um inimigo só pode atacar você até o fim da cena (teste de Resolução).",
@@ -1999,7 +1999,7 @@
      },
      {
       "nome": "Retaliação",
-      "tipo": "Reação",
+      "tipo": "Ataque",
       "custo": "1 MP",
       "descritores": "Esmagador 1",
       "texto": "Quem atacar você leva ataque de volta com Esmagador 1. Se já tiver Esmagador, ele sobe +1.",
@@ -2009,7 +2009,7 @@
      },
      {
       "nome": "Bravata",
-      "tipo": "Suporte",
+      "tipo": "Status",
       "custo": "1x por cena",
       "descritores": "Azarado",
       "texto": "O primeiro inimigo que errar o ataque contra você fica Azarado no próximo. Se o alvo já estiver Azarado, ele rola 1 dado a menos no próximo teste.",
@@ -2237,7 +2237,7 @@
      },
      {
       "nome": "Contra-ataque",
-      "tipo": "Reação",
+      "tipo": "Ataque",
       "custo": "1x por cena",
       "descritores": "Preciso 1 (se margem 2+: +1d10)",
       "texto": "Após esquiva bem-sucedida, ataque imediato contra o atacante. Se a esquiva teve 2 ou mais sucessos de margem, rola +1d10 nesse ataque.",
@@ -2247,7 +2247,7 @@
      },
      {
       "nome": "Passo Fluido",
-      "tipo": "Suporte",
+      "tipo": "Status",
       "custo": "1 MP",
       "descritores": "Veloz",
       "texto": "Muda de zona sem ser atacado de volta. Se já tiver Veloz, rola +1d10 no próximo ataque.",

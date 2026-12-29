@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
   ARQUETIPOS, DISCIPLINAS_ARQUETIPO, BONUS_GRAU_POR_ARQUETIPO, chaveDaProficiencia, idDaVariacao,
-  getVariacaoPorId, custoDaHabilidade, tagDaHabilidade, habilidadesDeArquetipoDoPersonagem, idDaHabilidade,
+  getVariacaoPorId, custoDaHabilidade, custoDoCombo, tagDaHabilidade, habilidadesDeArquetipoDoPersonagem, idDaHabilidade,
 } from "./arquetipos.js";
 import { DISCIPLINAS, getDisciplinaPorId } from "./magias.js";
 import { bonusGrauDoPersonagem, comGrausEfetivos } from "../racasCatalogo.js";
@@ -240,5 +240,27 @@ describe("22/12: inata do arquétipo", async () => {
     const lad = m.habilidadesDeArquetipoDoPersonagem([{ disciplinaId: "arquetipo-ladino-gatuno", habilidadesAtivas: [] }]);
     assert.deepEqual(lad.map((h) => [h.nome, h.tag]), [["Ocultar Presença", "inata"]]);
     assert.equal(m.habilidadesDeArquetipoDoPersonagem([{ disciplinaId: "arquetipo-cacador-atirador", habilidadesAtivas: [] }]).length, 0);
+  });
+});
+
+describe("Tipos e combo (29/12)", () => {
+  it("toda habilidade é Ataque, Defesa ou Status", () => {
+    for (const a of ARQUETIPOS) {
+      const hs = a.variacoes.flatMap((v) => v.habilidades).concat(a.inata ? [a.inata] : []);
+      for (const h of hs) assert.ok(["Ataque", "Defesa", "Status"].includes(h.tipo), `${h.nome}: ${h.tipo}`);
+    }
+  });
+  const hab = (nome, tipo, custo) => ({ nome, tipo, custo });
+  it("só de MP: maior mana + 1 por habilidade a mais", () => {
+    assert.deepEqual(custoDoCombo([hab("a", "Ataque", "1 MP"), hab("b", "Ataque", "2 MP")]), { ok: true, tipo: "Ataque", mp: 3, sp: 0 });
+    assert.equal(custoDoCombo([hab("a", "Ataque", "1 MP"), hab("b", "Ataque", "2 MP"), hab("c", "Ataque", "2 MP")]).mp, 4);
+  });
+  it("com SP: paga o SP e +1 MP por habilidade de mana", () => {
+    assert.deepEqual(custoDoCombo([hab("a", "Ataque", "1 SP"), hab("b", "Ataque", "2 MP")]), { ok: true, tipo: "Ataque", mp: 1, sp: 1 });
+  });
+  it("tipos diferentes, passiva ou uma habilidade só não combam", () => {
+    assert.equal(custoDoCombo([hab("a", "Ataque", "1 MP"), hab("b", "Defesa", "1 MP")]).ok, false);
+    assert.equal(custoDoCombo([hab("a", "Ataque", "1 MP"), hab("b", "Ataque", "—")]).ok, false);
+    assert.equal(custoDoCombo([hab("a", "Ataque", "1 MP")]).ok, false);
   });
 });

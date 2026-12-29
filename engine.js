@@ -929,6 +929,14 @@ export function grauDescritorNumerico(descritores, nome, modo = "soma") {
 export function grauResistente(descritores) { return grauDescritorNumerico(descritores, "resistente", "maior"); }
 export function grauLetal(descritores) { return grauDescritorNumerico(descritores, "letal", "maior"); }
 export function grauQueimadura(descritores) { return grauDescritorNumerico(descritores, "queimadura", "soma"); }
+// 29/12/2026 (Pedro): Preciso N tira N dados da defesa de quem TEM Ágil;
+// Esmagador N, de quem TEM Firme — qualquer que seja a defesa escolhida.
+// Sem o descritor, nada muda. Substitui "Preciso contra quem esquiva,
+// Esmagador contra quem bloqueia".
+export function descontoDePrecisoEsmagador(descritoresAtaque = [], defensor) {
+  const ds = defensor?.descritores;
+  return (grauAgil(ds) > 0 ? grauPreciso(descritoresAtaque) : 0) + (grauFirme(ds) > 0 ? grauEsmagador(descritoresAtaque) : 0);
+}
 export function grauPreciso(descritores) { return grauDescritorNumerico(descritores, "preciso", "maior"); }
 export function grauEsmagador(descritores) { return grauDescritorNumerico(descritores, "esmagador", "maior"); }
 export function grauEnvenenamento(descritores) { return grauDescritorNumerico(descritores, "envenenamento", "soma"); }
@@ -1130,15 +1138,7 @@ export function resolveRolagemDefesa({ defensor, defesaAtributo, descritoresAtaq
   let firmeGarantidos = 0;
   let agilGarantidos = 0;
   if (totalDiceManual != null) {
-    totalDice = Math.max(0, totalDiceManual);
-    // 07/11 (painel Teste, aba Ataque): com os dados da defesa digitados à
-    // mão, a pessoa escolhe o tipo de defesa — Preciso N tira N dados de
-    // quem esquiva (defesaAtributo "destreza"), Esmagador N de quem bloqueia
-    // ("forca"). Sem tipo (outra defesa), nenhum dos dois desconta.
-    const precisoManual = grauPreciso(descritoresAtaque);
-    if (precisoManual && defesaAtributo === "destreza") totalDice = Math.max(0, totalDice - precisoManual);
-    const esmagadorManual = grauEsmagador(descritoresAtaque);
-    if (esmagadorManual && defesaAtributo === "forca") totalDice = Math.max(0, totalDice - esmagadorManual);
+    totalDice = Math.max(0, totalDiceManual - descontoDePrecisoEsmagador(descritoresAtaque, defensor));
   } else {
     const grauProf = defensor?.proficiencias?.[profKey] ?? defensor?.proficiencias?.defesaProf;
     totalDice = grauNumero(getAttrGrade(defensor, defesaAtributo)) + grauNumero(grauProf);
@@ -1147,10 +1147,7 @@ export function resolveRolagemDefesa({ defensor, defesaAtributo, descritoresAtaq
     // (racasCatalogo.js:comGrausEfetivos, via data/armaduras.js:
     // bonusDefesaDeEquipamento); engine.js só soma o número.
     totalDice += defensor?.bonusDefesaEquipamento || 0;
-    const preciso = grauPreciso(descritoresAtaque);
-    if (preciso && defesaAtributo === "destreza") totalDice = Math.max(0, totalDice - preciso);
-    const esmagador = grauEsmagador(descritoresAtaque);
-    if (esmagador && defesaAtributo === "forca") totalDice = Math.max(0, totalDice - esmagador);
+    totalDice = Math.max(0, totalDice - descontoDePrecisoEsmagador(descritoresAtaque, defensor));
     // Lento N (armadura Pesada, 21/10): -N dados na esquiva (Destreza), não
     // no bloqueio — mesma regra de diceAtaqueFisico, lado da defesa.
     const lento = defesaAtributo === "destreza" ? grauLento(defensor?.descritores) : 0;

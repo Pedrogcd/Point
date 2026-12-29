@@ -30,8 +30,8 @@
       "temN": true,
       "tipo": "Ataque",
       "status": "Definido",
-      "resumo": "Quem esquiva (Destreza) rola N dados a menos.",
-      "regra": "Difícil de esquivar. Se o defensor usar a Destreza como base da defesa (esquivar), rola N dados a menos (mínimo 0). Quem defende com outro atributo não sofre a penalidade. Antigo Saturante = Preciso 2. As armas usam Preciso 1. Acúmulo (23/10): fontes diferentes não somam; vale o maior N.",
+      "resumo": "Quem tem Ágil rola N dados a menos na defesa.",
+      "regra": "Contra quem tem Ágil: se o defensor tiver o descritor Ágil, rola N dados a menos na defesa (mínimo 0), qualquer que seja a defesa escolhida. Sem Ágil, nada muda (regra de 29/12/2026, substitui \"quem esquiva rola N dados a menos\"). Antigo Saturante = Preciso 2. As armas usam Preciso 1. Acúmulo (23/10): fontes diferentes não somam; vale o maior N.",
       "usadoEm": "Bombardeio, Mísseis, Suth, Encantamento: Preciso 1, Chuva de Lâminas, arma de dispersão, arco, arma flexível",
       "linkEmTextoLivre": true,
       "acumulo": "maior"
@@ -42,8 +42,8 @@
       "temN": true,
       "tipo": "Ataque",
       "status": "Definido",
-      "resumo": "Quem bloqueia (Força) rola N dados a menos.",
-      "regra": "Difícil de bloquear. Se o defensor usar a Força como base da defesa (bloquear), rola N dados a menos (mínimo 0). Quem defende com outro atributo não sofre a penalidade.",
+      "resumo": "Quem tem Firme rola N dados a menos na defesa.",
+      "regra": "Contra quem tem Firme: se o defensor tiver o descritor Firme, rola N dados a menos na defesa (mínimo 0), qualquer que seja a defesa escolhida. Sem Firme, nada muda (regra de 29/12/2026, substitui \"quem bloqueia rola N dados a menos\").",
       "usadoEm": "Shin, Shin-kay, Encantamento: Esmagador 1, armas contundentes, lâmina pesada, Garras e Presas",
       "linkEmTextoLivre": true,
       "acumulo": "maior"

@@ -969,7 +969,7 @@
   "arquetipo": "Ladino",
   "gerais": [
    "Ataque Furtivo",
-   "Passo Sombrio"
+   "Passos Ocultos"
   ],
   "variacoes": [
    {
@@ -996,22 +996,23 @@
      {
       "nome": "Ataque Furtivo",
       "tipo": "Ataque",
-      "custo": "1x por cena",
-      "descritores": "Preciso 2, Letal",
-      "texto": "Primeiro ataque contra alvo que não percebeu você ganha Preciso 2 e Letal. Se o ataque já tiver Letal, causa também Sangramento 1.",
+      "custo": "passivo",
+      "descritores": "Furtivo",
+      "texto": "Ataques realizados durante o status de Furtivo ganham +1d10.",
       "origem": "Geral do arquétipo",
       "geral": true,
-      "nota": ""
+      "nota": "Pedro 29/12"
      },
      {
-      "nome": "Passo Sombrio",
-      "tipo": "Suporte",
-      "custo": "1 MP",
-      "descritores": "Veloz",
-      "texto": "Muda de zona sem ser percebido e fica Oculto. Se já tiver Veloz, rola +1d10 no primeiro ataque depois.",
+      "nome": "Passos Ocultos",
+      "tipo": "—",
+      "custo": "1 SP",
+      "descritores": "—",
+      "texto": "Ao definir iniciativa, pode rolar Ocultar Presença na etapa de iniciativa.",
       "origem": "Geral do arquétipo",
       "geral": true,
-      "nota": ""
+      "nota": "Pedro 29/12; tipo e descritor a definir",
+      "id": "passo-sombrio"
      },
      {
       "nome": "Ponto Cego",
@@ -1078,22 +1079,23 @@
      {
       "nome": "Ataque Furtivo",
       "tipo": "Ataque",
-      "custo": "1x por cena",
-      "descritores": "Preciso 2, Letal",
-      "texto": "Primeiro ataque contra alvo que não percebeu você ganha Preciso 2 e Letal. Se o ataque já tiver Letal, causa também Sangramento 1.",
+      "custo": "passivo",
+      "descritores": "Furtivo",
+      "texto": "Ataques realizados durante o status de Furtivo ganham +1d10.",
       "origem": "Geral do arquétipo",
       "geral": true,
-      "nota": ""
+      "nota": "Pedro 29/12"
      },
      {
-      "nome": "Passo Sombrio",
-      "tipo": "Suporte",
-      "custo": "1 MP",
-      "descritores": "Veloz",
-      "texto": "Muda de zona sem ser percebido e fica Oculto. Se já tiver Veloz, rola +1d10 no primeiro ataque depois.",
+      "nome": "Passos Ocultos",
+      "tipo": "—",
+      "custo": "1 SP",
+      "descritores": "—",
+      "texto": "Ao definir iniciativa, pode rolar Ocultar Presença na etapa de iniciativa.",
       "origem": "Geral do arquétipo",
       "geral": true,
-      "nota": ""
+      "nota": "Pedro 29/12; tipo e descritor a definir",
+      "id": "passo-sombrio"
      },
      {
       "nome": "Truque Sujo",
@@ -1160,22 +1162,23 @@
      {
       "nome": "Ataque Furtivo",
       "tipo": "Ataque",
-      "custo": "1x por cena",
-      "descritores": "Preciso 2, Letal",
-      "texto": "Primeiro ataque contra alvo que não percebeu você ganha Preciso 2 e Letal. Se o ataque já tiver Letal, causa também Sangramento 1.",
+      "custo": "passivo",
+      "descritores": "Furtivo",
+      "texto": "Ataques realizados durante o status de Furtivo ganham +1d10.",
       "origem": "Geral do arquétipo",
       "geral": true,
-      "nota": ""
+      "nota": "Pedro 29/12"
      },
      {
-      "nome": "Passo Sombrio",
-      "tipo": "Suporte",
-      "custo": "1 MP",
-      "descritores": "Veloz",
-      "texto": "Muda de zona sem ser percebido e fica Oculto. Se já tiver Veloz, rola +1d10 no primeiro ataque depois.",
+      "nome": "Passos Ocultos",
+      "tipo": "—",
+      "custo": "1 SP",
+      "descritores": "—",
+      "texto": "Ao definir iniciativa, pode rolar Ocultar Presença na etapa de iniciativa.",
       "origem": "Geral do arquétipo",
       "geral": true,
-      "nota": ""
+      "nota": "Pedro 29/12; tipo e descritor a definir",
+      "id": "passo-sombrio"
      },
      {
       "nome": "Arrombar",

@@ -19,7 +19,7 @@ import {
   resolveRolagemDefesa, determinarFerimento, aplicarFerimentos, resolveAtaque,
   resolveAtaqueEmArea, descritoresEfetivosDoAtaque, grauSangramento, ferimentosDoAtaque,
   grauQueimadura, resolveQueimadura, LIMIAR_QUEIMADURA, LIMIAR_QUEIMADURA_BLINDADO,
-  grauDescritorNumerico, grauPreciso, grauEsmagador, grauEnvenenamento, grauCarga,
+  grauDescritorNumerico, grauPreciso, grauEsmagador, descontoDePrecisoEsmagador, grauEnvenenamento, grauCarga,
   LIMIAR_ENVENENAMENTO, resolveEnvenenamento, resolveSangramento, resolveCarga, grauResistente, grauLetal, aplicarCargasNaRolagem, cargasDepoisDaRolagem, resolveDrenante,
   grauFirme, grauAgil, grauSelado, grauLento, quebrarSP, repararSP,
   aplicarAzarado, fontesDoDescritor, sortudoDoAtacante, diceRecuperacaoMana,
@@ -930,50 +930,26 @@ describe("resolveRolagemDefesa", () => {
     mockDice(t, [1, 1, 1, 1]);
     assert.equal(resolveRolagemDefesa({ defensor, defesaAtributo: "destreza" }).totalDice, 1 + 3);
   });
-  // Preciso N (21/10, substitui o antigo Saturante — Saturante = Preciso 2):
-  // penaliza quem esquiva (defesaAtributo "destreza").
-  it("Preciso N: -N dados (mín. 0) só quando a defesa usa Destreza como base (esquivar)", (t) => {
-    const defensor = withAttrs(makeCharacter(), { destreza: "D" }); // destreza D(2) + defesaProf E(1) = 3
-    mockDice(t, [1]); // 3-2=1 dado
-    const r = resolveRolagemDefesa({ defensor, defesaAtributo: "destreza", descritoresAtaque: ["preciso_2"] });
-    assert.equal(r.totalDice, 1);
-  });
-  it("Preciso N não reduz nada se a defesa não usar Destreza", (t) => {
-    const defensor = withAttrs(makeCharacter(), { vigor: "D" });
-    mockDice(t, [1, 1, 1]);
-    const r = resolveRolagemDefesa({ defensor, defesaAtributo: "vigor", descritoresAtaque: ["preciso_2"] });
-    assert.equal(r.totalDice, 3); // vigor D(2) + defesaProf E(1), sem redução
+  // Preciso N / Esmagador N (29/12/2026): tiram N dados da defesa de quem
+  // tem Ágil (Preciso) ou Firme (Esmagador), qualquer que seja a defesa.
+  it("Preciso N: -N dados contra quem tem Ágil, mesmo sem esquivar; sem Ágil, nada", (t) => {
+    mockDice(t, Array(20).fill(1));
+    const semAgil = withAttrs(makeCharacter(), { destreza: "D" }); // 2 + 1 = 3
+    assert.equal(resolveRolagemDefesa({ defensor: semAgil, defesaAtributo: "destreza", descritoresAtaque: ["preciso_2"] }).totalDice, 3);
+    const comAgil = withDescritores(withAttrs(makeCharacter(), { vigor: "D" }), ["agil_1"]); // vigor 2 + 1 = 3
+    assert.equal(resolveRolagemDefesa({ defensor: comAgil, defesaAtributo: "vigor", descritoresAtaque: ["preciso_2"] }).totalDice, 1);
   });
   it("Preciso N nunca deixa o pool negativo", (t) => {
-    const defensor = makeCharacter(); // destreza E(1) + defesaProf E(1) = 2
-    mockDice(t, [1]); // rollSuccessDice sempre rola ao menos 1 dado, mesmo com totalDice=0
-    const r = resolveRolagemDefesa({ defensor, defesaAtributo: "destreza", descritoresAtaque: ["preciso_2"] });
-    assert.equal(r.totalDice, 0);
-  });
-  // Esmagador N (21/10, contrapartida do Preciso): penaliza quem bloqueia
-  // (defesaAtributo "forca"), e só quem bloqueia.
-  it("Esmagador N: -N dados (mín. 0) só quando a defesa usa Força como base (bloquear)", (t) => {
-    const defensor = withAttrs(makeCharacter(), { forca: "D" }); // forca D(2) + defesaProf E(1) = 3
-    mockDice(t, [1]); // 3-2=1 dado
-    const r = resolveRolagemDefesa({ defensor, defesaAtributo: "forca", descritoresAtaque: ["esmagador_2"] });
-    assert.equal(r.totalDice, 1);
-  });
-  it("Esmagador N não reduz nada se a defesa usar Destreza (esquivar)", (t) => {
-    const defensor = withAttrs(makeCharacter(), { destreza: "D" });
-    mockDice(t, [1, 1, 1]);
-    const r = resolveRolagemDefesa({ defensor, defesaAtributo: "destreza", descritoresAtaque: ["esmagador_2"] });
-    assert.equal(r.totalDice, 3);
-  });
-  it("Preciso e Esmagador no mesmo ataque: cada um só penaliza a defesa que combina com ele, nunca os dois juntos", (t) => {
-    const descritoresAtaque = ["preciso_1", "esmagador_3"];
-    const defensorDestreza = withAttrs(makeCharacter(), { destreza: "D" }); // destreza D(2)+defesaProf E(1)=3, -1 (preciso_1) = 2
-    mockDice(t, [1, 1]);
-    const rEsquiva = resolveRolagemDefesa({ defensor: defensorDestreza, defesaAtributo: "destreza", descritoresAtaque });
-    assert.equal(rEsquiva.totalDice, 2);
-    const defensorForca = withAttrs(makeCharacter(), { forca: "D" }); // forca D(2)+defesaProf E(1)=3, -3 (esmagador_3) = 0
     mockDice(t, [1]);
-    const rBloqueio = resolveRolagemDefesa({ defensor: defensorForca, defesaAtributo: "forca", descritoresAtaque });
-    assert.equal(rBloqueio.totalDice, 0);
+    const defensor = withDescritores(makeCharacter(), ["agil_1"]); // vigor 1 + 1 = 2
+    assert.equal(resolveRolagemDefesa({ defensor, defesaAtributo: "vigor", descritoresAtaque: ["preciso_3"] }).totalDice, 0);
+  });
+  it("Esmagador N: -N dados contra quem tem Firme, mesmo sem bloquear; sem Firme, nada", (t) => {
+    mockDice(t, Array(20).fill(1));
+    const semFirme = withAttrs(makeCharacter(), { forca: "D" });
+    assert.equal(resolveRolagemDefesa({ defensor: semFirme, defesaAtributo: "forca", descritoresAtaque: ["esmagador_2"] }).totalDice, 3);
+    const comFirme = withDescritores(withAttrs(makeCharacter(), { destreza: "D" }), ["firme_1"]); // esquivando: Firme não age; 3 - 2 = 1
+    assert.equal(resolveRolagemDefesa({ defensor: comFirme, defesaAtributo: "destreza", descritoresAtaque: ["esmagador_2"] }).totalDice, 1);
   });
   // Firme N (escudo, 21/10, docs/ATUALIZACAO_21-10.md seção 7.2): "só ao
   // bloquear. Tira N dados... e considera N sucessos como garantidos."
@@ -1704,15 +1680,13 @@ describe("Redundância de Letal → Sangramento 1 (05/11)", () => {
 });
 
 describe("Defesa com dados digitados + tipo de defesa (07/11)", () => {
-  it("Preciso tira dados só de quem esquiva; Esmagador só de quem bloqueia; 'outra' não desconta", (t) => {
+  it("Preciso/Esmagador com dados digitados: valem pelo Ágil/Firme do alvo (29/12)", (t) => {
     mockDice(t, Array(20).fill(1));
-    const base = { defensor: { descritores: [] }, totalDiceManual: 4 };
-    assert.equal(resolveRolagemDefesa({ ...base, defesaAtributo: "destreza", descritoresAtaque: ["preciso_2"] }).totalDice, 2);
-    assert.equal(resolveRolagemDefesa({ ...base, defesaAtributo: "forca", descritoresAtaque: ["preciso_2"] }).totalDice, 4);
-    assert.equal(resolveRolagemDefesa({ ...base, defesaAtributo: "forca", descritoresAtaque: ["esmagador_1"] }).totalDice, 3);
-    assert.equal(resolveRolagemDefesa({ ...base, defesaAtributo: "destreza", descritoresAtaque: ["esmagador_1"] }).totalDice, 4);
-    const outra = resolveRolagemDefesa({ ...base, descritoresAtaque: ["preciso_2", "esmagador_1"] });
-    assert.equal(outra.totalDice, 4);
+    const base = { totalDiceManual: 4 };
+    assert.equal(resolveRolagemDefesa({ ...base, defensor: { descritores: [] }, defesaAtributo: "destreza", descritoresAtaque: ["preciso_2"] }).totalDice, 4);
+    assert.equal(resolveRolagemDefesa({ ...base, defensor: { descritores: ["agil_1"] }, defesaAtributo: "forca", descritoresAtaque: ["preciso_2"] }).totalDice, 2);
+    const outra = resolveRolagemDefesa({ ...base, defensor: { descritores: ["firme_1"] }, descritoresAtaque: ["preciso_2", "esmagador_1"] });
+    assert.equal(outra.totalDice, 3);
     assert.equal(outra.profKey, null);
   });
 });
@@ -1838,5 +1812,22 @@ describe("Resistente +N e Letal +N acumulam (22/12, revisão 4)", () => {
     assert.equal(determinarFerimento({ sucessosLiquidos: 1, vigorGrauCheio: 3, letal: 2 }), "agravante");
     assert.equal(determinarFerimento({ sucessosLiquidos: 1, vigorGrauCheio: 2, letal: 1, resistente: 1 }), "superficial");
     assert.equal(determinarFerimento({ sucessosLiquidos: 2, vigorGrauCheio: 2, letal: true, resistente: true }), "agravante");
+  });
+});
+
+describe("Preciso/Esmagador contra Ágil/Firme (29/12)", () => {
+  it("Preciso N tira N dados só de quem tem Ágil; Esmagador N só de quem tem Firme", () => {
+    assert.equal(descontoDePrecisoEsmagador(["preciso_2"], { descritores: ["agil_1"] }), 2);
+    assert.equal(descontoDePrecisoEsmagador(["preciso_2"], { descritores: [] }), 0);
+    assert.equal(descontoDePrecisoEsmagador(["esmagador_1"], { descritores: ["firme_2"] }), 1);
+    assert.equal(descontoDePrecisoEsmagador(["esmagador_1"], { descritores: ["agil_1"] }), 0);
+    assert.equal(descontoDePrecisoEsmagador(["preciso_1", "esmagador_2"], { descritores: ["agil_1", "firme_1"] }), 3);
+  });
+  it("vale em qualquer defesa, inclusive com dados digitados à mão", (t) => {
+    mockDice(t, Array(20).fill(1));
+    const r = resolveRolagemDefesa({ defensor: { descritores: ["agil_1"] }, defesaAtributo: "vigor", descritoresAtaque: ["preciso_2"], totalDiceManual: 4 });
+    assert.equal(r.totalDice, 2);
+    const s = resolveRolagemDefesa({ defensor: { descritores: [] }, defesaAtributo: "destreza", descritoresAtaque: ["preciso_2"], totalDiceManual: 4 });
+    assert.equal(s.totalDice, 4);
   });
 });

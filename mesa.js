@@ -63,7 +63,8 @@ export function rolarDados(dados, alvo = ALVO_PADRAO, aleatorio = Math.random) {
 // a rolagem de d10 do chat, como no motor da ficha:
 // - Sortudo N: re-rola os N primeiros 1 ou 2. Azarado N: re-rola os N
 //   primeiros sucessos e fica com o novo (Sortudo primeiro). Acumulam.
-// - Lento N, Preciso N, Esmagador N: N dados a menos.
+// - Lento N, Preciso N, Esmagador N: N dados a menos (Preciso/Esmagador:
+//   marcar só quando o alvo tem Ágil/Firme, regra de 29/12).
 // - Firme N / Ágil N: N dados a menos e N sucessos garantidos.
 // - Reabastecer: 1 dado a mais. Veloz: +1 no resultado.
 // - Pesado, Arma de fogo, Blindado: 7+; Leve: 1 a menos; Perfurante ignora

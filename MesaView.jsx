@@ -3105,7 +3105,7 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
             const vao = Math.max(2, r * 0.05);
             const x0 = cx - larg / 2;
             const base = cy - r - Math.max(4, r * 0.1);
-            const coresPontos = { inteiro: "#3F8F4E", quebrado: "#D9A441", perdido: "#FFFFFF2E" };
+            const coresPontos = { quebrado: "#D9A441", perdido: "#FFFFFF2E" };
             return (
               <g pointerEvents="none" data-barras={barras.map((x) => `${x.id}:${x.atual}/${x.max}`).join(" ")}>
                 <rect x={x0 - 2} y={base - barras.length * (alt + vao) - 2 + vao} width={larg + 4} height={barras.length * (alt + vao) - vao + 4} rx={3} fill="#2B2116AA" />
@@ -3118,7 +3118,7 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
                     return (
                       <g key={bx.id} data-barra={bx.id}>
                         <title>{`${bx.rotulo} ${bx.atual}/${bx.max}`}</title>
-                        {segs.map((t, k) => <rect key={k} x={x0 + k * (seg + gap)} y={y0} width={seg} height={alt} rx={1} fill={t === "cheio" ? bx.cor : t === "vazio" ? "#FFFFFF2E" : coresPontos[t]} />)}
+                        {segs.map((t, k) => <rect key={k} x={x0 + k * (seg + gap)} y={y0} width={seg} height={alt} rx={1} fill={t === "cheio" || t === "inteiro" ? bx.cor : t === "vazio" ? "#FFFFFF2E" : coresPontos[t]} />)}
                       </g>
                     );
                   }

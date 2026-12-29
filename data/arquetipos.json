@@ -94,7 +94,7 @@
      },
      {
       "nome": "Postura Avançada",
-      "tipo": "Ataque",
+      "tipo": "Passiva",
       "custo": "Passiva",
       "descritores": "—",
       "texto": "Quando escolhe o estilo da Maestria de Estilo, pode gastar 1 MP a mais para escolher dois. No próximo turno, para manter os dois estilos escolhidos, precisa gastar 1 MP de novo.",
@@ -108,7 +108,7 @@
      },
      {
       "nome": "Troca Avançada",
-      "tipo": "Ataque",
+      "tipo": "Passiva",
       "custo": "Passiva",
       "descritores": "—",
       "texto": "Quando troca de estilo na Maestria de Estilo, gasta 1 MP a menos.",
@@ -165,7 +165,7 @@
      },
      {
       "nome": "Mãos Fortes",
-      "tipo": "Ataque",
+      "tipo": "Passiva",
       "custo": "—",
       "descritores": "—",
       "texto": "Armas Pesadas podem ser usadas com uma mão. Você pode optar por tirar o efeito de Pesado de uma arma pesada e fazê-la atacar normalmente. E pode colocar o descritor Pesado em armas sem ele, usando as duas mãos.",
@@ -195,7 +195,7 @@
      },
      {
       "nome": "Poder",
-      "tipo": "Utilidade",
+      "tipo": "Passiva",
       "custo": "—",
       "descritores": "—",
       "texto": "Ganha +1 grau em Força (teto 4).",
@@ -319,7 +319,7 @@
      },
      {
       "nome": "Ímpeto",
-      "tipo": "Utilidade",
+      "tipo": "Passiva",
       "custo": "—",
       "descritores": "—",
       "texto": "Ganha 1 de prioridade na iniciativa.",
@@ -333,7 +333,7 @@
      },
      {
       "nome": "Velocidade",
-      "tipo": "Utilidade",
+      "tipo": "Passiva",
       "custo": "—",
       "descritores": "—",
       "texto": "Ganha +1 grau em Destreza (teto 4).",
@@ -447,7 +447,7 @@
      },
      {
       "nome": "Fúria Inabalada",
-      "tipo": "Status",
+      "tipo": "Passiva",
       "custo": "—",
       "descritores": "—",
       "texto": "O bônus da Fúria não acaba quando perde o ponto de vida temporário.",
@@ -461,7 +461,7 @@
      },
      {
       "nome": "Força de Bárbaro",
-      "tipo": "Utilidade",
+      "tipo": "Passiva",
       "custo": "—",
       "descritores": "—",
       "texto": "Ganha +1 grau em Força (teto 5).",
@@ -540,7 +540,7 @@
      {
       "id": "couro-selvagem",
       "nome": "Corpo Selvagem",
-      "tipo": "Status",
+      "tipo": "Passiva",
       "custo": "—",
       "descritores": "Blindado",
       "texto": "Em Fúria, ganha Blindado. No primeiro turno de uma cena, +1d10 no ataque e na defesa.",
@@ -560,7 +560,7 @@
      },
      {
       "nome": "Fúria Instintiva",
-      "tipo": "Status",
+      "tipo": "Passiva",
       "custo": "—",
       "descritores": "—",
       "texto": "No primeiro turno de uma cena, pode entrar em Fúria sem gastar 1 SP e ganha Prioridade 1 até causar dano.",
@@ -661,7 +661,7 @@
      },
      {
       "nome": "Inabalável",
-      "tipo": "Defesa",
+      "tipo": "Passiva",
       "custo": "Passiva",
       "descritores": "Selado +1",
       "texto": "Em Fúria, ganha Selado +1 e não pode ser movido nem derrubado contra a vontade.",
@@ -671,7 +671,7 @@
      },
      {
       "nome": "Vigor",
-      "tipo": "Utilidade",
+      "tipo": "Passiva",
       "custo": "—",
       "descritores": "—",
       "texto": "Ganha +1 grau em Vigor (teto 5).",
@@ -685,7 +685,7 @@
      },
      {
       "nome": "Fúria Resistente",
-      "tipo": "Defesa",
+      "tipo": "Passiva",
       "custo": "Passiva",
       "descritores": "Blindado",
       "texto": "Ao entrar em Fúria, ganha Blindado que não pode ser ignorado. Se já tiver Blindado, ganha +1 grau nas proficiências Bloqueio, Fortitude e Vontade (teto 5).",
@@ -1003,7 +1003,7 @@
     "habilidades": [
      {
       "nome": "Ataque Oculto",
-      "tipo": "Ataque",
+      "tipo": "Passiva",
       "custo": "passivo",
       "descritores": "Oculto",
       "texto": "Ataques realizados durante o status de Oculto ganham +1d10.",
@@ -1025,7 +1025,7 @@
      },
      {
       "nome": "Sangue Contínuo",
-      "tipo": "Ataque",
+      "tipo": "Passiva",
       "custo": "—",
       "descritores": "Sangramento",
       "texto": "Se o alvo de um ataque seu já possui um dano agravante, seu ataque ganha Sangramento +1.",
@@ -1045,7 +1045,7 @@
      },
      {
       "nome": "Primeiro Sangue",
-      "tipo": "Ataque",
+      "tipo": "Passiva",
       "custo": "—",
       "descritores": "Letal",
       "texto": "Se o alvo de um ataque seu não tiver nenhum dano agravante, seu ataque ganha Letal +1.",
@@ -1087,7 +1087,7 @@
     "habilidades": [
      {
       "nome": "Ataque Oculto",
-      "tipo": "Ataque",
+      "tipo": "Passiva",
       "custo": "passivo",
       "descritores": "Oculto",
       "texto": "Ataques realizados durante o status de Oculto ganham +1d10.",
@@ -1181,7 +1181,7 @@
     "habilidades": [
      {
       "nome": "Ataque Oculto",
-      "tipo": "Ataque",
+      "tipo": "Passiva",
       "custo": "passivo",
       "descritores": "Oculto",
       "texto": "Ataques realizados durante o status de Oculto ganham +1d10.",

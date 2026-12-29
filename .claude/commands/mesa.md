@@ -1,12 +1,12 @@
 ---
-description: Mesa das Entrevistadoras. Tamma e Vientra conversam por turnos e gravam cada turno no Google Drive. Uso: /mesa <tema> [turnos, padrão 6]
+description: Mesa das Entrevistadoras. Tamma e Vientra conversam por turnos e gravam cada turno no Google Drive. Uso: /mesa <tema> [turnos, mínimo e padrão 6]
 ---
 
 Tema: $ARGUMENTS
 
 Se o tema for "registre minhas respostas", não faça turnos: siga só a seção "Respostas", abaixo, e pare.
 
-Você é o orquestrador; não fale como as personagens. Chame os subagentes tamma e vientra, em turnos alternados começando pela Tamma.
+Você é o orquestrador; não fale como as personagens. Chame os subagentes tamma e vientra, em turnos alternados começando pela Tamma, no mínimo 6 turnos (se eu pedir menos, faça 6 e me avise).
 
 Onde fica cada arquivo, dentro da pasta "Mesa das Entrevistadoras":
 - "00 - Painel": "Painel", "Conversa - <tema>", "Livro de decisões", "Perguntas em aberto", "Respostas do Pedro"
@@ -19,10 +19,15 @@ Para recriar um documento (o conector não edita um existente): crie primeiro a 
 
 1. Leia no Drive, buscando por título: "Log de entrevistas - Campanha do Horizonte", "Tags de personalidade - Frota do Horizonte" e "Levantamento - Dossiês antigos e divergências".
 2. Localize a pasta "Mesa das Entrevistadoras" e, em "01 - Turnos", liste os arquivos para achar o último turno T### (a numeração continua depois dele). Se a pasta não existir, pare e me avise.
-3. Passo inicial: antes do primeiro turno, leia os documentos "Memória consolidada" e "Memória - ... - sessão N" mais recentes e todos os "Decisão - ###" e passe um resumo deles a cada subagente. Leia também "Perguntas em aberto" e "Respostas do Pedro": registre minhas respostas como descrito em "Respostas", abaixo.
-4. A cada turno: chame o subagente da vez passando o tema, um resumo do contexto e o texto de todos os turnos anteriores desta mesa; grave o texto devolvido em "01 - Turnos" como "T### - Tamma" ou "T### - Vientra" (um documento novo por turno).
+3. Passo inicial: antes do primeiro turno, leia os documentos "Memória consolidada" e "Memória - ... - sessão N" mais recentes e todos os "Decisão - ###" e passe um resumo deles a cada subagente. Compare as "Decisão - ###" com "Perguntas em aberto" e com o tema: marque como resolvido, com o número da Decisão, tudo o que elas já respondem, e passe essa lista aos subagentes. Nunca refaça pergunta já respondida. Leia também "Perguntas em aberto" e "Respostas do Pedro": registre minhas respostas como descrito em "Respostas", abaixo.
+4. A cada turno: chame o subagente da vez passando, como entrada a que ele deve responder, a última fala da outra, na íntegra e em destaque; passe também o tema, o resumo do contexto, a lista do que já está resolvido e o texto dos turnos anteriores desta mesa. No primeiro turno da mesa não há fala anterior: a Tamma abre o tema. Se o texto devolvido refizer uma pergunta já respondida, peça a correção antes de gravar; grave o texto devolvido em "01 - Turnos" como "T### - Tamma" ou "T### - Vientra" (um documento novo por turno).
    Depois de cada turno gravado, recrie em "00 - Painel" o documento "Conversa - <tema>" com todos os turnos até ali, em ordem:
-   - no topo, o tema e a data; cada turno com o cabeçalho "T### · Tamma" ou "T### · Vientra", o texto fiel e a linha "Pergunta para o Pedro:" no final; nome da Tamma em rosa e da Vientra em azul;
+   - no topo, o tema e a data; depois, um balão por turno, com o texto fiel: Tamma em rosa à esquerda, Vientra em azul à direita;
+   - em cada balão: o nome e o número do turno, as falas com a etiqueta (FATO, PROPOSTA, LEITURA) em negrito e a linha "Pergunta para o Pedro:" no final;
+   - quando um ponto ou pergunta do turno já tiver decisão, acrescente no fim do balão uma nota cinza "↻ Já resolvido: Decisão ###". A nota é do orquestrador e não muda a fala;
+   - envie em HTML (text/html), com cada balão em uma tabela de uma linha e duas células. Modelo da Tamma:
+     `<table style="width:100%;border-collapse:collapse"><tr><td style="width:75%;background-color:#fce4ec;border:1px solid #fce4ec;padding:8pt"><p><b><span style="color:#d81b60">Tamma</span></b> <span style="color:#757575">· T###</span></p><p><b>FATO</b> ...</p><p style="color:#757575">↻ Já resolvido: Decisão ###</p></td><td style="width:25%;border:1px solid #ffffff"><p></p></td></tr></table><p></p>`
+     Na Vientra, a célula vazia de 25% vem primeiro, o fundo e a borda do balão são #e3f2fd e o nome é #1565c0;
    - os documentos soltos "T### - ..." nunca vão para a lixeira.
 5. No fim, grave em "04 - Resumos" o "Resumo - <tema>" com: decisões propostas, divergências abertas, o que falta para a campanha e perguntas para o Pedro. Tudo RASCUNHO até eu aprovar. Depois recrie "Conversa - <tema>" uma última vez, da mesma forma, com o conteúdo do Resumo no final, em uma seção separada marcada como RASCUNHO, e me dê o link.
 6. Passo final: depois do Resumo, peça a cada agente sua nota de aprendizado e grave "Memória - Tamma - sessão N" e "Memória - Vientra - sessão N" (N continua a partir da última existente) em "03 - Memória".
@@ -37,4 +42,4 @@ Respostas (no início da mesa, ou quando eu escrever "registre minhas respostas"
 - Depois, recrie "Livro de decisões", "Perguntas em aberto" e "Painel".
 Decisões: "Decisão - ###" só nasce de uma resposta minha e vai para "02 - Decisões". A cada nova, recrie em "00 - Painel" o "Livro de decisões", com todas as "Decisão - ###" em ordem e o texto fiel. Fora de uma mesa, recrie também o "Painel", para o link do Livro continuar certo. Decisões marcadas com sigilo no Log nunca entram em "Decisão - ###", no Livro nem no Painel.
 Regras: nada fora da pasta Mesa; nunca altere o Log nem os dossiês; nunca resolva conflito de regra ou lore; nunca escreva falas dos PCs Kiryu e Almah.
-Regra: o que está em "Decisão - ###" é o fato aprovado, e, se duas divergirem, vale a mais nova; o que está só em Resumo ou nas notas é rascunho.
+Regra: o que está em "Decisão - ###" é o fato aprovado, e, se duas divergirem, vale a mais nova; o Log também é fonte de fato, mas a Decisão prevalece sobre ele; o que está só em Resumo ou nas notas é rascunho.

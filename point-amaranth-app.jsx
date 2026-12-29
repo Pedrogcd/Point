@@ -6693,12 +6693,15 @@ export function CharacterSheet({ character, onBack, onEdit, onRequestDelete, onR
   }
   // 29/12 (Pedro): quem está Oculto (Ocultar Presença) ataca com o
   // descritor Oculto, e o ataque encerra o estado.
-  // 29/12 (Pedro, Assassino): o primeiro ataque Oculto da cena tem
-  // vantagem (rola duas vezes, fica com a melhor). O Sumiço reseta.
-  const vantagemDoAssassino = !!character.furtivo && ehAssassino(character) && !(character.usosCena || {})[USO_VANTAGEM_ASSASSINO];
+  // 29/12 (Pedro, página de revisão): a passiva do Assassino passa a ser
+  // Letal +1 nos ataques com Oculto. A vantagem do primeiro ataque Oculto
+  // da cena virou a técnica avançada Gran Assassino 1 (o Sumiço reseta).
+  const passivaDoAssassino = !!character.furtivo && ehAssassino(character);
+  const vantagemDoAssassino = !!character.furtivo && temGranAssassino(character) && !(character.usosCena || {})[USO_VANTAGEM_ASSASSINO];
   const comFurtivo = (ds = []) => {
-    const comOculto = character.furtivo && !ds.includes("furtivo") ? [...ds, "furtivo"] : ds;
-    return vantagemDoAssassino && !comOculto.includes("vantagem") ? [...comOculto, "vantagem"] : comOculto;
+    let r = character.furtivo && !ds.includes("furtivo") ? [...ds, "furtivo"] : ds;
+    if (passivaDoAssassino) r = [...r, "letal_mais_1"];
+    return vantagemDoAssassino && !r.includes("vantagem") ? [...r, "vantagem"] : r;
   };
   const patchVantagemAssassino = () => (vantagemDoAssassino ? { usosCena: { ...(character.usosCena || {}), [USO_VANTAGEM_ASSASSINO]: true } } : {});
   function rollAtaque() {
@@ -8995,6 +8998,12 @@ const ID_ASSASSINO = "arquetipo-ladino-assassino";
 function ehAssassino(character) {
   return disciplinasDoPersonagem(character).some((sl) => sl?.disciplinaId === ID_ASSASSINO);
 }
+// 29/12 (Pedro): Gran Assassino 1 (técnica avançada do Assassino, id antigo
+// "morte-silenciosa") dá vantagem no primeiro ataque Oculto da cena.
+function temGranAssassino(character) {
+  const slots = disciplinasDoPersonagem(character).filter((sl) => getVariacaoPorId(sl?.disciplinaId));
+  return slots.length > 0 && habilidadesDeArquetipoDoPersonagem(slots).some((h) => String(h.chave).endsWith(":morte-silenciosa") || h.nome === "Gran Assassino 1");
+}
 
 function OcultarPresenca({ character, characterEfetivo, onUpdateCharacter }) {
   const [modo, setModo] = useState("destreza");
@@ -9040,7 +9049,7 @@ function OcultarPresenca({ character, characterEfetivo, onUpdateCharacter }) {
             <option value="custom">Custom: 3d10</option>
           </select>
           {onUpdateCharacter && <button type="button" style={bt} onClick={ocultar} disabled={bonusUsada} title={bonusUsada ? "A ação bônus deste turno já foi usada" : undefined}>Ocultar</button>}
-          {onUpdateCharacter && temSumico && <button type="button" data-sumico style={bt} onClick={sumico} disabled={spAtual < 1} title="Sumiço: 1 SP, gasta a ação, testa com vantagem e reseta a passiva do Assassino">Sumiço (1 SP, com vantagem)</button>}
+          {onUpdateCharacter && temSumico && <button type="button" data-sumico style={bt} onClick={sumico} disabled={spAtual < 1} title="Sumiço: 1 SP, gasta a ação, testa com vantagem e reseta a Gran Assassino 1">Sumiço (1 SP, com vantagem)</button>}
           {bonusUsada && <span style={{ color: MUTED }}>Ação bônus já usada neste turno.</span>}
         </div>
       )}

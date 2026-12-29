@@ -272,12 +272,24 @@ const CARACTERISTICAS_ATAQUE = [
 // Texto do resultado de ferimentos (29/10): com Arma de fogo pode vir
 // misto — 1 agravante + 1 superficial.
 function textoFerimentos(r) {
-  if (!r?.tipoFerimento) return "Sem ferimento";
+  // 29/12: Super Blindado N do alvo descarta o superficial (ataque < N).
+  const sb = r?.superBlindadoIgnorou ? ` (Super Blindado ignorou ${r.superBlindadoIgnorou} superficial)` : "";
+  if (!r?.tipoFerimento) return `Sem ferimento${sb}`;
   const ag = r.agravantes ?? (r.tipoFerimento === "agravante" ? r.feridas : 0);
   const sup = r.superficiais ?? (r.tipoFerimento === "superficial" ? r.feridas : 0);
   if (ag && sup) return `Ferimento ${ag} AGRAVANTE + ${sup} SUPERFICIAL`;
-  return `Ferimento ${ag ? "AGRAVANTE" : "SUPERFICIAL"} ×${ag || sup}`;
+  return `Ferimento ${ag ? "AGRAVANTE" : "SUPERFICIAL"} ×${ag || sup}${sb}`;
 }
+// 29/12 (Pedro): Super Blindado N do alvo (0 = não tem).
+function CampoSuperBlindado({ valor, onMudar, fontSize = 12 }) {
+  return (
+    <label data-super-blindado style={{ display: "flex", alignItems: "center", gap: 4, fontSize }}>
+      <Descritor token="super_blindado" /> N
+      <input type="number" min={0} max={10} aria-label="Super Blindado N do alvo" value={valor} onChange={(e) => onMudar(Math.max(0, Math.min(10, parseInt(e.target.value, 10) || 0)))} style={{ width: 42 }} />
+    </label>
+  );
+}
+const comSuperBlindado = (lista, n) => (n > 0 ? [...lista, `super_blindado_${n}`] : lista);
 const CARACTERISTICAS_ALVO = ["blindado", "resiste_a_magia", "resistente", "azarado", "imune_envenenamento"];
 
 
@@ -6522,6 +6534,7 @@ export function CharacterSheet({ character, onBack, onEdit, onRequestDelete, onR
   const [ataqueDadosExtras, setAtaqueDadosExtras] = useState(0);
   const [ataqueTipoDefesa, setAtaqueTipoDefesa] = useState("outra");
   const [ataqueCaracteristicasAlvo, setAtaqueCaracteristicasAlvo] = useState([]);
+  const [ataqueSuperBlindadoAlvo, setAtaqueSuperBlindadoAlvo] = useState(0);
   const [ataqueResult, setAtaqueResult] = useState(null);
   const [ataqueHistory, setAtaqueHistory] = useState([]);
   // Modo Magia (docs/SISTEMA_MAGIA.md itens 4/6/7/9): conjura uma magia do
@@ -6668,7 +6681,7 @@ export function CharacterSheet({ character, onBack, onEdit, onRequestDelete, onR
   // `descritores` — compartilhado com o modo Magia logo abaixo.
   const ataqueAlvoSintetico = {
     atributosGerais: { vigor: ataqueVigorGrau },
-    descritores: ataqueCaracteristicasAlvo,
+    descritores: comSuperBlindado(ataqueCaracteristicasAlvo, ataqueSuperBlindadoAlvo),
   };
 
   // 02/12 (Maestria de Estilo): postura + modificador escolhido na mesa de
@@ -7547,6 +7560,7 @@ export function CharacterSheet({ character, onBack, onEdit, onRequestDelete, onR
                         </label>
                       );
                     })}
+                    <CampoSuperBlindado valor={ataqueSuperBlindadoAlvo} onMudar={setAtaqueSuperBlindadoAlvo} />
                   </div>
                 </div>
                 <div style={{ fontSize: 10, color: MUTED, margin: "-2px 0 10px", fontStyle: "italic" }}>
@@ -9060,6 +9074,7 @@ export function PainelAtaqueRapido({ character, onPublicar, onAtualizar = null }
   const [dadosDefesa, setDadosDefesa] = useState(2);
   const [tipoDefesa, setTipoDefesa] = useState("outra");
   const [caracsAlvo, setCaracsAlvo] = useState([]);
+  const [superBlindadoAlvo, setSuperBlindadoAlvo] = useState(0);
   const [resultado, setResultado] = useState(null);
   const alternar = (setter, id) => setter((l) => (l.includes(id) ? l.filter((x) => x !== id) : [...l, id]));
   const campo = { ...inputStyle, width: "100%", boxSizing: "border-box", padding: "5px 8px", fontSize: 12.5 };
@@ -9067,7 +9082,7 @@ export function PainelAtaqueRapido({ character, onPublicar, onAtualizar = null }
   function rolar() {
     const totalDiceAtaque = diceAtaqueFisico(efetivo, atributo, prof, 0) + (extras || 0);
     const r = resolveAtaque({
-      attacker: efetivo, defender: { atributosGerais: { vigor }, descritores: caracsAlvo },
+      attacker: efetivo, defender: { atributosGerais: { vigor }, descritores: comSuperBlindado(caracsAlvo, superBlindadoAlvo) },
       totalDiceAtaque, descritoresAtaque: descritoresEfetivosDoAtaque(efetivo, { descritores: caracs }),
       feridas: 1, superficial: false,
       totalDiceDefesaManual: dadosDefesa,
@@ -9131,6 +9146,7 @@ export function PainelAtaqueRapido({ character, onPublicar, onAtualizar = null }
             <input type="checkbox" checked={caracsAlvo.includes(id)} onChange={() => alternar(setCaracsAlvo, id)} /> <Descritor token={id} />
           </label>
         ))}
+        <CampoSuperBlindado valor={superBlindadoAlvo} onMudar={setSuperBlindadoAlvo} fontSize={11.5} />
       </div>
       <Btn variant="primary" onClick={rolar} style={{ width: "100%", justifyContent: "center", marginTop: 10, padding: "8px 12px", fontSize: 13 }}>
         <Swords size={14} /> Rolar ataque

@@ -157,6 +157,18 @@
       "linkEmTextoLivre": true
     },
     {
+      "id": "super-blindado",
+      "nome": "Super Blindado",
+      "temN": true,
+      "tipo": "Defesa",
+      "status": "Definido",
+      "resumo": "Ignora o ferimento superficial se o ataque tiver menos de N sucessos.",
+      "regra": "Descritor de quem defende (29/12/2026, Pedro): se os sucessos líquidos do ataque (sucessos do ataque menos os da defesa) forem menores que N, o ferimento superficial desse ataque é ignorado. O ferimento agravante continua valendo. Fontes diferentes não somam; vale o maior N.",
+      "usadoEm": "—",
+      "linkEmTextoLivre": true,
+      "acumulo": "maior"
+    },
+    {
       "id": "resistente",
       "nome": "Resistente",
       "temN": false,

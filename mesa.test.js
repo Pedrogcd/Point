@@ -917,3 +917,39 @@ describe("'Falar como': tokens na frente e NPCs da biblioteca (29/12)", async ()
     assert.deepEqual(m.comTokensNaFrente(base, []), base);
   });
 });
+
+describe("Tokens da biblioteca com HP, MP e SP (29/12)", async () => {
+  const m = await import("./mesa.js");
+  it("token personalizado nasce com HP, MP e SP do modelo", () => {
+    const t = m.tokenPersonalizado({ id: "t", modelo: { id: "modelo:x", nome: "Blade", pvMax: 10, mpMax: 4, spMax: 2 }, x: 0, y: 0, tamanhoGrade: 70 });
+    assert.deepEqual([t.pv, t.mp, t.sp], [{ atual: 10, max: 10 }, { atual: 4, max: 4 }, { atual: 2, max: 2 }]);
+  });
+  it("no Point, token sem ficha mostra barras HP/MP/SP; no DoD, só PV", () => {
+    const o = { pv: { atual: 5, max: 10 }, mp: { atual: 1, max: 4 }, sp: { atual: 2, max: 2 } };
+    assert.deepEqual(m.barrasDoToken(o, null, { d20: false }).map((b) => [b.id, b.atual, b.max]), [["hp", 5, 10], ["mp", 1, 4], ["sp", 2, 2]]);
+    assert.deepEqual(m.barrasDoToken(o, null).map((b) => b.id), ["pv"]);
+  });
+  it("editar o modelo da biblioteca mantém o id e troca os valores", () => {
+    const e = m.modeloEditado({ id: "modelo:x", tipo: "modelo-token", ordem: -8000, nome: "Blade", pvMax: 10 }, { nome: " Blade Rubra ", url: "u", tamanho: "2", pvMax: "12", mpMax: "3", spMax: "", pvVisivel: true });
+    assert.deepEqual(e, { id: "modelo:x", tipo: "modelo-token", ordem: -8000, nome: "Blade Rubra", url: "u", tamanho: 2, pvMax: 12, mpMax: 3, spMax: 0, pvVisivel: true });
+  });
+});
+
+describe("Token de NPC atribuído a jogador (29/12)", async () => {
+  const m = await import("./mesa.js");
+  const objs = [
+    { id: "a", tipo: "imagem", redondo: true, nome: "Blade", modeloId: "modelo:x", dono: "Berta", cena: "c1" },
+    { id: "b", tipo: "imagem", redondo: true, nome: "Berta", dono: "Berta" },
+    { id: "c", tipo: "imagem", redondo: true, nome: "Kiryu", fichaId: "k", dono: "Berta" },
+    { id: "d", tipo: "imagem", redondo: true, nome: "Goblin", modeloId: "modelo:g", dono: null },
+  ];
+  it("só o token de NPC do jogador vira identidade (não o avatar nem a ficha)", () => {
+    assert.deepEqual(m.identidadesDosNpcsDoJogador(objs, "berta").map((i) => [i.id, i.grupo]), [["token:a", "Meus NPCs"]]);
+    assert.equal(m.ehTokenDeNpcDoJogador(objs[3], "Berta"), false);
+  });
+  it("token no plano leva a identidade para 'Na mesa'; o jogador pode mover", () => {
+    const ids = m.identidadesDosNpcsDoJogador(objs, "Berta");
+    assert.equal(m.comTokensNaFrente(ids, [objs[0]])[0].grupo, "Na mesa");
+    assert.equal(m.podeMoverImagem({ ...objs[0], camada: "token" }, { gm: false, camadaAtiva: "token", eu: "Berta" }), true);
+  });
+});

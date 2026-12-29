@@ -892,3 +892,28 @@ it("nomes temporários do Mestre (17/12)", async () => {
   const g = gruposDeIdentidades([{ ...AUTOR_MESTRE }, f("Guarda"), f("Velho")]);
   assert.deepEqual(g.map((x) => [x.rotulo, x.itens.length]), [["Mestre", 1], [GRUPO_TEMPORARIOS, 2]]);
 });
+
+describe("'Falar como': tokens na frente e NPCs da biblioteca (29/12)", async () => {
+  const m = await import("./mesa.js");
+  const base = m.identidadesDaMesa({
+    gm: true,
+    personagens: [{ id: "a", name: "Almah" }, { id: "k", name: "Kiryu" }, { id: "e", name: "Emeaver" }],
+    npcs: [{ id: "n1", nome: "Lorde X", local: "Suth" }],
+  });
+  it("quem tem token no plano vem logo depois do Mestre, no grupo 'Na mesa'", () => {
+    const l = m.comTokensNaFrente(base, [{ tipo: "imagem", fichaId: "k" }, { tipo: "imagem", fichaId: "e" }, { tipo: "desenho", fichaId: "a" }]);
+    assert.deepEqual(l.slice(0, 3).map((i) => [i.nome, i.grupo]), [["Mestre", "Mestre"], ["Emeaver", "Na mesa"], ["Kiryu", "Na mesa"]]);
+    assert.equal(m.gruposDeIdentidades(l)[1].rotulo, "Na mesa");
+    assert.equal(l.length, base.length);
+  });
+  it("NPCs da biblioteca e modelos de token entram uma vez só e podem ir para 'Na mesa'", () => {
+    const bib = m.identidadesDaBiblioteca({ npcs: [{ id: "b1", nome: "Blade" }], modelos: [{ id: "m1", nome: "Blade" }, { id: "m2", nome: "Capitão Oruvel" }], jaTem: base });
+    assert.deepEqual(bib.map((i) => i.id), ["npc:bib-b1", "modelo:m2"]);
+    assert.equal(m.gruposDeIdentidades(bib)[0].rotulo, "Biblioteca");
+    const l = m.comTokensNaFrente([...base, ...bib], [{ tipo: "imagem", modeloId: "m2", nome: "Capitão Oruvel 2" }, { tipo: "imagem", npcId: "bib-b1" }]);
+    assert.deepEqual(l.filter((i) => i.grupo === "Na mesa").map((i) => i.nome), ["Blade", "Capitão Oruvel"]);
+  });
+  it("sem token, a ordem não muda", () => {
+    assert.deepEqual(m.comTokensNaFrente(base, []), base);
+  });
+});

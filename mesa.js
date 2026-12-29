@@ -290,12 +290,57 @@ export function lerNomesTemporarios(storage = globalThis.localStorage) {
   } catch (e) { return []; }
 }
 
+// 29/12 (Pedro): NPCs da biblioteca (os do painel "Biblioteca" e os
+// modelos de token personalizado) também falam no chat, no grupo
+// "Biblioteca". Só para o Mestre. Nome repetido fica uma vez só.
+export const GRUPO_BIBLIOTECA = "Biblioteca";
+export function identidadesDaBiblioteca({ npcs = [], modelos = [], resolverImagem = (x) => x, jaTem = [] } = {}) {
+  const nomes = new Set((jaTem || []).map((i) => String(i.nome || "").trim().toLowerCase()));
+  const out = [];
+  const por = (id, nome, img) => {
+    const k = String(nome || "").trim().toLowerCase();
+    if (!k || nomes.has(k)) return;
+    nomes.add(k);
+    out.push({ id, nome: String(nome).trim(), img: img ? resolverImagem(img) : null, tipo: "npc", grupo: GRUPO_BIBLIOTECA });
+  };
+  for (const n of npcs || []) if (n?.id) por(`npc:bib-${n.id}`, n.nome, n.img);
+  for (const m of modelos || []) if (m?.id) por(`modelo:${m.id}`, m.nome, m.url);
+  return out.sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+}
+// 29/12 (Pedro): quem tem token neste plano aparece primeiro no "Falar
+// como" (grupo "Na mesa", logo depois de Mestre/Você).
+export const GRUPO_NA_MESA = "Na mesa";
+export function idsDeIdentidadeDosTokens(tokens) {
+  const ids = new Set();
+  for (const o of tokens || []) {
+    if (o?.tipo !== "imagem") continue;
+    if (o.fichaId) ids.add(`ficha:${o.fichaId}`);
+    if (o.npcId) ids.add(`npc:${o.npcId}`);
+    if (o.modeloId) ids.add(`modelo:${o.modeloId}`);
+  }
+  return ids;
+}
+export function comTokensNaFrente(identidades, tokens) {
+  const ids = idsDeIdentidadeDosTokens(tokens);
+  if (!ids.size) return identidades || [];
+  const topo = [];
+  const naMesa = [];
+  const resto = [];
+  for (const i of identidades || []) {
+    if (i.tipo === "mestre" || i.tipo === "jogador") topo.push(i);
+    else if (ids.has(i.id)) naMesa.push({ ...i, grupo: GRUPO_NA_MESA });
+    else resto.push(i);
+  }
+  naMesa.sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+  return [...topo, ...naMesa, ...resto];
+}
+
 // Separadores do "Falar como": [{ rotulo, itens }] na ordem das identidades.
 // Rótulo: "Mestre", "Fichas — Hetalion", "NPCs — Frontier".
 export function gruposDeIdentidades(identidades) {
   const grupos = [];
   for (const i of identidades || []) {
-    const rotulo = i.grupo === GRUPO_TEMPORARIOS ? GRUPO_TEMPORARIOS : i.tipo === "mestre" ? "Mestre" : i.tipo === "jogador" ? GRUPO_VOCE : i.grupo === GRUPO_MINHAS ? GRUPO_MINHAS : `${i.tipo === "npc" ? "NPCs" : "Fichas"} — ${i.grupo || SEM_REINO}`;
+    const rotulo = i.grupo === GRUPO_TEMPORARIOS || i.grupo === GRUPO_NA_MESA || i.grupo === GRUPO_BIBLIOTECA ? i.grupo : i.tipo === "mestre" ? "Mestre" : i.tipo === "jogador" ? GRUPO_VOCE : i.grupo === GRUPO_MINHAS ? GRUPO_MINHAS : `${i.tipo === "npc" ? "NPCs" : "Fichas"} — ${i.grupo || SEM_REINO}`;
     const ultimo = grupos[grupos.length - 1];
     if (ultimo && ultimo.rotulo === rotulo) ultimo.itens.push(i);
     else grupos.push({ rotulo, itens: [i] });

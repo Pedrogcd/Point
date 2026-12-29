@@ -26,7 +26,7 @@ import { objetosDaMansao, PREFIXO_MANSAO, planosDaMansao } from "./mapasMansao.j
 const CHAVES_MANSAO = planosDaMansao().map((p) => p.chave);
 import {
   tamanhoEmQuadrados, CORES_DESENHO, ALVO_PADRAO, MAX_DADOS, AUTOR_MESTRE, ALVOS_DE_ROLAGEM,
-  novoId, parseComandoRolagem, rolarComModificadores, modificadoresDoTexto, planoDaRolagem, identidadesDaMesa, mensagemDeFala, mensagemDeRolagem,
+  novoId, parseComandoRolagem, rolarComModificadores, modificadoresDoTexto, planoDaRolagem, identidadesDaMesa, identidadesDaBiblioteca, comTokensNaFrente, mensagemDeFala, mensagemDeRolagem,
   juntarMensagem, juntarObjeto, tirarObjeto, configDaMesa, encaixarNaGrade, simplificarPontos,
   caminhoDoTraco, cortarTracoNoRetangulo, criarConexaoMesa, gruposDeIdentidades, retanguloDeArraste, camadasDeNevoa,
   formaDaNevoa, encaixarPonto, circuloDeArraste, pontosPerto, fecharPoligono,
@@ -1406,12 +1406,23 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
   // 17/12: nomes temporários do Mestre (só neste navegador).
   const [nomesTemp, setNomesTemp] = useState(() => lerNomesTemporarios());
   const gravarNomesTemp = (l) => { setNomesTemp(l); try { localStorage.setItem(CHAVE_NOMES_TEMPORARIOS, JSON.stringify(l)); } catch (e) { /* ignora */ } };
+  const { dados: biblioteca, mudar: mudarBiblioteca } = useBiblioteca();
+  // 29/12 (Pedro): NPCs da biblioteca também falam (só o Mestre) e quem
+  // tem token neste plano vem primeiro (grupo "Na mesa").
+  // Lista de "pôr token" usa só fichas e NPCs do mundo, sem reordenar.
+  const identidadesDoMundo = useMemo(
+    () => identidadesDaMesa({ personagens, npcs, gm, resolverImagem, minhas, eu: euValido ? eu : "" }),
+    [personagens, npcs, gm, resolverImagem, minhas.join(","), euValido, eu], // eslint-disable-line react-hooks/exhaustive-deps
+  );
   const identidades = useMemo(() => {
-    const base = identidadesDaMesa({ personagens, npcs, gm, resolverImagem, minhas, eu: euValido ? eu : "" });
-    if (!gm || !nomesTemp.length) return base;
-    const temp = nomesTemp.map(identidadeTemporaria).filter(Boolean);
-    return [base[0], ...temp, ...base.slice(1)];
-  }, [personagens, npcs, gm, resolverImagem, minhas.join(","), euValido, eu, nomesTemp]); // eslint-disable-line react-hooks/exhaustive-deps
+    let base = identidadesDoMundo;
+    if (gm) base = [...base, ...identidadesDaBiblioteca({ npcs: biblioteca?.npcs, modelos: modelosDeToken(objetos), resolverImagem, jaTem: base })];
+    if (gm && nomesTemp.length) {
+      const temp = nomesTemp.map(identidadeTemporaria).filter(Boolean);
+      base = [base[0], ...temp, ...base.slice(1)];
+    }
+    return comTokensNaFrente(base, objetosCena);
+  }, [identidadesDoMundo, gm, resolverImagem, nomesTemp, biblioteca, objetos, objetosCena]); // eslint-disable-line react-hooks/exhaustive-deps
   const [autorId, setAutorId] = useState(() => { try { return localStorage.getItem(CHAVE_AUTOR) || ""; } catch (e) { return ""; } });
   // Jogador nunca cai em "Mestre" (08/11): sem identidade nenhuma, fala
   // como "Jogador".
@@ -2229,7 +2240,7 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
 
   // 09/12: histórico das imagens mostradas (só o Mestre grava: as dele e as
   // que os jogadores mostram). Fica na biblioteca, a mesma do Point e do DoD.
-  const { dados: biblioteca, mudar: mudarBiblioteca } = useBiblioteca();
+  // (29/12: o hook useBiblioteca subiu para junto do "Falar como".)
   const gmRef = useRef(gm);
   gmRef.current = gm;
   function registrarMostrada(m, extra = {}) {
@@ -3799,7 +3810,7 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
                     ))}
                   </div>
                 )}
-                {gruposDeIdentidades(identidades.filter((i) => i.tipo !== "mestre" && !i.id.startsWith("temp:") && i.nome.toLowerCase().includes(buscaToken.trim().toLowerCase()))).map((g) => (
+                {gruposDeIdentidades(identidadesDoMundo.filter((i) => i.tipo !== "mestre" && !i.id.startsWith("temp:") && i.nome.toLowerCase().includes(buscaToken.trim().toLowerCase()))).map((g) => (
                   <div key={g.rotulo}>
                     <div style={{ fontSize: 10, color: MUTED, margin: "4px 0 2px", letterSpacing: 0.5 }}>{g.rotulo.toUpperCase()}</div>
                     {g.itens.map((i) => (
@@ -3812,10 +3823,10 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
               </>
             ) : (
               <>
-                {identidades.filter((i) => i.grupo === "Minhas fichas").length === 0 && (
+                {identidadesDoMundo.filter((i) => i.grupo === "Minhas fichas").length === 0 && (
                   <div style={{ fontSize: 11.5, color: MUTED, fontStyle: "italic" }}>O Mestre ainda não te deu uma ficha. Você pode usar um avatar.</div>
                 )}
-                {identidades.filter((i) => i.grupo === "Minhas fichas").map((i) => (
+                {identidadesDoMundo.filter((i) => i.grupo === "Minhas fichas").map((i) => (
                   <button key={i.id} type="button" onClick={() => colocarToken({ ficha: (personagens || []).find((p) => `ficha:${p.id}` === i.id) })} style={itemLista}>
                     <Avatar autor={i} tamanho={24} /> {i.nome}
                   </button>

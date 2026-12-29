@@ -1083,12 +1083,12 @@
      {
       "nome": "Mestre do Sangue",
       "tipo": "Passiva",
-      "custo": "1 SP",
+      "custo": "—",
       "descritores": "Letal, Sangramento",
       "texto": "O bônus de Sede de Sangue, de Primeiro Sangue e o bônus base da Lâmina Sangrenta são dobrados.",
       "origem": "Única",
       "geral": false,
-      "nota": "Pedro 29/12 (página de revisão); antes Golpe de Misericórdia",
+      "nota": "Pedro 29/12 (página de revisão); antes Golpe de Misericórdia; Pedro 29/12: sem custo",
       "id": "golpe-de-misericordia",
       "requisito": {
        "disciplinas": 2,

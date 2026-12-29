@@ -1486,12 +1486,20 @@ export function temOcultarPresenca(character, habilidadesDeArquetipo = []) {
 // 29/12/2026 (Pedro): Ningen com Camuflagem Animal (marcador interno
 // furtivo_ataque_extra) ataca com 1d10 a mais quando o ataque tem o
 // descritor Furtivo (estado de quem usou Ocultar Presença).
+function ehLadino(ch) {
+  const slots = [...(ch?.disciplinas || []), ch?.disciplinaExtraHumano].filter(Boolean);
+  return slots.some((sl) => String(sl?.disciplinaId || "").startsWith("arquetipo-ladino-"));
+}
 export function dadoExtraFurtivo(attacker, descritoresAtaque = []) {
   // A ficha guarda os descritores da raça na hora da escolha; quem escolheu
   // Camuflagem Animal antes de 29/12 não tem o marcador, por isso a
   // habilidade secundária também conta.
   const temCamuflagem = temDescritor(attacker, "furtivo_ataque_extra") || attacker?.habilidadeSecundaria === "camuflagem-animal";
-  return descritoresAtaque.includes("furtivo") && temCamuflagem ? 1 : 0;
+  // 29/12 (Pedro): o Ataque Furtivo (geral do Ladino) dá outro +1d10, e os
+  // dois somam no Ningen Ladino com Camuflagem Animal.
+  const ladino = ehLadino(attacker);
+  if (!descritoresAtaque.includes("furtivo")) return 0;
+  return (temCamuflagem ? 1 : 0) + (ladino ? 1 : 0);
 }
 
 export function resolveAtaque({

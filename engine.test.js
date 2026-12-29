@@ -1867,3 +1867,12 @@ describe("Ocultar Presença (29/12)", () => {
     assert.ok(!temOcultarPresenca({ descritores: [] }, [{ nome: "Outra" }]));
   });
 });
+
+describe("Ataque Furtivo do Ladino soma com a Camuflagem Animal (29/12)", () => {
+  it("Ladino +1d10, Ningen Ladino com Camuflagem +2d10, sem Furtivo nada", () => {
+    const ladino = { disciplinas: [{ disciplinaId: "arquetipo-ladino-assassino" }], descritores: [] };
+    assert.equal(dadoExtraFurtivo(ladino, ["furtivo"]), 1);
+    assert.equal(dadoExtraFurtivo({ ...ladino, habilidadeSecundaria: "camuflagem-animal" }, ["furtivo"]), 2);
+    assert.equal(dadoExtraFurtivo(ladino, []), 0);
+  });
+});

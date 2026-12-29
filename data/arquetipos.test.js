@@ -245,10 +245,10 @@ describe("22/12: inata do arquétipo", async () => {
 });
 
 describe("Tipos e combo (29/12)", () => {
-  it("toda habilidade é Ataque, Defesa, Status ou Utilidade", () => {
+  it("toda habilidade é Ataque, Defesa, Status, Utilidade ou Passiva", () => {
     for (const a of ARQUETIPOS) {
       const hs = a.variacoes.flatMap((v) => v.habilidades).concat(a.inata ? [a.inata] : []);
-      for (const h of hs) assert.ok(["Ataque", "Defesa", "Status", "Utilidade"].includes(h.tipo), `${h.nome}: ${h.tipo}`);
+      for (const h of hs) assert.ok(["Ataque", "Defesa", "Status", "Utilidade", "Passiva"].includes(h.tipo), `${h.nome}: ${h.tipo}`);
     }
   });
   const hab = (nome, tipo, custo) => ({ nome, tipo, custo });
@@ -274,5 +274,14 @@ describe("29/12: as cinco inatas aprovadas", () => {
       if (esperadas[a.arquetipo]) assert.equal(a.inata.nome, esperadas[a.arquetipo]);
       for (const v of a.variacoes) assert.equal(v.habilidades.filter((h) => h.inata).length, 1, v.variacao);
     }
+  });
+});
+
+describe("29/12: tipo Passiva", () => {
+  it("as habilidades sem gasto de recurso viram Passiva e não entram em combo", async () => {
+    const { ARQUETIPOS } = await import("./arquetipos.js");
+    const hs = ARQUETIPOS.flatMap((a) => a.variacoes.flatMap((v) => v.habilidades));
+    for (const n of ["Poder", "Ataque Oculto", "Fúria Resistente", "Mãos Fortes"]) assert.equal(hs.find((h) => h.nome === n).tipo, "Passiva", n);
+    for (const h of hs.filter((h) => h.tipo === "Passiva")) assert.ok(!/MP|SP/.test(h.custo), `${h.nome}: ${h.custo}`);
   });
 });

@@ -5,16 +5,27 @@ description: Mesa das Entrevistadoras. Tamma e Vientra conversam por turnos e gr
 Tema: $ARGUMENTS
 
 Você é o orquestrador; não fale como as personagens. Chame os subagentes tamma e vientra, em turnos alternados começando pela Tamma.
+
+Onde fica cada arquivo, dentro da pasta "Mesa das Entrevistadoras":
+- "00 - Painel": "Painel", "Conversa - <tema>", "Livro de decisões", "Perguntas em aberto", "Respostas do Pedro"
+- "01 - Turnos": "T### - ..."
+- "02 - Decisões": "Decisão - ###"
+- "03 - Memória": "Memória - ... - sessão N" e "Memória consolidada - ..."
+- "04 - Resumos": "Resumo - <tema>"
+Busque sempre por título, não por ID nem só na raiz da pasta, e siga todas as páginas de resultado. Grave cada arquivo novo direto na subpasta certa; se faltar uma subpasta, crie-a com o nome acima.
+Para recriar um documento (o conector não edita um existente): crie primeiro a versão nova e confirme que ela foi gravada; só então mande para a lixeira a versão anterior, que é o documento com exatamente o mesmo título na mesma subpasta.
+
 1. Leia no Drive, buscando por título: "Log de entrevistas - Campanha do Horizonte", "Tags de personalidade - Frota do Horizonte" e "Levantamento - Dossiês antigos e divergências".
-2. Na pasta "Mesa das Entrevistadoras", liste os arquivos para achar o último turno T### (a numeração continua depois dele). Se a pasta não existir, pare e me avise.
+2. Localize a pasta "Mesa das Entrevistadoras" e, em "01 - Turnos", liste os arquivos para achar o último turno T### (a numeração continua depois dele). Se a pasta não existir, pare e me avise.
 3. Passo inicial: antes do primeiro turno, leia os documentos "Memória consolidada" e "Memória - ... - sessão N" mais recentes e todos os "Decisão - ###" e passe um resumo deles a cada subagente.
-4. A cada turno: chame o subagente da vez passando o tema, um resumo do contexto e o texto de todos os turnos anteriores desta mesa; grave o texto devolvido na pasta como "T### - Tamma" ou "T### - Vientra" (um documento novo por turno).
-   Depois de cada turno gravado, recrie na pasta Mesa o documento "Conversa - <tema>" com todos os turnos até ali, em ordem (o conector não edita um documento existente):
+4. A cada turno: chame o subagente da vez passando o tema, um resumo do contexto e o texto de todos os turnos anteriores desta mesa; grave o texto devolvido em "01 - Turnos" como "T### - Tamma" ou "T### - Vientra" (um documento novo por turno).
+   Depois de cada turno gravado, recrie em "00 - Painel" o documento "Conversa - <tema>" com todos os turnos até ali, em ordem:
    - no topo, o tema e a data; cada turno com o cabeçalho "T### · Tamma" ou "T### · Vientra", o texto fiel e a linha "Pergunta para o Pedro:" no final; nome da Tamma em rosa e da Vientra em azul;
-   - crie primeiro a versão nova e confirme que ela foi gravada; só então mande para a lixeira a versão anterior, que é o documento da pasta Mesa com exatamente o mesmo título;
    - os documentos soltos "T### - ..." nunca vão para a lixeira.
-5. No fim, grave "Resumo - <tema>" com: decisões propostas, divergências abertas, o que falta para a campanha e perguntas para o Pedro. Tudo RASCUNHO até eu aprovar. Depois recrie "Conversa - <tema>" uma última vez, da mesma forma, com o conteúdo do Resumo no final, em uma seção separada marcada como RASCUNHO, e me dê o link.
-6. Passo final: depois do Resumo, peça a cada agente sua nota de aprendizado e grave "Memória - Tamma - sessão N" e "Memória - Vientra - sessão N" (N continua a partir da última existente) na pasta Mesa.
-7. Consolidação: se já existirem 5 ou mais notas de memória de um agente desde a última consolidação, junte-as em um novo "Memória consolidada - <nome>" (mantendo só o que é útil e sempre as marcas [Pedro disse]/[proposta]) e mande as notas antigas e a consolidada anterior para a lixeira do Drive.
+5. No fim, grave em "04 - Resumos" o "Resumo - <tema>" com: decisões propostas, divergências abertas, o que falta para a campanha e perguntas para o Pedro. Tudo RASCUNHO até eu aprovar. Depois recrie "Conversa - <tema>" uma última vez, da mesma forma, com o conteúdo do Resumo no final, em uma seção separada marcada como RASCUNHO, e me dê o link.
+6. Passo final: depois do Resumo, peça a cada agente sua nota de aprendizado e grave "Memória - Tamma - sessão N" e "Memória - Vientra - sessão N" (N continua a partir da última existente) em "03 - Memória".
+7. Consolidação: se já existirem 5 ou mais notas de memória de um agente desde a última consolidação, junte-as em um novo "Memória consolidada - <nome>", em "03 - Memória" (mantendo só o que é útil e sempre as marcas [Pedro disse]/[proposta]) e mande as notas antigas e a consolidada anterior para a lixeira do Drive.
+8. Painel: por último, recrie em "00 - Painel" o documento "Painel", uma lista curta com links para a Conversa mais recente, "Perguntas em aberto", "Respostas do Pedro", "Livro de decisões" e as cinco subpastas, mais a data da última mesa e quantas perguntas estão abertas. Conte as perguntas em "Perguntas em aberto"; se esse documento não existir, conte as do Resumo mais recente que nenhuma "Decisão - ###" respondeu. Se um documento da lista não existir, escreva "ainda não criado" no lugar do link.
+Decisões: "Decisão - ###" só nasce de uma resposta minha e vai para "02 - Decisões". A cada nova, recrie em "00 - Painel" o "Livro de decisões", com todas as "Decisão - ###" em ordem e o texto fiel. Fora de uma mesa, recrie também o "Painel", para o link do Livro continuar certo. A decisão da Athena marcada com sigilo no Log nunca entra em "Decisão - ###", no Livro nem no Painel.
 Regras: nada fora da pasta Mesa; nunca altere o Log nem os dossiês; nunca resolva conflito de regra ou lore; nunca escreva falas dos PCs Kiryu e Almah.
 Regra: o que está em "Decisão - ###" é o fato aprovado; o que está só em Resumo ou nas notas é rascunho.

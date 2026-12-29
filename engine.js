@@ -1461,6 +1461,28 @@ function cargaDoAtaque(descritoresAtaque, cargasAntes = 0, usadas = 0) {
   return { cargasAntes: cargasAntes || 0, cargasUsadas: usadas || 0, cargasGanhas: ganhas, cargasDepois: cargasDepoisDaRolagem(cargasAntes, usadas, ganhas) };
 }
 
+// 29/12/2026 (Pedro): Ocultar Presença (inata do Ladino; também da
+// Camuflagem Animal do Ningen). Ação bônus (só 1 por turno). O pool é o
+// normal da pessoa, Destreza ou Manipulação + Furtividade, ou um 3d10 fixo
+// ("custom"). Os sucessos são o que Perspicácia + Percepção precisa
+// igualar para localizar. O Furtivo acaba ao atacar, ao se expor, ao ser
+// localizado ou no fim da cena.
+export function dadosDoOcultarPresenca(character, modo = "destreza") {
+  if (modo === "custom") return 3;
+  const atr = modo === "manipulacao" ? "manipulacao" : "destreza";
+  return grauNumero(character?.atributosGerais?.[atr] ?? 1) + grauNumero(character?.proficiencias?.furtividade ?? 1);
+}
+export function resolveOcultarPresenca(character, modo = "destreza", limiar = LIMIAR_SUCESSO) {
+  const totalDice = dadosDoOcultarPresenca(character, modo);
+  const rolagem = rollSuccessDice(totalDice, limiar);
+  return { modo, totalDice, rolagem, sucessos: rolagem.successes };
+}
+export function temOcultarPresenca(character, habilidadesDeArquetipo = []) {
+  return character?.habilidadeSecundaria === "camuflagem-animal"
+    || (character?.descritores || []).includes("furtivo_ataque_extra")
+    || habilidadesDeArquetipo.some((h) => h?.nome === "Ocultar Presença");
+}
+
 // 29/12/2026 (Pedro): Ningen com Camuflagem Animal (marcador interno
 // furtivo_ataque_extra) ataca com 1d10 a mais quando o ataque tem o
 // descritor Furtivo (estado de quem usou Ocultar Presença).

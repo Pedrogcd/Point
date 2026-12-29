@@ -31,6 +31,7 @@ import {
   contagemOficiosMagicos, diceRecuperacaoMana,
   descritoresEfetivosDoAtaque, LIMIAR_SUCESSO, LIMIAR_BLINDADO, resolveAtaqueEmArea,
   aplicarCargasNaRolagem, cargasDepoisDaRolagem,
+  resolveOcultarPresenca, dadosDoOcultarPresenca, temOcultarPresenca,
 } from "./engine.js";
 import {
   MAGIAS, getMagiaPorId, DISCIPLINAS, getDisciplinaPorId, nomeDaDisciplina, MAX_DISCIPLINAS, BONUS_GRAU_POR_OFICIO, ENCANTAMENTOS, getEncantamentoPorId,
@@ -6672,6 +6673,9 @@ export function CharacterSheet({ character, onBack, onEdit, onRequestDelete, onR
     const c = consumirModificadores(character);
     if (onUpdateCharacter && (c || patchExtra)) onUpdateCharacter(character.id, { ...(patchExtra || {}), ...(c || {}) });
   }
+  // 29/12 (Pedro): quem está Furtivo (Ocultar Presença) ataca com o
+  // descritor Furtivo, e o ataque encerra o estado.
+  const comFurtivo = (ds = []) => (character.furtivo && !ds.includes("furtivo") ? [...ds, "furtivo"] : ds);
   function rollAtaque() {
     const estilo = aplicarEstiloNoAtaque(character, maestriaDaFicha, ataqueCaracteristicas);
     const totalDiceAtaque = diceAtaqueFisico(characterEfetivo, ataqueAtributo, ataqueProf, 0) + (ataqueDadosExtras || 0) + estilo.dadosExtras;
@@ -6679,13 +6683,15 @@ export function CharacterSheet({ character, onBack, onEdit, onRequestDelete, onR
     // (Encantamento Flamejante, 19/10) às características escolhidas aqui.
     const r = resolveAtaque({
       attacker: characterEfetivo, defender: ataqueAlvoSintetico,
-      totalDiceAtaque, descritoresAtaque: descritoresEfetivosDoAtaque(characterEfetivo, { descritores: estilo.descritores }),
+      totalDiceAtaque, descritoresAtaque: descritoresEfetivosDoAtaque(characterEfetivo, { descritores: comFurtivo(estilo.descritores) }),
       feridas: 1, superficial: false,
       totalDiceDefesaManual: ataqueDadosDefesa,
       defesaAtributo: ataqueTipoDefesa === "esquiva" ? "destreza" : ataqueTipoDefesa === "bloqueio" ? "forca" : undefined,
       cargasDoAtacante: character.cargas || 0,
     });
-    consumirEstilo(r.carga ? { cargas: r.carga.cargasDepois } : null);
+    // 29/12: atacar encerra o Furtivo.
+    const patchAtaque = { ...(r.carga ? { cargas: r.carga.cargasDepois } : {}), ...(character.furtivo ? { furtivo: null } : {}) };
+    consumirEstilo(Object.keys(patchAtaque).length ? patchAtaque : null);
     setAtaqueResult(r);
     const atkNome = `${ATRIBUTOS_GERAIS_LIST.find((a) => a.key === ataqueAtributo)?.label || ataqueAtributo} + ${PROFICIENCIAS_LIST.find((p) => p.key === ataqueProf)?.label || ataqueProf}`;
     setAtaqueHistory((h) => [{ ...r, atkNome, id: Date.now() }, ...h].slice(0, 6));
@@ -6718,7 +6724,7 @@ export function CharacterSheet({ character, onBack, onEdit, onRequestDelete, onR
       // — "os ataques do usuário (físicos e mágicos) ganham Queimadura 1".
       resultadoAtaque = resolveAtaque({
         attacker: characterEfetivo, defender: ataqueAlvoSintetico,
-        totalDiceAtaque, descritoresAtaque: descritoresEfetivosDoAtaque(characterEfetivo, { ...magiaSelecionada, descritores: estilo.descritores }),
+        totalDiceAtaque, descritoresAtaque: descritoresEfetivosDoAtaque(characterEfetivo, { ...magiaSelecionada, descritores: comFurtivo(estilo.descritores) }),
         feridas: magiaSelecionada.feridas || 1, superficial: !!magiaSelecionada.superficial,
         limiarOverride: limiarMagia, totalDiceDefesaManual: ataqueDadosDefesa,
         cargasDoAtacante: character.cargas || 0,
@@ -6733,6 +6739,7 @@ export function CharacterSheet({ character, onBack, onEdit, onRequestDelete, onR
     onUpdateCharacter(character.id, {
       ...(estiloConsumido || {}),
       ...(resultadoAtaque?.carga ? { cargas: resultadoAtaque.carga.cargasDepois } : {}),
+      ...(resultadoAtaque && character.furtivo ? { furtivo: null } : {}),
       mp: {
         ...mpAtual,
         current: Math.max(0, mpAtual.current - manaGasta),
@@ -6775,6 +6782,8 @@ export function CharacterSheet({ character, onBack, onEdit, onRequestDelete, onR
       usosTurno: {},
       // 22/12 (Pedro): as cargas guardadas (Carga N) duram até o fim da cena.
       cargas: 0,
+      // 29/12 (Pedro): o Furtivo dura só a cena.
+      furtivo: null,
     });
   }
 
@@ -7372,6 +7381,7 @@ export function CharacterSheet({ character, onBack, onEdit, onRequestDelete, onR
                   {" "}Sucesso se dado &gt; {successThreshold} (padrão: bate 6 = sucesso; um 10 natural sempre conta).
                 </div>
 
+                <OcultarPresenca character={character} characterEfetivo={characterEfetivo} onUpdateCharacter={onUpdateCharacter} />
                 <CargasGuardadas character={character} onUpdateCharacter={onUpdateCharacter} />
                 <Btn
                   variant="primary" onClick={roll} disabled={rolling || animatingIndex !== null}
@@ -8889,6 +8899,51 @@ export function textoDaCarga(carga) {
   if (carga.cargasUsadas) partes.push(`+1 em ${carga.cargasUsadas} dado${carga.cargasUsadas === 1 ? "" : "s"} desta rolagem`);
   if (carga.cargasGanhas) partes.push(`ganhou ${carga.cargasGanhas} carga${carga.cargasGanhas === 1 ? "" : "s"}`);
   return `Carga: ${partes.join(", ")} (guardadas: ${carga.cargasDepois})`;
+}
+
+// 29/12/2026 (Pedro): Ocultar Presença na aba Teste. Ação bônus (1 por
+// turno: marca usosTurno.acaoBonus, liberado no "Início de turno"). Pool
+// normal (Destreza ou Manipulação + Furtividade) ou 3d10 fixo. Grava
+// character.furtivo = { sucessos }; acaba ao atacar (automático), no "Fim de
+// cena" ou no botão "Sair do Furtivo" (se expôs ou foi localizado).
+function OcultarPresenca({ character, characterEfetivo, onUpdateCharacter }) {
+  const [modo, setModo] = useState("destreza");
+  const [ultimo, setUltimo] = useState(null);
+  const habs = useMemo(() => {
+    const slots = disciplinasDoPersonagem(character).filter((sl) => getVariacaoPorId(sl.disciplinaId));
+    return slots.length ? habilidadesDeArquetipoDoPersonagem(slots) : [];
+  }, [character]);
+  if (!temOcultarPresenca(characterEfetivo, habs)) return null;
+  const furtivo = character.furtivo;
+  const bonusUsada = !!character.usosTurno?.acaoBonus;
+  const bt = { fontSize: 11.5, padding: "3px 10px", borderRadius: 6, border: `1px solid ${LINE}`, background: "transparent", color: INK, cursor: "pointer" };
+  function ocultar() {
+    const r = resolveOcultarPresenca(characterEfetivo, modo);
+    setUltimo(r);
+    onUpdateCharacter?.(character.id, { furtivo: { sucessos: r.sucessos }, usosTurno: { ...(character.usosTurno || {}), acaoBonus: true } });
+  }
+  return (
+    <div data-ocultar-presenca style={{ border: `1px solid ${LINE}`, borderRadius: 8, padding: "8px 10px", margin: "0 0 10px", fontSize: 12 }}>
+      <div style={{ fontWeight: 700, marginBottom: 6 }}>Ocultar Presença <span style={{ fontWeight: 400, color: MUTED }}>(ação bônus · 1 por turno)</span></div>
+      {furtivo ? (
+        <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+          <span data-furtivo-ativo style={{ color: "#5C86B0" }}>Furtivo: para te achar, Perspicácia + Percepção com {furtivo.sucessos}+ sucesso{furtivo.sucessos === 1 ? "" : "s"}. Acaba ao atacar, se expor, ser localizado ou no fim da cena.</span>
+          {onUpdateCharacter && <button type="button" style={bt} onClick={() => onUpdateCharacter(character.id, { furtivo: null })}>Sair do Furtivo</button>}
+        </div>
+      ) : (
+        <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+          <select aria-label="Pool do Ocultar Presença" value={modo} onChange={(e) => setModo(e.target.value)} style={{ ...inputStyle, padding: "3px 6px", fontSize: 12 }}>
+            <option value="destreza">Destreza + Furtividade ({dadosDoOcultarPresenca(characterEfetivo, "destreza")}d10)</option>
+            <option value="manipulacao">Manipulação + Furtividade ({dadosDoOcultarPresenca(characterEfetivo, "manipulacao")}d10)</option>
+            <option value="custom">Custom: 3d10</option>
+          </select>
+          {onUpdateCharacter && <button type="button" style={bt} onClick={ocultar} disabled={bonusUsada} title={bonusUsada ? "A ação bônus deste turno já foi usada" : undefined}>Ocultar</button>}
+          {bonusUsada && <span style={{ color: MUTED }}>Ação bônus já usada neste turno.</span>}
+        </div>
+      )}
+      {ultimo && <div style={{ color: MUTED, marginTop: 4, fontFamily: "'IBM Plex Mono', monospace" }}>Rolou {ultimo.totalDice}d10 [{ultimo.rolagem.dice.join(", ")}]: {ultimo.sucessos} sucesso{ultimo.sucessos === 1 ? "" : "s"}.</div>}
+    </div>
+  );
 }
 
 function CargasGuardadas({ character, onUpdateCharacter }) {

@@ -19,7 +19,7 @@ import {
   resolveRolagemDefesa, determinarFerimento, aplicarFerimentos, resolveAtaque,
   resolveAtaqueEmArea, descritoresEfetivosDoAtaque, grauSangramento, ferimentosDoAtaque,
   grauQueimadura, resolveQueimadura, LIMIAR_QUEIMADURA, LIMIAR_QUEIMADURA_BLINDADO,
-  grauDescritorNumerico, grauPreciso, grauEsmagador, descontoDePrecisoEsmagador, dadoExtraFurtivo, grauEnvenenamento, grauCarga,
+  grauDescritorNumerico, grauPreciso, grauEsmagador, descontoDePrecisoEsmagador, dadoExtraFurtivo, dadosDoOcultarPresenca, resolveOcultarPresenca, temOcultarPresenca, grauEnvenenamento, grauCarga,
   LIMIAR_ENVENENAMENTO, resolveEnvenenamento, resolveSangramento, resolveCarga, grauResistente, grauLetal, aplicarCargasNaRolagem, cargasDepoisDaRolagem, resolveDrenante,
   grauFirme, grauAgil, grauSelado, grauLento, quebrarSP, repararSP,
   aplicarAzarado, fontesDoDescritor, sortudoDoAtacante, diceRecuperacaoMana,
@@ -1845,5 +1845,25 @@ describe("Furtivo + Camuflagem Animal (29/12)", () => {
     const r = resolveAtaque({ attacker: withDescritores(makeCharacter(), ["furtivo_ataque_extra"]), defender: makeCharacter(), totalDiceAtaque: 2, descritoresAtaque: ["furtivo"], defesaAtributo: "vigor" });
     assert.equal(r.rolagemAtaque.dice.length, 3);
     assert.equal(r.dadoFurtivo, 1);
+  });
+});
+
+describe("Ocultar Presença (29/12)", () => {
+  it("pool normal (Destreza ou Manipulação + Furtividade) ou 3d10 fixo", () => {
+    const c = { atributosGerais: { destreza: 3, manipulacao: 2 }, proficiencias: { furtividade: 2 } };
+    assert.equal(dadosDoOcultarPresenca(c, "destreza"), 5);
+    assert.equal(dadosDoOcultarPresenca(c, "manipulacao"), 4);
+    assert.equal(dadosDoOcultarPresenca(c, "custom"), 3);
+  });
+  it("os sucessos da rolagem viram a dificuldade para localizar", (t) => {
+    mockDice(t, [10, 7, 1]);
+    const r = resolveOcultarPresenca({ atributosGerais: {}, proficiencias: {} }, "custom");
+    assert.equal(r.totalDice, 3);
+    assert.equal(r.sucessos, 2);
+  });
+  it("quem tem a habilidade: Ladino (inata), Camuflagem Animal", () => {
+    assert.ok(temOcultarPresenca({}, [{ nome: "Ocultar Presença" }]));
+    assert.ok(temOcultarPresenca({ habilidadeSecundaria: "camuflagem-animal" }));
+    assert.ok(!temOcultarPresenca({ descritores: [] }, [{ nome: "Outra" }]));
   });
 });

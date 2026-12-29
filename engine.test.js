@@ -1769,17 +1769,17 @@ describe("Sortudo/Azarado acumulados", () => {
     const r = comRandom([0.0, 0.1, 0.95], () => rolarComSortudo(2, 5, true));
     assert.deepEqual(r.dice, [10, 2]);
   });
-  it("Azarado 2 re-rola os dois primeiros 7 ou 8 (29/12); 6, 9 e 10 ficam", () => {
-    const base = { dice: [6, 8, 9, 7, 10, 7], successes: 6, criticos: 1, superSucesso: true };
+  it("Azarado 2 re-rola os dois primeiros 6 ou 7 (29/12); 8, 9 e 10 ficam", () => {
+    const base = { dice: [8, 6, 9, 7, 10, 7], successes: 6, criticos: 1, superSucesso: true };
     const r = comRandom([0.0, 0.35], () => aplicarAzarado(base, 5, 2));
-    assert.deepEqual(r.dice, [6, 1, 9, 4, 10, 7]);
+    assert.deepEqual(r.dice, [8, 1, 9, 4, 10, 7]);
     assert.equal(r.successes, 4);
     assert.equal(r.azaradoAplicados.length, 2);
   });
   it("dado re-rolado não volta: se o novo for 7, o Azarado passa ao próximo", () => {
-    const base = { dice: [7, 8], successes: 2, criticos: 0, superSucesso: false };
+    const base = { dice: [7, 6], successes: 2, criticos: 0, superSucesso: false };
     const r = comRandom([0.65], () => aplicarAzarado(base, 5, 1)); // 7 -> 7
-    assert.deepEqual(r.dice, [7, 8]);
+    assert.deepEqual(r.dice, [7, 6]);
     assert.equal(r.azaradoAplicados.length, 1);
   });
   it("Sortudo e Azarado se cancelam um por um", () => {
@@ -1889,8 +1889,8 @@ describe("Ataque Furtivo do Ladino soma com a Camuflagem Animal (29/12)", () => 
 });
 
 describe("Azarado novo no ataque (29/12)", () => {
-  it("sucesso 6 ou 9 não é re-rolado", () => {
-    const base = { dice: [6, 9, 10], successes: 3, criticos: 1, superSucesso: true };
+  it("sucesso 8, 9 ou 10 não é re-rolado", () => {
+    const base = { dice: [8, 9, 10], successes: 3, criticos: 1, superSucesso: true };
     assert.equal(aplicarAzarado(base, 5, 3).azaradoAplicado, null);
   });
   it("Sortudo do atacante cancela o Azarado do defensor", (t) => {

@@ -195,7 +195,7 @@
      },
      {
       "nome": "Poder",
-      "tipo": "Status",
+      "tipo": "Utilidade",
       "custo": "—",
       "descritores": "—",
       "texto": "Ganha +1 grau em Força (teto 4).",
@@ -319,7 +319,7 @@
      },
      {
       "nome": "Ímpeto",
-      "tipo": "Status",
+      "tipo": "Utilidade",
       "custo": "—",
       "descritores": "—",
       "texto": "Ganha 1 de prioridade na iniciativa.",
@@ -333,7 +333,7 @@
      },
      {
       "nome": "Velocidade",
-      "tipo": "Status",
+      "tipo": "Utilidade",
       "custo": "—",
       "descritores": "—",
       "texto": "Ganha +1 grau em Destreza (teto 4).",
@@ -461,7 +461,7 @@
      },
      {
       "nome": "Força de Bárbaro",
-      "tipo": "Status",
+      "tipo": "Utilidade",
       "custo": "—",
       "descritores": "—",
       "texto": "Ganha +1 grau em Força (teto 5).",
@@ -671,7 +671,7 @@
      },
      {
       "nome": "Vigor",
-      "tipo": "Status",
+      "tipo": "Utilidade",
       "custo": "—",
       "descritores": "—",
       "texto": "Ganha +1 grau em Vigor (teto 5).",
@@ -1195,7 +1195,7 @@
      },
      {
       "nome": "Arrombar",
-      "tipo": "Status",
+      "tipo": "Utilidade",
       "custo": "1 MP",
       "descritores": "—",
       "texto": "Abre fechaduras ou cofres sem teste, se tiver tempo.",
@@ -1215,7 +1215,7 @@
      },
      {
       "nome": "Furto Oportuno",
-      "tipo": "Status",
+      "tipo": "Utilidade",
       "custo": "1 MP",
       "descritores": "—",
       "texto": "Pega um item de um alvo que ela não esteja vigiando, sem teste.",
@@ -1225,7 +1225,7 @@
      },
      {
       "nome": "Pé Ante Pé",
-      "tipo": "Status",
+      "tipo": "Utilidade",
       "custo": "1 MP",
       "descritores": "—",
       "texto": "Ganha +1 dado em Furtividade e Roubo pela cena.",
@@ -1294,7 +1294,7 @@
      },
      {
       "nome": "Rastrear",
-      "tipo": "Status",
+      "tipo": "Utilidade",
       "custo": "1 MP",
       "descritores": "—",
       "texto": "Segue o rastro da presa marcada; sabe em que zona ela está.",
@@ -1376,7 +1376,7 @@
      },
      {
       "nome": "Rastrear",
-      "tipo": "Status",
+      "tipo": "Utilidade",
       "custo": "1 MP",
       "descritores": "—",
       "texto": "Segue o rastro da presa marcada; sabe em que zona ela está.",
@@ -1396,7 +1396,7 @@
      },
      {
       "nome": "Companheiro de Caça",
-      "tipo": "Status",
+      "tipo": "Utilidade",
       "custo": "1x por cena",
       "descritores": "—",
       "texto": "Um animal ajuda: +1 dado em Percepção e Sobrevivência.",
@@ -1416,7 +1416,7 @@
      },
      {
       "nome": "Perseguir",
-      "tipo": "Status",
+      "tipo": "Utilidade",
       "custo": "1 MP",
       "descritores": "Veloz",
       "texto": "Muda de zona atrás da presa marcada sem ser atacado de volta.",
@@ -1459,7 +1459,7 @@
      },
      {
       "nome": "Rastrear",
-      "tipo": "Status",
+      "tipo": "Utilidade",
       "custo": "1 MP",
       "descritores": "—",
       "texto": "Segue o rastro da presa marcada; sabe em que zona ela está.",
@@ -1580,7 +1580,7 @@
      },
      {
       "nome": "Reagrupar",
-      "tipo": "Status",
+      "tipo": "Utilidade",
       "custo": "1 MP",
       "descritores": "—",
       "texto": "Aliados na zona mudam de zona sem ataque de oportunidade.",
@@ -1642,7 +1642,7 @@
      },
      {
       "nome": "Canção de Descanso",
-      "tipo": "Status",
+      "tipo": "Utilidade",
       "custo": "1x por cena",
       "descritores": "—",
       "texto": "Aliado na zona recupera 1 MP.",
@@ -2247,7 +2247,7 @@
      },
      {
       "nome": "Passo Fluido",
-      "tipo": "Status",
+      "tipo": "Utilidade",
       "custo": "1 MP",
       "descritores": "Veloz",
       "texto": "Muda de zona sem ser atacado de volta. Se já tiver Veloz, rola +1d10 no próximo ataque.",

@@ -7906,7 +7906,7 @@ export function CharacterSheet({ character, onBack, onEdit, onRequestDelete, onR
                   {comboSel && (
                     <>
                       <span style={{ color: MUTED }}>
-                        {noCombo.length === 0 ? "Marque as habilidades do mesmo tipo (Ataque, Defesa ou Status)." : combo.ok ? `${noCombo.map((h) => h.nome).join(" + ")}: ${[combo.sp ? `${combo.sp} SP` : "", combo.mp ? `${combo.mp} MP` : ""].filter(Boolean).join(" + ") || "0 MP"}` : combo.motivo}
+                        {noCombo.length === 0 ? "Marque as habilidades do mesmo tipo (Ataque, Defesa, Status ou Utilidade)." : combo.ok ? `${noCombo.map((h) => h.nome).join(" + ")}: ${[combo.sp ? `${combo.sp} SP` : "", combo.mp ? `${combo.mp} MP` : ""].filter(Boolean).join(" + ") || "0 MP"}` : combo.motivo}
                         {comboUsadoNaCena ? " Uma delas já foi usada nesta cena." : ""}
                       </span>
                       <Btn onClick={usarCombo} disabled={!podeCombo} style={{ fontSize: 10.5, padding: "3px 10px" }}>Usar combo</Btn>

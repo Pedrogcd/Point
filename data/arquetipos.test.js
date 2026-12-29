@@ -244,10 +244,10 @@ describe("22/12: inata do arquétipo", async () => {
 });
 
 describe("Tipos e combo (29/12)", () => {
-  it("toda habilidade é Ataque, Defesa ou Status", () => {
+  it("toda habilidade é Ataque, Defesa, Status ou Utilidade", () => {
     for (const a of ARQUETIPOS) {
       const hs = a.variacoes.flatMap((v) => v.habilidades).concat(a.inata ? [a.inata] : []);
-      for (const h of hs) assert.ok(["Ataque", "Defesa", "Status"].includes(h.tipo), `${h.nome}: ${h.tipo}`);
+      for (const h of hs) assert.ok(["Ataque", "Defesa", "Status", "Utilidade"].includes(h.tipo), `${h.nome}: ${h.tipo}`);
     }
   });
   const hab = (nome, tipo, custo) => ({ nome, tipo, custo });

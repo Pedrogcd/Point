@@ -19,7 +19,7 @@ import {
   resolveRolagemDefesa, determinarFerimento, aplicarFerimentos, resolveAtaque,
   resolveAtaqueEmArea, descritoresEfetivosDoAtaque, grauSangramento, ferimentosDoAtaque,
   grauQueimadura, resolveQueimadura, LIMIAR_QUEIMADURA, LIMIAR_QUEIMADURA_BLINDADO,
-  grauDescritorNumerico, grauPreciso, grauEsmagador, descontoDePrecisoEsmagador, grauEnvenenamento, grauCarga,
+  grauDescritorNumerico, grauPreciso, grauEsmagador, descontoDePrecisoEsmagador, dadoExtraFurtivo, grauEnvenenamento, grauCarga,
   LIMIAR_ENVENENAMENTO, resolveEnvenenamento, resolveSangramento, resolveCarga, grauResistente, grauLetal, aplicarCargasNaRolagem, cargasDepoisDaRolagem, resolveDrenante,
   grauFirme, grauAgil, grauSelado, grauLento, quebrarSP, repararSP,
   aplicarAzarado, fontesDoDescritor, sortudoDoAtacante, diceRecuperacaoMana,
@@ -1829,5 +1829,21 @@ describe("Preciso/Esmagador contra Ágil/Firme (29/12)", () => {
     assert.equal(r.totalDice, 2);
     const s = resolveRolagemDefesa({ defensor: { descritores: [] }, defesaAtributo: "destreza", descritoresAtaque: ["preciso_2"], totalDiceManual: 4 });
     assert.equal(s.totalDice, 4);
+  });
+});
+
+describe("Furtivo + Camuflagem Animal (29/12)", () => {
+  it("+1d10 só com o descritor Furtivo no ataque e o marcador da Camuflagem Animal", () => {
+    const ningen = { descritores: ["furtivo_ataque_extra"] };
+    assert.equal(dadoExtraFurtivo(ningen, ["furtivo"]), 1);
+    assert.equal(dadoExtraFurtivo(ningen, []), 0);
+    assert.equal(dadoExtraFurtivo({ descritores: [] }, ["furtivo"]), 0);
+    assert.equal(dadoExtraFurtivo({ descritores: [], habilidadeSecundaria: "camuflagem-animal" }, ["furtivo"]), 1); // ficha antiga
+  });
+  it("resolveAtaque rola o dado a mais", (t) => {
+    mockDice(t, Array(20).fill(1));
+    const r = resolveAtaque({ attacker: withDescritores(makeCharacter(), ["furtivo_ataque_extra"]), defender: makeCharacter(), totalDiceAtaque: 2, descritoresAtaque: ["furtivo"], defesaAtributo: "vigor" });
+    assert.equal(r.rolagemAtaque.dice.length, 3);
+    assert.equal(r.dadoFurtivo, 1);
   });
 });

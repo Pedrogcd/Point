@@ -1461,6 +1461,17 @@ function cargaDoAtaque(descritoresAtaque, cargasAntes = 0, usadas = 0) {
   return { cargasAntes: cargasAntes || 0, cargasUsadas: usadas || 0, cargasGanhas: ganhas, cargasDepois: cargasDepoisDaRolagem(cargasAntes, usadas, ganhas) };
 }
 
+// 29/12/2026 (Pedro): Ningen com Camuflagem Animal (marcador interno
+// furtivo_ataque_extra) ataca com 1d10 a mais quando o ataque tem o
+// descritor Furtivo (estado de quem usou Ocultar Presença).
+export function dadoExtraFurtivo(attacker, descritoresAtaque = []) {
+  // A ficha guarda os descritores da raça na hora da escolha; quem escolheu
+  // Camuflagem Animal antes de 29/12 não tem o marcador, por isso a
+  // habilidade secundária também conta.
+  const temCamuflagem = temDescritor(attacker, "furtivo_ataque_extra") || attacker?.habilidadeSecundaria === "camuflagem-animal";
+  return descritoresAtaque.includes("furtivo") && temCamuflagem ? 1 : 0;
+}
+
 export function resolveAtaque({
   attacker, defender, tipoAtaque, totalDiceAtaque, descritoresAtaque = [], defesaAtributo,
   feridas = 1, superficial = false, limiarOverride, totalDiceDefesaManual,
@@ -1473,7 +1484,8 @@ export function resolveAtaque({
   // ataque. "sortudo_fisico" (14/10, Descendentes de Sabato — pedido do
   // Pedro) é uma versão restrita: só ativa quando o ataque NÃO é mágico.
   const temSortudoAtacante = sortudoDoAtacante(attacker, descritoresAtaque, ehMagia);
-  let rolagemAtaque = rolarComSortudo(totalDiceAtaque, limiar, temSortudoAtacante);
+  const dadoFurtivo = dadoExtraFurtivo(attacker, descritoresAtaque);
+  let rolagemAtaque = rolarComSortudo(totalDiceAtaque + dadoFurtivo, limiar, temSortudoAtacante);
   // Azarado (21/10, descritor do DEFENSOR): re-rola o primeiro sucesso do
   // ATACANTE, incondicional — depois do Sortudo (ver aplicarAzarado acima).
   if (temDescritor(defender, "azarado")) {
@@ -1501,7 +1513,7 @@ export function resolveAtaque({
   const carga = cargaDoAtaque(descritoresAtaque, cargasDoAtacante, rolagemAtaque.cargasUsadas);
   const drenante = resolveDrenante({ defender, descritoresAtaque, sucessosLiquidosAtaque: sucessosLiquidos });
   return {
-    limiar, rolagemAtaque, rolagemDefesa, sucessosLiquidos, letal: letal > 0, resistente: resistente > 0, nivelLetal: letal, nivelResistente: resistente,
+    limiar, dadoFurtivo, rolagemAtaque, rolagemDefesa, sucessosLiquidos, letal: letal > 0, resistente: resistente > 0, nivelLetal: letal, nivelResistente: resistente,
     tipoFerimento, ...ferimentosDoAtaque(tipoFerimento, feridas, descritoresAtaque), queimadura, envenenamento, sangramento, carga, drenante,
   };
 }
@@ -1522,7 +1534,7 @@ export function resolveAtaqueEmArea({
   const ehMagia = descritoresAtaque.includes("magia");
   // Mesma regra de resolveAtaque: sortudo_fisico só ativa fora de magia.
   const temSortudoAtacante = sortudoDoAtacante(attacker, descritoresAtaque, ehMagia);
-  const rolagemAtaqueBase = aplicarCargasNaRolagem(rolarComSortudo(totalDiceAtaque, LIMIAR_SUCESSO, temSortudoAtacante), LIMIAR_SUCESSO, cargasDoAtacante);
+  const rolagemAtaqueBase = aplicarCargasNaRolagem(rolarComSortudo(totalDiceAtaque + dadoExtraFurtivo(attacker, descritoresAtaque), LIMIAR_SUCESSO, temSortudoAtacante), LIMIAR_SUCESSO, cargasDoAtacante);
   const resultados = (defenders || []).map((defender) => {
     const limiar = limiarAtaque({ atacante: attacker, defensor: defender, descritoresAtaque });
     const sucessosAtaque = rolagemAtaqueBase.dice.filter((d) => d === 10 || d > limiar).length;

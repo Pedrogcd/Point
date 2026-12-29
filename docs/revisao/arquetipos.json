@@ -1219,7 +1219,15 @@
      }
     ]
    }
-  ]
+  ],
+  "inata": {
+   "nome": "Ocultar Presença",
+   "tipo": "Utilidade",
+   "custo": "—",
+   "descritores": "Furtivo",
+   "texto": "Como ação bônus, rola 3d10 (Destreza ou Manipulação) + Furtividade para ganhar o estado Furtivo. Garante furtividade em cenas interpretativas: para localizar o usuário é preciso Perspicácia + Percepção com pelo menos tantos sucessos quanto o Ocultar Presença teve. Furtivo também dá bônus em certas habilidades.",
+   "nota": "Pedro 29/12: inata do Ladino"
+  }
  },
  {
   "arquetipo": "Caçador",

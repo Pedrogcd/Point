@@ -1149,3 +1149,11 @@ describe("fontes de Sortudo na ficha", () => {
     assert.equal(comGrausEfetivos({ descritores: ["sortudo"] }).character.fontesDescritores.sortudo, undefined);
   });
 });
+
+describe("Camuflagem Animal dá Ocultar Presença e ataque furtivo (29/12)", () => {
+  it("a escolha da Camuflagem Animal grava o marcador furtivo_ataque_extra", () => {
+    const ningen = listaRacas().find((r) => r.id === "ningen");
+    const cam = ningen.secundarias.find((h) => h.id === "camuflagem-animal");
+    assert.deepEqual(descritoresDeSelecao(cam), ["furtivo_ataque_extra"]);
+  });
+});

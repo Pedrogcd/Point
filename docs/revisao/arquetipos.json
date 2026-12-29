@@ -552,11 +552,11 @@
       "nome": "Forma Bestial",
       "tipo": "Status",
       "custo": "2 MP",
-      "descritores": "—",
+      "descritores": "Transformação",
       "texto": "Ao entrar em Fúria, pode gastar 2 MP para ganhar Potente Força e Potente Destreza e −1d10 em testes mentais, até o fim da Fúria.",
       "origem": "Única",
       "geral": false,
-      "nota": "Pedro 22/12 (revisão 4)"
+      "nota": "Pedro 22/12 (revisão 4) | Pedro 29/12: descritor Transformação"
      },
      {
       "nome": "Fúria Instintiva",

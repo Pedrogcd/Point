@@ -285,3 +285,11 @@ describe("29/12: tipo Passiva", () => {
     for (const h of hs.filter((h) => h.tipo === "Passiva")) assert.ok(!/MP|SP/.test(h.custo), `${h.nome}: ${h.custo}`);
   });
 });
+
+describe("29/12: Forma Bestial é Transformação", () => {
+  it("tem o descritor Transformação, como a Fúria", async () => {
+    const { ARQUETIPOS } = await import("./arquetipos.js");
+    const h = ARQUETIPOS.flatMap((a) => a.variacoes.flatMap((v) => v.habilidades)).find((x) => x.nome === "Forma Bestial");
+    assert.equal(h.descritores, "Transformação");
+  });
+});

@@ -963,7 +963,15 @@
      }
     ]
    }
-  ]
+  ],
+  "inata": {
+   "nome": "Arma Canalizada",
+   "tipo": "Ataque",
+   "custo": "1 MP",
+   "descritores": "Magia",
+   "texto": "Até o fim da cena, a arma em mãos conta como arma mágica e brilha como uma tocha.",
+   "nota": "Pedro 29/12: inata aprovada"
+  }
  },
  {
   "arquetipo": "Ladino",
@@ -1509,7 +1517,15 @@
      }
     ]
    }
-  ]
+  ],
+  "inata": {
+   "nome": "Tiro Pronto",
+   "tipo": "Utilidade",
+   "custo": "1 MP",
+   "descritores": "—",
+   "texto": "Saca ou recarrega uma arma à distância sem gastar ação.",
+   "nota": "Pedro 29/12: inata aprovada"
+  }
  },
  {
   "arquetipo": "Comandante",
@@ -1764,7 +1780,15 @@
      }
     ]
    }
-  ]
+  ],
+  "inata": {
+   "nome": "Voz de Comando",
+   "tipo": "Utilidade",
+   "custo": "1 MP",
+   "descritores": "—",
+   "texto": "Um aliado que ouça você muda de zona sem gastar ação.",
+   "nota": "Pedro 29/12: inata aprovada"
+  }
  },
  {
   "arquetipo": "Protetor",
@@ -2019,7 +2043,15 @@
      }
     ]
    }
-  ]
+  ],
+  "inata": {
+   "nome": "Escudo como Arma",
+   "tipo": "Ataque",
+   "custo": "—",
+   "descritores": "Esmagador 1",
+   "texto": "Ataca com o escudo como se fosse uma arma; o ataque ganha Esmagador 1.",
+   "nota": "Pedro 29/12: inata aprovada"
+  }
  },
  {
   "arquetipo": "Artista Marcial",
@@ -2277,6 +2309,14 @@
      }
     ]
    }
-  ]
+  ],
+  "inata": {
+   "nome": "Corpo como Arma",
+   "tipo": "Ataque",
+   "custo": "1 MP",
+   "descritores": "Leve ou Pesado",
+   "texto": "Até o fim da cena, os ataques desarmados ganham Leve ou Pesado, à sua escolha.",
+   "nota": "Pedro 29/12: inata aprovada"
+  }
  }
 ]

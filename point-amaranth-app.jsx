@@ -7803,6 +7803,21 @@ export function CharacterSheet({ character, onBack, onEdit, onRequestDelete, onR
                   corpoNode={def ? <CorpoDaDisciplina def={def} slot={slot} extra={(slot?.habilidadesAtivas || []).length === 0 && def.temMagias ? "Nenhuma magia equipada ainda." : ""} /> : null}
                   onClick={onUpdateCharacter ? () => setDisciplinaSlotAberto(i) : undefined}
                 />
+                {/* 29/12 (Pedro): a inata do arquétipo aparece embaixo da
+                    disciplina, já marcada (uma vez por arquétipo). */}
+                {(() => {
+                  const v = def?.tipo === TIPO_DISCIPLINA_ARQUETIPO ? getVariacaoPorId(def.id) : null;
+                  const inata = (v?.habilidades || []).find((h) => h.inata);
+                  if (!inata) return null;
+                  const primeiro = disciplinasPersonagem.findIndex((s) => getVariacaoPorId(s?.disciplinaId)?.arquetipo === v.arquetipo) === i;
+                  if (!primeiro) return null;
+                  return (
+                    <div data-inata={inata.nome} title="Inata do arquétipo: já vem com a disciplina" style={{ position: "relative", marginTop: 10, borderRadius: 9, boxShadow: `0 0 0 2px ${EMBER}` }}>
+                      <span style={{ position: "absolute", top: -7, right: 8, zIndex: 1, fontSize: 9.5, fontWeight: 700, padding: "1px 7px", borderRadius: 10, background: EMBER, color: "#fff" }}>✓ Inata · já vem</span>
+                      <CartaoHabilidadeArquetipo h={inata} usada={false} />
+                    </div>
+                  );
+                })()}
                 <ChipsHabilidadesDisciplina ids={slot?.habilidadesAtivas} onClick={onUpdateCharacter ? () => setDisciplinaSlotAberto(i) : undefined} />
                 {def?.id === "oficio-alquimia" && (
                   <FrascosAlquimia lista={character.frascosAlquimia} inteligencia={grauNumero(characterEfetivo.atributosGerais?.inteligencia)}

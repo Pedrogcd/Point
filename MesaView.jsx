@@ -43,7 +43,7 @@ import {
   macrosDaFicha, adicionarMacro, tirarMacro, podeEditarMacros, podeRerrolar, mensagemDeRerrolagem,
   partesDaMensagem, textoDoDescritorNoChat, adicionarDescritorAoTexto, marcadorDeDescritor,
   rolarExpressao, textoDaExpressao, rolagensNoTexto, parseComandoChat, SISTEMA_POINT,
-  TAMANHOS_DE_TOKEN, modelosDeToken, nomeNumerado, tokenPersonalizado,
+  TAMANHOS_DE_TOKEN, modelosDeToken, nomeNumerado, tokenPersonalizado, modeloEditado,
   objetoDeTexto, objetoDeArea, caminhoDaArea, FORMAS_DE_AREA, handoutsVisiveis, podeEditarHandout, itensDaTabelaDeTexto, sortearTabela,
   fracaoDePv, rolarIniciativaD20, textoDaIniciativaD20, iniciativaDaFichaNaOrdem, CORES_DE_DADO, lerCorDoDado, salvarCorDoDado, corDoTextoNoDado, pingsVivos, DURACAO_PING, medirDistancia as medirDistanciaArea,
   normalizarMostrar, cartaoPublicoPoint, resumirDescricao, tokenDerrotado, caiuAgora, idsDerrotados, tirarDerrotadosDaIniciativa, tokensNoRetangulo, moverGrupo, marcacaoDoTexto, pedacosComImagens, podeApagarMensagem, identidadeTemporaria, lerNomesTemporarios, CHAVE_NOMES_TEMPORARIOS } from "./mesa.js";
@@ -2042,8 +2042,14 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
     ev.preventDefault();
     const d = novoToken;
     if (!d || !d.nome.trim()) return;
-    const modelo = { id: `modelo:${novoId("m")}`, tipo: "modelo-token", ordem: -8000, nome: d.nome.trim().slice(0, 40), url: d.url || null,
-      tamanho: Number(d.tamanho) || 1, pvMax: Number(d.pvMax) || 0, pvVisivel: !!d.pvVisivel };
+    // 29/12 (Pedro): editar um token já guardado na biblioteca.
+    if (d.editandoId) {
+      const orig = objetos.find((o) => o.id === d.editandoId);
+      if (orig) { const novo = modeloEditado(orig, d); setObjetos((l) => juntarObjeto(l, novo)); tentar(conexao.salvarObjeto(novo)); }
+      setNovoToken(null);
+      return;
+    }
+    const modelo = { ...modeloEditado({ id: `modelo:${novoId("m")}`, tipo: "modelo-token", ordem: -8000 }, d), nome: d.nome.trim().slice(0, 40) };
     if (d.guardar) { setObjetos((l) => juntarObjeto(l, modelo)); tentar(conexao.salvarObjeto(modelo)); }
     setNovoToken(null);
     colocarModelo(modelo, { escondido: d.escondido });
@@ -2985,21 +2991,32 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
                     style={{ flex: 1, minWidth: 80, padding: "3px 6px", borderRadius: 6, border: `1px solid ${LINE}`, fontSize: 12 }} />
                 </label>
               )}
-              {(d20 || t.pv || idDaBiblioteca(t.npcId)) && !t.fichaId && (
-                <div aria-label="Pontos de vida do token" style={{ display: "flex", alignItems: "center", gap: 4, flexWrap: "wrap", fontSize: 11.5, color: MUTED }}>
-                  <span style={{ padding: "0 4px" }}>PV</span>
-                  <button type="button" aria-label="Tirar 1 PV" onClick={() => salvar({ ...t, pv: { atual: (Number(t.pv?.atual) || 0) - 1, max: Number(t.pv?.max) || 0 } })} style={bt}>−1</button>
-                  <CampoConta aria-label="PV atual" valor={t.pv?.atual ?? null} placeholder="atual"
-                    onConfirmar={(v) => salvar({ ...t, pv: { atual: v, max: Number(t.pv?.max) || 0 } })}
-                    style={{ width: 54, padding: "3px 4px", borderRadius: 6, border: `1px solid ${LINE}`, fontSize: 12 }} />
-                  /
-                  <input type="number" aria-label="PV máximo" value={t.pv?.max ?? ""} placeholder="máx"
-                    onChange={(e) => { const max = Number(e.target.value) || 0; salvar({ ...t, pv: { atual: t.pv?.atual ?? max, max } }); }}
-                    style={{ width: 54, padding: "3px 4px", borderRadius: 6, border: `1px solid ${LINE}`, fontSize: 12 }} />
-                  <button type="button" aria-label="Somar 1 PV" onClick={() => salvar({ ...t, pv: { atual: (Number(t.pv?.atual) || 0) + 1, max: Number(t.pv?.max) || 0 } })} style={bt}>+1</button>
-                  <label style={{ display: "inline-flex", alignItems: "center", gap: 3 }}>
-                    <input type="checkbox" checked={!!t.pvVisivel} onChange={(e) => salvar({ ...t, pvVisivel: e.target.checked })} /> jogadores veem
-                  </label>
+              {(d20 || t.pv || t.mp || t.sp || t.modeloId || idDaBiblioteca(t.npcId) || !t.dono) && !t.fichaId && (
+                <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                  {/* 29/12 (Pedro): no Point, token sem ficha tem HP, MP e SP. */}
+                  {(d20 ? [["pv", "PV"]] : [["pv", "HP"], ["mp", "MP"], ["sp", "SP"]]).map(([k, rot], idx) => {
+                    const r = t[k];
+                    const mudar = (atual, max) => salvar({ ...t, [k]: { atual, max } });
+                    return (
+                      <div key={k} aria-label={k === "pv" ? "Pontos de vida do token" : `${rot} do token`} style={{ display: "flex", alignItems: "center", gap: 4, flexWrap: "wrap", fontSize: 11.5, color: MUTED }}>
+                        <span style={{ padding: "0 4px", width: 22 }}>{rot}</span>
+                        <button type="button" aria-label={`Tirar 1 ${rot}`} onClick={() => mudar((Number(r?.atual) || 0) - 1, Number(r?.max) || 0)} style={bt}>−1</button>
+                        <CampoConta aria-label={`${rot} atual`} valor={r?.atual ?? null} placeholder="atual"
+                          onConfirmar={(v) => mudar(v, Number(r?.max) || 0)}
+                          style={{ width: 54, padding: "3px 4px", borderRadius: 6, border: `1px solid ${LINE}`, fontSize: 12 }} />
+                        /
+                        <input type="number" aria-label={`${rot} máximo`} value={r?.max ?? ""} placeholder="máx"
+                          onChange={(e) => { const max = Number(e.target.value) || 0; mudar(r?.atual ?? max, max); }}
+                          style={{ width: 54, padding: "3px 4px", borderRadius: 6, border: `1px solid ${LINE}`, fontSize: 12 }} />
+                        <button type="button" aria-label={`Somar 1 ${rot}`} onClick={() => mudar((Number(r?.atual) || 0) + 1, Number(r?.max) || 0)} style={bt}>+1</button>
+                        {idx === 0 && (
+                          <label style={{ display: "inline-flex", alignItems: "center", gap: 3 }}>
+                            <input type="checkbox" checked={!!t.pvVisivel} onChange={(e) => salvar({ ...t, pvVisivel: e.target.checked })} /> jogadores veem
+                          </label>
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
               )}
               <div role="group" aria-label="Condições" style={{ display: "flex", alignItems: "center", gap: 4, flexWrap: "wrap" }}>
@@ -3109,7 +3126,7 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
             const ficha = o.fichaId ? (personagens || []).find((p) => p.id === o.fichaId) : null;
             const ve = ficha ? (d20 || podeVerVida(o, { gm, minhas })) : (gm || o.pvVisivel);
             if (!ve) return null;
-            const barras = barrasDoToken(o, ficha);
+            const barras = barrasDoToken(o, ficha, { d20 });
             if (!barras.length) return null;
             const larg = r * 2;
             const alt = Math.max(5, r * 0.17);
@@ -3761,7 +3778,7 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
                   style={{ padding: "6px 8px", borderRadius: 7, border: `1px solid ${LINE}`, background: "#fff", fontSize: 13 }} />
                 {/* 08/12: NPCs e monstros personalizados */}
                 {novoToken ? (
-                  <form onSubmit={criarTokenPersonalizado} aria-label="Novo token personalizado" style={{ display: "grid", gap: 6, border: `1px solid ${LINE}`, borderRadius: 8, padding: 8, background: "#fff" }}>
+                  <form onSubmit={criarTokenPersonalizado} aria-label={novoToken.editandoId ? "Editar token da biblioteca" : "Novo token personalizado"} style={{ display: "grid", gap: 6, border: `1px solid ${LINE}`, borderRadius: 8, padding: 8, background: "#fff" }}>
                     <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                       <button type="button" onClick={() => arquivoTokenRef.current?.click()} title="Imagem do computador" aria-label="Escolher imagem do token"
                         style={{ width: 44, height: 44, flexShrink: 0, borderRadius: "50%", border: `2px dashed ${PURPLE}`, cursor: "pointer", background: novoToken.url ? `center/cover url("${novoToken.url}")` : PANEL_2, color: PURPLE, fontSize: 10 }}>
@@ -3774,25 +3791,33 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
                     <select value={novoToken.tamanho} onChange={(e) => setNovoToken({ ...novoToken, tamanho: e.target.value })} aria-label="Tamanho do token" style={{ padding: "5px 6px", borderRadius: 7, border: `1px solid ${LINE}`, fontSize: 12.5 }}>
                       {TAMANHOS_DE_TOKEN.map((t) => <option key={t.id} value={t.id}>{t.nome}</option>)}
                     </select>
-                    {d20 && (
-                      <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, color: MUTED }}>
-                        PV máx. <input type="number" min={0} value={novoToken.pvMax} onChange={(e) => setNovoToken({ ...novoToken, pvMax: e.target.value })} aria-label="PV máximo do token" style={{ width: 60, padding: "4px 6px", borderRadius: 6, border: `1px solid ${LINE}`, fontSize: 12 }} />
-                        <input type="checkbox" checked={novoToken.pvVisivel} onChange={(e) => setNovoToken({ ...novoToken, pvVisivel: e.target.checked })} /> jogadores veem
+                    <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, color: MUTED, flexWrap: "wrap" }}>
+                      {(d20 ? [["pvMax", "PV"]] : [["pvMax", "HP"], ["mpMax", "MP"], ["spMax", "SP"]]).map(([k, rot]) => (
+                        <label key={k} style={{ display: "inline-flex", alignItems: "center", gap: 3 }}>
+                          {rot} máx. <input type="number" min={0} value={novoToken[k] ?? ""} onChange={(e) => setNovoToken({ ...novoToken, [k]: e.target.value })} aria-label={`${rot} máximo do token`} style={{ width: 48, padding: "4px 6px", borderRadius: 6, border: `1px solid ${LINE}`, fontSize: 12 }} />
+                        </label>
+                      ))}
+                      <label style={{ display: "inline-flex", alignItems: "center", gap: 3 }}>
+                        <input type="checkbox" checked={!!novoToken.pvVisivel} onChange={(e) => setNovoToken({ ...novoToken, pvVisivel: e.target.checked })} /> jogadores veem
                       </label>
+                    </div>
+                    {!novoToken.editandoId && (
+                      <>
+                        <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, color: MUTED }}>
+                          <input type="checkbox" checked={novoToken.escondido} onChange={(e) => setNovoToken({ ...novoToken, escondido: e.target.checked })} /> escondido (camada do Mestre)
+                        </label>
+                        <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, color: MUTED }}>
+                          <input type="checkbox" checked={novoToken.guardar} onChange={(e) => setNovoToken({ ...novoToken, guardar: e.target.checked })} /> guardar na biblioteca
+                        </label>
+                      </>
                     )}
-                    <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, color: MUTED }}>
-                      <input type="checkbox" checked={novoToken.escondido} onChange={(e) => setNovoToken({ ...novoToken, escondido: e.target.checked })} /> escondido (camada do Mestre)
-                    </label>
-                    <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, color: MUTED }}>
-                      <input type="checkbox" checked={novoToken.guardar} onChange={(e) => setNovoToken({ ...novoToken, guardar: e.target.checked })} /> guardar na biblioteca
-                    </label>
                     <div style={{ display: "flex", gap: 6, justifyContent: "flex-end" }}>
                       <button type="button" onClick={() => setNovoToken(null)} style={{ ...itemLista, width: "auto", justifyContent: "center" }}>Cancelar</button>
-                      <button type="submit" disabled={!novoToken.nome.trim() || novoToken.enviando} style={{ ...itemLista, width: "auto", justifyContent: "center", background: PURPLE, color: "#fff" }}>Pôr na mesa</button>
+                      <button type="submit" disabled={!novoToken.nome.trim() || novoToken.enviando} style={{ ...itemLista, width: "auto", justifyContent: "center", background: PURPLE, color: "#fff" }}>{novoToken.editandoId ? "Salvar" : "Pôr na mesa"}</button>
                     </div>
                   </form>
                 ) : (
-                  <button type="button" onClick={() => setNovoToken({ nome: "", url: "", tamanho: 1, pvMax: "", pvVisivel: false, escondido: false, guardar: true, enviando: false })}
+                  <button type="button" onClick={() => setNovoToken({ nome: "", url: "", tamanho: 1, pvMax: "", mpMax: "", spMax: "", pvVisivel: false, escondido: false, guardar: true, enviando: false })}
                     style={{ ...itemLista, justifyContent: "center", background: PANEL_2 }}><Plus size={15} /> Token personalizado (NPC, monstro)</button>
                 )}
                 {modelos.length > 0 && (
@@ -3804,6 +3829,8 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
                           <Avatar autor={{ nome: m.nome, img: m.url }} tamanho={24} /> {m.nome}
                           <span style={{ marginLeft: "auto", fontSize: 10.5, color: MUTED }}>{m.tamanho > 1 ? `${m.tamanho}×${m.tamanho}` : ""}{m.pvMax ? ` · ${m.pvMax} PV` : ""}</span>
                         </button>
+                        <button type="button" onClick={() => setNovoToken({ editandoId: m.id, nome: m.nome || "", url: m.url || "", tamanho: m.tamanho || 1, pvMax: m.pvMax || "", mpMax: m.mpMax || "", spMax: m.spMax || "", pvVisivel: !!m.pvVisivel, enviando: false })}
+                          title="Editar este token da biblioteca" aria-label={`Editar ${m.nome}`} style={{ border: "none", background: "transparent", cursor: "pointer", color: MUTED }}><Pencil size={13} /></button>
                         <button type="button" onClick={() => colocarModelo(m, { escondido: true })} title="Pôr escondido (camada do Mestre)" aria-label={`Pôr ${m.nome} escondido`} style={{ border: "none", background: "transparent", cursor: "pointer", color: MUTED }}><EyeOff size={14} /></button>
                         <button type="button" onClick={() => { if (window.confirm(`Tirar ${m.nome} da biblioteca? (os tokens na mesa ficam)`)) apagar(m.id); }} aria-label={`Tirar ${m.nome} da biblioteca`} style={{ border: "none", background: "transparent", cursor: "pointer", color: EMBER }}><Trash2 size={13} /></button>
                       </div>

@@ -1710,14 +1710,30 @@ export function nomeNumerado(nome, objetos) {
   }
   return algum ? `${base} ${maior + 1}` : base;
 }
+// 29/12 (Pedro): editar um token guardado na biblioteca. Devolve o modelo
+// atualizado (mesmo id); campos vazios zeram.
+export function modeloEditado(modelo, d) {
+  const n = (v) => Math.max(0, Math.min(9999, Math.round(Number(v) || 0)));
+  return {
+    ...modelo, nome: String(d?.nome || modelo?.nome || "Token").trim().slice(0, 40), url: d?.url || null,
+    tamanho: Math.max(1, Math.min(4, Number(d?.tamanho) || 1)),
+    pvMax: n(d?.pvMax), mpMax: n(d?.mpMax), spMax: n(d?.spMax), pvVisivel: !!d?.pvVisivel,
+  };
+}
 export function tokenPersonalizado({ id, modelo, x, y, tamanhoGrade, camada = "token", ordem = 0, nome }) {
   const n = Math.max(1, Math.min(4, Number(modelo?.tamanho) || 1));
   const lado = tamanhoGrade * n;
   const max = Math.max(0, Math.round(Number(modelo?.pvMax) || 0));
+  // 29/12 (Pedro): token da biblioteca também com MP e SP.
+  const mp = Math.max(0, Math.round(Number(modelo?.mpMax) || 0));
+  const sp = Math.max(0, Math.round(Number(modelo?.spMax) || 0));
   return {
     id, tipo: "imagem", camada, ordem, x, y, w: lado, h: lado, redondo: true, dono: null,
     nome: nome || modelo?.nome || "Token", url: modelo?.url || null, modeloId: modelo?.id || null,
-    ...(max > 0 ? { pv: { atual: max, max }, pvVisivel: !!modelo?.pvVisivel } : {}),
+    ...(max > 0 ? { pv: { atual: max, max } } : {}),
+    ...(mp > 0 ? { mp: { atual: mp, max: mp } } : {}),
+    ...(sp > 0 ? { sp: { atual: sp, max: sp } } : {}),
+    ...(max > 0 || mp > 0 || sp > 0 ? { pvVisivel: !!modelo?.pvVisivel } : {}),
   };
 }
 
@@ -1787,7 +1803,9 @@ function barra(id, rotulo, atual, max, extra = {}) {
   const a = Math.max(0, Math.min(m, Math.round(Number(atual ?? m))));
   return { id, rotulo, atual: a, max: m, cor: CORES_BARRAS[id], ...extra };
 }
-export function barrasDoToken(o, ficha) {
+// 29/12 (Pedro): no Point, token sem ficha mostra HP (vermelho), MP e SP
+// como as fichas; no DoD (d20) continua só o PV.
+export function barrasDoToken(o, ficha, { d20 = true } = {}) {
   if (ficha && Array.isArray(ficha.barrasMesa)) {
     return ficha.barrasMesa.map((b) => barra(b.id, b.rotulo, b.atual, b.max)).filter(Boolean);
   }
@@ -1796,6 +1814,13 @@ export function barrasDoToken(o, ficha) {
       barra("hp", "HP", ficha.hp?.current, ficha.hp?.max, { pontos: pontosDeVida(ficha.hp) }),
       barra("mp", "MP", ficha.mp?.current, ficha.mp?.max),
       barra("sp", "SP", ficha.sp?.current, ficha.sp?.max),
+    ].filter(Boolean);
+  }
+  if (!d20) {
+    return [
+      o?.pv ? barra("hp", "HP", o.pv.atual, o.pv.max) : null,
+      o?.mp ? barra("mp", "MP", o.mp.atual, o.mp.max) : null,
+      o?.sp ? barra("sp", "SP", o.sp.atual, o.sp.max) : null,
     ].filter(Boolean);
   }
   if (o?.pv) return [barra("pv", "PV", o.pv.atual, o.pv.max)].filter(Boolean);

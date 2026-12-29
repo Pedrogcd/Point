@@ -19,7 +19,8 @@ describe("Inata embaixo da disciplina (29/12)", () => {
     assert.match(bloco, /Inata · já vem/);
     assert.match(bloco, /Descritores: Oculto/);
   });
-  it("arquétipo sem inata não mostra nada", () => {
-    assert.ok(!render([{ disciplinaId: "arquetipo-cacador-atirador", habilidadesAtivas: [] }]).includes("data-inata="));
+  it("disciplina que não é arquétipo não mostra inata; o Caçador mostra Tiro Pronto", () => {
+    assert.ok(!render([{ disciplinaId: "magia-inata", habilidadesAtivas: [] }]).includes("data-inata="));
+    assert.ok(render([{ disciplinaId: "arquetipo-cacador-atirador", habilidadesAtivas: [] }]).includes('data-inata="Tiro Pronto"'));
   });
 });

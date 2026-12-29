@@ -239,7 +239,8 @@ describe("22/12: inata do arquétipo", async () => {
     // 29/12: o Ladino ganhou a inata Ocultar Presença.
     const lad = m.habilidadesDeArquetipoDoPersonagem([{ disciplinaId: "arquetipo-ladino-gatuno", habilidadesAtivas: [] }]);
     assert.deepEqual(lad.map((h) => [h.nome, h.tag]), [["Ocultar Presença", "inata"]]);
-    assert.equal(m.habilidadesDeArquetipoDoPersonagem([{ disciplinaId: "arquetipo-cacador-atirador", habilidadesAtivas: [] }]).length, 0);
+    // 29/12: o Caçador também ganhou a sua (Tiro Pronto).
+    assert.deepEqual(m.habilidadesDeArquetipoDoPersonagem([{ disciplinaId: "arquetipo-cacador-atirador", habilidadesAtivas: [] }]).map((h) => h.nome), ["Tiro Pronto"]);
   });
 });
 
@@ -262,5 +263,16 @@ describe("Tipos e combo (29/12)", () => {
     assert.equal(custoDoCombo([hab("a", "Ataque", "1 MP"), hab("b", "Defesa", "1 MP")]).ok, false);
     assert.equal(custoDoCombo([hab("a", "Ataque", "1 MP"), hab("b", "Ataque", "—")]).ok, false);
     assert.equal(custoDoCombo([hab("a", "Ataque", "1 MP")]).ok, false);
+  });
+});
+
+describe("29/12: as cinco inatas aprovadas", () => {
+  it("todo arquétipo tem inata, que já vem em toda variação", () => {
+    const esperadas = { "Caçador": "Tiro Pronto", "Comandante": "Voz de Comando", "Protetor": "Escudo como Arma", "Artista Marcial": "Corpo como Arma", "Guerreiro Arcano": "Arma Canalizada" };
+    for (const a of ARQUETIPOS) {
+      assert.ok(a.inata, a.arquetipo);
+      if (esperadas[a.arquetipo]) assert.equal(a.inata.nome, esperadas[a.arquetipo]);
+      for (const v of a.variacoes) assert.equal(v.habilidades.filter((h) => h.inata).length, 1, v.variacao);
+    }
   });
 });

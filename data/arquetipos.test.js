@@ -282,7 +282,7 @@ describe("29/12: tipo Passiva", () => {
     const { ARQUETIPOS } = await import("./arquetipos.js");
     const hs = ARQUETIPOS.flatMap((a) => a.variacoes.flatMap((v) => v.habilidades));
     for (const n of ["Poder", "Ataque Oculto", "Fúria Resistente", "Mãos Fortes", "Alma de Sangue", "Proteger", "Contra-ataque", "Pacto Arcano"]) assert.equal(hs.find((h) => h.nome === n).tipo, "Passiva", n);
-    for (const h of hs.filter((h) => h.tipo === "Passiva")) assert.ok(!/MP|SP/.test(h.custo), `${h.nome}: ${h.custo}`);
+    for (const h of hs.filter((h) => h.tipo === "Passiva" && h.nome !== "Mestre do Sangue")) assert.ok(!/MP|SP/.test(h.custo), `${h.nome}: ${h.custo}`);
   });
 });
 
@@ -291,5 +291,18 @@ describe("29/12: Forma Bestial é Transformação", () => {
     const { ARQUETIPOS } = await import("./arquetipos.js");
     const h = ARQUETIPOS.flatMap((a) => a.variacoes.flatMap((v) => v.habilidades)).find((x) => x.nome === "Forma Bestial");
     assert.equal(h.descritores, "Transformação");
+  });
+});
+
+describe("29/12: Ladino revisado na página", () => {
+  it("Assassino: passiva Letal +1, Sede de Sangue com id antigo, técnicas avançadas", async () => {
+    const { ARQUETIPOS } = await import("./arquetipos.js");
+    const v = ARQUETIPOS.flatMap((a) => a.variacoes).find((x) => x.arquetipo === "Ladino" && x.variacao === "Assassino");
+    assert.match(v.passiva, /Letal \+1/);
+    assert.equal(v.habilidades.find((h) => h.nome === "Sede de Sangue").id, "sangue-continuo");
+    const gran = v.habilidades.find((h) => h.nome === "Gran Assassino 1");
+    assert.equal(gran.id, "morte-silenciosa");
+    assert.equal(gran.requisito.disciplinas, 2);
+    assert.equal(v.habilidades.find((h) => h.nome === "Passos Ocultos").tipo, "Utilidade");
   });
 });

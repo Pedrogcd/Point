@@ -984,22 +984,20 @@
     "arquetipo": "Ladino",
     "variacao": "Assassino",
     "foco": "Estado Oculto e ataque furtivo",
-    "conceito": "Mata de surpresa e some.",
+    "conceito": "Especializado em ataques Ocultos e letais.",
     "recurso": "MP",
     "fixaCombate": "Armas",
     "outrasFixas": [
      "Furtividade",
      "Percepção"
     ],
-    "passiva": "Seu primeiro ataque em estado Oculto de uma cena é feito com vantagem.",
+    "passiva": "Tendo o descritor Oculto, seus ataques ganham Letal +1.",
     "descritores": [
-     "Preciso",
      "Letal",
-     "Perfurante",
-     "Envenenamento"
+     "Sangramento"
     ],
     "fraqueza": "Fraco de frente; depende de ficar escondido.",
-    "notaPedro": "",
+    "notaPedro": "Pedro 29/12 (página de revisão)",
     "habilidades": [
      {
       "nome": "Ataque Oculto",
@@ -1014,24 +1012,28 @@
      },
      {
       "nome": "Passos Ocultos",
-      "tipo": "Status",
+      "tipo": "Utilidade",
       "custo": "1 SP",
-      "descritores": "—",
+      "descritores": "Iniciativa",
       "texto": "Ao definir iniciativa, pode rolar Ocultar Presença na etapa de iniciativa.",
       "origem": "Geral do arquétipo",
       "geral": true,
-      "nota": "Pedro 29/12; tipo e descritor a definir",
-      "id": "passo-sombrio"
+      "nota": "Pedro 29/12 (página de revisão)",
+      "id": "passo-sombrio",
+      "tags": [
+       "Iniciativa"
+      ]
      },
      {
-      "nome": "Sangue Contínuo",
+      "nome": "Sede de Sangue",
       "tipo": "Passiva",
       "custo": "—",
       "descritores": "Sangramento",
       "texto": "Se o alvo de um ataque seu já possui um dano agravante, seu ataque ganha Sangramento +1.",
       "origem": "Única",
       "geral": false,
-      "nota": "Pedro 29/12 (revisão do Assassino); tag a definir"
+      "nota": "Pedro 29/12 (página de revisão); antes Sangue Contínuo",
+      "id": "sangue-continuo"
      },
      {
       "nome": "Lâmina Sangrenta",
@@ -1058,10 +1060,40 @@
       "tipo": "Status",
       "custo": "1 SP",
       "descritores": "—",
-      "texto": "Gasta a ação e testa para ficar Oculto com vantagem, desde que haja onde se esconder. Também reseta a passiva do Assassino.",
+      "texto": "Gasta a ação e testa para ficar Oculto com vantagem, desde que haja onde se esconder. Também reseta a Gran Assassino 1.",
       "origem": "Única",
       "geral": false,
       "nota": "Pedro 29/12 (revisão do Assassino)"
+     },
+     {
+      "nome": "Gran Assassino 1",
+      "tipo": "Status",
+      "custo": "—",
+      "descritores": "Oculto",
+      "texto": "Seu primeiro ataque feito em estado Oculto é feito com vantagem.",
+      "origem": "Única",
+      "geral": false,
+      "nota": "Pedro 29/12 (página de revisão); antes Morte Silenciosa",
+      "id": "morte-silenciosa",
+      "requisito": {
+       "disciplinas": 2,
+       "rotulo": "Técnica avançada"
+      }
+     },
+     {
+      "nome": "Mestre do Sangue",
+      "tipo": "Passiva",
+      "custo": "1 SP",
+      "descritores": "Letal, Sangramento",
+      "texto": "O bônus de Sede de Sangue, de Primeiro Sangue e o bônus base da Lâmina Sangrenta são dobrados.",
+      "origem": "Única",
+      "geral": false,
+      "nota": "Pedro 29/12 (página de revisão); antes Golpe de Misericórdia",
+      "id": "golpe-de-misericordia",
+      "requisito": {
+       "disciplinas": 2,
+       "rotulo": "Técnica avançada"
+      }
      }
     ]
    },
@@ -1098,14 +1130,17 @@
      },
      {
       "nome": "Passos Ocultos",
-      "tipo": "Status",
+      "tipo": "Utilidade",
       "custo": "1 SP",
-      "descritores": "—",
+      "descritores": "Iniciativa",
       "texto": "Ao definir iniciativa, pode rolar Ocultar Presença na etapa de iniciativa.",
       "origem": "Geral do arquétipo",
       "geral": true,
-      "nota": "Pedro 29/12; tipo e descritor a definir",
-      "id": "passo-sombrio"
+      "nota": "Pedro 29/12 (página de revisão)",
+      "id": "passo-sombrio",
+      "tags": [
+       "Iniciativa"
+      ]
      },
      {
       "nome": "Truque Sujo",
@@ -1192,14 +1227,17 @@
      },
      {
       "nome": "Passos Ocultos",
-      "tipo": "Status",
+      "tipo": "Utilidade",
       "custo": "1 SP",
-      "descritores": "—",
+      "descritores": "Iniciativa",
       "texto": "Ao definir iniciativa, pode rolar Ocultar Presença na etapa de iniciativa.",
       "origem": "Geral do arquétipo",
       "geral": true,
-      "nota": "Pedro 29/12; tipo e descritor a definir",
-      "id": "passo-sombrio"
+      "nota": "Pedro 29/12 (página de revisão)",
+      "id": "passo-sombrio",
+      "tags": [
+       "Iniciativa"
+      ]
      },
      {
       "nome": "Arrombar",
@@ -1257,10 +1295,10 @@
   "inata": {
    "nome": "Ocultar Presença",
    "tipo": "Status",
-   "custo": "—",
+   "custo": "Uma vez por turno",
    "descritores": "Oculto",
-   "texto": "Como ação bônus, rola 3d10 (Destreza ou Manipulação) + Furtividade para ganhar o estado Oculto. Garante furtividade em cenas interpretativas: para localizar o usuário é preciso Perspicácia + Percepção com pelo menos tantos sucessos quanto o Ocultar Presença teve. Oculto também dá bônus em certas habilidades.",
-   "nota": "Pedro 29/12: inata do Ladino"
+   "texto": "Uma vez por turno: rola 3d10, Destreza ou Manipulação (à escolha) + Furtividade, para ganhar o estado Oculto. Garante furtividade em cenas interpretativas: para localizar o usuário é preciso Perspicácia + Percepção com pelo menos tantos sucessos quanto o Ocultar Presença teve. O Oculto acaba ao atacar, ao fazer algo que exponha a localização ou ao ser localizado, e dura no máximo a cena. Oculto também dá bônus em certas habilidades. O Ningen com Camuflagem Animal também tem esta habilidade e, ao atacar com Oculto, rola 1d10 a mais. Toda variação já começa com ela.",
+   "nota": "Pedro 29/12: inata do Ladino | Pedro 29/12 (página de revisão)"
   }
  },
  {

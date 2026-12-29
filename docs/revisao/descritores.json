@@ -321,6 +321,17 @@
       "regra": "Faz a magia ou habilidade durar X turnos. Combinado com Queimadura, rola a queimadura por X turnos. Ainda não implementar.",
       "usadoEm": "—",
       "linkEmTextoLivre": true
+    },
+    {
+      "id": "furtivo",
+      "nome": "Furtivo",
+      "temN": false,
+      "tipo": "Condição",
+      "status": "Definido",
+      "resumo": "Oculto: para achar, Perspicácia + Percepção com tantos sucessos quanto o Ocultar Presença.",
+      "regra": "Estado de quem usou Ocultar Presença (inata do Ladino; também do Ningen com Camuflagem Animal). Garante furtividade em cenas interpretativas: para localizar quem está Furtivo é preciso um teste de Perspicácia + Percepção com pelo menos tantos sucessos quanto o Ocultar Presença teve. Furtivo também dá bônus em certas habilidades. Ningen com Camuflagem Animal: ao atacar com o descritor Furtivo, o ataque rola +1d10 (29/12/2026).",
+      "usadoEm": "Ocultar Presença (inata do Ladino), Camuflagem Animal (Ningen)",
+      "linkEmTextoLivre": true
     }
   ]
 }

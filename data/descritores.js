@@ -24,7 +24,7 @@ const ALIAS_BASE = {
   campo_de_mana: "campo-de-mana", potente_forca: "potente-forca",
   potente_destreza: "potente-destreza", potente_oficio_magico: "potente-oficio",
   sortudo: "sortudo", azarado: "azarado", reabastecer: "reabastecer",
-  veloz: "veloz", lento: "lento", atrasada: "atrasada", continuo: "continuo",
+  veloz: "veloz", lento: "lento", atrasada: "atrasada", continuo: "continuo", furtivo: "furtivo",
 };
 
 // Marcadores de PERSONAGEM que não são descritores do glossário — mecanismos
@@ -35,6 +35,7 @@ const ALIAS_BASE = {
 export const DESCRITORES_INTERNOS = {
   resiste_a_magia: { label: "Resiste a Magia", descricao: "Ao se defender de um ataque com o descritor Magia: rola 1 dado a menos e tem 1 sucesso sempre garantido." },
   desarmado_letal: { label: "Desarmado Letal", descricao: "Seus ataques desarmados são tratados como armas letais e contam como arma branca para habilidades." },
+  furtivo_ataque_extra: { label: "Ataque furtivo (+1d10)", descricao: "Ao atacar com o descritor Furtivo, o ataque rola 1d10 a mais (Camuflagem Animal, 29/12)." },
   desarmado_perfurante: { label: "Desarmado Perfurante", descricao: "Seus ataques desarmados ganham Perfurante (ignoram Blindado)." },
   sortudo_esquiva: { label: "Sortudo (esquiva)", descricao: "Como o Sortudo, mas só vale ao esquivar (defesa por Destreza): o primeiro dado que sair 1 ou 2 é re-rolado automaticamente, uma vez." },
   sortudo_fisico: { label: "Sortudo (físico)", descricao: "Como o Sortudo, mas só vale em rolagens de ataque físico (não mágico): o primeiro dado que sair 1 ou 2 é re-rolado automaticamente, uma vez." },

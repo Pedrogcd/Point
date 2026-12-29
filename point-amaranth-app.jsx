@@ -266,7 +266,7 @@ const DESCRITOR_INFO = new Proxy({}, {
 // ataque contra um alvo só.
 const CARACTERISTICAS_ATAQUE = [
   "letal", "preciso", "esmagador", "perfurante", "sortudo",
-  "queimadura", "pesado", "arma_de_fogo", "envenenamento", "sangramento", "carga", "drenante",
+  "queimadura", "pesado", "arma_de_fogo", "envenenamento", "sangramento", "carga", "drenante", "furtivo",
 ];
 // Texto do resultado de ferimentos (29/10): com Arma de fogo pode vir
 // misto — 1 agravante + 1 superficial.

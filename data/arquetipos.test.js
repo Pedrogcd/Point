@@ -236,6 +236,9 @@ describe("22/12: inata do arquétipo", async () => {
       assert.equal(hs[0].desbloqueada, true);
     }
     assert.deepEqual(m.custoDaHabilidade(m.getVariacaoPorId("arquetipo-guerreiro-modal").habilidades[0].custo), { mp: 1 });
-    assert.equal(m.habilidadesDeArquetipoDoPersonagem([{ disciplinaId: "arquetipo-ladino-gatuno", habilidadesAtivas: [] }]).length, 0);
+    // 29/12: o Ladino ganhou a inata Ocultar Presença.
+    const lad = m.habilidadesDeArquetipoDoPersonagem([{ disciplinaId: "arquetipo-ladino-gatuno", habilidadesAtivas: [] }]);
+    assert.deepEqual(lad.map((h) => [h.nome, h.tag]), [["Ocultar Presença", "inata"]]);
+    assert.equal(m.habilidadesDeArquetipoDoPersonagem([{ disciplinaId: "arquetipo-cacador-atirador", habilidadesAtivas: [] }]).length, 0);
   });
 });

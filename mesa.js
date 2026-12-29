@@ -1734,7 +1734,8 @@ export function moverPelaRegua(o, inicio, fim) {
 // HP/MP/SP da ficha do Point. Token sem ficha: só o PV do próprio token.
 // Cada barra: { id, rotulo, atual, max, cor, pontos? } — `pontos` (Point,
 // HP) traz o estado de cada ponto (inteiro/quebrado/perdido).
-export const CORES_BARRAS = { hp: "#B5443A", pv: "#3F8F4E", mp: "#4A6B96", pe: "#4A6B96", sp: "#2F8577", catarse: "#C98A2B" };
+// 29/12 (Pedro): HP vermelho, MP azul, SP verde (cores bem distintas).
+export const CORES_BARRAS = { hp: "#C8392E", pv: "#3F8F4E", mp: "#2F6FD0", pe: "#4A6B96", sp: "#3E9B47", catarse: "#C98A2B" };
 function barra(id, rotulo, atual, max, extra = {}) {
   const m = Math.max(0, Math.round(Number(max) || 0));
   if (!m) return null;

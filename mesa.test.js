@@ -791,10 +791,13 @@ describe("modificadores da rolagem pelos descritores da mensagem (15/12)", async
     assert.deepEqual(r.faces, [10, 8, 1]);
     assert.deepEqual(r.trocas.map((t) => t.indice), [0, 1]);
     assert.ok(r.mods.includes("Sortudo 2"));
-    // Azarado 2: sucessos 8 e 9 re-rolados para 1 e 4; o 10 do terceiro fica
-    const a = rolarComModificadores(3, 6, [{ id: "azarado", n: 2 }], seq([0.75, 0.85, 0.95, 0.0, 0.35]));
-    assert.deepEqual(a.faces, [1, 4, 10]);
+    // Azarado 2 (29/12): só 7 e 8 — faces 8, 9, 7: o 8 e o 7 viram 1 e 4; o 9 fica
+    const a = rolarComModificadores(3, 6, [{ id: "azarado", n: 2 }], seq([0.75, 0.85, 0.65, 0.0, 0.35]));
+    assert.deepEqual(a.faces, [1, 9, 4]);
     assert.equal(a.sucessos, 1);
+    // Sortudo 1 + Azarado 2 = Azarado 1
+    const c = rolarComModificadores(2, 6, [{ id: "sortudo", n: 1 }, { id: "azarado", n: 2 }], seq([0.75, 0.75, 0.0]));
+    assert.deepEqual(c.faces, [1, 8]);
   });
   it("garantidos e Veloz somam no resultado e continuam após re-rolar um dado", () => {
     const r = rolarComModificadores(4, 6, [{ id: "firme", n: 1 }, { id: "veloz", n: 1 }], seq([0.0]));

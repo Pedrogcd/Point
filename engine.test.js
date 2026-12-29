@@ -22,7 +22,7 @@ import {
   grauDescritorNumerico, grauPreciso, grauEsmagador, descontoDePrecisoEsmagador, dadoExtraFurtivo, dadosDoOcultarPresenca, resolveOcultarPresenca, temOcultarPresenca, grauEnvenenamento, grauCarga,
   LIMIAR_ENVENENAMENTO, resolveEnvenenamento, resolveSangramento, resolveCarga, grauResistente, grauLetal, aplicarCargasNaRolagem, cargasDepoisDaRolagem, resolveDrenante,
   grauFirme, grauAgil, grauSelado, grauLento, quebrarSP, repararSP,
-  aplicarAzarado, fontesDoDescritor, sortudoDoAtacante, diceRecuperacaoMana,
+  aplicarAzarado, cancelarSortudoAzarado, fontesDoDescritor, sortudoDoAtacante, diceRecuperacaoMana,
 } from "./engine.js";
 
 const SOCO = BASE_ATTACK_TYPES.find((a) => a.id === "soco");
@@ -1769,12 +1769,23 @@ describe("Sortudo/Azarado acumulados", () => {
     const r = comRandom([0.0, 0.1, 0.95], () => rolarComSortudo(2, 5, true));
     assert.deepEqual(r.dice, [10, 2]);
   });
-  it("Azarado 2 re-rola os dois primeiros sucessos", () => {
-    const base = { dice: [8, 9, 10], successes: 3, criticos: 1, superSucesso: true };
+  it("Azarado 2 re-rola os dois primeiros 7 ou 8 (29/12); 6, 9 e 10 ficam", () => {
+    const base = { dice: [6, 8, 9, 7, 10, 7], successes: 6, criticos: 1, superSucesso: true };
     const r = comRandom([0.0, 0.35], () => aplicarAzarado(base, 5, 2));
-    assert.deepEqual(r.dice, [1, 4, 10]);
-    assert.equal(r.successes, 1);
+    assert.deepEqual(r.dice, [6, 1, 9, 4, 10, 7]);
+    assert.equal(r.successes, 4);
     assert.equal(r.azaradoAplicados.length, 2);
+  });
+  it("dado re-rolado não volta: se o novo for 7, o Azarado passa ao próximo", () => {
+    const base = { dice: [7, 8], successes: 2, criticos: 0, superSucesso: false };
+    const r = comRandom([0.65], () => aplicarAzarado(base, 5, 1)); // 7 -> 7
+    assert.deepEqual(r.dice, [7, 8]);
+    assert.equal(r.azaradoAplicados.length, 1);
+  });
+  it("Sortudo e Azarado se cancelam um por um", () => {
+    assert.deepEqual(cancelarSortudoAzarado(2, 1), { sortudo: 1, azarado: 0 });
+    assert.deepEqual(cancelarSortudoAzarado(1, 3), { sortudo: 0, azarado: 2 });
+    assert.deepEqual(cancelarSortudoAzarado(1, 1), { sortudo: 0, azarado: 0 });
   });
   it("conta as fontes: personagem + arma, sem contar a cópia duas vezes", () => {
     const atk = { descritores: ["sortudo"], fontesDescritores: { sortudo: 2 } };
@@ -1874,5 +1885,18 @@ describe("Ataque Furtivo do Ladino soma com a Camuflagem Animal (29/12)", () => 
     assert.equal(dadoExtraFurtivo(ladino, ["furtivo"]), 1);
     assert.equal(dadoExtraFurtivo({ ...ladino, habilidadeSecundaria: "camuflagem-animal" }, ["furtivo"]), 2);
     assert.equal(dadoExtraFurtivo(ladino, []), 0);
+  });
+});
+
+describe("Azarado novo no ataque (29/12)", () => {
+  it("sucesso 6 ou 9 não é re-rolado", () => {
+    const base = { dice: [6, 9, 10], successes: 3, criticos: 1, superSucesso: true };
+    assert.equal(aplicarAzarado(base, 5, 3).azaradoAplicado, null);
+  });
+  it("Sortudo do atacante cancela o Azarado do defensor", (t) => {
+    mockDice(t, [1, 7, 2, /*defesa*/ 1, 1]);
+    const r = resolveAtaque({ attacker: withDescritores(makeCharacter(), ["sortudo"]), defender: withDescritores(makeCharacter(), ["azarado"]), totalDiceAtaque: 3, defesaAtributo: "vigor" });
+    assert.deepEqual(r.rolagemAtaque.dice, [1, 7, 2]);
+    assert.equal(r.rolagemAtaque.sortudoAplicado, null);
   });
 });

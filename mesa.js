@@ -310,10 +310,26 @@ export function identidadesDaBiblioteca({ npcs = [], modelos = [], resolverImage
 // 29/12 (Pedro): quem tem token neste plano aparece primeiro no "Falar
 // como" (grupo "Na mesa", logo depois de Mestre/Você).
 export const GRUPO_NA_MESA = "Na mesa";
+// 29/12 (Pedro): o Mestre atribui um token de NPC a um jogador (campo
+// `dono`); o jogador move o token e fala como ele (grupo "Meus NPCs").
+// Fica de fora o token-avatar do próprio jogador (nome = jogador).
+export const GRUPO_MEUS_NPCS = "Meus NPCs";
+export function ehTokenDeNpcDoJogador(o, eu) {
+  if (o?.tipo !== "imagem" || !o.redondo || o.fichaId || o.companheiroDe || o.companheiroId) return false;
+  const s = slugJogador(eu);
+  if (!s || !o.dono || slugJogador(o.dono) !== s) return false;
+  return !!(o.npcId || o.modeloId) || slugJogador(o.nome) !== s;
+}
+export function identidadesDosNpcsDoJogador(objetos, eu, resolverImagem = (x) => x) {
+  return (objetos || []).filter((o) => ehTokenDeNpcDoJogador(o, eu))
+    .map((o) => ({ id: `token:${o.id}`, nome: String(o.nome || "NPC"), img: o.url ? resolverImagem(o.url) : null, tipo: "npc", grupo: GRUPO_MEUS_NPCS }))
+    .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+}
 export function idsDeIdentidadeDosTokens(tokens) {
   const ids = new Set();
   for (const o of tokens || []) {
     if (o?.tipo !== "imagem") continue;
+    ids.add(`token:${o.id}`);
     if (o.fichaId) ids.add(`ficha:${o.fichaId}`);
     if (o.npcId) ids.add(`npc:${o.npcId}`);
     if (o.modeloId) ids.add(`modelo:${o.modeloId}`);
@@ -340,7 +356,7 @@ export function comTokensNaFrente(identidades, tokens) {
 export function gruposDeIdentidades(identidades) {
   const grupos = [];
   for (const i of identidades || []) {
-    const rotulo = i.grupo === GRUPO_TEMPORARIOS || i.grupo === GRUPO_NA_MESA || i.grupo === GRUPO_BIBLIOTECA ? i.grupo : i.tipo === "mestre" ? "Mestre" : i.tipo === "jogador" ? GRUPO_VOCE : i.grupo === GRUPO_MINHAS ? GRUPO_MINHAS : `${i.tipo === "npc" ? "NPCs" : "Fichas"} — ${i.grupo || SEM_REINO}`;
+    const rotulo = i.grupo === GRUPO_TEMPORARIOS || i.grupo === GRUPO_NA_MESA || i.grupo === GRUPO_BIBLIOTECA || i.grupo === GRUPO_MEUS_NPCS ? i.grupo : i.tipo === "mestre" ? "Mestre" : i.tipo === "jogador" ? GRUPO_VOCE : i.grupo === GRUPO_MINHAS ? GRUPO_MINHAS : `${i.tipo === "npc" ? "NPCs" : "Fichas"} — ${i.grupo || SEM_REINO}`;
     const ultimo = grupos[grupos.length - 1];
     if (ultimo && ultimo.rotulo === rotulo) ultimo.itens.push(i);
     else grupos.push({ rotulo, itens: [i] });

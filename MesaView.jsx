@@ -26,7 +26,7 @@ import { objetosDaMansao, PREFIXO_MANSAO, planosDaMansao } from "./mapasMansao.j
 const CHAVES_MANSAO = planosDaMansao().map((p) => p.chave);
 import {
   tamanhoEmQuadrados, CORES_DESENHO, ALVO_PADRAO, MAX_DADOS, AUTOR_MESTRE, ALVOS_DE_ROLAGEM,
-  novoId, parseComandoRolagem, rolarComModificadores, modificadoresDoTexto, planoDaRolagem, identidadesDaMesa, identidadesDaBiblioteca, comTokensNaFrente, mensagemDeFala, mensagemDeRolagem,
+  novoId, parseComandoRolagem, rolarComModificadores, modificadoresDoTexto, planoDaRolagem, identidadesDaMesa, identidadesDaBiblioteca, comTokensNaFrente, identidadesDosNpcsDoJogador, ehTokenDeNpcDoJogador, slugJogador, mensagemDeFala, mensagemDeRolagem,
   juntarMensagem, juntarObjeto, tirarObjeto, configDaMesa, encaixarNaGrade, simplificarPontos,
   caminhoDoTraco, cortarTracoNoRetangulo, criarConexaoMesa, gruposDeIdentidades, retanguloDeArraste, camadasDeNevoa,
   formaDaNevoa, encaixarPonto, circuloDeArraste, pontosPerto, fecharPoligono,
@@ -1417,12 +1417,14 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
   const identidades = useMemo(() => {
     let base = identidadesDoMundo;
     if (gm) base = [...base, ...identidadesDaBiblioteca({ npcs: biblioteca?.npcs, modelos: modelosDeToken(objetos), resolverImagem, jaTem: base })];
+    // 29/12 (Pedro): tokens de NPC atribuídos ao jogador também falam.
+    else if (euValido) base = [...base, ...identidadesDosNpcsDoJogador(objetos, eu, resolverImagem)];
     if (gm && nomesTemp.length) {
       const temp = nomesTemp.map(identidadeTemporaria).filter(Boolean);
       base = [base[0], ...temp, ...base.slice(1)];
     }
     return comTokensNaFrente(base, objetosCena);
-  }, [identidadesDoMundo, gm, resolverImagem, nomesTemp, biblioteca, objetos, objetosCena]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [identidadesDoMundo, gm, resolverImagem, nomesTemp, biblioteca, objetos, objetosCena, euValido, eu]); // eslint-disable-line react-hooks/exhaustive-deps
   const [autorId, setAutorId] = useState(() => { try { return localStorage.getItem(CHAVE_AUTOR) || ""; } catch (e) { return ""; } });
   // Jogador nunca cai em "Mestre" (08/11): sem identidade nenhuma, fala
   // como "Jogador".
@@ -2984,6 +2986,18 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
                   <button type="button" onClick={() => ferirToken(t, "recuperarPonto")} title="Devolve 1 ponto de vida (correção)" style={bt}>+ Ponto</button>
                 </div>
               )}
+              {gm && !t.fichaId && (
+                <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 11.5, color: MUTED }}>
+                  <span style={{ padding: "0 4px" }} title="O jogador move este token e fala como ele no chat">Controlado por</span>
+                  <select value={t.dono || ""} aria-label="Jogador que controla o token"
+                    onChange={(e) => salvar({ ...t, dono: e.target.value || null, ...(e.target.value && camadaDaImagem(t) !== "token" ? { camada: "token" } : {}) })}
+                    style={{ flex: 1, minWidth: 80, padding: "3px 6px", borderRadius: 6, border: `1px solid ${LINE}`, fontSize: 12, background: "#fff" }}>
+                    <option value="">Ninguém (só o Mestre)</option>
+                    {jogadores.map((j) => <option key={j.id} value={j.nome}>{j.nome}</option>)}
+                    {t.dono && !jogadores.some((j) => slugJogador(j.nome) === slugJogador(t.dono)) && <option value={t.dono}>{t.dono}</option>}
+                  </select>
+                </label>
+              )}
               {!t.fichaId && (
                 <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 11.5, color: MUTED }}>
                   <span style={{ padding: "0 4px" }}>Nome</span>
@@ -3124,7 +3138,7 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
               Mestre e o dono; token sem ficha: o Mestre, ou todos se marcado. */}
           {(() => {
             const ficha = o.fichaId ? (personagens || []).find((p) => p.id === o.fichaId) : null;
-            const ve = ficha ? (d20 || podeVerVida(o, { gm, minhas })) : (gm || o.pvVisivel);
+            const ve = ficha ? (d20 || podeVerVida(o, { gm, minhas })) : (gm || o.pvVisivel || ehTokenDeNpcDoJogador(o, euValido ? eu : ""));
             if (!ve) return null;
             const barras = barrasDoToken(o, ficha, { d20 });
             if (!barras.length) return null;
@@ -3961,7 +3975,7 @@ export default function MesaView({ gm, personagens, npcs, resolverImagem, supaba
             })()}
             controles={podeMexer(tokenAbertoObj) ? (
               <>
-                {gm && painelVidaDoToken(tokenAbertoObj)}
+                {(gm || ehTokenDeNpcDoJogador(tokenAbertoObj, euValido ? eu : "")) && painelVidaDoToken(tokenAbertoObj)}
                 <div style={{ display: "flex", alignItems: "center", gap: 4, flexWrap: "wrap" }}>{botoesDaImagem(tokenAbertoObj)}</div>
               </>
             ) : null}

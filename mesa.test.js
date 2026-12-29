@@ -934,3 +934,22 @@ describe("Tokens da biblioteca com HP, MP e SP (29/12)", async () => {
     assert.deepEqual(e, { id: "modelo:x", tipo: "modelo-token", ordem: -8000, nome: "Blade Rubra", url: "u", tamanho: 2, pvMax: 12, mpMax: 3, spMax: 0, pvVisivel: true });
   });
 });
+
+describe("Token de NPC atribuído a jogador (29/12)", async () => {
+  const m = await import("./mesa.js");
+  const objs = [
+    { id: "a", tipo: "imagem", redondo: true, nome: "Blade", modeloId: "modelo:x", dono: "Berta", cena: "c1" },
+    { id: "b", tipo: "imagem", redondo: true, nome: "Berta", dono: "Berta" },
+    { id: "c", tipo: "imagem", redondo: true, nome: "Kiryu", fichaId: "k", dono: "Berta" },
+    { id: "d", tipo: "imagem", redondo: true, nome: "Goblin", modeloId: "modelo:g", dono: null },
+  ];
+  it("só o token de NPC do jogador vira identidade (não o avatar nem a ficha)", () => {
+    assert.deepEqual(m.identidadesDosNpcsDoJogador(objs, "berta").map((i) => [i.id, i.grupo]), [["token:a", "Meus NPCs"]]);
+    assert.equal(m.ehTokenDeNpcDoJogador(objs[3], "Berta"), false);
+  });
+  it("token no plano leva a identidade para 'Na mesa'; o jogador pode mover", () => {
+    const ids = m.identidadesDosNpcsDoJogador(objs, "Berta");
+    assert.equal(m.comTokensNaFrente(ids, [objs[0]])[0].grupo, "Na mesa");
+    assert.equal(m.podeMoverImagem({ ...objs[0], camada: "token" }, { gm: false, camadaAtiva: "token", eu: "Berta" }), true);
+  });
+});

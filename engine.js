@@ -1477,7 +1477,7 @@ function cargaDoAtaque(descritoresAtaque, cargasAntes = 0, usadas = 0) {
 // Camuflagem Animal do Ningen). Ação bônus (só 1 por turno). O pool é o
 // normal da pessoa, Destreza ou Manipulação + Furtividade, ou um 3d10 fixo
 // ("custom"). Os sucessos são o que Perspicácia + Percepção precisa
-// igualar para localizar. O Furtivo acaba ao atacar, ao se expor, ao ser
+// igualar para localizar. O Oculto acaba ao atacar, ao se expor, ao ser
 // localizado ou no fim da cena.
 export function dadosDoOcultarPresenca(character, modo = "destreza") {
   if (modo === "custom") return 3;
@@ -1497,7 +1497,7 @@ export function temOcultarPresenca(character, habilidadesDeArquetipo = []) {
 
 // 29/12/2026 (Pedro): Ningen com Camuflagem Animal (marcador interno
 // furtivo_ataque_extra) ataca com 1d10 a mais quando o ataque tem o
-// descritor Furtivo (estado de quem usou Ocultar Presença).
+// descritor Oculto (estado de quem usou Ocultar Presença).
 function ehLadino(ch) {
   const slots = [...(ch?.disciplinas || []), ch?.disciplinaExtraHumano].filter(Boolean);
   return slots.some((sl) => String(sl?.disciplinaId || "").startsWith("arquetipo-ladino-"));
@@ -1507,7 +1507,7 @@ export function dadoExtraFurtivo(attacker, descritoresAtaque = []) {
   // Camuflagem Animal antes de 29/12 não tem o marcador, por isso a
   // habilidade secundária também conta.
   const temCamuflagem = temDescritor(attacker, "furtivo_ataque_extra") || attacker?.habilidadeSecundaria === "camuflagem-animal";
-  // 29/12 (Pedro): o Ataque Furtivo (geral do Ladino) dá outro +1d10, e os
+  // 29/12 (Pedro): o Ataque Oculto (geral do Ladino) dá outro +1d10, e os
   // dois somam no Ningen Ladino com Camuflagem Animal.
   const ladino = ehLadino(attacker);
   if (!descritoresAtaque.includes("furtivo")) return 0;

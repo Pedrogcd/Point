@@ -6673,8 +6673,8 @@ export function CharacterSheet({ character, onBack, onEdit, onRequestDelete, onR
     const c = consumirModificadores(character);
     if (onUpdateCharacter && (c || patchExtra)) onUpdateCharacter(character.id, { ...(patchExtra || {}), ...(c || {}) });
   }
-  // 29/12 (Pedro): quem está Furtivo (Ocultar Presença) ataca com o
-  // descritor Furtivo, e o ataque encerra o estado.
+  // 29/12 (Pedro): quem está Oculto (Ocultar Presença) ataca com o
+  // descritor Oculto, e o ataque encerra o estado.
   const comFurtivo = (ds = []) => (character.furtivo && !ds.includes("furtivo") ? [...ds, "furtivo"] : ds);
   function rollAtaque() {
     const estilo = aplicarEstiloNoAtaque(character, maestriaDaFicha, ataqueCaracteristicas);
@@ -6689,7 +6689,7 @@ export function CharacterSheet({ character, onBack, onEdit, onRequestDelete, onR
       defesaAtributo: ataqueTipoDefesa === "esquiva" ? "destreza" : ataqueTipoDefesa === "bloqueio" ? "forca" : undefined,
       cargasDoAtacante: character.cargas || 0,
     });
-    // 29/12: atacar encerra o Furtivo.
+    // 29/12: atacar encerra o Oculto.
     const patchAtaque = { ...(r.carga ? { cargas: r.carga.cargasDepois } : {}), ...(character.furtivo ? { furtivo: null } : {}) };
     consumirEstilo(Object.keys(patchAtaque).length ? patchAtaque : null);
     setAtaqueResult(r);
@@ -6782,7 +6782,7 @@ export function CharacterSheet({ character, onBack, onEdit, onRequestDelete, onR
       usosTurno: {},
       // 22/12 (Pedro): as cargas guardadas (Carga N) duram até o fim da cena.
       cargas: 0,
-      // 29/12 (Pedro): o Furtivo dura só a cena.
+      // 29/12 (Pedro): o Oculto dura só a cena.
       furtivo: null,
     });
   }
@@ -8905,7 +8905,7 @@ export function textoDaCarga(carga) {
 // turno: marca usosTurno.acaoBonus, liberado no "Início de turno"). Pool
 // normal (Destreza ou Manipulação + Furtividade) ou 3d10 fixo. Grava
 // character.furtivo = { sucessos }; acaba ao atacar (automático), no "Fim de
-// cena" ou no botão "Sair do Furtivo" (se expôs ou foi localizado).
+// cena" ou no botão "Sair do Oculto" (se expôs ou foi localizado).
 function OcultarPresenca({ character, characterEfetivo, onUpdateCharacter }) {
   const [modo, setModo] = useState("destreza");
   const [ultimo, setUltimo] = useState(null);
@@ -8927,8 +8927,8 @@ function OcultarPresenca({ character, characterEfetivo, onUpdateCharacter }) {
       <div style={{ fontWeight: 700, marginBottom: 6 }}>Ocultar Presença <span style={{ fontWeight: 400, color: MUTED }}>(ação bônus · 1 por turno)</span></div>
       {furtivo ? (
         <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-          <span data-furtivo-ativo style={{ color: "#5C86B0" }}>Furtivo: para te achar, Perspicácia + Percepção com {furtivo.sucessos}+ sucesso{furtivo.sucessos === 1 ? "" : "s"}. Acaba ao atacar, se expor, ser localizado ou no fim da cena.</span>
-          {onUpdateCharacter && <button type="button" style={bt} onClick={() => onUpdateCharacter(character.id, { furtivo: null })}>Sair do Furtivo</button>}
+          <span data-furtivo-ativo style={{ color: "#5C86B0" }}>Oculto: para te achar, Perspicácia + Percepção com {furtivo.sucessos}+ sucesso{furtivo.sucessos === 1 ? "" : "s"}. Acaba ao atacar, se expor, ser localizado ou no fim da cena.</span>
+          {onUpdateCharacter && <button type="button" style={bt} onClick={() => onUpdateCharacter(character.id, { furtivo: null })}>Sair do Oculto</button>}
         </div>
       ) : (
         <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>

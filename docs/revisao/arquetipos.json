@@ -968,7 +968,7 @@
  {
   "arquetipo": "Ladino",
   "gerais": [
-   "Ataque Furtivo",
+   "Ataque Oculto",
    "Passos Ocultos"
   ],
   "variacoes": [
@@ -983,7 +983,7 @@
      "Furtividade",
      "Percepção"
     ],
-    "passiva": "Seu primeiro ataque em estado Furtivo de uma cena é feito com vantagem.",
+    "passiva": "Seu primeiro ataque em estado Oculto de uma cena é feito com vantagem.",
     "descritores": [
      "Preciso",
      "Letal",
@@ -994,14 +994,15 @@
     "notaPedro": "",
     "habilidades": [
      {
-      "nome": "Ataque Furtivo",
+      "nome": "Ataque Oculto",
       "tipo": "Ataque",
       "custo": "passivo",
-      "descritores": "Furtivo",
-      "texto": "Ataques realizados durante o status de Furtivo ganham +1d10.",
+      "descritores": "Oculto",
+      "texto": "Ataques realizados durante o status de Oculto ganham +1d10.",
       "origem": "Geral do arquétipo",
       "geral": true,
-      "nota": "Pedro 29/12"
+      "nota": "Pedro 29/12",
+      "id": "ataque-furtivo"
      },
      {
       "nome": "Passos Ocultos",
@@ -1029,7 +1030,7 @@
       "tipo": "Suporte",
       "custo": "2 MP",
       "descritores": "Sangramento",
-      "texto": "Ao tirar críticos no ataque, seu ataque ganha Sangramento +N, onde N é a quantidade de críticos. Se fez o ataque em estado Furtivo, ganha mais Sangramento +1.",
+      "texto": "Ao tirar críticos no ataque, seu ataque ganha Sangramento +N, onde N é a quantidade de críticos. Se fez o ataque em estado Oculto, ganha mais Sangramento +1.",
       "origem": "Única",
       "geral": false,
       "nota": "Pedro 29/12 (revisão do Assassino)"
@@ -1077,14 +1078,15 @@
     "notaPedro": "",
     "habilidades": [
      {
-      "nome": "Ataque Furtivo",
+      "nome": "Ataque Oculto",
       "tipo": "Ataque",
       "custo": "passivo",
-      "descritores": "Furtivo",
-      "texto": "Ataques realizados durante o status de Furtivo ganham +1d10.",
+      "descritores": "Oculto",
+      "texto": "Ataques realizados durante o status de Oculto ganham +1d10.",
       "origem": "Geral do arquétipo",
       "geral": true,
-      "nota": "Pedro 29/12"
+      "nota": "Pedro 29/12",
+      "id": "ataque-furtivo"
      },
      {
       "nome": "Passos Ocultos",
@@ -1170,14 +1172,15 @@
     "notaPedro": "",
     "habilidades": [
      {
-      "nome": "Ataque Furtivo",
+      "nome": "Ataque Oculto",
       "tipo": "Ataque",
       "custo": "passivo",
-      "descritores": "Furtivo",
-      "texto": "Ataques realizados durante o status de Furtivo ganham +1d10.",
+      "descritores": "Oculto",
+      "texto": "Ataques realizados durante o status de Oculto ganham +1d10.",
       "origem": "Geral do arquétipo",
       "geral": true,
-      "nota": "Pedro 29/12"
+      "nota": "Pedro 29/12",
+      "id": "ataque-furtivo"
      },
      {
       "nome": "Passos Ocultos",
@@ -1247,8 +1250,8 @@
    "nome": "Ocultar Presença",
    "tipo": "Utilidade",
    "custo": "—",
-   "descritores": "Furtivo",
-   "texto": "Como ação bônus, rola 3d10 (Destreza ou Manipulação) + Furtividade para ganhar o estado Furtivo. Garante furtividade em cenas interpretativas: para localizar o usuário é preciso Perspicácia + Percepção com pelo menos tantos sucessos quanto o Ocultar Presença teve. Furtivo também dá bônus em certas habilidades.",
+   "descritores": "Oculto",
+   "texto": "Como ação bônus, rola 3d10 (Destreza ou Manipulação) + Furtividade para ganhar o estado Oculto. Garante furtividade em cenas interpretativas: para localizar o usuário é preciso Perspicácia + Percepção com pelo menos tantos sucessos quanto o Ocultar Presença teve. Oculto também dá bônus em certas habilidades.",
    "nota": "Pedro 29/12: inata do Ladino"
   }
  },

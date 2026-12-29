@@ -9232,7 +9232,7 @@ function AttackResultPanel({ result, emptyMessage = "Escolha um ataque à esquer
             <div style={{ marginTop: 6, fontSize: 11, color: EMBER, fontFamily: "'IBM Plex Mono', monospace" }}>
               Queimadura: {queimadura.dados}d10, {queimadura.sucessos} sucesso{queimadura.sucessos === 1 ? "" : "s"}, {queimadura.tipoFerimento
                 ? `ferimento ${queimadura.tipoFerimento === "agravante" ? "AGRAVANTE" : "superficial"} ×${queimadura.feridas}`
-                : "sem ferimento"}
+                : queimadura.superBlindado ? "superficial ignorado pelo Super Blindado" : "sem ferimento"}
             </div>
           )}
           {/* Envenenamento/Carga/Drenante (21/10, docs/ATUALIZACAO_21-10.md
@@ -9242,14 +9242,14 @@ function AttackResultPanel({ result, emptyMessage = "Escolha um ataque à esquer
             <div style={{ marginTop: 6, fontSize: 11, color: "#4A9A2E", fontFamily: "'IBM Plex Mono', monospace" }}>
               Envenenamento: {envenenamento.dados}d10, {envenenamento.sucessos} sucesso{envenenamento.sucessos === 1 ? "" : "s"}, {envenenamento.aplicouFerimento
                 ? `1 ferimento superficial (limite de veneno: ${envenenamento.feridasDepois}/${envenenamento.limiteDepois})`
-                : (envenenamento.sucessos >= 1 ? `já no limite de veneno (${envenenamento.feridasDepois}/${envenenamento.limiteDepois}) — nada acontece` : "sem ferimento")}
+                : envenenamento.superBlindado ? "superficial ignorado pelo Super Blindado" : (envenenamento.sucessos >= 1 ? `já no limite de veneno (${envenenamento.feridasDepois}/${envenenamento.limiteDepois}) — nada acontece` : "sem ferimento")}
             </div>
           )}
           {sangramento && (
             <div style={{ marginTop: 6, fontSize: 11, color: "#A0302A", fontFamily: "'IBM Plex Mono', monospace" }}>
               Sangramento: {sangramento.dados}d10, {sangramento.sucessos} sucesso{sangramento.sucessos === 1 ? "" : "s"}, {sangramento.aplicouFerimento
                 ? `1 ferimento superficial (limite de sangramento: ${sangramento.feridasDepois}/${sangramento.limiteDepois})`
-                : (sangramento.sucessos >= 1 ? `já no limite de sangramento (${sangramento.feridasDepois}/${sangramento.limiteDepois}) — nada acontece` : "sem ferimento")}
+                : sangramento.superBlindado ? "superficial ignorado pelo Super Blindado" : (sangramento.sucessos >= 1 ? `já no limite de sangramento (${sangramento.feridasDepois}/${sangramento.limiteDepois}) — nada acontece` : "sem ferimento")}
             </div>
           )}
           {carga && (

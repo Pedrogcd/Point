@@ -437,7 +437,7 @@
      },
      {
       "nome": "Alma de Sangue",
-      "tipo": "Ataque",
+      "tipo": "Passiva",
       "custo": "1 PV",
       "descritores": "—",
       "texto": "Ao atacar, pode gastar 1 PV para ganhar 1 SP.",
@@ -748,7 +748,7 @@
      },
      {
       "nome": "Pacto Arcano",
-      "tipo": "Status",
+      "tipo": "Passiva",
       "custo": "1x por cena",
       "descritores": "Letal | Preciso 1 | Firme 1",
       "texto": "Escolhe um por cena: Vingança (Letal contra quem feriu um aliado), Justiça (Preciso 1) ou Proteção (Firme 1 nos aliados na zona). Vingança: se já tiver Letal, causa também Sangramento 1. Justiça: se já tiver Preciso, ele sobe +1. Proteção: quem já tiver Firme rola +1d10 ao bloquear.",
@@ -831,7 +831,7 @@
      },
      {
       "nome": "Pacto Arcano",
-      "tipo": "Status",
+      "tipo": "Passiva",
       "custo": "1x por cena",
       "descritores": "Letal | Preciso 1 | Firme 1",
       "texto": "Escolhe um por cena: Vingança (Letal contra quem feriu um aliado), Justiça (Preciso 1) ou Proteção (Firme 1 nos aliados na zona). Vingança: se já tiver Letal, causa também Sangramento 1. Justiça: se já tiver Preciso, ele sobe +1. Proteção: quem já tiver Firme rola +1d10 ao bloquear.",
@@ -913,7 +913,7 @@
      },
      {
       "nome": "Pacto Arcano",
-      "tipo": "Status",
+      "tipo": "Passiva",
       "custo": "1x por cena",
       "descritores": "Letal | Preciso 1 | Firme 1",
       "texto": "Escolhe um por cena: Vingança (Letal contra quem feriu um aliado), Justiça (Preciso 1) ou Proteção (Firme 1 nos aliados na zona). Vingança: se já tiver Letal, causa também Sangramento 1. Justiça: se já tiver Preciso, ele sobe +1. Proteção: quem já tiver Firme rola +1d10 ao bloquear.",
@@ -943,7 +943,7 @@
      },
      {
       "nome": "Última Runa",
-      "tipo": "Ataque",
+      "tipo": "Passiva",
       "custo": "1x por cena",
       "descritores": "—",
       "texto": "Ao cair, faz um último ataque contra quem o derrubou.",
@@ -1213,7 +1213,7 @@
      },
      {
       "nome": "Fuga Rápida",
-      "tipo": "Defesa",
+      "tipo": "Passiva",
       "custo": "1x por cena",
       "descritores": "Veloz",
       "texto": "Sai da zona sem ser atacado de volta.",
@@ -1342,7 +1342,7 @@
      },
      {
       "nome": "Cobertura",
-      "tipo": "Defesa",
+      "tipo": "Passiva",
       "custo": "1x por cena",
       "descritores": "—",
       "texto": "Aliado que está na linha de tiro ganha +1 dado de defesa.",
@@ -1404,7 +1404,7 @@
      },
      {
       "nome": "Companheiro de Caça",
-      "tipo": "Utilidade",
+      "tipo": "Passiva",
       "custo": "1x por cena",
       "descritores": "—",
       "texto": "Um animal ajuda: +1 dado em Percepção e Sobrevivência.",
@@ -1477,7 +1477,7 @@
      },
      {
       "nome": "Armadilha de Caça",
-      "tipo": "Status",
+      "tipo": "Passiva",
       "custo": "1x por cena",
       "descritores": "Lento 1",
       "texto": "Prepara uma zona: o primeiro inimigo que entra fica Lento 1.",
@@ -1606,7 +1606,7 @@
      },
      {
       "nome": "Plano de Contingência",
-      "tipo": "Status",
+      "tipo": "Passiva",
       "custo": "1x por cena",
       "descritores": "—",
       "texto": "Um aliado na zona repete um teste que acabou de falhar.",
@@ -1658,7 +1658,7 @@
      },
      {
       "nome": "Canção de Descanso",
-      "tipo": "Utilidade",
+      "tipo": "Passiva",
       "custo": "1x por cena",
       "descritores": "—",
       "texto": "Aliado na zona recupera 1 MP.",
@@ -1819,7 +1819,7 @@
     "habilidades": [
      {
       "nome": "Proteger",
-      "tipo": "Defesa",
+      "tipo": "Passiva",
       "custo": "1x por cena",
       "descritores": "—",
       "texto": "Assume o ataque dirigido a um aliado na zona.",
@@ -1901,7 +1901,7 @@
     "habilidades": [
      {
       "nome": "Proteger",
-      "tipo": "Defesa",
+      "tipo": "Passiva",
       "custo": "1x por cena",
       "descritores": "—",
       "texto": "Assume o ataque dirigido a um aliado na zona.",
@@ -1941,7 +1941,7 @@
      },
      {
       "nome": "Último Escudo",
-      "tipo": "Defesa",
+      "tipo": "Passiva",
       "custo": "1x por cena",
       "descritores": "Resistente",
       "texto": "Quando um aliado cai, você ganha Resistente e +1 dado de defesa. Quem já tiver Resistente ganha, em troca, 1 ponto de vida temporário.",
@@ -1983,7 +1983,7 @@
     "habilidades": [
      {
       "nome": "Proteger",
-      "tipo": "Defesa",
+      "tipo": "Passiva",
       "custo": "1x por cena",
       "descritores": "—",
       "texto": "Assume o ataque dirigido a um aliado na zona.",
@@ -2033,7 +2033,7 @@
      },
      {
       "nome": "Bravata",
-      "tipo": "Status",
+      "tipo": "Passiva",
       "custo": "1x por cena",
       "descritores": "Azarado",
       "texto": "O primeiro inimigo que errar o ataque contra você fica Azarado no próximo. Se o alvo já estiver Azarado, ele rola 1 dado a menos no próximo teste.",
@@ -2269,7 +2269,7 @@
      },
      {
       "nome": "Contra-ataque",
-      "tipo": "Ataque",
+      "tipo": "Passiva",
       "custo": "1x por cena",
       "descritores": "Preciso 1 (se margem 2+: +1d10)",
       "texto": "Após esquiva bem-sucedida, ataque imediato contra o atacante. Se a esquiva teve 2 ou mais sucessos de margem, rola +1d10 nesse ataque.",

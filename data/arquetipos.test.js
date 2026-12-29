@@ -281,7 +281,7 @@ describe("29/12: tipo Passiva", () => {
   it("as habilidades sem gasto de recurso viram Passiva e não entram em combo", async () => {
     const { ARQUETIPOS } = await import("./arquetipos.js");
     const hs = ARQUETIPOS.flatMap((a) => a.variacoes.flatMap((v) => v.habilidades));
-    for (const n of ["Poder", "Ataque Oculto", "Fúria Resistente", "Mãos Fortes"]) assert.equal(hs.find((h) => h.nome === n).tipo, "Passiva", n);
+    for (const n of ["Poder", "Ataque Oculto", "Fúria Resistente", "Mãos Fortes", "Alma de Sangue", "Proteger", "Contra-ataque", "Pacto Arcano"]) assert.equal(hs.find((h) => h.nome === n).tipo, "Passiva", n);
     for (const h of hs.filter((h) => h.tipo === "Passiva")) assert.ok(!/MP|SP/.test(h.custo), `${h.nome}: ${h.custo}`);
   });
 });

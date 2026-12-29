@@ -9,8 +9,8 @@
    {
     "arquetipo": "Guerreiro",
     "variacao": "Modal",
-    "foco": "Posturas e troca de estilo",
-    "conceito": "Muda de estilo de luta conforme a situação.",
+    "foco": "Maestria de Estilo, posturas e troca de estilo",
+    "conceito": "Lê a luta e troca de postura a cada turno: usa a Maestria de Estilo de graça na primeira vez do turno, e as posturas somam Firme, Ágil, Veloz ou Queimadura ao golpe.",
     "recurso": "MP",
     "fixaCombate": "Armas",
     "outrasFixas": [
@@ -28,7 +28,7 @@
      "Veloz",
      "Queimadura"
     ],
-    "fraqueza": "Cada postura sozinha é modesta; vale pela troca certa na hora certa.",
+    "fraqueza": "Vive de MP: cada troca de postura e cada Maestria repetida no turno custam mana, e cada postura sozinha é modesta. Sem mana, vira um guerreiro comum.",
     "notaPedro": "aprovado",
     "habilidades": [
      {
@@ -125,8 +125,8 @@
    {
     "arquetipo": "Guerreiro",
     "variacao": "Poder",
-    "foco": "Golpes devastadores, alto risco e alta recompensa",
-    "conceito": "Um golpe que decide a cena, mas deixa a guarda aberta.",
+    "foco": "Armas Pesadas e golpes de alto risco",
+    "conceito": "Arma Pesada na mão, até numa mão só: golpes com Sortudo, Letal e Em área que decidem a cena.",
     "recurso": "MP + SP",
     "fixaCombate": "Armas",
     "outrasFixas": [
@@ -140,7 +140,7 @@
      "Letal",
      "Perfurante"
     ],
-    "fraqueza": "Quem erra um golpe Pesado fica exposto; gasta muito SP.",
+    "fraqueza": "O Pesado só acerta com 7+, e o Tudo ou Nada deixa Azarado na defesa quando erra. As melhores técnicas gastam SP.",
     "notaPedro": "aprovado",
     "habilidades": [
      {
@@ -236,8 +236,8 @@
    {
     "arquetipo": "Guerreiro",
     "variacao": "Preciso",
-    "foco": "Velocidade e precisão",
-    "conceito": "Muitos golpes limpos, procurando a brecha.",
+    "foco": "Armas Leves, vários ataques e críticos",
+    "conceito": "Usa armas Leves sem o teto do Leve: vários golpes por turno, Sortudo e críticos no 10 com o Olho da Mente.",
     "recurso": "MP",
     "fixaCombate": "Armas",
     "outrasFixas": [
@@ -252,7 +252,7 @@
      "Perfurante",
      "Leve"
     ],
-    "fraqueza": "Golpe isolado causa pouco dano; depende de brechas.",
+    "fraqueza": "Cada golpe sozinho causa pouco, e o Golpe Duplo tira 1 grau do atributo em cada ataque. Sem Pesado nem Em área, rende pouco contra quem é Resistente.",
     "notaPedro": "aprovado",
     "habilidades": [
      {
@@ -367,8 +367,8 @@
    {
     "arquetipo": "Bárbaro",
     "variacao": "Poderoso",
-    "foco": "Armas Pesadas e fúria",
-    "conceito": "Bárbaro das armas grandes: entra em fúria e transforma qualquer arma em golpe pesado.",
+    "foco": "Fúria e armas Pesadas",
+    "conceito": "Bárbaro das armas grandes: entra em Fúria, faz de qualquer arma um golpe Pesado e troca vida por fôlego com a Alma de Sangue.",
     "recurso": "MP + SP",
     "fixaCombate": "Armas",
     "outrasFixas": [
@@ -382,7 +382,7 @@
      "Resistente",
      "Pesado"
     ],
-    "fraqueza": "Esquiva e testes mentais pioram; Lento 1 ao sair.",
+    "fraqueza": "Na Fúria, os ataques contra ele também ganham +1. Gasta SP rápido, paga PV pela Alma de Sangue e fica Azarado se o Tudo ou Nada errar.",
     "notaPedro": "Pedro 13/11: proposta de 09/11 aprovada (antes Bárbaro Fúria; espelho do Guerreiro Preciso)",
     "habilidades": [
      {
@@ -478,8 +478,8 @@
    {
     "arquetipo": "Bárbaro",
     "variacao": "Selvagem",
-    "foco": "Traços de Ningen que se incrementam",
-    "conceito": "Garras, presas e couro: os traços bestiais crescem se o personagem já os tem.",
+    "foco": "Fúria desarmada, Drenante e Forma Bestial",
+    "conceito": "Garras, presas e couro: em Fúria luta desarmado com Perfurante, drena mana a cada ferida e pode assumir a Forma Bestial.",
     "recurso": "MP + SP",
     "fixaCombate": "Desarmado",
     "outrasFixas": [
@@ -493,7 +493,7 @@
      "Perfurante",
      "Sangramento"
     ],
-    "fraqueza": "Precisa começar a ferir; fraco contra alvos que ele não alcança.",
+    "fraqueza": "Precisa ferir cedo: o Letal +1 da passiva acaba no primeiro ferimento da cena, e vários custos só caem depois dele. A Forma Bestial tira 1d10 dos testes mentais.",
     "notaPedro": "Pedro 13/11: proposta de 09/11 aprovada (antes Bárbaro Sanguinário); Pedro 22/12 (revisão 4): habilidades definidas",
     "habilidades": [
      {
@@ -591,8 +591,8 @@
    {
     "arquetipo": "Bárbaro",
     "variacao": "Inabalável",
-    "foco": "Aguenta tudo e segue de pé",
-    "conceito": "O bárbaro que ignora a dor e segura a linha.",
+    "foco": "Aguentar o dano e não sair do lugar",
+    "conceito": "Segura a linha: usa a Fúria sem gastar SP enquanto tem vida temporária, acumula Resistente, Firme, Selado e Blindado, e devolve o golpe quando sofre um agravante.",
     "recurso": "MP + SP",
     "fixaCombate": "Bloqueio",
     "outrasFixas": [
@@ -606,7 +606,7 @@
      "Selado",
      "Esmagador"
     ],
-    "fraqueza": "Dano baixo; vale por não cair.",
+    "fraqueza": "Dano baixo: quase todas as habilidades são de defesa, e sem a Fúria perde boa parte do que o mantém de pé.",
     "notaPedro": "aprovado",
     "habilidades": [
      {
@@ -983,8 +983,8 @@
    {
     "arquetipo": "Ladino",
     "variacao": "Assassino",
-    "foco": "Estado Oculto e ataque furtivo",
-    "conceito": "Especializado em ataques Ocultos e letais.",
+    "foco": "Estado Oculto, Letal e Sangramento",
+    "conceito": "Ataca do Oculto com Letal +1 e +1d10, abre feridas com Sangramento e some de novo com o Sumiço.",
     "recurso": "MP",
     "fixaCombate": "Armas",
     "outrasFixas": [
@@ -996,7 +996,7 @@
      "Letal",
      "Sangramento"
     ],
-    "fraqueza": "Fraco de frente; depende de ficar escondido.",
+    "fraqueza": "Fraco de frente: fora do Oculto perde quase todos os bônus, e atacar ou ser localizado encerra o estado. O Sumiço exige onde se esconder.",
     "notaPedro": "Pedro 29/12 (página de revisão)",
     "habilidades": [
      {

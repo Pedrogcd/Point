@@ -968,6 +968,15 @@ export function grauFirme(descritores) { return grauDescritorNumerico(descritore
 export function grauAgil(descritores) { return grauDescritorNumerico(descritores, "agil", "maior"); }
 export function grauSelado(descritores) { return grauDescritorNumerico(descritores, "selado", "maior"); }
 export function grauLento(descritores) { return grauDescritorNumerico(descritores, "lento", "maior"); }
+// 29/12/2026 (Pedro): Super Blindado N (descritor do DEFENSOR) ignora o
+// ferimento superficial do ataque se os sucessos líquidos do ataque forem
+// menores que N. O agravante continua valendo. Vale o maior N entre fontes.
+export function grauSuperBlindado(descritores) { return grauDescritorNumerico(descritores, "super_blindado", "maior"); }
+export function aplicarSuperBlindado(ferimentos, sucessosLiquidos, n) {
+  if (!n || sucessosLiquidos >= n || !ferimentos.superficiais) return { ...ferimentos, superBlindadoIgnorou: 0 };
+  const ignorou = ferimentos.superficiais;
+  return { ...ferimentos, feridas: ferimentos.feridas - ignorou, superficiais: 0, superBlindadoIgnorou: ignorou, tipoFerimento: ferimentos.agravantes ? "agravante" : null };
+}
 
 export const LIMIAR_SUCESSO = 5; // dado > 5 => 6+ é sucesso
 export const LIMIAR_BLINDADO = 6; // dado > 6 => 7+ é sucesso contra Blindado
@@ -1574,7 +1583,7 @@ export function resolveAtaque({
   const drenante = resolveDrenante({ defender, descritoresAtaque, sucessosLiquidosAtaque: sucessosLiquidos });
   return {
     limiar, dadoFurtivo, vantagem, rolagemAtaque, rolagemDefesa, sucessosLiquidos, letal: letal > 0, resistente: resistente > 0, nivelLetal: letal, nivelResistente: resistente,
-    tipoFerimento, ...ferimentosDoAtaque(tipoFerimento, feridas, descritoresAtaque), queimadura, envenenamento, sangramento, carga, drenante,
+    tipoFerimento, ...aplicarSuperBlindado({ tipoFerimento, ...ferimentosDoAtaque(tipoFerimento, feridas, descritoresAtaque) }, sucessosLiquidos, grauSuperBlindado(defender?.descritores)), queimadura, envenenamento, sangramento, carga, drenante,
   };
 }
 
@@ -1612,7 +1621,7 @@ export function resolveAtaqueEmArea({
     const drenante = resolveDrenante({ defender, descritoresAtaque, sucessosLiquidosAtaque: sucessosLiquidos });
     return {
       defender, limiar, sucessosAtaque, rolagemDefesa, sucessosLiquidos, letal: letal > 0, resistente: resistente > 0, nivelLetal: letal, nivelResistente: resistente,
-      tipoFerimento, ...ferimentosDoAtaque(tipoFerimento, feridas, descritoresAtaque), queimadura, drenante,
+      tipoFerimento, ...aplicarSuperBlindado({ tipoFerimento, ...ferimentosDoAtaque(tipoFerimento, feridas, descritoresAtaque) }, sucessosLiquidos, grauSuperBlindado(defender?.descritores)), queimadura, drenante,
     };
   });
   return { rolagemAtaqueBase, vantagem, resultados, carga: cargaDoAtaque(descritoresAtaque, cargasDoAtacante, rolagemAtaqueBase.cargasUsadas) };

@@ -853,12 +853,24 @@ export function rolarComSortudo(totalDice, limiar, temSortudo) {
 // busca do primeiro sucesso. Não é regra fechada, é a leitura mais direta
 // de aplicar os dois descritores em sequência.
 // 15/12/2026: Azarado N re-rola os N primeiros sucessos (cada dado uma vez).
+// 29/12/2026 (Pedro), substitui a regra acima: o Azarado só re-rola o
+// sucesso que superou o limite em até 2 — com sucesso em 6+, re-rola o 7 e
+// o 8 (o 6, o 9 e o 10 ficam). Azarado N pega os N primeiros desses. Dado
+// re-rolado não é re-rolado de novo: o próximo Azarado passa ao próximo
+// dado. Sortudo e Azarado se cancelam (ver cancelarSortudoAzarado).
+export function dadoAlvoDoAzarado(d, limiar) {
+  return d === limiar + 2 || d === limiar + 3;
+}
+export function cancelarSortudoAzarado(sortudo = 0, azarado = 0) {
+  const s = Math.max(0, Number(sortudo) || 0), a = Math.max(0, Number(azarado) || 0);
+  return { sortudo: Math.max(0, s - a), azarado: Math.max(0, a - s) };
+}
 export function aplicarAzarado(resultado, limiar, vezes = 1) {
   const n = Math.max(0, Math.floor(Number(vezes) || 0));
   const dice = [...resultado.dice];
   const aplicados = [];
   for (let k = 0; k < n; k++) {
-    const idx = dice.findIndex((d, j) => (d === 10 || d > limiar) && !aplicados.some((a) => a.indice === j));
+    const idx = dice.findIndex((d, j) => dadoAlvoDoAzarado(d, limiar) && !aplicados.some((a) => a.indice === j));
     if (idx === -1) break;
     const original = dice[idx];
     const novo = Math.floor(Math.random() * 10) + 1;
@@ -1513,13 +1525,16 @@ export function resolveAtaque({
   // Sortudo "normal" (personagem ou a própria magia/arma) vale pra qualquer
   // ataque. "sortudo_fisico" (14/10, Descendentes de Sabato — pedido do
   // Pedro) é uma versão restrita: só ativa quando o ataque NÃO é mágico.
-  const temSortudoAtacante = sortudoDoAtacante(attacker, descritoresAtaque, ehMagia);
+  // 29/12: Sortudo do atacante e Azarado do defensor se cancelam, um por um.
+  const sorteLiquida = cancelarSortudoAzarado(
+    sortudoDoAtacante(attacker, descritoresAtaque, ehMagia),
+    temDescritor(defender, "azarado") ? fontesDoDescritor(defender, "azarado") : 0,
+  );
   const dadoFurtivo = dadoExtraFurtivo(attacker, descritoresAtaque);
-  let rolagemAtaque = rolarComSortudo(totalDiceAtaque + dadoFurtivo, limiar, temSortudoAtacante);
-  // Azarado (21/10, descritor do DEFENSOR): re-rola o primeiro sucesso do
-  // ATACANTE, incondicional — depois do Sortudo (ver aplicarAzarado acima).
-  if (temDescritor(defender, "azarado")) {
-    rolagemAtaque = aplicarAzarado(rolagemAtaque, limiar, fontesDoDescritor(defender, "azarado"));
+  let rolagemAtaque = rolarComSortudo(totalDiceAtaque + dadoFurtivo, limiar, sorteLiquida.sortudo);
+  // Azarado (descritor do DEFENSOR) mexe na rolagem do ATACANTE.
+  if (sorteLiquida.azarado) {
+    rolagemAtaque = aplicarAzarado(rolagemAtaque, limiar, sorteLiquida.azarado);
   }
   // 22/12: cargas guardadas de quem ataca dão +1 nos primeiros dados.
   rolagemAtaque = aplicarCargasNaRolagem(rolagemAtaque, limiar, cargasDoAtacante);

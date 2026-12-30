@@ -369,22 +369,22 @@
    {
     "arquetipo": "Bárbaro",
     "variacao": "Poderoso",
-    "foco": "Fúria e armas Pesadas",
-    "conceito": "Bárbaro das armas grandes: entra em Fúria, faz de qualquer arma um golpe Pesado e troca vida por fôlego com a Alma de Sangue.",
+    "foco": "Fúria, armas Pesadas e dor como combustível",
+    "conceito": "Bárbaro das armas grandes que fica mais perigoso quanto mais ferido está: entra em Fúria, faz de qualquer arma um golpe Pesado, quebra a própria vida para ganhar fôlego e guarda o pior golpe para quando está perto de cair.",
     "recurso": "MP + SP",
     "fixaCombate": "Armas",
     "outrasFixas": [
      "Atletismo",
      "Intimidação"
     ],
-    "passiva": "Ataques com Pesado ganham Sortudo.",
+    "passiva": "Ataques com Pesado ganham Sortudo. Em Fúria, se você tiver ao menos 1 ponto de vida quebrado ou perdido, seus ataques com Pesado rolam também +1d10.",
     "descritores": [
      "Pesado",
      "Letal",
      "Sangramento",
      "Em área"
     ],
-    "fraqueza": "Defesa fraca: não tem habilidade de defesa própria, a Fúria dá +1 a quem o ataca e o Tudo ou Nada o deixa Azarado quando erra. A Alma de Sangue cobra em vida, e o Pesado só acerta com 7+.",
+    "fraqueza": "Defesa fraca: não tem habilidade de defesa própria, a Fúria dá +1 a quem o ataca e o melhor dele só aparece quando já está ferido. A Alma de Sangue cobra em vida, o Pesado só acerta com 7+ e o Tudo ou Nada o deixa Azarado quando erra.",
     "notaPedro": "Pedro 13/11: proposta de 09/11 aprovada (antes Bárbaro Fúria; espelho do Guerreiro Preciso)",
     "habilidades": [
      {
@@ -415,17 +415,7 @@
       "texto": "O ataque ganha Letal e +1d10. Se errar (não causar ferimento), fica Azarado na defesa. Se o ataque já tiver Letal, causa também Sangramento 1.",
       "origem": "Compartilhada com Guerreiro Poder",
       "geral": false,
-      "nota": "Pedro 09/11: substitui Golpe Descontrolado"
-     },
-     {
-      "nome": "Brutalidade",
-      "tipo": "Ataque",
-      "custo": "1 MP",
-      "descritores": "Perfurante",
-      "texto": "O ataque ganha Sangramento N, sendo N a quantidade de sucessos do ataque.",
-      "origem": "Única",
-      "geral": false,
-      "nota": " | Pedro 22/12 (revisão 2)"
+      "nota": "Pedro 30/12: disciplina refeita (Tamma e Vientra, 2ª rodada)"
      },
      {
       "nome": "Golpe Gigante",
@@ -435,27 +425,48 @@
       "texto": "O ataque ganha Pesado e Em área, atingindo todos na zona, sem atingir aliados (sem fogo amigo). Se o ataque já for Pesado, rola +1d10.",
       "origem": "Compartilhada com Guerreiro Poder",
       "geral": false,
-      "nota": "Pedro 13/11: no lugar do Rugido | Pedro 22/12 (revisão 2)"
+      "nota": "Pedro 30/12: disciplina refeita (Tamma e Vientra, 2ª rodada)"
+     },
+     {
+      "nome": "Brutalidade",
+      "tipo": "Ataque",
+      "custo": "1 MP",
+      "descritores": "Sangramento",
+      "texto": "O ataque ganha Sangramento N, sendo N a quantidade de sucessos líquidos do ataque (máximo 3).",
+      "origem": "Única",
+      "geral": false,
+      "nota": "Pedro 30/12: disciplina refeita (Tamma e Vientra, 2ª rodada)"
      },
      {
       "nome": "Alma de Sangue",
-      "tipo": "Passiva",
-      "custo": "1 PV",
+      "tipo": "Utilidade",
+      "custo": "1 PV (quebra 1 ponto)",
       "descritores": "—",
-      "texto": "Ao atacar, pode gastar 1 PV para ganhar 1 SP.",
+      "texto": "Uma vez por turno, ao atacar, pode quebrar 1 ponto de vida seu (1 ferimento superficial em si mesmo; não pode usar ponto de vida temporário) para ganhar 1 SP.",
       "origem": "Única",
       "geral": false,
-      "nota": "Pedro 22/12 (revisão 2)"
+      "nota": "Pedro 30/12: disciplina refeita (Tamma e Vientra, 2ª rodada)"
      },
      {
-      "nome": "Fúria Inabalada",
+      "nome": "Último Golpe",
+      "tipo": "Ataque",
+      "custo": "1 SP",
+      "descritores": "Pesado",
+      "texto": "O ataque ganha Pesado e rola +1d10 para cada ponto de vida seu que estiver quebrado ou perdido nesta cena (máximo +3d10).",
+      "origem": "Única",
+      "geral": false,
+      "nota": "Pedro 30/12: disciplina refeita (Tamma e Vientra, 2ª rodada)"
+     },
+     {
+      "nome": "Fúria Implacável",
       "tipo": "Passiva",
       "custo": "—",
       "descritores": "—",
       "texto": "O bônus da Fúria não acaba quando perde o ponto de vida temporário.",
       "origem": "Única",
       "geral": false,
-      "nota": "Pedro 22/12 (revisão 2)",
+      "nota": "Pedro 30/12: disciplina refeita (Tamma e Vientra, 2ª rodada)",
+      "id": "furia-inabalada",
       "requisito": {
        "disciplinas": 2,
        "rotulo": "Técnica avançada"
@@ -469,7 +480,7 @@
       "texto": "Ganha +1 grau em Força (teto 5).",
       "origem": "Única",
       "geral": false,
-      "nota": "Pedro 22/12 (revisão 2)",
+      "nota": "Pedro 30/12: disciplina refeita (Tamma e Vientra, 2ª rodada)",
       "requisito": {
        "disciplinas": 2,
        "rotulo": "Técnica avançada"
@@ -593,22 +604,21 @@
    {
     "arquetipo": "Bárbaro",
     "variacao": "Inabalável",
-    "foco": "Aguentar o dano e não sair do lugar",
-    "conceito": "Segura a linha: usa a Fúria sem gastar SP enquanto tem vida temporária, acumula Resistente, Firme, Selado e Blindado, e devolve o golpe quando sofre um agravante.",
+    "foco": "Ser ferido e continuar de pé",
+    "conceito": "Não cai: empilha pontos de vida temporários e Resistente, ignora arranhões com Super Blindado, não sai do lugar e devolve cada golpe que o acerta.",
     "recurso": "MP + SP",
     "fixaCombate": "Bloqueio",
     "outrasFixas": [
      "Atletismo",
      "Sobrevivência"
     ],
-    "passiva": "Uma vez por dia, pode começar um combate já com 1 ponto de vida temporário. Enquanto tiver pontos de vida temporários, pode usar a Fúria sem gastar SP.",
+    "passiva": "Uma vez por dia, pode começar um combate já com 1 ponto de vida temporário. Seus pontos de vida temporários acumulam até 2 (exceção à regra geral). Enquanto tiver ponto de vida temporário, pode entrar em Fúria sem gastar SP.",
     "descritores": [
      "Resistente",
-     "Firme",
-     "Selado",
-     "Blindado"
+     "Super Blindado",
+     "Selado"
     ],
-    "fraqueza": "Dano baixo: só tem um ataque próprio, e ele depende de ser ferido. O Firme da Pele de Pedra o expõe ao Esmagador, e a Fúria que o mantém de pé também dá +1 a quem o ataca.",
+    "fraqueza": "Dano baixo: o único ataque próprio depende de ser acertado, e ele não protege ninguém além de si (só o Grito de Resistência ajuda um aliado). O Perfurante e o Letal alto passam pelas camadas dele, e a Fúria que o mantém de pé dá +1 a quem o ataca.",
     "notaPedro": "aprovado",
     "habilidades": [
      {
@@ -634,12 +644,12 @@
      {
       "nome": "Pele de Pedra",
       "tipo": "Defesa",
-      "custo": "2 MP (1x por cena)",
-      "descritores": "Resistente, Firme 1",
-      "texto": "Ganha Resistente e Firme 1 por uma cena. Quem já tiver Resistente ou Firme ganha 1 ponto de vida temporário.",
+      "custo": "1 SP (1x por cena)",
+      "descritores": "Resistente",
+      "texto": "Por uma cena, ganha Resistente e 1 ponto de vida temporário. Se já tiver Resistente, ganha Resistente +1 no lugar.",
       "origem": "Única",
       "geral": false,
-      "nota": "Pedro 22/12 (revisão 4)"
+      "nota": "Pedro 30/12: disciplina refeita (Tamma e Vientra, 2ª rodada)"
      },
      {
       "nome": "Grito de Resistência",
@@ -649,37 +659,48 @@
       "texto": "Você ou um aliado na zona ganha Resistente +1 até o fim do seu próximo turno.",
       "origem": "Única",
       "geral": false,
-      "nota": "Pedro 22/12 (revisão 4)"
+      "nota": "Pedro 30/12: disciplina refeita (Tamma e Vientra, 2ª rodada)"
      },
      {
       "nome": "Contra-Atacar a Dor",
       "tipo": "Ataque",
-      "custo": "1 SP",
+      "custo": "2 MP",
       "descritores": "—",
-      "texto": "Ao sofrer um ferimento agravante, faz um ataque normal imediato.",
+      "texto": "Uma vez por turno, quando um ataque contra você tem ao menos 1 sucesso líquido (mesmo que o ferimento seja ignorado ou convertido), faz um ataque normal imediato contra quem o atacou. Se o ferimento foi agravante, esse ataque rola +1d10.",
       "origem": "Única",
       "geral": false,
-      "nota": "Pedro 26/11: 1 SP, só com agravante, ataque normal (sem Esmagador)"
+      "nota": "Pedro 30/12: disciplina refeita (Tamma e Vientra, 2ª rodada)"
      },
      {
       "nome": "Inabalável",
       "tipo": "Passiva",
-      "custo": "Passiva",
+      "custo": "—",
       "descritores": "Selado +1",
       "texto": "Em Fúria, ganha Selado +1 e não pode ser movido nem derrubado contra a vontade.",
       "origem": "Única",
       "geral": false,
-      "nota": "Pedro 22/12 (revisão 4)"
+      "nota": "Pedro 30/12: disciplina refeita (Tamma e Vientra, 2ª rodada)"
      },
      {
-      "nome": "Vigor",
+      "nome": "Ainda de Pé",
+      "tipo": "Defesa",
+      "custo": "1 SP (1x por cena)",
+      "descritores": "—",
+      "texto": "Quando um ferimento o deixaria sem pontos de vida, você fica com 1 ponto de vida quebrado em vez disso e ganha 1 ponto de vida temporário.",
+      "origem": "Única",
+      "geral": false,
+      "nota": "Pedro 30/12: disciplina refeita (Tamma e Vientra, 2ª rodada)"
+     },
+     {
+      "nome": "Vigor de Bárbaro",
       "tipo": "Passiva",
       "custo": "—",
       "descritores": "—",
       "texto": "Ganha +1 grau em Vigor (teto 5).",
       "origem": "Única",
       "geral": false,
-      "nota": "Pedro 22/12 (revisão 4)",
+      "nota": "Pedro 30/12: disciplina refeita (Tamma e Vientra, 2ª rodada)",
+      "id": "vigor",
       "requisito": {
        "disciplinas": 2,
        "rotulo": "Técnica avançada"
@@ -688,12 +709,12 @@
      {
       "nome": "Fúria Resistente",
       "tipo": "Passiva",
-      "custo": "Passiva",
-      "descritores": "Blindado",
-      "texto": "Ao entrar em Fúria, ganha Blindado que não pode ser ignorado. Se já tiver Blindado, ganha +1 grau nas proficiências Bloqueio, Fortitude e Vontade (teto 5).",
+      "custo": "—",
+      "descritores": "Super Blindado 2",
+      "texto": "Em Fúria, enquanto tiver ao menos 1 ferimento agravante, ganha Super Blindado 2. Se já tiver Blindado, ganha também +1 grau em Bloqueio e Fortitude (teto 5).",
       "origem": "Única",
       "geral": false,
-      "nota": "Pedro 22/12 (revisão 4)",
+      "nota": "Pedro 30/12: disciplina refeita (Tamma e Vientra, 2ª rodada)",
       "requisito": {
        "disciplinas": 2,
        "rotulo": "Técnica avançada"

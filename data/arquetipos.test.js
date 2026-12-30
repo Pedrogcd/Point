@@ -145,7 +145,7 @@ describe("09/11, 3ª e 4ª rodadas", async () => {
     // 26/11: a passiva tem as duas partes (PV temporário 1x por dia E Fúria sem SP com PV temporário).
     const passiva = m.getVariacaoPorId("arquetipo-barbaro-inabalavel").passiva;
     assert.match(passiva, /^Uma vez por dia, pode começar um combate já com 1 ponto de vida temporário\./);
-    assert.match(passiva, /Enquanto tiver pontos de vida temporários, pode usar a Fúria sem gastar SP\./);
+    assert.match(passiva, /Enquanto tiver ponto de vida temporário, pode entrar em Fúria sem gastar SP\./); // 30/12: refeita
   });
   it("Guerreiro Poder: passiva Poder dá +1 Força", () => {
     assert.deepEqual(m.BONUS_GRAU_POR_HABILIDADE_ARQUETIPO["arquetipo-guerreiro-poder"].poder, [{ tipo: "atributo", chave: "forca", teto: 4 }]);
@@ -158,8 +158,8 @@ describe("Bárbaro: Poderoso e Selvagem (13/11)", async () => {
   it("Poderoso: passiva de armas Pesadas, Golpe Gigante no lugar do Rugido", () => {
     const v = m.getVariacaoPorId("arquetipo-barbaro-poderoso");
     assert.match(v.passiva, /^Ataques com Pesado ganham Sortudo\./);
-    assert.equal(v.passiva, "Ataques com Pesado ganham Sortudo.");
-    assert.deepEqual(v.habilidades.map((h) => h.nome), ["Braço Pesado", "Fúria", "Resistir à Dor", "Tudo ou Nada", "Brutalidade", "Golpe Gigante", "Alma de Sangue", "Fúria Inabalada", "Força de Bárbaro"]);
+    assert.match(v.passiva, /Em Fúria, se você tiver ao menos 1 ponto de vida quebrado ou perdido/); // 30/12: refeita
+    assert.deepEqual(v.habilidades.map((h) => h.nome), ["Braço Pesado", "Fúria", "Resistir à Dor", "Tudo ou Nada", "Golpe Gigante", "Brutalidade", "Alma de Sangue", "Último Golpe", "Fúria Implacável", "Força de Bárbaro"]);
     assert.equal(m.getVariacaoPorId("arquetipo-barbaro-furia"), null);
   });
   it("Selvagem: fixas Desarmado, Sobrevivência e Percepção; habilidades da revisão 4 (22/12)", () => {
@@ -187,13 +187,14 @@ describe("Bárbaro Inabalável (26/11)", async () => {
   const h = (n) => v.habilidades.find((x) => x.nome === n);
   it("Inamovível vira Inabalável; Contra-Atacar a Dor 1 SP sem Esmagador; Pele de Pedra 2 MP 1x por cena", () => {
     assert.ok(h("Inabalável") && !h("Inamovível"));
-    assert.deepEqual(m.custoDaHabilidade(h("Contra-Atacar a Dor").custo), { sp: 1 });
+    assert.deepEqual(m.custoDaHabilidade(h("Contra-Atacar a Dor").custo), { mp: 2 }); // 30/12
     assert.doesNotMatch(h("Contra-Atacar a Dor").texto, /Esmagador/);
-    assert.deepEqual(m.custoDaHabilidade(h("Pele de Pedra").custo), { mp: 2, porCena: true });
+    assert.deepEqual(m.custoDaHabilidade(h("Pele de Pedra").custo), { sp: 1, porCena: true }); // 30/12
     assert.doesNotMatch(h("Pele de Pedra").texto, /os dois ganha 2/); // revisão 4 (22/12)
     assert.match(h("Grito de Resistência").texto, /Resistente \+1/);
-    assert.equal(h("Inabalável").custo, "Passiva");
-    assert.ok(h("Vigor").requisito && h("Fúria Resistente").requisito);
+    assert.equal(h("Inabalável").tipo, "Passiva");
+    assert.ok(h("Vigor de Bárbaro").requisito && h("Fúria Resistente").requisito);
+    assert.equal(m.idDaHabilidade(h("Vigor de Bárbaro")), "vigor");
     assert.deepEqual(m.BONUS_GRAU_POR_HABILIDADE_ARQUETIPO["arquetipo-barbaro-inabalavel"].vigor, [{ tipo: "atributo", chave: "vigor", teto: 5 }]);
   });
 });
@@ -221,7 +222,7 @@ describe("22/12: revisão 2 de Guerreiro e Bárbaro Poderoso", async () => {
     const avancadas = ["Postura Avançada", "Troca Avançada"].map((n) => hab("arquetipo-guerreiro-modal", n))
       .concat(["Golpe Bem Balanceado", "Estilo Poderoso"].map((n) => hab("arquetipo-guerreiro-poder", n)))
       .concat(["Ímpeto", "Velocidade"].map((n) => hab("arquetipo-guerreiro-preciso", n)))
-      .concat(["Fúria Inabalada", "Força de Bárbaro"].map((n) => hab("arquetipo-barbaro-poderoso", n)));
+      .concat(["Fúria Implacável", "Força de Bárbaro"].map((n) => hab("arquetipo-barbaro-poderoso", n)));
     for (const h of avancadas) assert.equal(h.requisito?.disciplinas, 2, h?.nome);
   });
 });
@@ -281,7 +282,7 @@ describe("29/12: tipo Passiva", () => {
   it("as habilidades sem gasto de recurso viram Passiva e não entram em combo", async () => {
     const { ARQUETIPOS } = await import("./arquetipos.js");
     const hs = ARQUETIPOS.flatMap((a) => a.variacoes.flatMap((v) => v.habilidades));
-    for (const n of ["Força Treinada", "Ataque Oculto", "Fúria Resistente", "Mãos Fortes", "Alma de Sangue", "Proteger", "Contra-ataque", "Pacto Arcano"]) assert.equal(hs.find((h) => h.nome === n).tipo, "Passiva", n);
+    for (const n of ["Força Treinada", "Ataque Oculto", "Fúria Resistente", "Mãos Fortes", "Proteger", "Contra-ataque", "Pacto Arcano"]) assert.equal(hs.find((h) => h.nome === n).tipo, "Passiva", n);
     for (const h of hs.filter((h) => h.tipo === "Passiva")) assert.ok(!/MP|SP/.test(h.custo), `${h.nome}: ${h.custo}`);
   });
 });
@@ -319,5 +320,19 @@ describe("30/12: propostas aceitas na página (Modal, Poder, Trapaceiro)", () =>
     assert.equal(m.idDaHabilidade(poder.find((h) => h.nome === "Estilo Poderoso")), "postura-poderosa");
     assert.equal(poder.find((h) => h.nome === "Golpe Bem Balanceado").descritores, "Vantagem");
     assert.match(m.getVariacaoPorId("arquetipo-ladino-trapaceiro").passiva, /no estado Oculto/);
+  });
+});
+
+describe("30/12: Bárbaro Poderoso e Inabalável refeitos", () => {
+  it("mantêm os ids antigos e trazem os ajustes do Pedro", async () => {
+    const m = await import("./arquetipos.js");
+    const po = m.getVariacaoPorId("arquetipo-barbaro-poderoso").habilidades;
+    assert.equal(m.idDaHabilidade(po.find((h) => h.nome === "Fúria Implacável")), "furia-inabalada");
+    assert.doesNotMatch(po.find((h) => h.nome === "Fúria Implacável").texto, /2 pontos de vida/);
+    assert.ok(po.find((h) => h.nome === "Último Golpe"));
+    const ina = m.getVariacaoPorId("arquetipo-barbaro-inabalavel");
+    assert.match(ina.habilidades.find((h) => h.nome === "Fúria Resistente").texto, /ao menos 1 ferimento agravante/);
+    assert.ok(ina.habilidades.find((h) => h.nome === "Ainda de Pé"));
+    assert.deepEqual(ina.descritores, ["Resistente", "Super Blindado", "Selado"]);
   });
 });

@@ -166,7 +166,7 @@ export function idDaHabilidade(h) {
 export function habilidadesIniciaisDaVariacao(disciplinaId) {
   const v = getVariacaoPorId(disciplinaId);
   if (!v) return [];
-  const m = /come[cç]a com a habilidade ([^,.;]+)/i.exec(v.passiva || "");
+  const m = /come[cç]a com (?:a habilidade )?(?:a )?([^,.;]+)/i.exec(v.passiva || "");
   if (!m) return [];
   const alvo = slug(m[1]);
   return (v.habilidades || []).filter((h) => idDaHabilidade(h) === alvo).map(idDaHabilidade);

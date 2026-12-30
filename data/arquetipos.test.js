@@ -149,7 +149,7 @@ describe("09/11, 3ª e 4ª rodadas", async () => {
   });
   it("Guerreiro Poder: passiva Poder dá +1 Força", () => {
     assert.deepEqual(m.BONUS_GRAU_POR_HABILIDADE_ARQUETIPO["arquetipo-guerreiro-poder"].poder, [{ tipo: "atributo", chave: "forca", teto: 4 }]);
-    assert.ok(m.getVariacaoPorId("arquetipo-guerreiro-poder").habilidades.some((h) => h.nome === "Poder"));
+    assert.ok(m.getVariacaoPorId("arquetipo-guerreiro-poder").habilidades.some((h) => h.id === "poder" && h.nome === "Força Treinada"));
   });
 });
 
@@ -219,7 +219,7 @@ describe("22/12: revisão 2 de Guerreiro e Bárbaro Poderoso", async () => {
     assert.equal(m.motivoDoRequisito(v, 2), null);
     assert.equal(m.motivoDoRequisito(hab("arquetipo-guerreiro-preciso", "Borrão"), 1), null);
     const avancadas = ["Postura Avançada", "Troca Avançada"].map((n) => hab("arquetipo-guerreiro-modal", n))
-      .concat(["Golpe Bem Balanceado", "Postura Poderosa"].map((n) => hab("arquetipo-guerreiro-poder", n)))
+      .concat(["Golpe Bem Balanceado", "Estilo Poderoso"].map((n) => hab("arquetipo-guerreiro-poder", n)))
       .concat(["Ímpeto", "Velocidade"].map((n) => hab("arquetipo-guerreiro-preciso", n)))
       .concat(["Fúria Inabalada", "Força de Bárbaro"].map((n) => hab("arquetipo-barbaro-poderoso", n)));
     for (const h of avancadas) assert.equal(h.requisito?.disciplinas, 2, h?.nome);
@@ -281,7 +281,7 @@ describe("29/12: tipo Passiva", () => {
   it("as habilidades sem gasto de recurso viram Passiva e não entram em combo", async () => {
     const { ARQUETIPOS } = await import("./arquetipos.js");
     const hs = ARQUETIPOS.flatMap((a) => a.variacoes.flatMap((v) => v.habilidades));
-    for (const n of ["Poder", "Ataque Oculto", "Fúria Resistente", "Mãos Fortes", "Alma de Sangue", "Proteger", "Contra-ataque", "Pacto Arcano"]) assert.equal(hs.find((h) => h.nome === n).tipo, "Passiva", n);
+    for (const n of ["Força Treinada", "Ataque Oculto", "Fúria Resistente", "Mãos Fortes", "Alma de Sangue", "Proteger", "Contra-ataque", "Pacto Arcano"]) assert.equal(hs.find((h) => h.nome === n).tipo, "Passiva", n);
     for (const h of hs.filter((h) => h.tipo === "Passiva")) assert.ok(!/MP|SP/.test(h.custo), `${h.nome}: ${h.custo}`);
   });
 });
@@ -304,5 +304,20 @@ describe("29/12: Ladino revisado na página", () => {
     assert.equal(gran.id, "morte-silenciosa");
     assert.equal(gran.requisito.disciplinas, 2);
     assert.equal(v.habilidades.find((h) => h.nome === "Passos Ocultos").tipo, "Utilidade");
+  });
+});
+
+describe("30/12: propostas aceitas na página (Modal, Poder, Trapaceiro)", () => {
+  it("Modal: troca de postura na passiva; Poder: renomeadas mantêm o id", async () => {
+    const m = await import("./arquetipos.js");
+    const modal = m.getVariacaoPorId("arquetipo-guerreiro-modal");
+    assert.match(modal.passiva, /troca grátis como reação/);
+    assert.deepEqual(m.habilidadesIniciaisDaVariacao("arquetipo-guerreiro-modal"), ["maestria-de-estilo"]);
+    for (const n of ["Postura de Combate", "Postura Defensiva", "Postura Veloz", "Postura de Fogo"]) assert.equal(modal.habilidades.find((h) => h.nome === n).custo, "Troca de postura", n);
+    const poder = m.getVariacaoPorId("arquetipo-guerreiro-poder").habilidades;
+    assert.equal(m.idDaHabilidade(poder.find((h) => h.nome === "Força Treinada")), "poder");
+    assert.equal(m.idDaHabilidade(poder.find((h) => h.nome === "Estilo Poderoso")), "postura-poderosa");
+    assert.equal(poder.find((h) => h.nome === "Golpe Bem Balanceado").descritores, "Vantagem");
+    assert.match(m.getVariacaoPorId("arquetipo-ladino-trapaceiro").passiva, /no estado Oculto/);
   });
 });

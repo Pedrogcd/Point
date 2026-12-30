@@ -36,7 +36,7 @@
       "tipo": "Ataque",
       "custo": "0 MP (1ª vez do turno); 2 MP para repetir",
       "descritores": "Letal | Preciso 1 | Perfurante | Esmagador 1",
-      "texto": "Escolhe 1 desses descritores para o próximo ataque: Letal, Preciso 1, Perfurante ou Esmagador 1. Se o ataque já tiver o descritor escolhido, em vez do bônus normal ele causa Sangramento 1 (Letal, Preciso 1 e Esmagador 1) ou ignora também Resistente (Perfurante). O Sangramento vindo de redundância soma com outros e tem teto de 2 por ataque. Para o Modal: custa 0 MP na primeira vez de cada turno e 2 MP para usar de novo no mesmo turno, ganhando um segundo modificador. A lista cresce conforme a postura ativa: Postura Defensiva (Firme 1 ou Ágil 1), Postura Veloz (Veloz) e Postura de Fogo (Queimadura 1).",
+      "texto": "Escolhe 1 desses descritores para o próximo ataque: Letal, Preciso 1, Perfurante ou Esmagador 1. Se o ataque já tiver o descritor escolhido, em vez do bônus normal ele causa Sangramento 1 (Letal, Preciso 1 e Esmagador 1) ou ignora também Resistente (Perfurante). O Sangramento vindo de redundância soma com outros e tem teto de 2 por ataque. Preciso 1 só tira dados de quem tem Ágil, e Esmagador 1, de quem tem Firme; repetidos, causam Sangramento 1. Para o Modal: custa 0 MP na primeira vez de cada turno e 2 MP para usar de novo no mesmo turno, ganhando um segundo modificador. A lista cresce com o que estiver desbloqueado: Postura de Combate (Técnica), Postura Defensiva (Firme 1 ou Ágil 1), Postura Veloz (Veloz), Postura de Fogo (Queimadura 1) e Postura Poderosa (Poderoso).",
       "origem": "Geral do arquétipo",
       "geral": true,
       "nota": "Pedro 06/11: Modal começa com ela"
@@ -136,11 +136,11 @@
     "passiva": "Ataques com Pesado ganham Sortudo.",
     "descritores": [
      "Pesado",
-     "Esmagador",
+     "Sortudo",
      "Letal",
-     "Perfurante"
+     "Em área"
     ],
-    "fraqueza": "O Pesado só acerta com 7+, e o Tudo ou Nada deixa Azarado na defesa quando erra. As melhores técnicas gastam SP.",
+    "fraqueza": "O Pesado só acerta com 7+, e o Tudo ou Nada deixa Azarado na defesa quando erra. Poucas habilidades de defesa: depende da Guarda Alta. As melhores técnicas gastam SP.",
     "notaPedro": "aprovado",
     "habilidades": [
      {
@@ -148,7 +148,7 @@
       "tipo": "Ataque",
       "custo": "0 MP (1ª vez da cena); depois 1 MP",
       "descritores": "Letal | Preciso 1 | Perfurante | Esmagador 1",
-      "texto": "Escolhe 1 desses descritores para o próximo ataque: Letal, Preciso 1, Perfurante ou Esmagador 1. Se o ataque já tiver o descritor escolhido, em vez do bônus normal ele causa Sangramento 1 (Letal, Preciso 1 e Esmagador 1) ou ignora também Resistente (Perfurante). O Sangramento vindo de redundância soma com outros e tem teto de 2 por ataque. Custa 0 MP na primeira vez da cena e 1 MP nas seguintes.",
+      "texto": "Escolhe 1 desses descritores para o próximo ataque: Letal, Preciso 1, Perfurante ou Esmagador 1. Se o ataque já tiver o descritor escolhido, em vez do bônus normal ele causa Sangramento 1 (Letal, Preciso 1 e Esmagador 1) ou ignora também Resistente (Perfurante). O Sangramento vindo de redundância soma com outros e tem teto de 2 por ataque. Preciso 1 só tira dados de quem tem Ágil, e Esmagador 1, de quem tem Firme; repetidos, causam Sangramento 1. Para o Modal: custa 0 MP na primeira vez de cada turno e 2 MP para usar de novo no mesmo turno, ganhando um segundo modificador. A lista cresce com o que estiver desbloqueado: Postura de Combate (Técnica), Postura Defensiva (Firme 1 ou Ágil 1), Postura Veloz (Veloz), Postura de Fogo (Queimadura 1) e Postura Poderosa (Poderoso).",
       "origem": "Geral do arquétipo",
       "geral": true,
       "nota": "Pedro 06/11"
@@ -260,7 +260,7 @@
       "tipo": "Ataque",
       "custo": "0 MP (1ª vez da cena); depois 1 MP",
       "descritores": "Letal | Preciso 1 | Perfurante | Esmagador 1",
-      "texto": "Escolhe 1 desses descritores para o próximo ataque: Letal, Preciso 1, Perfurante ou Esmagador 1. Se o ataque já tiver o descritor escolhido, em vez do bônus normal ele causa Sangramento 1 (Letal, Preciso 1 e Esmagador 1) ou ignora também Resistente (Perfurante). O Sangramento vindo de redundância soma com outros e tem teto de 2 por ataque. Custa 0 MP na primeira vez da cena e 1 MP nas seguintes.",
+      "texto": "Escolhe 1 desses descritores para o próximo ataque: Letal, Preciso 1, Perfurante ou Esmagador 1. Se o ataque já tiver o descritor escolhido, em vez do bônus normal ele causa Sangramento 1 (Letal, Preciso 1 e Esmagador 1) ou ignora também Resistente (Perfurante). O Sangramento vindo de redundância soma com outros e tem teto de 2 por ataque. Preciso 1 só tira dados de quem tem Ágil, e Esmagador 1, de quem tem Firme; repetidos, causam Sangramento 1. Para o Modal: custa 0 MP na primeira vez de cada turno e 2 MP para usar de novo no mesmo turno, ganhando um segundo modificador. A lista cresce com o que estiver desbloqueado: Postura de Combate (Técnica), Postura Defensiva (Firme 1 ou Ágil 1), Postura Veloz (Veloz), Postura de Fogo (Queimadura 1) e Postura Poderosa (Poderoso).",
       "origem": "Geral do arquétipo",
       "geral": true,
       "nota": "Pedro 06/11"
@@ -301,7 +301,7 @@
       "nome": "Olho da Mente",
       "tipo": "Status",
       "custo": "1 SP",
-      "descritores": "Sortudo",
+      "descritores": "—",
       "texto": "Até o início do seu próximo turno, todo 10 no dado, nos ataques e nas defesas, é crítico: conta 2 sucessos em vez de 1.",
       "origem": "Única",
       "geral": false,
@@ -353,7 +353,7 @@
    "tipo": "Ataque",
    "custo": "1 MP",
    "descritores": "—",
-   "texto": "Usa os dois descritores de uma arma no mesmo ataque.",
+   "texto": "Usa os dois descritores da arma em mãos no mesmo ataque. Toda variação já começa com ela. Pode entrar em combo com outras habilidades de Ataque.",
    "nota": "Pedro 22/12 (revisão 2): inata de todo Guerreiro; nome provisório"
   }
  },
@@ -377,12 +377,12 @@
     ],
     "passiva": "Ataques com Pesado ganham Sortudo.",
     "descritores": [
+     "Pesado",
      "Letal",
-     "Esmagador",
-     "Resistente",
-     "Pesado"
+     "Sangramento",
+     "Em área"
     ],
-    "fraqueza": "Na Fúria, os ataques contra ele também ganham +1. Gasta SP rápido, paga PV pela Alma de Sangue e fica Azarado se o Tudo ou Nada errar.",
+    "fraqueza": "Defesa fraca: não tem habilidade de defesa própria, a Fúria dá +1 a quem o ataca e o Tudo ou Nada o deixa Azarado quando erra. A Alma de Sangue cobra em vida, e o Pesado só acerta com 7+.",
     "notaPedro": "Pedro 13/11: proposta de 09/11 aprovada (antes Bárbaro Fúria; espelho do Guerreiro Preciso)",
     "habilidades": [
      {
@@ -491,9 +491,9 @@
      "Letal",
      "Drenante",
      "Perfurante",
-     "Sangramento"
+     "Blindado"
     ],
-    "fraqueza": "Precisa ferir cedo: o Letal +1 da passiva acaba no primeiro ferimento da cena, e vários custos só caem depois dele. A Forma Bestial tira 1d10 dos testes mentais.",
+    "fraqueza": "Precisa ferir cedo: o Letal +1 da passiva acaba no primeiro ferimento da cena, e a Fúria dá +1 a quem o ataca. A Sede de Mana não rende nada contra quem não tem mana, e a Forma Bestial tira 1d10 dos testes mentais.",
     "notaPedro": "Pedro 13/11: proposta de 09/11 aprovada (antes Bárbaro Sanguinário); Pedro 22/12 (revisão 4): habilidades definidas",
     "habilidades": [
      {
@@ -604,9 +604,9 @@
      "Resistente",
      "Firme",
      "Selado",
-     "Esmagador"
+     "Blindado"
     ],
-    "fraqueza": "Dano baixo: quase todas as habilidades são de defesa, e sem a Fúria perde boa parte do que o mantém de pé.",
+    "fraqueza": "Dano baixo: só tem um ataque próprio, e ele depende de ser ferido. O Firme da Pele de Pedra o expõe ao Esmagador, e a Fúria que o mantém de pé também dá +1 a quem o ataca.",
     "notaPedro": "aprovado",
     "habilidades": [
      {
@@ -702,7 +702,7 @@
   ],
   "inata": {
    "nome": "Braço Pesado",
-   "tipo": "Ataque",
+   "tipo": "Utilidade",
    "custo": "—",
    "descritores": "Pesado",
    "texto": "Usando as duas mãos, transforma uma arma em Pesado, ou tira o descritor Pesado de uma arma que o tem.",
@@ -733,7 +733,7 @@
      "Drenante",
      "Campo de Mana"
     ],
-    "fraqueza": "Sem MP vira guerreiro comum.",
+    "fraqueza": "Tudo custa MP e dura no máximo a cena: sem mana, vira um guerreiro comum. Selado corta a Queimadura e anula o Drenante, o Drenante não devolve nada contra quem não tem mana, e a Explosão Arcana atinge também os aliados na zona.",
     "notaPedro": "",
     "habilidades": [
      {
@@ -816,7 +816,7 @@
      "Resistente",
      "Selado"
     ],
-    "fraqueza": "Pouco dano; depende de aliados por perto.",
+    "fraqueza": "Pouco dano: para atacar, só tem as gerais. Precisa dos aliados na mesma zona, gasta MP por aliado, e o Firme que espalha deixa os aliados expostos ao Esmagador.",
     "notaPedro": "",
     "habilidades": [
      {
@@ -1002,9 +1002,9 @@
      {
       "nome": "Ataque Oculto",
       "tipo": "Passiva",
-      "custo": "passivo",
+      "custo": "—",
       "descritores": "Oculto",
-      "texto": "Ataques realizados durante o status de Oculto ganham +1d10.",
+      "texto": "Ataques feitos em estado Oculto ganham +1d10.",
       "origem": "Geral do arquétipo",
       "geral": true,
       "nota": "Pedro 29/12",
@@ -1120,9 +1120,9 @@
      {
       "nome": "Ataque Oculto",
       "tipo": "Passiva",
-      "custo": "passivo",
+      "custo": "—",
       "descritores": "Oculto",
-      "texto": "Ataques realizados durante o status de Oculto ganham +1d10.",
+      "texto": "Ataques feitos em estado Oculto ganham +1d10.",
       "origem": "Geral do arquétipo",
       "geral": true,
       "nota": "Pedro 29/12",
@@ -1197,8 +1197,8 @@
    {
     "arquetipo": "Ladino",
     "variacao": "Gatuno",
-    "foco": "Roubo, fuga e utilidade",
-    "conceito": "Pega o que quer e escapa.",
+    "foco": "Roubo, veneno e fuga",
+    "conceito": "Pega o que quer e escapa: rouba, arromba, envenena a lâmina e some antes de ser cercado.",
     "recurso": "MP",
     "fixaCombate": "Esquiva",
     "outrasFixas": [
@@ -1208,18 +1208,18 @@
     "passiva": "Rouba ou troca um item pequeno de uma pessoa sem teste de Percepção contra ela, se ela não estiver em guarda.",
     "descritores": [
      "Veloz",
-     "Preciso",
-     "Lento"
+     "Oculto",
+     "Envenenamento"
     ],
-    "fraqueza": "Não luta; vale fora do combate e nas fugas.",
+    "fraqueza": "Pouco dano direto: depende do veneno acumular durante a cena e foge melhor do que segura a linha; a Fuga Rápida é uma por cena.",
     "notaPedro": "",
     "habilidades": [
      {
       "nome": "Ataque Oculto",
       "tipo": "Passiva",
-      "custo": "passivo",
+      "custo": "—",
       "descritores": "Oculto",
-      "texto": "Ataques realizados durante o status de Oculto ganham +1d10.",
+      "texto": "Ataques feitos em estado Oculto ganham +1d10.",
       "origem": "Geral do arquétipo",
       "geral": true,
       "nota": "Pedro 29/12",
@@ -1464,7 +1464,7 @@
       "nome": "Perseguir",
       "tipo": "Utilidade",
       "custo": "1 MP",
-      "descritores": "Veloz",
+      "descritores": "—",
       "texto": "Muda de zona atrás da presa marcada sem ser atacado de volta.",
       "origem": "Única",
       "geral": false,
@@ -1483,7 +1483,7 @@
      "Sobrevivência",
      "Tecnologia"
     ],
-    "passiva": "Prepara 1 armadilha de graça antes de uma cena (sem SP).",
+    "passiva": "Antes de uma cena, monta 1 armadilha de graça (sem MP e sem gastar ação).",
     "descritores": [
      "Lento",
      "Em área",
@@ -1671,7 +1671,7 @@
      "Resistente",
      "Veloz"
     ],
-    "fraqueza": "Pouco ataque; depende do grupo.",
+    "fraqueza": "Não ataca nem defende por si: tudo passa pelos aliados que ouvem você na zona. As canções grandes gastam SP, e se ficar sozinho perde a função.",
     "notaPedro": "",
     "habilidades": [
      {
@@ -1930,7 +1930,6 @@
     ],
     "passiva": "Uma vez por cena, assume um ataque dirigido a aliado na zona.",
     "descritores": [
-     "Firme",
      "Resistente",
      "Campo de Mana"
     ],
@@ -2016,7 +2015,7 @@
      "Lento",
      "Esmagador"
     ],
-    "fraqueza": "Atrai risco; precisa aguentar.",
+    "fraqueza": "Chama os ataques, mas nenhuma habilidade dele defende: depende das gerais, do escudo e de aliados. Inimigos de Resolução alta ignoram o Desafio, e o dano dele vem de revidar.",
     "notaPedro": "",
     "habilidades": [
      {
@@ -2116,7 +2115,7 @@
      "Em área",
      "Resistente"
     ],
-    "fraqueza": "Curto alcance; sem arma não perfura Blindado.",
+    "fraqueza": "Lenta para acertar: o Pesado só acerta com 7+ e o desarmado não tem Letal nem Perfurante, então sofre contra Blindado. O Esmagador só pesa contra quem tem Firme.",
     "notaPedro": "",
     "habilidades": [
      {
@@ -2309,8 +2308,8 @@
       "nome": "Contra-ataque",
       "tipo": "Passiva",
       "custo": "1x por cena",
-      "descritores": "Preciso 1 (se margem 2+: +1d10)",
-      "texto": "Após esquiva bem-sucedida, ataque imediato contra o atacante. Se a esquiva teve 2 ou mais sucessos de margem, rola +1d10 nesse ataque.",
+      "descritores": "Preciso 1",
+      "texto": "Após esquiva bem-sucedida, faz um ataque imediato com Preciso 1 contra o atacante. Se a esquiva teve 2 ou mais sucessos de margem, rola +1d10 nesse ataque.",
       "origem": "Única",
       "geral": false,
       "nota": ""
@@ -2330,7 +2329,7 @@
       "tipo": "Defesa",
       "custo": "1 MP",
       "descritores": "Sortudo",
-      "texto": "Na esquiva, ganha Sortudo. Se já tiver Sortudo na esquiva, re-rola mais um dado 1 ou 2.",
+      "texto": "Na esquiva, ganha Sortudo. Se já tiver Sortudo na esquiva, ganha Sortudo +1.",
       "origem": "Única",
       "geral": false,
       "nota": ""

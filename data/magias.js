@@ -773,7 +773,7 @@ export const ENCANTAMENTOS = [
     descricao: "Quebra 1 de mana e 1 SP. Enquanto a mana estiver quebrada, o usuário ganha Selado 1.",
   },
   {
-    // novo (23/10) — +1 grau em Força até C, mesmo descritor que a
+    // novo (23/10) — +1 grau em Força até 3, mesmo descritor que a
     // armadura/Homúnculo já usam (comGrausEfetivos já aplica o bônus de
     // grau quando "potente_forca" está em character.descritores).
     id: "encantamento_potente_forca",
@@ -782,7 +782,7 @@ export const ENCANTAMENTOS = [
     custoManaQuebrada: 1,
     custoSpQuebrado: true,
     descritoresConcedidos: ["potente_forca"],
-    descricao: "Quebra 1 de mana e 1 SP. Enquanto a mana estiver quebrada, o usuário ganha Potente Força (+1 grau em Força, até C).",
+    descricao: "Quebra 1 de mana e 1 SP. Enquanto a mana estiver quebrada, o usuário ganha Potente Força (+1 grau em Força, até 3).",
   },
   {
     // novo (23/10).
@@ -792,7 +792,7 @@ export const ENCANTAMENTOS = [
     custoManaQuebrada: 1,
     custoSpQuebrado: true,
     descritoresConcedidos: ["potente_destreza"],
-    descricao: "Quebra 1 de mana e 1 SP. Enquanto a mana estiver quebrada, o usuário ganha Potente Destreza (+1 grau em Destreza, até C).",
+    descricao: "Quebra 1 de mana e 1 SP. Enquanto a mana estiver quebrada, o usuário ganha Potente Destreza (+1 grau em Destreza, até 3).",
   },
   {
     // novo (23/10) — etiqueta (iniciativa não é acompanhada no sistema).

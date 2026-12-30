@@ -274,7 +274,7 @@
       "temN": false,
       "tipo": "Defesa",
       "status": "Definido",
-      "resumo": "+1 grau em Força (até C), para ataque e defesa.",
+      "resumo": "+1 grau em Força (até 3), para ataque e defesa.",
       "regra": "Aumenta a Força do usuário em 1 grau, até 3. Vale para ataque e defesa, como um atributo normal, enquanto a fonte está ativa.",
       "usadoEm": "Encantamento: Potente Força, armadura de poder base, Sabato, Transformação",
       "linkEmTextoLivre": true
@@ -285,7 +285,7 @@
       "temN": false,
       "tipo": "Defesa",
       "status": "Definido",
-      "resumo": "+1 grau em Destreza (até C), para ataque e defesa.",
+      "resumo": "+1 grau em Destreza (até 3), para ataque e defesa.",
       "regra": "Aumenta a Destreza do usuário em 1 grau, até 3. Vale para ataque e defesa.",
       "usadoEm": "Encantamento: Potente Destreza, exoesqueleto, Transformação",
       "linkEmTextoLivre": true

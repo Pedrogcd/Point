@@ -17,7 +17,7 @@
      "Atletismo",
      "Intuição"
     ],
-    "passiva": "Começa com a habilidade Maestria de Estilo, que para o Modal custa 0 MP na primeira vez de cada turno. Pode pagar 2 MP para usá-la de novo no mesmo turno e ganhar um segundo modificador. Uma vez por cena, troca de postura de graça (as demais trocas custam 2 MP).",
+    "passiva": "Começa com a Maestria de Estilo, que para o Modal custa 0 MP na primeira vez de cada turno; 2 MP para usá-la de novo no turno e ganhar um segundo modificador. Trocar de postura: 0 MP na primeira troca da cena, 2 MP nas demais. Uma vez por cena, pode fazer a troca grátis como reação, ao ser atacado, antes de rolar a defesa.",
     "descritores": [
      "Letal",
      "Firme",
@@ -53,10 +53,10 @@
      },
      {
       "nome": "Postura de Combate",
-      "tipo": "Ataque",
-      "custo": "0 MP (1ª troca da cena); 1 MP nas demais",
-      "descritores": "Letal",
-      "texto": "Maestria de Estilo ganha a opção Técnica: ao selecioná-la, escolhe um atributo de combate e ganha +1 nele (máximo 5) enquanto estiver nesse estilo.",
+      "tipo": "Status",
+      "custo": "Troca de postura",
+      "descritores": "Potente Força, Potente Destreza",
+      "texto": "Maestria de Estilo ganha a opção Técnica: escolhe Força ou Destreza e ganha +1 grau nele (grau final máximo 5) enquanto estiver nesta postura.",
       "origem": "Única",
       "geral": false,
       "nota": "Pedro 06/11 | Pedro 02/12: troca 0 MP na 1ª da cena, 2 MP depois (era 1 MP) | Pedro 22/12 (revisão 2)",
@@ -65,8 +65,8 @@
      {
       "nome": "Postura Defensiva",
       "tipo": "Defesa",
-      "custo": "0 MP (1ª troca da cena); 2 MP nas demais",
-      "descritores": "Firme 1 | Ágil 1",
+      "custo": "Troca de postura",
+      "descritores": "Firme 1, Ágil 1",
       "texto": "Maestria de Estilo ganha a opção Firme 1 (ao bloquear) ou Ágil 1 (ao esquivar). Se já tiver o descritor escolhido, rola +1d10 nessa defesa.",
       "origem": "Única",
       "geral": false,
@@ -75,9 +75,9 @@
      {
       "nome": "Postura Veloz",
       "tipo": "Status",
-      "custo": "0 MP (1ª troca da cena); 2 MP nas demais",
+      "custo": "Troca de postura",
       "descritores": "Veloz",
-      "texto": "Até trocar de postura: ganha Veloz. No seu turno, precisa trocar de postura; essa troca custa 1 MP se não for a primeira da cena. Se já tiver Veloz, ganha Sortudo; se já tiver Sortudo, ganha Potência de Destreza.",
+      "texto": "Até trocar de postura: ganha Veloz e Sortudo na esquiva. No seu turno seguinte, precisa trocar de postura; essa troca custa 1 MP se não for a primeira da cena. Se já tiver Veloz, o Sortudo vale também nos ataques; se já tiver Sortudo, ganha Potente Destreza.",
       "origem": "Única",
       "geral": false,
       "nota": "Pedro 06/11 | Pedro 02/12: troca 0 MP na 1ª da cena, 2 MP depois (era 1 MP) | Pedro 22/12 (revisão 2)"
@@ -85,19 +85,19 @@
      {
       "nome": "Postura de Fogo",
       "tipo": "Ataque",
-      "custo": "0 MP (1ª troca da cena); 2 MP nas demais",
+      "custo": "Troca de postura",
       "descritores": "Queimadura 1",
-      "texto": "Maestria de Estilo ganha a opção Queimadura 1 nos golpes. Se o ataque com Queimadura errar o alvo, no turno seguinte você pode escolher esta mesma postura de novo, e ela conta como troca de postura para as outras habilidades.",
+      "texto": "Maestria de Estilo ganha a opção Queimadura 1 nos golpes. Se o ataque com Queimadura errar o alvo, pode manter esta postura e a próxima troca de postura da cena custa 0 MP.",
       "origem": "Única",
       "geral": false,
       "nota": "Pedro 06/11: substitui Troca Fluida | Pedro 02/12: troca 0 MP na 1ª da cena, 2 MP depois (era 1 MP) | Pedro 22/12 (revisão 2)"
      },
      {
       "nome": "Postura Avançada",
-      "tipo": "Passiva",
-      "custo": "Passiva",
+      "tipo": "Utilidade",
+      "custo": "+1 MP na troca; 1 MP por turno para manter as duas",
       "descritores": "—",
-      "texto": "Quando escolhe o estilo da Maestria de Estilo, pode gastar 1 MP a mais para escolher dois. No próximo turno, para manter os dois estilos escolhidos, precisa gastar 1 MP de novo.",
+      "texto": "Quando escolhe a postura, pode gastar 1 MP a mais para ficar em duas posturas ao mesmo tempo. No próximo turno, para manter as duas posturas ao mesmo tempo, precisa gastar 1 MP de novo.",
       "origem": "Única",
       "geral": false,
       "nota": "Pedro 22/12 (revisão 2)",
@@ -111,7 +111,7 @@
       "tipo": "Passiva",
       "custo": "Passiva",
       "descritores": "—",
-      "texto": "Quando troca de estilo na Maestria de Estilo, gasta 1 MP a menos.",
+      "texto": "Trocar de postura custa 1 MP a menos (mínimo 0). Não reduz o custo de repetir a Maestria de Estilo.",
       "origem": "Única",
       "geral": false,
       "nota": "Pedro 22/12 (revisão 2)",
@@ -168,7 +168,7 @@
       "tipo": "Passiva",
       "custo": "—",
       "descritores": "—",
-      "texto": "Armas Pesadas podem ser usadas com uma mão. Você pode optar por tirar o efeito de Pesado de uma arma pesada e fazê-la atacar normalmente. E pode colocar o descritor Pesado em armas sem ele, usando as duas mãos.",
+      "texto": "Armas Pesadas podem ser usadas com uma mão. A cada ataque, escolhe se a arma Pesada ataca com ou sem o Pesado. Com as duas mãos, pode pôr o Pesado em arma que não seja Leve.",
       "origem": "Única",
       "geral": false,
       "nota": "Pedro 07/11: substitui Golpe Devastador | Pedro 22/12 (revisão 2)"
@@ -194,21 +194,22 @@
       "nota": "Pedro 07/11 | Pedro 22/12 (revisão 2)"
      },
      {
-      "nome": "Poder",
+      "nome": "Força Treinada",
       "tipo": "Passiva",
       "custo": "—",
       "descritores": "—",
       "texto": "Ganha +1 grau em Força (teto 4).",
       "origem": "Única",
       "geral": false,
-      "nota": "Pedro 09/11: substitui Empurrão | Pedro 22/12 (revisão 2)"
+      "nota": "Pedro 09/11: substitui Empurrão | Pedro 22/12 (revisão 2)",
+      "id": "poder"
      },
      {
       "nome": "Golpe Bem Balanceado",
       "tipo": "Ataque",
       "custo": "1 SP",
-      "descritores": "—",
-      "texto": "O próximo golpe com o descritor Pesado rola com +2 Sortudos.",
+      "descritores": "Vantagem",
+      "texto": "O próximo ataque com Pesado é feito com Vantagem.",
       "origem": "Única",
       "geral": false,
       "nota": "Pedro 22/12 (revisão 2)",
@@ -218,18 +219,19 @@
       }
      },
      {
-      "nome": "Postura Poderosa",
+      "nome": "Estilo Poderoso",
       "tipo": "Ataque",
       "custo": "1 SP",
-      "descritores": "—",
-      "texto": "Maestria de Estilo ganha a opção Poderoso: ao selecioná-la, os ataques com o descritor Pesado rolam como se não tivessem Pesado.",
+      "descritores": "Pesado",
+      "texto": "1 SP: até o fim da cena, Maestria de Estilo ganha a opção Poderoso: o próximo ataque com Pesado acerta com 6+ e continua causando 2 ferimentos (nunca 2 agravantes).",
       "origem": "Única",
       "geral": false,
       "nota": "Pedro 22/12 (revisão 2)",
       "requisito": {
        "disciplinas": 2,
        "rotulo": "Técnica avançada"
-      }
+      },
+      "id": "postura-poderosa"
      }
     ]
    },
@@ -1108,7 +1110,7 @@
      "Malandragem",
      "Persuasão"
     ],
-    "passiva": "Uma vez por cena, quando vence um teste social, o alvo fica Azarado no próximo teste.",
+    "passiva": "Ao atacar ou realizar uma ação no estado Oculto, se o ataque ou a ação causa um ou mais descritores no alvo, escolha um deles para causar dobrado. Ex.: Azarado 1 vira Azarado 2; Envenenado 2 vira Envenenado 4.",
     "descritores": [
      "Azarado",
      "Sortudo",
@@ -1147,7 +1149,7 @@
       "tipo": "Status",
       "custo": "1 MP",
       "descritores": "Azarado",
-      "texto": "Jogar areia ou fingir fraqueza: o alvo fica Azarado na próxima defesa. Se o alvo já estiver Azarado, ele rola 1 dado a menos no próximo teste.",
+      "texto": "Jogar areia ou fingir fraqueza: o alvo fica Azarado +1 na próxima defesa.",
       "origem": "Única",
       "geral": false,
       "nota": ""
@@ -1157,7 +1159,7 @@
       "tipo": "Defesa",
       "custo": "1 MP",
       "descritores": "—",
-      "texto": "Um alvo ataca um falso alvo em vez de você (teste de Malandragem vs Perspicácia).",
+      "texto": "Você pode usar a perícia Malandragem em vez de Esquiva ou Bloqueio para somar na sua defesa. Conta como esquiva para efeitos de habilidades.",
       "origem": "Única",
       "geral": false,
       "nota": ""

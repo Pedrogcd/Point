@@ -70,11 +70,11 @@ export const KATALAO_INFO = {
   {
    "id": "pendragon",
    "nome": "Clã Pendragon",
-   "papel": "Cabeça: Wyver Pendragon · Atlas",
+   "papel": "Cabeça: Draken Pendragon · Atlas",
    "tag": "Gigas",
    "img": "mundo/retratos/lenvi.jpg",
-   "pub": "<p>Equilíbrio entre impulso e ordem, <b>tecnologia de mana</b>, conexão com o plano Éter. Devotos de <b>Gigas</b>, como os dragões (daí o pacto com o Rubrasol).</p><p><b>Dom e maldição:</b> sangue com tanta mana que causa instabilidade mental.</p><ul><li><b>Wyver Pendragon</b> (cabeça).</li><li><b>Lenvi Pendragon</b>, filha de Wyver: reserva de mana; usa um equipamento que controla emoções; rancorosa; não gosta de ser desprezada nem de pessoas.</li><li><b>Van Pendragon</b>, filho de Wyver.</li><li><b>Volaria Pendragon</b>, filha de Lenvi.</li><li><b>Sir Flynn Mason</b>, cavaleiro da Guarda Pendragon.</li></ul>",
-   "gm": "<p>Equilíbrio entre impulso e ordem, <b>tecnologia de mana</b>, conexão com o plano Éter. Devotos de <b>Gigas</b>, como os dragões (daí o pacto com o Rubrasol).</p><p><b>Dom e maldição:</b> sangue com tanta mana que causa instabilidade mental.</p><ul><li><b>Wyver Pendragon</b> (cabeça). Provavelmente o lorde de cabelo azul que atacou Midhab.</li><li><b>Lenvi Pendragon</b>, filha de Wyver: reserva de mana; usa um equipamento que controla emoções; rancorosa; não gosta de ser desprezada nem de pessoas. Inspirada na GLaDOS.</li><li><b>Van Pendragon</b>, filho de Wyver. Sugestão para quem se tranca na Torre.</li><li><b>Volaria Pendragon</b>, filha de Lenvi.</li><li><b>Sir Flynn Mason</b>, cavaleiro da Guarda Pendragon.</li></ul><p><b>Gancho:</b> a mana azul do sangue é a mesma cor do cabelo. O dragão do brasão pode ser o Rubrasol ou um parente dele.</p>",
+   "pub": "<p>Equilíbrio entre impulso e ordem, <b>tecnologia de mana</b>, conexão com o plano Éter. Devotos de <b>Gigas</b>, como os dragões (daí o pacto com o Rubrasol).</p><p><b>Dom e maldição:</b> sangue com tanta mana que causa instabilidade mental.</p><ul><li><b>Draken Pendragon</b> (cabeça).</li><li><b>Lenvi Pendragon</b>, filha de Draken: reserva de mana; usa um equipamento que controla emoções; rancorosa; não gosta de ser desprezada nem de pessoas.</li><li><b>Van Pendragon</b>, filho de Draken.</li><li><b>Volaria Pendragon</b>, filha de Lenvi.</li><li><b>Sir Flynn Mason</b>, cavaleiro da Guarda Pendragon.</li></ul>",
+   "gm": "<p>Equilíbrio entre impulso e ordem, <b>tecnologia de mana</b>, conexão com o plano Éter. Devotos de <b>Gigas</b>, como os dragões (daí o pacto com o Rubrasol).</p><p><b>Dom e maldição:</b> sangue com tanta mana que causa instabilidade mental.</p><ul><li><b>Draken Pendragon</b> (cabeça). Provavelmente o lorde de cabelo azul que atacou Midhab.</li><li><b>Lenvi Pendragon</b>, filha de Draken: reserva de mana; usa um equipamento que controla emoções; rancorosa; não gosta de ser desprezada nem de pessoas. Inspirada na GLaDOS.</li><li><b>Van Pendragon</b>, filho de Draken. Sugestão para quem se tranca na Torre.</li><li><b>Volaria Pendragon</b>, filha de Lenvi.</li><li><b>Sir Flynn Mason</b>, cavaleiro da Guarda Pendragon.</li></ul><p><b>Gancho:</b> a mana azul do sangue é a mesma cor do cabelo. O dragão do brasão pode ser o Rubrasol ou um parente dele.</p>",
    "singularity": { "type": "Mana", "main": "Excesso de mana" }
   },
   {
@@ -390,7 +390,7 @@ export const FRONTIER = {
   "torre": {
    "titulo": "Torre de Vigia",
    "pub": "<p>Torre da muralha no canto nordeste, de onde se vê o Barro inteiro e a estrada de Maxis.</p>",
-   "gm": "<p>Torre da muralha no canto nordeste, de onde se vê o Barro inteiro e a estrada de Maxis. Palco possível da tarefa III. Quem se trancou lá depende de quem entregou as tarefas. Sugestão: Van Pendragon, filho de Wyver, cedendo à maldição.</p>"
+   "gm": "<p>Torre da muralha no canto nordeste, de onde se vê o Barro inteiro e a estrada de Maxis. Palco possível da tarefa III. Quem se trancou lá depende de quem entregou as tarefas. Sugestão: Van Pendragon, filho de Draken, cedendo à maldição.</p>"
   },
   "fortins": {
    "titulo": "A Linha dos Fortins",
@@ -415,7 +415,7 @@ export const FRONTIER = {
   "pendragons": {
    "titulo": "Os Pendragons",
    "pub": "<p>Uma das seis grandes casas de Katalão, com sede em Atlas. Devotos de Gigas, mestres da tecnologia de mana, conhecidos pelo sangue carregado de <b>mana azul</b>. O Lorde Pendragon de cabelo azul é o mesmo que passou por Midhab.</p><p>A Casa Brennard é vassala deles. Todo mundo em Frontier teme o dia em que eles decidirem 'resolver' o Barro.</p>",
-   "gm": "<p>Uma das seis grandes casas de Katalão, sede em Atlas, cabeça <b>Wyver Pendragon</b>. Devotos de Gigas, mestres da tecnologia de mana, amaldiçoados por excesso de <b>mana azul (fluida)</b> no sangue. O Lorde Pendragon de cabelo azul é o mesmo que passou por Midhab.</p><p>A Casa Brennard é vassala deles. Todo mundo em Frontier teme o dia em que eles decidirem 'resolver' o Barro.</p>"
+   "gm": "<p>Uma das seis grandes casas de Katalão, sede em Atlas, cabeça <b>Draken Pendragon</b>. Devotos de Gigas, mestres da tecnologia de mana, amaldiçoados por excesso de <b>mana azul (fluida)</b> no sangue. O Lorde Pendragon de cabelo azul é o mesmo que passou por Midhab.</p><p>A Casa Brennard é vassala deles. Todo mundo em Frontier teme o dia em que eles decidirem 'resolver' o Barro.</p>"
   },
   "barro": {
    "titulo": "O Barro",
@@ -522,7 +522,7 @@ export const NPCS = [
     "Etiqueta": "Prata, com brasão Pendragon, pelo decreto de guerra",
     "Singularidade": "Passo de Lebre (B): cruza uma zona num salto e se põe entre o aliado e o golpe"
    },
-   "texto": "Escudo pessoal do Lorde Pendragon (Wyver), um dos poucos que o acalmam numa crise de mana com uma mão no ombro. Calado, formal, cobre a boca com a manopla enquanto escuta e julga. Acredita que um papel precisa ser merecido, como ele mereceu; despreza quem chega pedindo, mas não aceita chacina de quem não lutou.",
+   "texto": "Escudo pessoal do Lorde Pendragon (Draken), um dos poucos que o acalmam numa crise de mana com uma mão no ombro. Calado, formal, cobre a boca com a manopla enquanto escuta e julga. Acredita que um papel precisa ser merecido, como ele mereceu; despreza quem chega pedindo, mas não aceita chacina de quem não lutou.",
    "segredo": "Foi criado pelos Mason de Maxis como investimento e entregue aos Pendragons num contrato de armas, ainda criança. Carrega o sobrenome de quem o vendeu, e tem vergonha disso. Liderou a cruzada que procurou a filha perdida do Klaus, e falhou.",
    "ganchos": [
     "Pode ser o Pendragon que visita Frontier: toma os reféns e entrega as tarefas.",

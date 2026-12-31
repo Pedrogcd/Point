@@ -46,7 +46,7 @@ test("conteúdo de jogador não vaza segredos do mestre", () => {
     FRONTIER.medos.map((m) => textoVisivel(m, false)),
     FRONTIER.forcas.map((f) => [textoVisivel(f, false), textoVisivel(f.titulo, false)]),
   ]);
-  for (const proibido of ["ausência de Dragoalma", "Segredo", "Gancho:", "desvia grão", "chantage", "Van Pendragon, filho de Wyver, cedendo", "GLaDOS", "mal sem sal"]) {
+  for (const proibido of ["ausência de Dragoalma", "Segredo", "Gancho:", "desvia grão", "chantage", "Van Pendragon, filho de Draken, cedendo", "GLaDOS", "mal sem sal"]) {
     assert.ok(!publico.includes(proibido), `vazou: ${proibido}`);
   }
 });

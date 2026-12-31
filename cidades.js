@@ -75,3 +75,49 @@ export function reporCidadesSemente(reinos, sementes, removidas) {
   });
   return mudouAlgum ? resultado : reinos;
 }
+
+// Cidades semente que mudaram de grafia. A chave é o id, que não muda (os
+// overrides e as removidas apontam pra ele). `nome` e `resumo` são os antigos.
+const GRAFIAS_ANTIGAS = {
+  suth_becelgeuse: {
+    nome: "Becelgeuse",
+    resumo: "Cidade de Suth marcada no mapa (grafia a confirmar: no mapa lê-se Becelgeuse ou Becelkeuse); ainda sem descrição.",
+  },
+  suth_risel: {
+    nome: "Risel",
+    resumo: "Cidade de Suth marcada no mapa (grafia a confirmar); ainda sem descrição.",
+  },
+};
+
+// Troca nome e resumo antigos pelos da semente, em quem já tinha os reinos
+// salvos. Só mexe no campo que ainda está igual ao antigo: nome ou resumo
+// editado pelo usuário fica como está. Devolve o mesmo array quando nada muda.
+export function corrigirNomesCidades(reinos, sementes) {
+  if (!Array.isArray(reinos)) return reinos;
+  const correcoes = cidadesSementeDe(sementes).filter(({ cidade }) => GRAFIAS_ANTIGAS[cidade.id]);
+  let mudouAlgum = false;
+  const resultado = reinos.map((reino) => {
+    const doReino = correcoes.filter(({ reinoId }) => reinoId === reino?.id);
+    if (!doReino.length || !Array.isArray(reino.cities)) return reino;
+    let mudou = false;
+    const cities = reino.cities.map((atual) => {
+      const achada = doReino.find(({ cidade }) =>
+        atual?.id === cidade.id ||
+        nomeNormalizado(atual?.name) === nomeNormalizado(GRAFIAS_ANTIGAS[cidade.id].nome)
+      );
+      if (!achada) return atual;
+      const { cidade } = achada;
+      const antiga = GRAFIAS_ANTIGAS[cidade.id];
+      const nova = { ...atual };
+      if (nomeNormalizado(atual.name) === nomeNormalizado(antiga.nome)) nova.name = cidade.name;
+      if (atual.resumo === antiga.resumo) nova.resumo = cidade.resumo;
+      if (nova.name === atual.name && nova.resumo === atual.resumo) return atual;
+      mudou = true;
+      return nova;
+    });
+    if (!mudou) return reino;
+    mudouAlgum = true;
+    return { ...reino, cities };
+  });
+  return mudouAlgum ? resultado : reinos;
+}

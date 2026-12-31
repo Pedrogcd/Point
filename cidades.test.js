@@ -4,7 +4,7 @@
 
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { reporCidadesSemente, idsCidadesSemente } from "./cidades.js";
+import { reporCidadesSemente, idsCidadesSemente, corrigirNomesCidades } from "./cidades.js";
 
 const FRONTIER = {
   id: "frontier",
@@ -114,5 +114,51 @@ describe("reporCidadesSemente", () => {
     const reinos = reinosSalvos().filter((k) => k.id !== "katalao");
     const out = reporCidadesSemente(reinos, SEMENTES, []);
     assert.equal(out, reinos);
+  });
+});
+
+describe("corrigirNomesCidades", () => {
+  const RESUMO_RISEL = "Cidade de Suth marcada no mapa (grafia a confirmar); ainda sem descrição.";
+  const SUTH = [
+    {
+      id: "suth",
+      name: "Suth",
+      cities: [
+        { id: "suth_becelgeuse", name: "Belteguse", resumo: "novo B" },
+        { id: "suth_risel", name: "Ringel", resumo: "novo R" },
+      ],
+    },
+  ];
+  const salvos = (cities) => [{ id: "suth", name: "Suth", cities }, { id: "maxis", name: "Maxis", cities: [{ id: "x", name: "Risel" }] }];
+
+  it("troca nome e resumo antigos e mantém id, posição e o resto", () => {
+    const entrada = salvos([{ id: "suth_risel", name: "Risel", resumo: RESUMO_RISEL, x: 10, y: 20 }]);
+    const out = corrigirNomesCidades(entrada, SUTH);
+    assert.deepEqual(out[0].cities, [{ id: "suth_risel", name: "Ringel", resumo: "novo R", x: 10, y: 20 }]);
+    assert.equal(entrada[0].cities[0].name, "Risel", "não muta a entrada");
+    assert.equal(out[1], entrada[1], "não mexe em outro reino");
+  });
+
+  it("preserva nome e resumo editados pelo usuário", () => {
+    const entrada = salvos([{ id: "suth_risel", name: "Porto Risel", resumo: "meu texto" }]);
+    assert.equal(corrigirNomesCidades(entrada, SUTH), entrada);
+    const soNome = corrigirNomesCidades(salvos([{ id: "suth_becelgeuse", name: "Becelgeuse", resumo: "meu texto" }]), SUTH);
+    assert.deepEqual(soNome[0].cities[0], { id: "suth_becelgeuse", name: "Belteguse", resumo: "meu texto" });
+  });
+
+  it("cidade antiga sem id não é duplicada pela reposição", () => {
+    const out = reporCidadesSemente(corrigirNomesCidades(salvos([{ name: "Risel" }, { name: "Becelgeuse" }]), SUTH), SUTH, []);
+    assert.deepEqual(out[0].cities.map((c) => [c.id, c.name]), [["suth_risel", "Ringel"], ["suth_becelgeuse", "Belteguse"]]);
+  });
+
+  it("cidade antiga com outro id troca o nome e não é duplicada", () => {
+    const out = reporCidadesSemente(corrigirNomesCidades(salvos([{ id: "suth_becelgeuse", name: "Belteguse" }, { id: "risel", name: "Risel" }]), SUTH), SUTH, []);
+    assert.deepEqual(out[0].cities.map((c) => c.name), ["Belteguse", "Ringel"]);
+  });
+
+  it("é idempotente e aceita entrada inválida", () => {
+    const uma = corrigirNomesCidades(salvos([{ id: "suth_risel", name: "Risel" }]), SUTH);
+    assert.equal(corrigirNomesCidades(uma, SUTH), uma);
+    assert.equal(corrigirNomesCidades(null, SUTH), null);
   });
 });

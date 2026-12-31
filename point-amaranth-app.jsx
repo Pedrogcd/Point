@@ -48,7 +48,7 @@ import {
   ARMADURAS, getArmaduraPorId, armadurasDoSlot,
 } from "./data/armaduras.js";
 import { grupoDoPersonagem, reporSidepoint } from "./sidepoint.js";
-import { reporCidadesSemente, idsCidadesSemente } from "./cidades.js";
+import { reporCidadesSemente, idsCidadesSemente, corrigirNomesCidades } from "./cidades.js";
 import { aplicarFichaSuthDoFate, preencherReinoSuth } from "./suth.js";
 import {
   TIPOS_RELACAO, infoTipoRelacao, reporPessoasDoReino, mesclarPessoasComOverride,
@@ -3443,9 +3443,9 @@ const SEED_KINGDOMS_RAW = [
       { id: "suth_tenebris", name: "Tenebris", resumo: "Uma das três cidades originais unificadas pela primeira Imperadora.", x: null, y: null, capital: false, documentada: true },
       { id: "suth_orion", name: "Orion", resumo: "Uma das três cidades originais unificadas pela primeira Imperadora.", x: null, y: null, capital: false, documentada: true },
       { id: "suth_astra", name: "Astra", resumo: "Cidade de Suth marcada no mapa; ainda sem descrição.", x: null, y: null, capital: false, documentada: false },
-      { id: "suth_becelgeuse", name: "Becelgeuse", resumo: "Cidade de Suth marcada no mapa (grafia a confirmar: no mapa lê-se Becelgeuse ou Becelkeuse); ainda sem descrição.", x: null, y: null, capital: false, documentada: false },
+      { id: "suth_becelgeuse", name: "Belteguse", resumo: "Cidade de Suth e parada da linha de trem entre Amaranth e Kante; ainda sem descrição.", x: null, y: null, capital: false, documentada: false },
       { id: "suth_virsa", name: "Virsa", resumo: "Cidade de Suth marcada no mapa (grafia a confirmar); ainda sem descrição.", x: null, y: null, capital: false, documentada: false },
-      { id: "suth_risel", name: "Risel", resumo: "Cidade de Suth marcada no mapa (grafia a confirmar); ainda sem descrição.", x: null, y: null, capital: false, documentada: false },
+      { id: "suth_risel", name: "Ringel", resumo: "Cidade de Suth marcada no mapa; ainda sem descrição.", x: null, y: null, capital: false, documentada: false },
     ],
   },
   { id: "goethia", name: "Goethia",
@@ -13776,6 +13776,9 @@ export default function App({ onTrocarSite = null } = {}) {
             const rem = await storage.get("point-cidades-removidas");
             cidadesRemovidas = rem?.value ? JSON.parse(rem.value) : [];
           } catch (e) { cidadesRemovidas = []; }
+          // Grafias corrigidas (Becelgeuse → Belteguse, Risel → Ringel): antes da
+          // reposição, pra cidade com o nome antigo não ser duplicada.
+          reinos = corrigirNomesCidades(reinos, SEED_KINGDOMS);
           reinos = reporCidadesSemente(reinos, SEED_KINGDOMS, cidadesRemovidas);
           // Reino Suth/Goethia: preenche visão geral/rebelião/economia/relações/
           // glossário/notas do mestre só enquanto a descrição ainda for o

@@ -4145,7 +4145,7 @@ export const DADOS_PESSOAS_KATALAO = {
         id: "pendragon", nome: "Casa Pendragon", funcao: "Tecnologia de mana, devotos de Gigas",
         membros: [
           { nomeLivre: "Draken Pendragon", cargo: "Cabeça da casa", ordem: 1 },
-          { nomeLivre: "Lenvi Pendragon", cargo: "Filha de Draken", ordem: 2 },
+          { nomeLivre: "Lenvi Pendragon", cargo: "Filho mais velho de Draken", ordem: 2 },
           { nomeLivre: "Van Pendragon", cargo: "Filho de Draken", ordem: 3 },
           { nomeLivre: "Volaria Pendragon", cargo: "Filha de Lenvi, neta de Draken", ordem: 4 },
           { nomeLivre: "Sir Flynn Mason", cargo: "Cavaleiro da Guarda Pendragon", ordem: 5, nota: "Dossiê completo no guia de Frontier (NPC)." },
@@ -4218,14 +4218,14 @@ export const DADOS_PESSOAS_KATALAO = {
       id: "pendragon", titulo: "Casa Pendragon",
       nos: [
         { id: "draken", nome: "Draken Pendragon", nota: "Cabeça da casa." },
-        { id: "lenvi", nome: "Lenvi Pendragon", nota: "Filha de Draken." },
+        { id: "lenvi", nome: "Lenvi Pendragon", nota: "Filho mais velho de Draken." },
         { id: "van", nome: "Van Pendragon", nota: "Filho de Draken." },
         { id: "volaria", nome: "Volaria Pendragon", nota: "Filha de Lenvi, neta de Draken." },
       ],
       ligacoes: [
-        { pais: ["draken"], filho: "lenvi", tipo: "pai e filha" },
+        { pais: ["draken"], filho: "lenvi", tipo: "pai e filho" },
         { pais: ["draken"], filho: "van", tipo: "pai e filho" },
-        { pais: ["lenvi"], filho: "volaria", tipo: "mãe e filha" },
+        { pais: ["lenvi"], filho: "volaria", tipo: "pai e filha" },
       ],
     },
     {

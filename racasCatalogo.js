@@ -883,7 +883,7 @@ export function comGrausEfetivos(character) {
   // 22/12/2026 (Pedro, revisão 4): o Resistente não acaba mais no 1º
   // agravante da cena (a marca character.agravanteNaCena saiu).
   const descritores = descritoresSomados;
-  // Potente Força/Potente Destreza (armadura, seção 7.2): "+1 grau, até C"
+  // Potente Força/Potente Destreza (armadura, seção 7.2): "+1 grau, até 3"
   // — lidos do character JÁ com os descritores do equipamento mesclados
   // (senão a própria armadura equipada nunca veria o bônus que ela dá).
   // Potente ofício mágico: "+1 ofício, soma com o Conduíte" — mesmo

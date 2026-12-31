@@ -272,12 +272,24 @@ const CARACTERISTICAS_ATAQUE = [
 // Texto do resultado de ferimentos (29/10): com Arma de fogo pode vir
 // misto — 1 agravante + 1 superficial.
 function textoFerimentos(r) {
-  if (!r?.tipoFerimento) return "Sem ferimento";
+  // 29/12: Super Blindado N do alvo descarta o superficial (ataque < N).
+  const sb = r?.superBlindadoIgnorou ? ` (Super Blindado ignorou ${r.superBlindadoIgnorou} superficial)` : "";
+  if (!r?.tipoFerimento) return `Sem ferimento${sb}`;
   const ag = r.agravantes ?? (r.tipoFerimento === "agravante" ? r.feridas : 0);
   const sup = r.superficiais ?? (r.tipoFerimento === "superficial" ? r.feridas : 0);
   if (ag && sup) return `Ferimento ${ag} AGRAVANTE + ${sup} SUPERFICIAL`;
-  return `Ferimento ${ag ? "AGRAVANTE" : "SUPERFICIAL"} ×${ag || sup}`;
+  return `Ferimento ${ag ? "AGRAVANTE" : "SUPERFICIAL"} ×${ag || sup}${sb}`;
 }
+// 29/12 (Pedro): Super Blindado N do alvo (0 = não tem).
+function CampoSuperBlindado({ valor, onMudar, fontSize = 12 }) {
+  return (
+    <label data-super-blindado style={{ display: "flex", alignItems: "center", gap: 4, fontSize }}>
+      <Descritor token="super_blindado" /> N
+      <input type="number" min={0} max={10} aria-label="Super Blindado N do alvo" value={valor} onChange={(e) => onMudar(Math.max(0, Math.min(10, parseInt(e.target.value, 10) || 0)))} style={{ width: 42 }} />
+    </label>
+  );
+}
+const comSuperBlindado = (lista, n) => (n > 0 ? [...lista, `super_blindado_${n}`] : lista);
 const CARACTERISTICAS_ALVO = ["blindado", "resiste_a_magia", "resistente", "azarado", "imune_envenenamento"];
 
 
@@ -6522,6 +6534,7 @@ export function CharacterSheet({ character, onBack, onEdit, onRequestDelete, onR
   const [ataqueDadosExtras, setAtaqueDadosExtras] = useState(0);
   const [ataqueTipoDefesa, setAtaqueTipoDefesa] = useState("outra");
   const [ataqueCaracteristicasAlvo, setAtaqueCaracteristicasAlvo] = useState([]);
+  const [ataqueSuperBlindadoAlvo, setAtaqueSuperBlindadoAlvo] = useState(0);
   const [ataqueResult, setAtaqueResult] = useState(null);
   const [ataqueHistory, setAtaqueHistory] = useState([]);
   // Modo Magia (docs/SISTEMA_MAGIA.md itens 4/6/7/9): conjura uma magia do
@@ -6668,7 +6681,7 @@ export function CharacterSheet({ character, onBack, onEdit, onRequestDelete, onR
   // `descritores` — compartilhado com o modo Magia logo abaixo.
   const ataqueAlvoSintetico = {
     atributosGerais: { vigor: ataqueVigorGrau },
-    descritores: ataqueCaracteristicasAlvo,
+    descritores: comSuperBlindado(ataqueCaracteristicasAlvo, ataqueSuperBlindadoAlvo),
   };
 
   // 02/12 (Maestria de Estilo): postura + modificador escolhido na mesa de
@@ -6680,12 +6693,15 @@ export function CharacterSheet({ character, onBack, onEdit, onRequestDelete, onR
   }
   // 29/12 (Pedro): quem está Oculto (Ocultar Presença) ataca com o
   // descritor Oculto, e o ataque encerra o estado.
-  // 29/12 (Pedro, Assassino): o primeiro ataque Oculto da cena tem
-  // vantagem (rola duas vezes, fica com a melhor). O Sumiço reseta.
-  const vantagemDoAssassino = !!character.furtivo && ehAssassino(character) && !(character.usosCena || {})[USO_VANTAGEM_ASSASSINO];
+  // 29/12 (Pedro, página de revisão): a passiva do Assassino passa a ser
+  // Letal +1 nos ataques com Oculto. A vantagem do primeiro ataque Oculto
+  // da cena virou a técnica avançada Gran Assassino 1 (o Sumiço reseta).
+  const passivaDoAssassino = !!character.furtivo && ehAssassino(character);
+  const vantagemDoAssassino = !!character.furtivo && temGranAssassino(character) && !(character.usosCena || {})[USO_VANTAGEM_ASSASSINO];
   const comFurtivo = (ds = []) => {
-    const comOculto = character.furtivo && !ds.includes("furtivo") ? [...ds, "furtivo"] : ds;
-    return vantagemDoAssassino && !comOculto.includes("vantagem") ? [...comOculto, "vantagem"] : comOculto;
+    let r = character.furtivo && !ds.includes("furtivo") ? [...ds, "furtivo"] : ds;
+    if (passivaDoAssassino) r = [...r, "letal_mais_1"];
+    return vantagemDoAssassino && !r.includes("vantagem") ? [...r, "vantagem"] : r;
   };
   const patchVantagemAssassino = () => (vantagemDoAssassino ? { usosCena: { ...(character.usosCena || {}), [USO_VANTAGEM_ASSASSINO]: true } } : {});
   function rollAtaque() {
@@ -7547,6 +7563,7 @@ export function CharacterSheet({ character, onBack, onEdit, onRequestDelete, onR
                         </label>
                       );
                     })}
+                    <CampoSuperBlindado valor={ataqueSuperBlindadoAlvo} onMudar={setAtaqueSuperBlindadoAlvo} />
                   </div>
                 </div>
                 <div style={{ fontSize: 10, color: MUTED, margin: "-2px 0 10px", fontStyle: "italic" }}>
@@ -7803,6 +7820,21 @@ export function CharacterSheet({ character, onBack, onEdit, onRequestDelete, onR
                   corpoNode={def ? <CorpoDaDisciplina def={def} slot={slot} extra={(slot?.habilidadesAtivas || []).length === 0 && def.temMagias ? "Nenhuma magia equipada ainda." : ""} /> : null}
                   onClick={onUpdateCharacter ? () => setDisciplinaSlotAberto(i) : undefined}
                 />
+                {/* 29/12 (Pedro): a inata do arquétipo aparece embaixo da
+                    disciplina, já marcada (uma vez por arquétipo). */}
+                {(() => {
+                  const v = def?.tipo === TIPO_DISCIPLINA_ARQUETIPO ? getVariacaoPorId(def.id) : null;
+                  const inata = (v?.habilidades || []).find((h) => h.inata);
+                  if (!inata) return null;
+                  const primeiro = disciplinasPersonagem.findIndex((s) => getVariacaoPorId(s?.disciplinaId)?.arquetipo === v.arquetipo) === i;
+                  if (!primeiro) return null;
+                  return (
+                    <div data-inata={inata.nome} title="Inata do arquétipo: já vem com a disciplina" style={{ position: "relative", marginTop: 10, borderRadius: 9, boxShadow: `0 0 0 2px ${EMBER}` }}>
+                      <span style={{ position: "absolute", top: -7, right: 8, zIndex: 1, fontSize: 9.5, fontWeight: 700, padding: "1px 7px", borderRadius: 10, background: EMBER, color: "#fff" }}>✓ Inata · já vem</span>
+                      <CartaoHabilidadeArquetipo h={inata} usada={false} />
+                    </div>
+                  );
+                })()}
                 <ChipsHabilidadesDisciplina ids={slot?.habilidadesAtivas} onClick={onUpdateCharacter ? () => setDisciplinaSlotAberto(i) : undefined} />
                 {def?.id === "oficio-alquimia" && (
                   <FrascosAlquimia lista={character.frascosAlquimia} inteligencia={grauNumero(characterEfetivo.atributosGerais?.inteligencia)}
@@ -7906,7 +7938,7 @@ export function CharacterSheet({ character, onBack, onEdit, onRequestDelete, onR
                   {comboSel && (
                     <>
                       <span style={{ color: MUTED }}>
-                        {noCombo.length === 0 ? "Marque as habilidades do mesmo tipo (Ataque, Defesa, Status ou Utilidade)." : combo.ok ? `${noCombo.map((h) => h.nome).join(" + ")}: ${[combo.sp ? `${combo.sp} SP` : "", combo.mp ? `${combo.mp} MP` : ""].filter(Boolean).join(" + ") || "0 MP"}` : combo.motivo}
+                        {noCombo.length === 0 ? "Marque as habilidades do mesmo tipo (Ataque, Defesa, Status ou Utilidade; Passiva não entra em combo)." : combo.ok ? `${noCombo.map((h) => h.nome).join(" + ")}: ${[combo.sp ? `${combo.sp} SP` : "", combo.mp ? `${combo.mp} MP` : ""].filter(Boolean).join(" + ") || "0 MP"}` : combo.motivo}
                         {comboUsadoNaCena ? " Uma delas já foi usada nesta cena." : ""}
                       </span>
                       <Btn onClick={usarCombo} disabled={!podeCombo} style={{ fontSize: 10.5, padding: "3px 10px" }}>Usar combo</Btn>
@@ -8966,6 +8998,12 @@ const ID_ASSASSINO = "arquetipo-ladino-assassino";
 function ehAssassino(character) {
   return disciplinasDoPersonagem(character).some((sl) => sl?.disciplinaId === ID_ASSASSINO);
 }
+// 29/12 (Pedro): Gran Assassino 1 (técnica avançada do Assassino, id antigo
+// "morte-silenciosa") dá vantagem no primeiro ataque Oculto da cena.
+function temGranAssassino(character) {
+  const slots = disciplinasDoPersonagem(character).filter((sl) => getVariacaoPorId(sl?.disciplinaId));
+  return slots.length > 0 && habilidadesDeArquetipoDoPersonagem(slots).some((h) => String(h.chave).endsWith(":morte-silenciosa") || h.nome === "Gran Assassino 1");
+}
 
 function OcultarPresenca({ character, characterEfetivo, onUpdateCharacter }) {
   const [modo, setModo] = useState("destreza");
@@ -9011,7 +9049,7 @@ function OcultarPresenca({ character, characterEfetivo, onUpdateCharacter }) {
             <option value="custom">Custom: 3d10</option>
           </select>
           {onUpdateCharacter && <button type="button" style={bt} onClick={ocultar} disabled={bonusUsada} title={bonusUsada ? "A ação bônus deste turno já foi usada" : undefined}>Ocultar</button>}
-          {onUpdateCharacter && temSumico && <button type="button" data-sumico style={bt} onClick={sumico} disabled={spAtual < 1} title="Sumiço: 1 SP, gasta a ação, testa com vantagem e reseta a passiva do Assassino">Sumiço (1 SP, com vantagem)</button>}
+          {onUpdateCharacter && temSumico && <button type="button" data-sumico style={bt} onClick={sumico} disabled={spAtual < 1} title="Sumiço: 1 SP, gasta a ação, testa com vantagem e reseta a Gran Assassino 1">Sumiço (1 SP, com vantagem)</button>}
           {bonusUsada && <span style={{ color: MUTED }}>Ação bônus já usada neste turno.</span>}
         </div>
       )}
@@ -9045,6 +9083,7 @@ export function PainelAtaqueRapido({ character, onPublicar, onAtualizar = null }
   const [dadosDefesa, setDadosDefesa] = useState(2);
   const [tipoDefesa, setTipoDefesa] = useState("outra");
   const [caracsAlvo, setCaracsAlvo] = useState([]);
+  const [superBlindadoAlvo, setSuperBlindadoAlvo] = useState(0);
   const [resultado, setResultado] = useState(null);
   const alternar = (setter, id) => setter((l) => (l.includes(id) ? l.filter((x) => x !== id) : [...l, id]));
   const campo = { ...inputStyle, width: "100%", boxSizing: "border-box", padding: "5px 8px", fontSize: 12.5 };
@@ -9052,7 +9091,7 @@ export function PainelAtaqueRapido({ character, onPublicar, onAtualizar = null }
   function rolar() {
     const totalDiceAtaque = diceAtaqueFisico(efetivo, atributo, prof, 0) + (extras || 0);
     const r = resolveAtaque({
-      attacker: efetivo, defender: { atributosGerais: { vigor }, descritores: caracsAlvo },
+      attacker: efetivo, defender: { atributosGerais: { vigor }, descritores: comSuperBlindado(caracsAlvo, superBlindadoAlvo) },
       totalDiceAtaque, descritoresAtaque: descritoresEfetivosDoAtaque(efetivo, { descritores: caracs }),
       feridas: 1, superficial: false,
       totalDiceDefesaManual: dadosDefesa,
@@ -9116,6 +9155,7 @@ export function PainelAtaqueRapido({ character, onPublicar, onAtualizar = null }
             <input type="checkbox" checked={caracsAlvo.includes(id)} onChange={() => alternar(setCaracsAlvo, id)} /> <Descritor token={id} />
           </label>
         ))}
+        <CampoSuperBlindado valor={superBlindadoAlvo} onMudar={setSuperBlindadoAlvo} fontSize={11.5} />
       </div>
       <Btn variant="primary" onClick={rolar} style={{ width: "100%", justifyContent: "center", marginTop: 10, padding: "8px 12px", fontSize: 13 }}>
         <Swords size={14} /> Rolar ataque
@@ -9201,7 +9241,7 @@ function AttackResultPanel({ result, emptyMessage = "Escolha um ataque à esquer
             <div style={{ marginTop: 6, fontSize: 11, color: EMBER, fontFamily: "'IBM Plex Mono', monospace" }}>
               Queimadura: {queimadura.dados}d10, {queimadura.sucessos} sucesso{queimadura.sucessos === 1 ? "" : "s"}, {queimadura.tipoFerimento
                 ? `ferimento ${queimadura.tipoFerimento === "agravante" ? "AGRAVANTE" : "superficial"} ×${queimadura.feridas}`
-                : "sem ferimento"}
+                : queimadura.superBlindado ? "superficial ignorado pelo Super Blindado" : "sem ferimento"}
             </div>
           )}
           {/* Envenenamento/Carga/Drenante (21/10, docs/ATUALIZACAO_21-10.md
@@ -9211,14 +9251,14 @@ function AttackResultPanel({ result, emptyMessage = "Escolha um ataque à esquer
             <div style={{ marginTop: 6, fontSize: 11, color: "#4A9A2E", fontFamily: "'IBM Plex Mono', monospace" }}>
               Envenenamento: {envenenamento.dados}d10, {envenenamento.sucessos} sucesso{envenenamento.sucessos === 1 ? "" : "s"}, {envenenamento.aplicouFerimento
                 ? `1 ferimento superficial (limite de veneno: ${envenenamento.feridasDepois}/${envenenamento.limiteDepois})`
-                : (envenenamento.sucessos >= 1 ? `já no limite de veneno (${envenenamento.feridasDepois}/${envenenamento.limiteDepois}) — nada acontece` : "sem ferimento")}
+                : envenenamento.superBlindado ? "superficial ignorado pelo Super Blindado" : (envenenamento.sucessos >= 1 ? `já no limite de veneno (${envenenamento.feridasDepois}/${envenenamento.limiteDepois}) — nada acontece` : "sem ferimento")}
             </div>
           )}
           {sangramento && (
             <div style={{ marginTop: 6, fontSize: 11, color: "#A0302A", fontFamily: "'IBM Plex Mono', monospace" }}>
               Sangramento: {sangramento.dados}d10, {sangramento.sucessos} sucesso{sangramento.sucessos === 1 ? "" : "s"}, {sangramento.aplicouFerimento
                 ? `1 ferimento superficial (limite de sangramento: ${sangramento.feridasDepois}/${sangramento.limiteDepois})`
-                : (sangramento.sucessos >= 1 ? `já no limite de sangramento (${sangramento.feridasDepois}/${sangramento.limiteDepois}) — nada acontece` : "sem ferimento")}
+                : sangramento.superBlindado ? "superficial ignorado pelo Super Blindado" : (sangramento.sucessos >= 1 ? `já no limite de sangramento (${sangramento.feridasDepois}/${sangramento.limiteDepois}) — nada acontece` : "sem ferimento")}
             </div>
           )}
           {carga && (

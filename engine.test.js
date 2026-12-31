@@ -1921,3 +1921,35 @@ describe("Vantagem (29/12): rola duas vezes e fica com a melhor", () => {
     assert.equal(r.vantagem.descartada.successes, 0);
   });
 });
+
+describe("Super Blindado N (29/12)", async () => {
+  const { aplicarSuperBlindado, grauSuperBlindado } = await import("./engine.js");
+  it("ignora o superficial quando o ataque tem menos de N sucessos líquidos", () => {
+    const r = aplicarSuperBlindado({ tipoFerimento: "superficial", feridas: 1, agravantes: 0, superficiais: 1 }, 2, 3);
+    assert.equal(r.superficiais, 0); assert.equal(r.feridas, 0); assert.equal(r.tipoFerimento, null); assert.equal(r.superBlindadoIgnorou, 1);
+  });
+  it("com N sucessos ou mais, nada muda; o agravante continua", () => {
+    assert.equal(aplicarSuperBlindado({ tipoFerimento: "superficial", feridas: 1, agravantes: 0, superficiais: 1 }, 3, 3).superficiais, 1);
+    const pesado = aplicarSuperBlindado({ tipoFerimento: "agravante", feridas: 2, agravantes: 1, superficiais: 1 }, 2, 3);
+    assert.deepEqual([pesado.agravantes, pesado.superficiais, pesado.feridas, pesado.tipoFerimento], [1, 0, 1, "agravante"]);
+  });
+  it("vale o maior N entre fontes", () => {
+    assert.equal(grauSuperBlindado(["super_blindado_2", "super_blindado_4"]), 4);
+    assert.equal(grauSuperBlindado(["blindado"]), 0);
+  });
+});
+
+describe("Super Blindado anula todos os superficiais (29/12)", async () => {
+  const { superBlindadoNosExtras } = await import("./engine.js");
+  it("tira o superficial de Envenenamento/Sangramento e de Queimadura", () => {
+    const ven = superBlindadoNosExtras({ aplicouFerimento: true, feridasAntes: 0, feridasDepois: 1 }, 2, 3);
+    assert.deepEqual([ven.aplicouFerimento, ven.feridasDepois, ven.superBlindado], [false, 0, true]);
+    const q = superBlindadoNosExtras({ tipoFerimento: "superficial", feridas: 2 }, 1, 3);
+    assert.deepEqual([q.tipoFerimento, q.feridas], [null, 0]);
+  });
+  it("não mexe no agravante nem com ataque de N sucessos ou mais", () => {
+    assert.equal(superBlindadoNosExtras({ tipoFerimento: "agravante", feridas: 2 }, 1, 3).feridas, 2);
+    assert.equal(superBlindadoNosExtras({ aplicouFerimento: true, feridasAntes: 0, feridasDepois: 1 }, 3, 3).aplicouFerimento, true);
+    assert.equal(superBlindadoNosExtras(null, 1, 3), null);
+  });
+});

@@ -197,6 +197,18 @@
       "acumulo": "nao-acumula"
     },
     {
+      "id": "super-blindado",
+      "nome": "Super Blindado",
+      "temN": true,
+      "tipo": "Defesa",
+      "status": "Definido",
+      "resumo": "Ignora o ferimento superficial se o ataque tiver menos de N sucessos.",
+      "regra": "Descritor de quem defende (29/12/2026, Pedro): se os sucessos líquidos do ataque (sucessos do ataque menos os da defesa) forem menores que N, o ferimento superficial desse ataque é ignorado, inclusive os de Queimadura, Envenenamento e Sangramento do mesmo ataque. O ferimento agravante continua valendo. Fontes diferentes não somam; vale o maior N.",
+      "usadoEm": "—",
+      "linkEmTextoLivre": true,
+      "acumulo": "maior"
+    },
+    {
       "id": "resistente",
       "nome": "Resistente",
       "temN": false,
@@ -262,7 +274,7 @@
       "temN": false,
       "tipo": "Defesa",
       "status": "Definido",
-      "resumo": "+1 grau em Força (até C), para ataque e defesa.",
+      "resumo": "+1 grau em Força (até 3), para ataque e defesa.",
       "regra": "Aumenta a Força do usuário em 1 grau, até 3. Vale para ataque e defesa, como um atributo normal, enquanto a fonte está ativa.",
       "usadoEm": "Encantamento: Potente Força, armadura de poder base, Sabato, Transformação",
       "linkEmTextoLivre": true
@@ -273,7 +285,7 @@
       "temN": false,
       "tipo": "Defesa",
       "status": "Definido",
-      "resumo": "+1 grau em Destreza (até C), para ataque e defesa.",
+      "resumo": "+1 grau em Destreza (até 3), para ataque e defesa.",
       "regra": "Aumenta a Destreza do usuário em 1 grau, até 3. Vale para ataque e defesa.",
       "usadoEm": "Encantamento: Potente Destreza, exoesqueleto, Transformação",
       "linkEmTextoLivre": true

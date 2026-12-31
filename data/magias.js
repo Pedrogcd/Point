@@ -754,13 +754,13 @@ export const ENCANTAMENTOS = [
     descricao: "Quebra 1 de mana e 1 SP. Enquanto a mana estiver quebrada, o usuário ganha Resistente. Não acumula com Resistente de outra fonte.",
   },
   {
-    // novo (23/10) — só vale ao bloquear (Força + Defesa).
+    // novo (23/10) — só vale ao bloquear (Força + Bloqueio).
     id: "encantamento_firme_1",
     nome: "Encantamento: Firme 1",
     disciplinaId: "oficio-encantamentos",
     custoManaQuebrada: 1,
     descritoresConcedidos: ["firme_1"],
-    descricao: "Quebra 1 de mana. Enquanto a mana estiver quebrada, o usuário ganha Firme 1. Só vale ao bloquear (Força + Defesa).",
+    descricao: "Quebra 1 de mana. Enquanto a mana estiver quebrada, o usuário ganha Firme 1. Só vale ao bloquear (Força + Bloqueio).",
   },
   {
     // novo (23/10) — ganhou custoSpQuebrado.
@@ -773,7 +773,7 @@ export const ENCANTAMENTOS = [
     descricao: "Quebra 1 de mana e 1 SP. Enquanto a mana estiver quebrada, o usuário ganha Selado 1.",
   },
   {
-    // novo (23/10) — +1 grau em Força até C, mesmo descritor que a
+    // novo (23/10) — +1 grau em Força até 3, mesmo descritor que a
     // armadura/Homúnculo já usam (comGrausEfetivos já aplica o bônus de
     // grau quando "potente_forca" está em character.descritores).
     id: "encantamento_potente_forca",
@@ -782,7 +782,7 @@ export const ENCANTAMENTOS = [
     custoManaQuebrada: 1,
     custoSpQuebrado: true,
     descritoresConcedidos: ["potente_forca"],
-    descricao: "Quebra 1 de mana e 1 SP. Enquanto a mana estiver quebrada, o usuário ganha Potente Força (+1 grau em Força, até C).",
+    descricao: "Quebra 1 de mana e 1 SP. Enquanto a mana estiver quebrada, o usuário ganha Potente Força (+1 grau em Força, até 3).",
   },
   {
     // novo (23/10).
@@ -792,7 +792,7 @@ export const ENCANTAMENTOS = [
     custoManaQuebrada: 1,
     custoSpQuebrado: true,
     descritoresConcedidos: ["potente_destreza"],
-    descricao: "Quebra 1 de mana e 1 SP. Enquanto a mana estiver quebrada, o usuário ganha Potente Destreza (+1 grau em Destreza, até C).",
+    descricao: "Quebra 1 de mana e 1 SP. Enquanto a mana estiver quebrada, o usuário ganha Potente Destreza (+1 grau em Destreza, até 3).",
   },
   {
     // novo (23/10) — etiqueta (iniciativa não é acompanhada no sistema).
@@ -1020,7 +1020,7 @@ export const ALQUIMIA = [
     custoManaQuebrada: 1,
     semRolagem: true,
     descritoresConcedidos: ["azarado"],
-    efeito: "Sem rolagem. A zona alvo fica encoberta por uma cena: quem atacar ou testar contra alguém na zona fica Azarado (re-rola o primeiro sucesso).",
+    efeito: "Sem rolagem. A zona alvo fica encoberta por uma cena: quem atacar ou testar contra alguém na zona fica Azarado (re-rola o primeiro 6 ou 7).",
   },
   {
     id: "tonico_veloz",

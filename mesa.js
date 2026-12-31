@@ -290,12 +290,73 @@ export function lerNomesTemporarios(storage = globalThis.localStorage) {
   } catch (e) { return []; }
 }
 
+// 29/12 (Pedro): NPCs da biblioteca (os do painel "Biblioteca" e os
+// modelos de token personalizado) também falam no chat, no grupo
+// "Biblioteca". Só para o Mestre. Nome repetido fica uma vez só.
+export const GRUPO_BIBLIOTECA = "Biblioteca";
+export function identidadesDaBiblioteca({ npcs = [], modelos = [], resolverImagem = (x) => x, jaTem = [] } = {}) {
+  const nomes = new Set((jaTem || []).map((i) => String(i.nome || "").trim().toLowerCase()));
+  const out = [];
+  const por = (id, nome, img) => {
+    const k = String(nome || "").trim().toLowerCase();
+    if (!k || nomes.has(k)) return;
+    nomes.add(k);
+    out.push({ id, nome: String(nome).trim(), img: img ? resolverImagem(img) : null, tipo: "npc", grupo: GRUPO_BIBLIOTECA });
+  };
+  for (const n of npcs || []) if (n?.id) por(`npc:bib-${n.id}`, n.nome, n.img);
+  for (const m of modelos || []) if (m?.id) por(`modelo:${m.id}`, m.nome, m.url);
+  return out.sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+}
+// 29/12 (Pedro): quem tem token neste plano aparece primeiro no "Falar
+// como" (grupo "Na mesa", logo depois de Mestre/Você).
+export const GRUPO_NA_MESA = "Na mesa";
+// 29/12 (Pedro): o Mestre atribui um token de NPC a um jogador (campo
+// `dono`); o jogador move o token e fala como ele (grupo "Meus NPCs").
+// Fica de fora o token-avatar do próprio jogador (nome = jogador).
+export const GRUPO_MEUS_NPCS = "Meus NPCs";
+export function ehTokenDeNpcDoJogador(o, eu) {
+  if (o?.tipo !== "imagem" || !o.redondo || o.fichaId || o.companheiroDe || o.companheiroId) return false;
+  const s = slugJogador(eu);
+  if (!s || !o.dono || slugJogador(o.dono) !== s) return false;
+  return !!(o.npcId || o.modeloId) || slugJogador(o.nome) !== s;
+}
+export function identidadesDosNpcsDoJogador(objetos, eu, resolverImagem = (x) => x) {
+  return (objetos || []).filter((o) => ehTokenDeNpcDoJogador(o, eu))
+    .map((o) => ({ id: `token:${o.id}`, nome: String(o.nome || "NPC"), img: o.url ? resolverImagem(o.url) : null, tipo: "npc", grupo: GRUPO_MEUS_NPCS }))
+    .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+}
+export function idsDeIdentidadeDosTokens(tokens) {
+  const ids = new Set();
+  for (const o of tokens || []) {
+    if (o?.tipo !== "imagem") continue;
+    ids.add(`token:${o.id}`);
+    if (o.fichaId) ids.add(`ficha:${o.fichaId}`);
+    if (o.npcId) ids.add(`npc:${o.npcId}`);
+    if (o.modeloId) ids.add(`modelo:${o.modeloId}`);
+  }
+  return ids;
+}
+export function comTokensNaFrente(identidades, tokens) {
+  const ids = idsDeIdentidadeDosTokens(tokens);
+  if (!ids.size) return identidades || [];
+  const topo = [];
+  const naMesa = [];
+  const resto = [];
+  for (const i of identidades || []) {
+    if (i.tipo === "mestre" || i.tipo === "jogador") topo.push(i);
+    else if (ids.has(i.id)) naMesa.push({ ...i, grupo: GRUPO_NA_MESA });
+    else resto.push(i);
+  }
+  naMesa.sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+  return [...topo, ...naMesa, ...resto];
+}
+
 // Separadores do "Falar como": [{ rotulo, itens }] na ordem das identidades.
 // Rótulo: "Mestre", "Fichas — Hetalion", "NPCs — Frontier".
 export function gruposDeIdentidades(identidades) {
   const grupos = [];
   for (const i of identidades || []) {
-    const rotulo = i.grupo === GRUPO_TEMPORARIOS ? GRUPO_TEMPORARIOS : i.tipo === "mestre" ? "Mestre" : i.tipo === "jogador" ? GRUPO_VOCE : i.grupo === GRUPO_MINHAS ? GRUPO_MINHAS : `${i.tipo === "npc" ? "NPCs" : "Fichas"} — ${i.grupo || SEM_REINO}`;
+    const rotulo = i.grupo === GRUPO_TEMPORARIOS || i.grupo === GRUPO_NA_MESA || i.grupo === GRUPO_BIBLIOTECA || i.grupo === GRUPO_MEUS_NPCS ? i.grupo : i.tipo === "mestre" ? "Mestre" : i.tipo === "jogador" ? GRUPO_VOCE : i.grupo === GRUPO_MINHAS ? GRUPO_MINHAS : `${i.tipo === "npc" ? "NPCs" : "Fichas"} — ${i.grupo || SEM_REINO}`;
     const ultimo = grupos[grupos.length - 1];
     if (ultimo && ultimo.rotulo === rotulo) ultimo.itens.push(i);
     else grupos.push({ rotulo, itens: [i] });
@@ -1665,14 +1726,30 @@ export function nomeNumerado(nome, objetos) {
   }
   return algum ? `${base} ${maior + 1}` : base;
 }
+// 29/12 (Pedro): editar um token guardado na biblioteca. Devolve o modelo
+// atualizado (mesmo id); campos vazios zeram.
+export function modeloEditado(modelo, d) {
+  const n = (v) => Math.max(0, Math.min(9999, Math.round(Number(v) || 0)));
+  return {
+    ...modelo, nome: String(d?.nome || modelo?.nome || "Token").trim().slice(0, 40), url: d?.url || null,
+    tamanho: Math.max(1, Math.min(4, Number(d?.tamanho) || 1)),
+    pvMax: n(d?.pvMax), mpMax: n(d?.mpMax), spMax: n(d?.spMax), pvVisivel: !!d?.pvVisivel,
+  };
+}
 export function tokenPersonalizado({ id, modelo, x, y, tamanhoGrade, camada = "token", ordem = 0, nome }) {
   const n = Math.max(1, Math.min(4, Number(modelo?.tamanho) || 1));
   const lado = tamanhoGrade * n;
   const max = Math.max(0, Math.round(Number(modelo?.pvMax) || 0));
+  // 29/12 (Pedro): token da biblioteca também com MP e SP.
+  const mp = Math.max(0, Math.round(Number(modelo?.mpMax) || 0));
+  const sp = Math.max(0, Math.round(Number(modelo?.spMax) || 0));
   return {
     id, tipo: "imagem", camada, ordem, x, y, w: lado, h: lado, redondo: true, dono: null,
     nome: nome || modelo?.nome || "Token", url: modelo?.url || null, modeloId: modelo?.id || null,
-    ...(max > 0 ? { pv: { atual: max, max }, pvVisivel: !!modelo?.pvVisivel } : {}),
+    ...(max > 0 ? { pv: { atual: max, max } } : {}),
+    ...(mp > 0 ? { mp: { atual: mp, max: mp } } : {}),
+    ...(sp > 0 ? { sp: { atual: sp, max: sp } } : {}),
+    ...(max > 0 || mp > 0 || sp > 0 ? { pvVisivel: !!modelo?.pvVisivel } : {}),
   };
 }
 
@@ -1742,7 +1819,9 @@ function barra(id, rotulo, atual, max, extra = {}) {
   const a = Math.max(0, Math.min(m, Math.round(Number(atual ?? m))));
   return { id, rotulo, atual: a, max: m, cor: CORES_BARRAS[id], ...extra };
 }
-export function barrasDoToken(o, ficha) {
+// 29/12 (Pedro): no Point, token sem ficha mostra HP (vermelho), MP e SP
+// como as fichas; no DoD (d20) continua só o PV.
+export function barrasDoToken(o, ficha, { d20 = true } = {}) {
   if (ficha && Array.isArray(ficha.barrasMesa)) {
     return ficha.barrasMesa.map((b) => barra(b.id, b.rotulo, b.atual, b.max)).filter(Boolean);
   }
@@ -1751,6 +1830,13 @@ export function barrasDoToken(o, ficha) {
       barra("hp", "HP", ficha.hp?.current, ficha.hp?.max, { pontos: pontosDeVida(ficha.hp) }),
       barra("mp", "MP", ficha.mp?.current, ficha.mp?.max),
       barra("sp", "SP", ficha.sp?.current, ficha.sp?.max),
+    ].filter(Boolean);
+  }
+  if (!d20) {
+    return [
+      o?.pv ? barra("hp", "HP", o.pv.atual, o.pv.max) : null,
+      o?.mp ? barra("mp", "MP", o.mp.atual, o.mp.max) : null,
+      o?.sp ? barra("sp", "SP", o.sp.atual, o.sp.max) : null,
     ].filter(Boolean);
   }
   if (o?.pv) return [barra("pv", "PV", o.pv.atual, o.pv.max)].filter(Boolean);

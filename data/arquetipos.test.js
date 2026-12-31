@@ -145,11 +145,11 @@ describe("09/11, 3ª e 4ª rodadas", async () => {
     // 26/11: a passiva tem as duas partes (PV temporário 1x por dia E Fúria sem SP com PV temporário).
     const passiva = m.getVariacaoPorId("arquetipo-barbaro-inabalavel").passiva;
     assert.match(passiva, /^Uma vez por dia, pode começar um combate já com 1 ponto de vida temporário\./);
-    assert.match(passiva, /Enquanto tiver pontos de vida temporários, pode usar a Fúria sem gastar SP\./);
+    assert.match(passiva, /Enquanto tiver ponto de vida temporário, pode entrar em Fúria sem gastar SP\./); // 30/12: refeita
   });
   it("Guerreiro Poder: passiva Poder dá +1 Força", () => {
     assert.deepEqual(m.BONUS_GRAU_POR_HABILIDADE_ARQUETIPO["arquetipo-guerreiro-poder"].poder, [{ tipo: "atributo", chave: "forca", teto: 4 }]);
-    assert.ok(m.getVariacaoPorId("arquetipo-guerreiro-poder").habilidades.some((h) => h.nome === "Poder"));
+    assert.ok(m.getVariacaoPorId("arquetipo-guerreiro-poder").habilidades.some((h) => h.id === "poder" && h.nome === "Força Treinada"));
   });
 });
 
@@ -158,8 +158,8 @@ describe("Bárbaro: Poderoso e Selvagem (13/11)", async () => {
   it("Poderoso: passiva de armas Pesadas, Golpe Gigante no lugar do Rugido", () => {
     const v = m.getVariacaoPorId("arquetipo-barbaro-poderoso");
     assert.match(v.passiva, /^Ataques com Pesado ganham Sortudo\./);
-    assert.equal(v.passiva, "Ataques com Pesado ganham Sortudo.");
-    assert.deepEqual(v.habilidades.map((h) => h.nome), ["Braço Pesado", "Fúria", "Resistir à Dor", "Tudo ou Nada", "Brutalidade", "Golpe Gigante", "Alma de Sangue", "Fúria Inabalada", "Força de Bárbaro"]);
+    assert.match(v.passiva, /Em Fúria, se você tiver ao menos 1 ponto de vida quebrado ou perdido/); // 30/12: refeita
+    assert.deepEqual(v.habilidades.map((h) => h.nome), ["Braço Pesado", "Fúria", "Resistir à Dor", "Tudo ou Nada", "Golpe Gigante", "Brutalidade", "Alma de Sangue", "Último Golpe", "Fúria Implacável", "Força de Bárbaro"]);
     assert.equal(m.getVariacaoPorId("arquetipo-barbaro-furia"), null);
   });
   it("Selvagem: fixas Desarmado, Sobrevivência e Percepção; habilidades da revisão 4 (22/12)", () => {
@@ -187,13 +187,14 @@ describe("Bárbaro Inabalável (26/11)", async () => {
   const h = (n) => v.habilidades.find((x) => x.nome === n);
   it("Inamovível vira Inabalável; Contra-Atacar a Dor 1 SP sem Esmagador; Pele de Pedra 2 MP 1x por cena", () => {
     assert.ok(h("Inabalável") && !h("Inamovível"));
-    assert.deepEqual(m.custoDaHabilidade(h("Contra-Atacar a Dor").custo), { sp: 1 });
+    assert.deepEqual(m.custoDaHabilidade(h("Contra-Atacar a Dor").custo), { mp: 2 }); // 30/12
     assert.doesNotMatch(h("Contra-Atacar a Dor").texto, /Esmagador/);
-    assert.deepEqual(m.custoDaHabilidade(h("Pele de Pedra").custo), { mp: 2, porCena: true });
+    assert.deepEqual(m.custoDaHabilidade(h("Pele de Pedra").custo), { sp: 1, porCena: true }); // 30/12
     assert.doesNotMatch(h("Pele de Pedra").texto, /os dois ganha 2/); // revisão 4 (22/12)
     assert.match(h("Grito de Resistência").texto, /Resistente \+1/);
-    assert.equal(h("Inabalável").custo, "Passiva");
-    assert.ok(h("Vigor").requisito && h("Fúria Resistente").requisito);
+    assert.equal(h("Inabalável").tipo, "Passiva");
+    assert.ok(h("Vigor de Bárbaro").requisito && h("Fúria Resistente").requisito);
+    assert.equal(m.idDaHabilidade(h("Vigor de Bárbaro")), "vigor");
     assert.deepEqual(m.BONUS_GRAU_POR_HABILIDADE_ARQUETIPO["arquetipo-barbaro-inabalavel"].vigor, [{ tipo: "atributo", chave: "vigor", teto: 5 }]);
   });
 });
@@ -219,9 +220,9 @@ describe("22/12: revisão 2 de Guerreiro e Bárbaro Poderoso", async () => {
     assert.equal(m.motivoDoRequisito(v, 2), null);
     assert.equal(m.motivoDoRequisito(hab("arquetipo-guerreiro-preciso", "Borrão"), 1), null);
     const avancadas = ["Postura Avançada", "Troca Avançada"].map((n) => hab("arquetipo-guerreiro-modal", n))
-      .concat(["Golpe Bem Balanceado", "Postura Poderosa"].map((n) => hab("arquetipo-guerreiro-poder", n)))
+      .concat(["Golpe Bem Balanceado", "Estilo Poderoso"].map((n) => hab("arquetipo-guerreiro-poder", n)))
       .concat(["Ímpeto", "Velocidade"].map((n) => hab("arquetipo-guerreiro-preciso", n)))
-      .concat(["Fúria Inabalada", "Força de Bárbaro"].map((n) => hab("arquetipo-barbaro-poderoso", n)));
+      .concat(["Fúria Implacável", "Força de Bárbaro"].map((n) => hab("arquetipo-barbaro-poderoso", n)));
     for (const h of avancadas) assert.equal(h.requisito?.disciplinas, 2, h?.nome);
   });
 });
@@ -239,15 +240,16 @@ describe("22/12: inata do arquétipo", async () => {
     // 29/12: o Ladino ganhou a inata Ocultar Presença.
     const lad = m.habilidadesDeArquetipoDoPersonagem([{ disciplinaId: "arquetipo-ladino-gatuno", habilidadesAtivas: [] }]);
     assert.deepEqual(lad.map((h) => [h.nome, h.tag]), [["Ocultar Presença", "inata"]]);
-    assert.equal(m.habilidadesDeArquetipoDoPersonagem([{ disciplinaId: "arquetipo-cacador-atirador", habilidadesAtivas: [] }]).length, 0);
+    // 29/12: o Caçador também ganhou a sua (Tiro Pronto).
+    assert.deepEqual(m.habilidadesDeArquetipoDoPersonagem([{ disciplinaId: "arquetipo-cacador-atirador", habilidadesAtivas: [] }]).map((h) => h.nome), ["Tiro Pronto"]);
   });
 });
 
 describe("Tipos e combo (29/12)", () => {
-  it("toda habilidade é Ataque, Defesa, Status ou Utilidade", () => {
+  it("toda habilidade é Ataque, Defesa, Status, Utilidade ou Passiva", () => {
     for (const a of ARQUETIPOS) {
       const hs = a.variacoes.flatMap((v) => v.habilidades).concat(a.inata ? [a.inata] : []);
-      for (const h of hs) assert.ok(["Ataque", "Defesa", "Status", "Utilidade"].includes(h.tipo), `${h.nome}: ${h.tipo}`);
+      for (const h of hs) assert.ok(["Ataque", "Defesa", "Status", "Utilidade", "Passiva"].includes(h.tipo), `${h.nome}: ${h.tipo}`);
     }
   });
   const hab = (nome, tipo, custo) => ({ nome, tipo, custo });
@@ -262,5 +264,75 @@ describe("Tipos e combo (29/12)", () => {
     assert.equal(custoDoCombo([hab("a", "Ataque", "1 MP"), hab("b", "Defesa", "1 MP")]).ok, false);
     assert.equal(custoDoCombo([hab("a", "Ataque", "1 MP"), hab("b", "Ataque", "—")]).ok, false);
     assert.equal(custoDoCombo([hab("a", "Ataque", "1 MP")]).ok, false);
+  });
+});
+
+describe("29/12: as cinco inatas aprovadas", () => {
+  it("todo arquétipo tem inata, que já vem em toda variação", () => {
+    const esperadas = { "Caçador": "Tiro Pronto", "Comandante": "Voz de Comando", "Protetor": "Escudo como Arma", "Artista Marcial": "Corpo como Arma", "Guerreiro Arcano": "Arma Canalizada" };
+    for (const a of ARQUETIPOS) {
+      assert.ok(a.inata, a.arquetipo);
+      if (esperadas[a.arquetipo]) assert.equal(a.inata.nome, esperadas[a.arquetipo]);
+      for (const v of a.variacoes) assert.equal(v.habilidades.filter((h) => h.inata).length, 1, v.variacao);
+    }
+  });
+});
+
+describe("29/12: tipo Passiva", () => {
+  it("as habilidades sem gasto de recurso viram Passiva e não entram em combo", async () => {
+    const { ARQUETIPOS } = await import("./arquetipos.js");
+    const hs = ARQUETIPOS.flatMap((a) => a.variacoes.flatMap((v) => v.habilidades));
+    for (const n of ["Força Treinada", "Ataque Oculto", "Fúria Resistente", "Mãos Fortes", "Proteger", "Contra-ataque", "Pacto Arcano"]) assert.equal(hs.find((h) => h.nome === n).tipo, "Passiva", n);
+    for (const h of hs.filter((h) => h.tipo === "Passiva")) assert.ok(!/MP|SP/.test(h.custo), `${h.nome}: ${h.custo}`);
+  });
+});
+
+describe("29/12: Forma Bestial é Transformação", () => {
+  it("tem o descritor Transformação, como a Fúria", async () => {
+    const { ARQUETIPOS } = await import("./arquetipos.js");
+    const h = ARQUETIPOS.flatMap((a) => a.variacoes.flatMap((v) => v.habilidades)).find((x) => x.nome === "Forma Bestial");
+    assert.equal(h.descritores, "Transformação");
+  });
+});
+
+describe("29/12: Ladino revisado na página", () => {
+  it("Assassino: passiva Letal +1, Sede de Sangue com id antigo, técnicas avançadas", async () => {
+    const { ARQUETIPOS } = await import("./arquetipos.js");
+    const v = ARQUETIPOS.flatMap((a) => a.variacoes).find((x) => x.arquetipo === "Ladino" && x.variacao === "Assassino");
+    assert.match(v.passiva, /Letal \+1/);
+    assert.equal(v.habilidades.find((h) => h.nome === "Sede de Sangue").id, "sangue-continuo");
+    const gran = v.habilidades.find((h) => h.nome === "Gran Assassino 1");
+    assert.equal(gran.id, "morte-silenciosa");
+    assert.equal(gran.requisito.disciplinas, 2);
+    assert.equal(v.habilidades.find((h) => h.nome === "Passos Ocultos").tipo, "Utilidade");
+  });
+});
+
+describe("30/12: propostas aceitas na página (Modal, Poder, Trapaceiro)", () => {
+  it("Modal: troca de postura na passiva; Poder: renomeadas mantêm o id", async () => {
+    const m = await import("./arquetipos.js");
+    const modal = m.getVariacaoPorId("arquetipo-guerreiro-modal");
+    assert.match(modal.passiva, /troca grátis como reação/);
+    assert.deepEqual(m.habilidadesIniciaisDaVariacao("arquetipo-guerreiro-modal"), ["maestria-de-estilo"]);
+    for (const n of ["Postura de Combate", "Postura Defensiva", "Postura Veloz", "Postura de Fogo"]) assert.equal(modal.habilidades.find((h) => h.nome === n).custo, "Troca de postura", n);
+    const poder = m.getVariacaoPorId("arquetipo-guerreiro-poder").habilidades;
+    assert.equal(m.idDaHabilidade(poder.find((h) => h.nome === "Força Treinada")), "poder");
+    assert.equal(m.idDaHabilidade(poder.find((h) => h.nome === "Estilo Poderoso")), "postura-poderosa");
+    assert.equal(poder.find((h) => h.nome === "Golpe Bem Balanceado").descritores, "Vantagem");
+    assert.match(m.getVariacaoPorId("arquetipo-ladino-trapaceiro").passiva, /no estado Oculto/);
+  });
+});
+
+describe("30/12: Bárbaro Poderoso e Inabalável refeitos", () => {
+  it("mantêm os ids antigos e trazem os ajustes do Pedro", async () => {
+    const m = await import("./arquetipos.js");
+    const po = m.getVariacaoPorId("arquetipo-barbaro-poderoso").habilidades;
+    assert.equal(m.idDaHabilidade(po.find((h) => h.nome === "Fúria Implacável")), "furia-inabalada");
+    assert.doesNotMatch(po.find((h) => h.nome === "Fúria Implacável").texto, /2 pontos de vida/);
+    assert.ok(po.find((h) => h.nome === "Último Golpe"));
+    const ina = m.getVariacaoPorId("arquetipo-barbaro-inabalavel");
+    assert.match(ina.habilidades.find((h) => h.nome === "Fúria Resistente").texto, /ao menos 1 ferimento agravante/);
+    assert.ok(ina.habilidades.find((h) => h.nome === "Ainda de Pé"));
+    assert.deepEqual(ina.descritores, ["Resistente", "Super Blindado", "Selado"]);
   });
 });
